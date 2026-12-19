@@ -4,7 +4,8 @@ import { pixelsAt } from './fixtures/paintProbe'
 
 // M342 (design-r123-kit-settings-esc): in the kit demo's Settings (`#/full/demo`, 1440 × 900) Esc with no layer
 // open and no field in hand closes Settings like Back; after Back or Esc the focus is on the "…" of the screen
-// Settings was opened from (the book's top bar, Start's bar) with its ring painted, as in prod.
+// Settings was opened from (the book's top bar, Start's bar), as in prod. M344 (design-r125-kit-back-pointer-ring):
+// its ring follows the real input, painted after Esc or Enter on Back, not after a pointer press on Back.
 
 const NEXT = '/uikit/'
 
@@ -88,8 +89,16 @@ async function expectMoreFocusRing(bar: Locator) {
   expect(await ringPaint(bar)).toBeGreaterThan(120)
 }
 
+/** M344: after a pointer Back the "…" holds the focus with no ring (prod; the kit's rule M298: a ring only after
+ *  the keyboard). */
+async function expectMoreFocusNoRing(bar: Locator) {
+  await expect(more(bar)).toBeFocused()
+  await expect(more(bar)).not.toHaveAttribute('data-focus-visible')
+  expect(await ringPaint(bar)).toBeLessThan(30)
+}
+
 test.describe('M342: kit Settings, Esc closes and the focus goes back to the "…"', () => {
-  test('book top bar: ‹ Back to the book › the "…" focused with its ring', async ({
+  test('book top bar: pointer ‹ Back to the book › the "…" focused, no ring (M344)', async ({
     page,
   }) => {
     await openFull(page, 'Spread', false)
@@ -99,6 +108,17 @@ test.describe('M342: kit Settings, Esc closes and the focus goes back to the "�
     await back(page, 'Back to the book').click()
     await expectAt(page, 'Spread')
     await expect(part(page)).toHaveCount(1)
+    await expectMoreFocusNoRing(topBar(page))
+  })
+
+  test('book top bar: Enter on ‹ Back to the book › the "…" focused with its ring (M344)', async ({
+    page,
+  }) => {
+    await openFull(page, 'Spread', true)
+    await settingsFrom(page, topBar(page))
+    await back(page, 'Back to the book').focus()
+    await page.keyboard.press('Enter')
+    await expectAt(page, 'Spread')
     await expectMoreFocusRing(topBar(page))
   })
 
@@ -113,16 +133,21 @@ test.describe('M342: kit Settings, Esc closes and the focus goes back to the "�
     await expectMoreFocusRing(topBar(page))
   })
 
-  test('Start: ‹ Books and Esc › Start’s "…" focused with its ring', async ({
+  test('Start: pointer ‹ Books › no ring; Esc and Enter › Start’s "…" focused with its ring (M344)', async ({
     page,
   }) => {
     await openFull(page, 'Books', true)
     await settingsFrom(page, startBar(page))
     await back(page, 'Books').click()
     await expectAt(page, 'Books')
-    await expectMoreFocusRing(startBar(page))
+    await expectMoreFocusNoRing(startBar(page))
     await settingsFrom(page, startBar(page))
     await page.keyboard.press('Escape')
+    await expectAt(page, 'Books')
+    await expectMoreFocusRing(startBar(page))
+    await settingsFrom(page, startBar(page))
+    await back(page, 'Books').focus()
+    await page.keyboard.press('Enter')
     await expectAt(page, 'Books')
     await expectMoreFocusRing(startBar(page))
   })
