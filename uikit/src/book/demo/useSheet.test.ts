@@ -254,6 +254,6 @@ describe("the book's templates across the pager's turn (M356)", () => {
     expect(ids(b.result.current.templates)).toEqual([...ids(TEMPLATES), need(saved).id])
     b.unmount()
     act(() => need(toasts[0]?.undo)())
-    expect(ids(need(book.lists).pair)).toEqual([...ids(TEMPLATES), need(saved).id, need(next).id])
+    expect(ids(need(book.lists?.pair))).toEqual([...ids(TEMPLATES), need(saved).id, need(next).id])
   })
 })
