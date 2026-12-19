@@ -11,10 +11,10 @@ own rule (a ring only after the keyboard, M298) agrees with prod. Kit only.
 
 ## Scope
 
-- [ ] Kit demo (`#/full/demo`, 1440 × 900): `focusMore` in `uikit/src/demo/Product.tsx` no longer forces the
+- [x] Kit demo (`#/full/demo`, 1440 × 900): `focusMore` in `uikit/src/demo/Product.tsx` no longer forces the
       keyboard modality, so after a pointer Back the "…" holds the focus with no ring; after Esc or keyboard Enter
       on Back the ring stays.
-- [ ] e2e `e2e/kit-settings-esc.spec.ts`: pointer Back from both openers (book top bar, Start) → "…" focused, no
+- [x] e2e `e2e/kit-settings-esc.spec.ts`: pointer Back from both openers (book top bar, Start) → "…" focused, no
       `data-focus-visible`, ring paint < 30; Esc and Enter on Back → ring paint > 120.
 - **Browser check:** `#/full/demo` at 1440 × 900, book "…" › Settings › click `‹ Back to the book`: "…" focused,
   no ring; again with Esc: ringed.
