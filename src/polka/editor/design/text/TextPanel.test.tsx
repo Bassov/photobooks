@@ -88,6 +88,10 @@ const frame = () => {
   return f
 }
 const field = () => screen.getByRole('textbox', { name: 'Text' })
+function need<T>(x: T | null | undefined, what: string): T {
+  if (x == null) throw new Error(`no ${what}`)
+  return x
+}
 const steps = () => getHistorySnapshot().undoLabel
 
 function typeInField(value: string) {
@@ -342,6 +346,87 @@ describe('the field', () => {
       template: 'A Sea {title}!',
     })
     expect(chips()).toEqual(['Title'])
+  })
+
+  it('an old `{title}` chip taken out and brought back by the field’s own undo keeps its tag; Insert’s is `{bookTitle}` (M353)', () => {
+    seed([
+      ...photos(),
+      text({
+        content: { type: 'template', template: 'Sea {title} {spread}' },
+        anchorFrameId: 'p1',
+      }),
+    ])
+    render(<Text />)
+    const el = field()
+    const chip = need(el.querySelector('.pk-insp-chip'), 'Title chip')
+    const after = chip.nextSibling
+    fireEvent.focus(el)
+    // Backspace over the chip, then the field's own Ctrl Z puts it back in its place
+    chip.remove()
+    fireEvent.input(el)
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: 'Sea  {spread}',
+    })
+    el.insertBefore(chip, after)
+    fireEvent.input(el)
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: 'Sea {title} {spread}',
+    })
+    // a stay taken out chip waits for its undo: Insert still puts in the book's title
+    chip.remove()
+    fireEvent.input(el)
+    fireEvent.blur(el)
+    fireEvent.click(
+      need(
+        screen
+          .getByRole('group', { name: 'Insert' })
+          .querySelectorAll('button')[1],
+        'Insert Title',
+      ),
+    )
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: 'Sea  {spread}{bookTitle}',
+    })
+  })
+
+  it('a `Title` chip that comes in with none taken out in its stay is the book’s title (M353)', () => {
+    seed([
+      ...photos(),
+      text({
+        content: { type: 'template', template: 'Sea {title}' },
+        anchorFrameId: 'p1',
+      }),
+    ])
+    render(<Text />)
+    const el = field()
+    const chip = () => need(el.querySelector('.pk-insp-chip'), 'Title chip')
+    const last = () => need(el.lastElementChild, 'last chip')
+    // before any stay
+    el.prepend(chip().cloneNode(true))
+    fireEvent.input(el)
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: '{bookTitle}Sea {title}',
+    })
+    // one stay takes the old chip out; the next stay's new chip is not it
+    fireEvent.focus(el)
+    last().remove()
+    fireEvent.input(el)
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: '{bookTitle}Sea ',
+    })
+    fireEvent.blur(el)
+    fireEvent.focus(el)
+    el.append(chip().cloneNode(true))
+    fireEvent.input(el)
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: '{bookTitle}Sea {bookTitle}',
+    })
   })
 })
 

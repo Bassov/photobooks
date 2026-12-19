@@ -659,6 +659,19 @@ test.describe('live-captions behaviours with a place', () => {
       .toEqual({ type: 'template', template: 'Sea {title}!' })
     await expect(chips(page)).toHaveText(['Title'])
     await expect.poll(() => pageWords(page, 'T')).toBe(`Sea ${photoTitle}!`)
+    // M353: Backspace over the chip, then the field's own Ctrl Z: the chip comes back as `{title}`, not the book's
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Backspace')
+    await expect
+      .poll(async () => (await frameNow(page, 'T')).content)
+      .toEqual({ type: 'template', template: 'Sea !' })
+    await expect(chips(page)).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect
+      .poll(async () => (await frameNow(page, 'T')).content)
+      .toEqual({ type: 'template', template: 'Sea {title}!' })
+    await expect(chips(page)).toHaveText(['Title'])
+    await expect.poll(() => pageWords(page, 'T')).toBe(`Sea ${photoTitle}!`)
   })
 
   test('no photo frame on the spread: a part puts nothing in, no From photo', async ({
