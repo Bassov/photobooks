@@ -113,10 +113,23 @@ export interface RowLayouts {
 }
 
 /**
+ * The frame count the row offers for `photos` photos among the sheet's `counts`: the same count; none of the ten
+ * with it (four or six photos, as pasted frames give): the most the ten hold (Hero + grid's five: four keep every
+ * photo, six or more send the rest to the tray). No photo: none.
+ */
+function rowFrameCount(
+  counts: readonly number[],
+  photos: number,
+): number | null {
+  if (photos === 0) return null
+  return counts.includes(photos) ? photos : Math.max(...counts)
+}
+
+/**
  * The layouts the row may offer (M301, Spec rd-prod-w2-2: the new tree shows the kit's ten): the sheet's ten
- * (`pickerBuiltins`, near-duplicates merged) with as many frames as the spread has photos; those that
- * `layoutsThatSuit` ranks for the photos' shapes first, in its order, then the rest in the sheet's order. No photo:
- * none.
+ * (`pickerBuiltins`, near-duplicates merged) with as many frames as the spread has photos, or the most frames when
+ * none has it (`rowFrameCount`); those that `layoutsThatSuit` ranks for the photos' shapes first, in its order, then
+ * the rest in the sheet's order. No photo: none.
  */
 export function rowLayouts(
   book: Book,
@@ -127,8 +140,12 @@ export function rowLayouts(
 ): RowLayouts {
   const { items, aliases } = pickerBuiltins(book, index, spread)
   const shown = (id: string) => aliases.get(id) ?? id
+  const count = rowFrameCount(
+    items.map((item) => item.rects.length),
+    photos.length,
+  )
   const ten = items
-    .filter((item) => item.rects.length === photos.length)
+    .filter((item) => item.rects.length === count)
     .map((item) => item.id)
     .filter(isTemplateId)
   const ranked = layoutsThatSuit(book, index, photos, saved).map((layout) =>

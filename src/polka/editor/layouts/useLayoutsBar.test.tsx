@@ -335,6 +335,56 @@ describe('useLayoutsBar', () => {
     }
   })
 
+  it('pasted frames (no layout) of a count none of the ten has: Custom and the most frames, never no row', () => {
+    // a pair whose photos came by paste: the spread holds no layout of its own
+    const pasted = (n: number) =>
+      makeBook({
+        settings: { trim: { widthMm: 200, heightMm: 150 } },
+        assets: Object.fromEntries(
+          Array.from({ length: n }, (_, i) => [`p${String(i)}`, {}]),
+        ),
+        spreads: [
+          makeSpread({ id: 's0', frames: [] }),
+          makeSpread({
+            id: 's1',
+            frames: Array.from({ length: n }, (_, i) =>
+              photo(`f${String(i)}`, `p${String(i)}`, 10 + i * 45),
+            ),
+          }),
+          makeSpread({ id: 's2', frames: [] }),
+        ],
+      })
+    // four and six: Hero + grid (five frames) holds the most; three of the ten hold three
+    for (const [n, row] of [
+      [4, ['Custom, 4 frames', 'Hero + grid']],
+      [6, ['Custom, 6 frames', 'Hero + grid']],
+      [7, ['Custom, 7 frames', 'Hero + grid']],
+      [3, ['Custom, 3 frames', 'Landscape + two portraits', 'Hero + two']],
+    ] as const) {
+      loadAsIs(pasted(n))
+      const { unmount } = render(<Host spreadId="s1" />)
+      expect(names(), String(n)).toEqual(row)
+      expect(pressed()).toEqual([`Custom, ${String(n)} frames`])
+      unmount()
+    }
+    // a tile arranges the four pasted frames, all four photos kept; Undo brings the paste back
+    loadAsIs(pasted(4))
+    const before = getBookStoreSnapshot().book.spreads[1]
+    render(<Host spreadId="s1" />)
+    fireEvent.click(screen.getByRole('radio', { name: 'Hero + grid' }))
+    expect(templateOf('s1')).toBe('hero-grid')
+    const placed = (getBookStoreSnapshot().book.spreads[1]?.frames ?? [])
+      .flatMap((f) => f.assetId ?? [])
+      .sort()
+    expect(placed).toEqual(['p0', 'p1', 'p2', 'p3'])
+    // Hero + grid in use, the one layout that suits: no row (as five photos on it)
+    expect(screen.getByText('off')).toBeTruthy()
+    act(() => {
+      undoBook()
+    })
+    expect(getBookStoreSnapshot().book.spreads[1]).toEqual(before)
+  })
+
   it('a tile takes its layout in one named step', () => {
     const suits = suitsOf(1)
     render(<Host spreadId="s1" />)
