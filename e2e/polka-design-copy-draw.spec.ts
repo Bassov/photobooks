@@ -44,6 +44,22 @@ interface TestWindow {
   }
 }
 
+/** The M334 case's page probe (performance.now ms): the status line came, began to fade, went; its opacity 120 ms
+ *  into the fade; the most lines seen at once. */
+interface FadeProbe {
+  on?: number
+  out?: number
+  off?: number
+  opacity?: number
+  /** A whole line came straight after a fading one. */
+  replaced?: boolean
+  most: number
+}
+
+interface FadeWindow {
+  __fade?: FadeProbe
+}
+
 async function dispatch(page: Page, op: Record<string, unknown>) {
   await page.evaluate((bookOp) => {
     const api = (window as unknown as TestWindow).__photobooksProject
@@ -416,6 +432,133 @@ test.describe('Design copy, draw, lock, delete (rd-prod-w3 P23c) at 1440 × 900'
     await drag(page, from, 40, 0)
     await page.mouse.up()
     expect((await frameOf(page, 'A')).rect.x).toBeGreaterThan(OWN.A.x)
+  })
+
+  test("M334 the lock sentence leaves with the kit's fade: whole for 2.5 s, `is-out` for 240 ms, then gone; a new sentence during the fade replaces it at once, whole", async ({
+    page,
+  }) => {
+    // the e2e default is reduced motion; the fade needs motion on (reduced motion is the case's last leg)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openDesign(page)
+    await clickFrame(page, 'A')
+    await page.keyboard.press('Control+l')
+    expect((await frameOf(page, 'A')).locked).toBe(true)
+    await expect(status(page)).toHaveCount(0)
+    // the autosave of the lock lands during the sentence and leaves it (a flashed sentence outlasts a save);
+    // when the line came, when it began to fade, how far it had faded 120 ms on, when it went; at most one line
+    await page.evaluate(() => {
+      const w = window as unknown as FadeWindow
+      const fade: FadeProbe = { most: 0 }
+      w.__fade = fade
+      let fading = false
+      new MutationObserver(() => {
+        const lines = document.querySelectorAll('.pk-table-status')
+        const t = performance.now()
+        fade.most = Math.max(fade.most, lines.length)
+        if (lines.length > 0) fade.on ??= t
+        const out = document.querySelector('.pk-table-status.is-out')
+        // a whole line straight after a fading one, no gap between them
+        if (fading && lines.length === 1 && out === null) fade.replaced = true
+        fading = out !== null
+        if (out !== null && fade.out === undefined) {
+          fade.out = t
+          setTimeout(() => {
+            fade.opacity = Number(getComputedStyle(out).opacity)
+          }, 120)
+        }
+        if (lines.length === 0 && fade.on !== undefined) fade.off ??= t
+      }).observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class'],
+      })
+    })
+    const from = middle(await rect(frameBox(page, 'A')))
+    await drag(page, from, 80, 30)
+    await page.mouse.up()
+    await expect(status(page)).toHaveText(
+      'This frame is locked. Ctrl L unlocks it',
+    )
+    await expect(status(page)).toHaveCount(0, { timeout: 6000 })
+    const fade = await page.evaluate(
+      () => (window as unknown as FadeWindow).__fade,
+    )
+    const { on = NaN, out = NaN, off = NaN } = fade ?? {}
+    // NaN (never seen) fails every bound
+    expect(
+      out - on,
+      `whole for ${String(out - on)} ms, ${JSON.stringify(fade)}`,
+    ).toBeGreaterThanOrEqual(2450)
+    expect(out - on).toBeLessThanOrEqual(2700)
+    expect(off - out, `fading for ${String(off - out)} ms`).toBeGreaterThan(200)
+    expect(off - out).toBeLessThanOrEqual(450)
+    expect(fade?.opacity, 'faded on the way out').toBeLessThan(1)
+    expect(fade?.most).toBe(1)
+
+    // a second sentence during the fade (an arrow on the locked frame): the old line goes, the new one stands whole
+    await drag(page, from, 80, 30)
+    await page.mouse.up()
+    await expect(status(page)).toHaveCount(1)
+    // the fade lasts 240 ms: wait for it in the page, frame by frame, and mark the fading line
+    await page.waitForFunction(
+      () => {
+        const out = document.querySelector('.pk-table-status.is-out')
+        out?.setAttribute('data-old', '')
+        return out !== null
+      },
+      undefined,
+      { timeout: 6000 },
+    )
+    await page.keyboard.press('ArrowRight')
+    await expect(status(page)).toHaveCount(1)
+    expect(
+      await page.evaluate(
+        () => (window as unknown as FadeWindow).__fade?.replaced,
+      ),
+      'the new line came while the old one faded',
+    ).toBe(true)
+    await expect(page.locator('.pk-table-status[data-old]')).toHaveCount(0)
+    await expect(status(page)).not.toHaveClass(/is-out/)
+    await expect(status(page)).toHaveText(
+      'This frame is locked. Ctrl L unlocks it',
+    )
+    // painted whole (once its 120 ms coming-in ends): dark ink across its middle row
+    const b = await rect(status(page))
+    const row = Array.from({ length: Math.floor(b.width) - 24 }, (_, i) => ({
+      x: 12 + i,
+      y: b.height / 2,
+    }))
+    await expect(async () => {
+      const ink = await pixelsAt(status(page), row)
+      expect(Math.min(...ink.map((c) => c[0] ?? 255))).toBeLessThan(160)
+    }).toPass({ timeout: 2000 })
+    expect(
+      await page.evaluate(() => (window as unknown as FadeWindow).__fade?.most),
+    ).toBe(1)
+    expect((await frameOf(page, 'A')).rect).toEqual(OWN.A)
+    await expect(status(page)).toHaveCount(0, { timeout: 6000 })
+
+    // reduced motion: whole for 2.5 s, then gone with no fade
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.evaluate(() => {
+      const fade = (window as unknown as FadeWindow).__fade
+      if (fade === undefined) return
+      delete fade.on
+      delete fade.out
+      delete fade.off
+    })
+    await drag(page, from, 80, 30)
+    await page.mouse.up()
+    await expect(status(page)).toHaveCount(1)
+    await expect(status(page)).toHaveCount(0, { timeout: 6000 })
+    const still = await page.evaluate(
+      () => (window as unknown as FadeWindow).__fade,
+    )
+    expect(still?.out, 'no fade under reduced motion').toBeUndefined()
+    const stood = (still?.off ?? NaN) - (still?.on ?? NaN)
+    expect(stood, `stood ${String(stood)} ms`).toBeGreaterThanOrEqual(2450)
+    expect(stood).toBeLessThanOrEqual(2700)
   })
 
   test('the kit\'s toasts: Del → "Frame deleted", three → "3 frames deleted", one step each, Undo brings them back', async ({

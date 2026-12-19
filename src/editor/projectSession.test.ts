@@ -19,7 +19,11 @@ import {
   setImportRunning,
 } from './bookStore'
 import { isEditorGestureActive, setEditorGestureActive } from './editorGesture'
-import { getEditorStatus, setEditorStatus } from './editorStatus'
+import {
+  flashEditorStatus,
+  getEditorStatus,
+  setEditorStatus,
+} from './editorStatus'
 import {
   flushSavedTemplatesForTests,
   getSavedTemplates,
@@ -1350,6 +1354,24 @@ describe('projectSession', () => {
       await vi.waitFor(() => {
         expect(getEditorStatus()).toBe('Book saved')
       })
+    })
+
+    it('autosave keeps a flashed sentence (the lock’s) until its time is up', async () => {
+      await attachLibraryBackedBook()
+      const spreadId = getBookStoreSnapshot().book.spreads[0]?.id
+      assert(spreadId !== undefined, 'expected a spread')
+      const locked = 'This frame is locked. Ctrl L unlocks it'
+
+      dispatchBookOp({ type: 'applyTemplate', spreadId, templateId: '2-up' })
+      flashEditorStatus(locked, 2500)
+      await vi.advanceTimersByTimeAsync(1000)
+      await vi.waitFor(() => {
+        expect(getProjectSessionSnapshot()).toMatchObject({
+          dirty: false,
+          savePhase: 'idle',
+        })
+      })
+      expect(getEditorStatus()).toBe(locked)
     })
 
     it('schedules autosave only through the injected timers seam', async () => {

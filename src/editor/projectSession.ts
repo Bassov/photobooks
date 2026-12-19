@@ -46,11 +46,7 @@ import {
   resetEditorGestureForTests,
   subscribeEditorGesture,
 } from './editorGesture'
-import {
-  getEditorStatus,
-  isStatusPillVisible,
-  setEditorStatus,
-} from './editorStatus'
+import { setEditorStatus, statusOutlastsSave } from './editorStatus'
 import {
   clearLeaveCopy,
   readLeaveCopy,
@@ -1154,8 +1150,9 @@ async function persistBookSnapshot(
   })
   // A background save leaves the pill of the user's last action (placed
   // badge cycle, clipboard, Fill book, guide) in place; the book-size
-  // "· saved" still reports it.
-  if (manual || !isStatusPillVisible(getEditorStatus())) {
+  // "· saved" still reports it. A flashed sentence (the lock's) stays too:
+  // it clears itself on time, with its fade.
+  if (manual || !statusOutlastsSave()) {
     setEditorStatus('Book saved')
   }
   if (leaveCopyStore !== null && generationAtStart >= leaveCopyGeneration) {

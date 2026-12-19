@@ -3,14 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBook } from '../../../core/testing/fixtures'
 import { resetBookStore } from '../../../editor/bookStore'
 import {
+  flashEditorStatus,
   setEditorStatus,
   STATUS_FRAME_DRAG,
+  STATUS_OUT_MS,
 } from '../../../editor/editorStatus'
 import { open, resetView } from '../state/view'
 import { spreadBox } from './place'
 import { TableArea } from './TableArea'
 
 const TRIM = { widthMm: 280, heightMm: 210 }
+const LOCKED = 'This frame is locked. Ctrl L unlocks it'
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -95,5 +98,36 @@ describe('TableArea', () => {
       setEditorStatus('Book renamed')
     })
     expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('a flashed sentence fades out (is-out), and a new one replaces the fading one at once', () => {
+    vi.useFakeTimers()
+    try {
+      draw()
+      act(() => {
+        flashEditorStatus(LOCKED, 2500)
+      })
+      const first = screen.getByRole('status')
+      expect(first.className).toBe('pk-status pk-table-status')
+      expect(first.querySelector('b')?.textContent).toBe('Ctrl L')
+      act(() => {
+        vi.advanceTimersByTime(2500)
+      })
+      expect(screen.getByRole('status').className).toBe(
+        'pk-status pk-table-status is-out',
+      )
+      act(() => {
+        flashEditorStatus(LOCKED, 2500)
+      })
+      const again = screen.getByRole('status')
+      expect(again).not.toBe(first)
+      expect(again.className).toBe('pk-status pk-table-status')
+      act(() => {
+        vi.advanceTimersByTime(2500 + STATUS_OUT_MS)
+      })
+      expect(screen.queryByRole('status')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

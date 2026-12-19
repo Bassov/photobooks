@@ -3,6 +3,23 @@ type Listener = () => void
 let text = ''
 const listeners = new Set<Listener>()
 
+/** The status as the line paints it: the sentence, whether it is fading out
+ *  (`is-out`), and an id that changes when a sentence replaces a fading one,
+ *  so the line comes in afresh instead of fading the old one over it. */
+export interface EditorStatusLine {
+  readonly text: string
+  readonly out: boolean
+  readonly id: number
+}
+
+let line: EditorStatusLine = { text, out: false, id: 0 }
+
+function notify(): void {
+  for (const listener of listeners) {
+    listener()
+  }
+}
+
 export const STATUS_SELECTED =
   'Photo selected to move. Activate another frame to swap or move it, or press Unplace.'
 
@@ -65,15 +82,51 @@ export function isStatusPillVisible(status: string): boolean {
 }
 
 let flashTimer: ReturnType<typeof setTimeout> | undefined
+let flashed: string | null = null
 
-/** Show `next` for `ms`, then clear it unless another status replaced it. */
+/** A background save leaves the status of the user's last action standing: a
+ *  pill status, or a flashed sentence before its time is up (it clears itself,
+ *  with its fade). */
+export function statusOutlastsSave(): boolean {
+  return isStatusPillVisible(text) || flashed === text
+}
+
+/** How long a flashed sentence fades out (the kit's `--t-move`, `useLock`'s `OUT_MS`). */
+export const STATUS_OUT_MS = 240
+
+function reducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/**
+ * Show `next` for `ms`, then clear it unless another status replaced it.
+ * The status reads empty at once; the line keeps painting the sentence
+ * `out` for {@link STATUS_OUT_MS} (not under reduced motion), the kit's
+ * `useLock` note: whole, then `is-out`, then gone.
+ */
 export function flashEditorStatus(next: string, ms: number): void {
   setEditorStatus(next)
+  flashed = next
   clearTimeout(flashTimer)
   flashTimer = setTimeout(() => {
-    if (text === next) {
-      setEditorStatus('')
+    flashed = null
+    if (text !== next) {
+      return
     }
+    if (reducedMotion()) {
+      setEditorStatus('')
+      return
+    }
+    text = ''
+    const fading = { text: next, out: true, id: line.id }
+    line = fading
+    notify()
+    flashTimer = setTimeout(() => {
+      if (line === fading) {
+        line = { text: '', out: false, id: line.id + 1 }
+        notify()
+      }
+    }, STATUS_OUT_MS)
   }, ms)
 }
 
@@ -138,14 +191,19 @@ export function getEditorStatus(): string {
   return text
 }
 
+export function getEditorStatusLine(): EditorStatusLine {
+  return line
+}
+
+/** Set the status; a sentence set while a flashed one fades replaces it at
+ *  once under a new line id (no fade of the old one over it). */
 export function setEditorStatus(next: string): void {
   if (text === next) {
     return
   }
   text = next
-  for (const listener of listeners) {
-    listener()
-  }
+  line = { text, out: false, id: line.out ? line.id + 1 : line.id }
+  notify()
 }
 
 export function subscribeEditorStatus(listener: Listener): () => void {

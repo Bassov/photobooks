@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import {
-  getEditorStatus,
+  getEditorStatusLine,
   isStatusPillVisible,
   subscribeEditorStatus,
 } from '../../../editor/editorStatus'
@@ -47,13 +47,17 @@ export function statusParts(
     .filter((part) => part.text !== '')
 }
 
-/** The status line's sentence, live. */
-export function useTableStatus(): string | null {
-  return tableStatus(
-    useSyncExternalStore(
-      subscribeEditorStatus,
-      getEditorStatus,
-      getEditorStatus,
-    ),
+/** The status line's sentence, live: `out` while a flashed sentence fades, `id` the line's key. */
+export function useTableStatus(): {
+  sentence: string
+  out: boolean
+  id: number
+} | null {
+  const line = useSyncExternalStore(
+    subscribeEditorStatus,
+    getEditorStatusLine,
+    getEditorStatusLine,
   )
+  const sentence = tableStatus(line.text)
+  return sentence === null ? null : { sentence, out: line.out, id: line.id }
 }
