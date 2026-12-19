@@ -11,12 +11,12 @@ with its ring. Kit only.
 
 ## Scope
 
-- [ ] Kit demo (`#/full/demo`, 1440 × 900), Settings: Esc with no layer open (menu, dialog, list, popover) and no
+- [x] Kit demo (`#/full/demo`, 1440 × 900), Settings: Esc with no layer open (menu, dialog, list, popover) and no
       field in hand closes Settings exactly like Back (`backFromSettings`).
-- [ ] After Back or Esc the focus is on the "…" of the screen Settings was opened from (book top bar, Start's
+- [x] After Back or Esc the focus is on the "…" of the screen Settings was opened from (book top bar, Start's
       bar; any other opener in the walk leads back to one of the two) with its visible ring.
-- [ ] Esc in an open list/menu or a focused text field keeps Settings open.
-- [ ] e2e `e2e/kit-settings-esc.spec.ts`: Esc closes (1 press), focus + painted ring after Back and after Esc
+- [x] Esc in an open list/menu or a focused text field keeps Settings open.
+- [x] e2e `e2e/kit-settings-esc.spec.ts`: Esc closes (1 press), focus + painted ring after Back and after Esc
       from the book top bar and from Start, Esc in a list / field keeps Settings.
 - **Browser check:** `#/full/demo` at 1440 × 900, book "…" › Settings › Esc: back on the book, "…" ringed.
 
