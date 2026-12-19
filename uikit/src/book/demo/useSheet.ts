@@ -81,6 +81,27 @@ export interface SheetHeld {
   /** The spread's ground, held outside: `Background` shows it (none: White) and a swatch sets it, so a spread with
    *  its own ground (White, Black) takes the swatch too (demo-book-clean). */
   ground?: { value: string | undefined; set: (colour: string) => void }
+  /** The book's templates held above the spread's frame (BookDemo's `SheetBook`): the pager's turn mounts a fresh
+   *  frame, and a template saved, deleted or restored (a Delete toast's Undo after the turn) is the book's. */
+  book?: SheetBook
+}
+
+/** The book's two lists of templates and the count of templates made, kept across the pager's turns: none yet
+ *  while the sheet holds the lists it opened with; each new template's id is one no template had (M356). */
+export interface SheetBook {
+  lists: SheetLists | null
+  setLists: (next: (now: SheetLists | null) => SheetLists) => void
+  made: { current: number }
+}
+
+/** A template id no template of either list has: `template-new-N`, N counted on from `made`. */
+export function freshId(lists: SheetLists, made: { current: number }): string {
+  const taken = new Set([...lists.pair, ...lists.page].map((l) => l.id))
+  for (;;) {
+    made.current += 1
+    const id = `template-new-${String(made.current)}`
+    if (!taken.has(id)) return id
+  }
 }
 
 /** The frames `Save as template` keeps: the spread's own arrangement (its real boxes) when it has one, else what
@@ -97,6 +118,19 @@ function listsOf(start: SheetStart, side: PageSide | undefined): SheetLists {
   return side
     ? { pair: TEMPLATES, page: start.templates ?? PAGE_TEMPLATES }
     : { pair: start.templates ?? TEMPLATES, page: PAGE_TEMPLATES }
+}
+
+/** The sheet's two lists: the book's when held above the frame (`book`), else the sheet's own; and a new id. */
+function useLists(start: SheetStart, side: PageSide | undefined, held: SheetHeld | undefined) {
+  const book = held?.book
+  const [ownLists, setOwnLists] = useState<SheetLists>(() => listsOf(start, side))
+  const ownMade = useRef(0)
+  const lists = book?.lists ?? ownLists
+  const setLists = (next: (now: SheetLists) => SheetLists) => {
+    if (book) book.setLists((now) => next(now ?? ownLists))
+    else setOwnLists(next)
+  }
+  return { lists, setLists, newId: () => freshId(lists, book?.made ?? ownMade) }
 }
 
 /** A layout of the sheet as the table lays it: on a single page, that page's half of the spread. */
@@ -124,7 +158,7 @@ export function useSheet(
   const [open, setOpen] = useState(start.open ?? true)
   const [tab, setTab] = useState<SheetTab>(start.tab ?? "all")
   const [chip, setChip] = useState<SheetChip>(start.chip ?? "any")
-  const [lists, setLists] = useState<SheetLists>(() => listsOf(start, side))
+  const { lists, setLists, newId } = useLists(start, side, held)
   const shape = side ? "page" : "pair"
   const templates = lists[shape]
   const setTemplates = (next: (now: readonly Layout[]) => readonly Layout[]) =>
@@ -132,11 +166,6 @@ export function useSheet(
   const layouts = useMemo(() => (side ? pageLayouts(side) : LAYOUTS), [side])
   const [naming, setNaming] = useState<string | null>(start.naming ?? null)
   const [menuAt, setMenuAt] = useState<string | null>(start.menu ?? null)
-  const made = useRef(0)
-  const newId = () => {
-    made.current += 1
-    return `template-new-${String(made.current)}`
-  }
   const [ownKept, setKept] = useState(own.id)
   const [hovered, setHovered] = useState<string | null>(null)
   const [ownContact, setContactOn] = useState(start.contact !== undefined)

@@ -68,7 +68,7 @@ import { Carried } from "../Carried/Carried"
 import { type ArrangeStart, useArrange } from "./useArrange"
 import { type CarryFrom, type CarryStart, type CarryTarget, useCarry } from "./useCarry"
 import { type LayoutsStart, useLayouts } from "./useLayouts"
-import { BACKGROUNDS, type SheetStart, useSheet } from "./useSheet"
+import { BACKGROUNDS, type SheetBook, type SheetLists, type SheetStart, useSheet } from "./useSheet"
 import { LayoutsSheet } from "../LayoutsSheet/LayoutsSheet"
 
 /** The Layouts sheet as the frame opens: closed until `All layouts`. */
@@ -158,6 +158,14 @@ const addedToast = (added: number, carried: number) =>
     ? `${String(added)} photos added`
     : `${String(added)} of ${String(carried)} photos added. The rest stay in the tray`
 
+/** Calls `close` as the view leaves the spread (in the render that leaves it: the sheet is never drawn open off it). */
+function useLeaveSpread(view: FrameStart["view"], close: () => void) {
+  const [was, setWas] = useState(view)
+  if (was === view) return
+  setWas(view)
+  if (view !== "spread") close()
+}
+
 /** rd-frame's frame, live, with the book in its table slot: the whole book, or the spread on the table above the
  *  bar under it, its photos selected, cropped, turned, removed, replaced through the tray and captioned in Arrange,
  *  each step in the top bar's Undo; the tray in its slot. A click on a spread of the whole book opens it, the
@@ -168,13 +176,19 @@ function BookFrame({
   wholeBook,
   onOpen,
   finish,
-  toasts,
+  queue,
+  sheetBook,
 }: {
   start: BookStart
   wholeBook: boolean
   /** `sheet`: the Layouts sheet as the pager's turn leaves it (rd-prod-w2-2 §5); none from the whole book. */
   onOpen: (index: number, book: SampleBook, sheet?: SheetStart) => void
-} & BookDemoFinish) {
+  finish?: FinishProps
+  /** The demo's toasts, kept across the pager's turn as the product keeps them (a Delete toast's Undo, M356). */
+  queue: ToastQueue
+  /** The book's templates, kept across the pager's turn (M356). */
+  sheetBook: SheetBook
+}) {
   const [s, setS] = useState<FrameStart>(start)
   // the cover's missing file is the file's, not the cover's (M237): every frame holding it is missing too, and once
   // removed from the book (on the Cover screen too) every frame holding it is empty. The book starts from the cover
@@ -213,7 +227,6 @@ function BookFrame({
   // the photos' crops as Design left them on the paper (demo-photo-kept), unless the scenario names its own
   const a = useArrange(spread, base.title, start.crops ? start : { ...start, crops: cropsOf(spread) })
   const line = useStatus(start.moving ? MOVING : null, MOVING_LINE)
-  const [queue] = useState(() => toasts ?? new ToastQueue())
   usePhotoTrouble(queue)
   // the review of missing files (B14): what is relinked and removed, and the review open
   // the cover as the whole book has it: a photo dropped on it in the whole book becomes the cover's (hand-off 4.3);
@@ -301,6 +314,8 @@ function BookFrame({
   useEffect(() => {
     if (ownNow) queue.close(LAYOUT_GONE)
   }, [ownNow, queue])
+  // the queue outlives the frame: its Undo is this frame's, so the toast goes with it
+  useEffect(() => () => queue.close(LAYOUT_GONE), [queue])
   // a single page's bar holds the layouts of one page (none on a page with no photo frame)
   const row = useMemo(() => (side ? pageRow(spread, side) : undefined), [side, spread])
   const lay = useLayouts(
@@ -336,6 +351,7 @@ function BookFrame({
       tied: ownNow ? tie : null,
       own: (t) => setTie(t.id),
       ground,
+      book: sheetBook,
     },
     side,
   )
@@ -354,6 +370,9 @@ function BookFrame({
   useEffect(() => {
     closeRef.current = closeSheet
   })
+  // leaving the spread (`Whole book`) closes the sheet and its status line, as the product does (Designer p8):
+  // the same pair again opens with the sheet closed
+  useLeaveSpread(s.view, sheet.close)
   const sheetOn = sheet.open && !start.sheetBeside && arrange && s.view === "spread"
   useEffect(() => {
     if (!sheetOn) return
@@ -958,6 +977,11 @@ export function BookDemo({ start, finish, toasts }: { start: BookStart } & BookD
   const [opened, setOpened] = useState<{ spread: number; n: number; book: SampleBook; sheet?: SheetStart } | null>(
     null,
   )
+  // the toasts and the book's templates outlive each spread's frame (the pager's turn mounts a fresh one, M356)
+  const [queue] = useState(() => toasts ?? new ToastQueue())
+  const [lists, setLists] = useState<SheetLists | null>(null)
+  const made = useRef(0)
+  const sheetBook = useMemo(() => ({ lists, setLists, made }), [lists])
   const wholeBook = start.view === "book" || start.wholeBook === true
   const at: BookStart = opened
     ? {
@@ -974,7 +998,8 @@ export function BookDemo({ start, finish, toasts }: { start: BookStart } & BookD
       start={at}
       wholeBook={wholeBook}
       finish={finish}
-      toasts={toasts}
+      queue={queue}
+      sheetBook={sheetBook}
       onOpen={(spread, book, sheet) => {
         setOpened((o) => ({ spread, n: (o?.n ?? 0) + 1, book, ...(sheet && { sheet }) }))
       }}
