@@ -169,6 +169,55 @@ describe('textModel', () => {
     expect(titlesIn(`a${T}b${T}${D}`)).toBe(2)
   })
 
+  it('one edit taking out several `Title` chips of both kinds and its undo bring each tag back in its place (M355)', () => {
+    const tpl = (template: string) => ({ type: 'template', template }) as const
+    const undone = (template: string, field: string) => {
+      const before = tpl(template)
+      const cut = titlesAfter(before, field, [])
+      const back = titlesAfter(
+        tpl(bookText(field, cut.tags)),
+        fieldText(before),
+        cut.kept,
+      )
+      return { text: bookText(fieldText(before), back.tags), kept: back.kept }
+    }
+    // two chips: Ctrl A + Delete, the chips picked with Shift ←
+    expect(undone('Sea {title}{spread}{bookTitle}', '')).toEqual({
+      text: 'Sea {title}{spread}{bookTitle}',
+      kept: [],
+    })
+    expect(undone('Sea {title}{spread}{bookTitle}', 'Sea ')).toEqual({
+      text: 'Sea {title}{spread}{bookTitle}',
+      kept: [],
+    })
+    // three chips of mixed kinds, the edit inside the words
+    expect(
+      undone('{bookTitle} a {title} b {bookTitle} c {title}', `${T} c ${T}`)
+        .text,
+    ).toBe('{bookTitle} a {title} b {bookTitle} c {title}')
+    expect(undone('A{title}{bookTitle}{title}!', 'A!')).toEqual({
+      text: 'A{title}{bookTitle}{title}!',
+      kept: [],
+    })
+    // chips kept from an earlier edit stay behind the ones this undo brings back
+    const first = titlesAfter(tpl('x{bookTitle}'), 'x', [])
+    const second = titlesAfter(
+      tpl('{title}{spread}{bookTitle}x'),
+      'x',
+      first.kept,
+    )
+    expect(second.kept).toEqual(['{bookTitle}', '{title}', '{bookTitle}'])
+    const back = titlesAfter(tpl('x'), `${T}${S}${T}x`, second.kept)
+    expect(bookText(`${T}${S}${T}x`, back.tags)).toBe(
+      '{title}{spread}{bookTitle}x',
+    )
+    expect(back.kept).toEqual(['{bookTitle}'])
+    // fewer kept than chips brought in: the rest are the book's title
+    expect(
+      bookText(`${T}${T}`, titlesAfter(tpl(''), `${T}${T}`, ['{title}']).tags),
+    ).toBe('{title}{bookTitle}')
+  })
+
   it('the old `{title}` chip says what `{title}` resolves to; with `{bookTitle}` beside it, the book’s title', () => {
     const named = makeBook({
       title: 'My book',
