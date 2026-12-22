@@ -10,6 +10,7 @@ function options(root: HTMLElement | null, perf: boolean) {
     shouldEnablePerf: () => perf,
     enablePerf: vi.fn(),
     warmWorker: vi.fn(),
+    installStaleChunk: vi.fn(() => () => undefined),
     getRootElement: () => root,
     createRoot: vi.fn(() => ({ render })) as never,
   }
@@ -25,6 +26,7 @@ describe('mountPolka', () => {
 
     expect(deps.createSessionDeps).toHaveBeenCalledOnce()
     expect(deps.configureSession).toHaveBeenCalledOnce()
+    expect(deps.installStaleChunk).toHaveBeenCalledOnce()
     expect(deps.enablePerf).not.toHaveBeenCalled()
     expect(deps.warmWorker).not.toHaveBeenCalled()
     expect(deps.createRoot).toHaveBeenCalledWith(root)

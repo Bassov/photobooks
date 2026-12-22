@@ -3,6 +3,7 @@ import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { configureProjectSession } from '../editor/projectSession'
 import { createBrowserProjectSessionDeps } from '../editor/session/browserProjectSessionPlatform'
+import { installStaleChunkReload } from '../editor/staleChunkSession'
 import { enablePerfHooks, shouldEnablePerfHooks } from '../perf/exposePerf'
 import { warmPhotoWorker } from '../photo/loadPhoto'
 import { PolkaApp } from './PolkaApp'
@@ -17,6 +18,7 @@ interface MountPolkaOptions {
   shouldEnablePerf?: typeof shouldEnablePerfHooks
   enablePerf?: typeof enablePerfHooks
   warmWorker?: typeof warmPhotoWorker
+  installStaleChunk?: typeof installStaleChunkReload
 }
 
 /** The new tree's bootstrap: the session as the present tree sets it up, one size. */
@@ -32,6 +34,8 @@ export function mountPolka(options: MountPolkaOptions = {}): void {
   const rootFactory = options.createRoot ?? createRoot
 
   configureSession(createSessionDeps())
+  // a lazy part that no longer loads after a deploy: save the open book, then reload once (for the page's life)
+  ;(options.installStaleChunk ?? installStaleChunkReload)()
   // TEST_FIXTURES_FLAG, written as the literal `import.meta.env` check so
   // Rollup folds it and the deploy build carries no sample hook chunk.
   if (import.meta.env.VITE_TEST_FIXTURES === '1') {

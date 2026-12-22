@@ -169,7 +169,7 @@ When `showDirectoryPicker` is not a function, the browsing context is not secure
 
 ### Requirement: Welcome screen
 
-With no remembered library handle, or after permission denied/missing with no usable grant path, the system SHALL show a welcome screen matching kit first-run chrome (hero photo, Polka mark, primary **Create Library**). Activating Create Library MUST open the library directory picker described above and, on success, remember the handle and enter the library surface. Cancel MUST return to Welcome unchanged. The screen MUST show a plain CC BY-SA photo caption (no capsule) for the hero. Restore-pending, permission-required regrant, and homeError status MUST remain reachable on this surface. The tab SHALL read `Polka` with the Polka icon, and `<book title>, Polka` while a book is open.
+With no remembered library handle, or after permission denied/missing with no usable grant path, the system SHALL show a welcome screen matching kit first-run chrome (hero photo, Polka mark, primary **Create Library**). Activating Create Library MUST open the library directory picker described above and, on success, remember the handle and enter the library surface. Cancel MUST return to Welcome unchanged. The screen MUST show a plain CC BY-SA photo caption (no capsule) for the hero. Restore-pending, permission-required regrant, and homeError status MUST remain reachable on this surface. The tab SHALL read `Polka` with the Polka icon, and `<book title>, Polka` while a book is open in either interface, following a rename at once.
 
 #### Scenario: Choose folder from welcome
 
