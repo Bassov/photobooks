@@ -21,7 +21,10 @@ concurrency:
 
 permissions:
   contents: read
+  # The flaky journal check reads the run it cites; without this GitHub
+  # refuses to start the reusable workflow.
+  actions: read
 
 jobs:
   pr-policy:
-    uses: Bassov/ts-agent-rig/.github/workflows/pr-policy.yml@v0.2.25
+    uses: Bassov/ts-agent-rig/.github/workflows/pr-policy.yml@v0.2.26
