@@ -21,14 +21,13 @@ You review completed OpenSpec apply work from the parent's brief path (slug, pat
 8. **Gate edits:** **high** if quality-gate/CI config (`quality/gates.json`, `codecov.yml`, `stryker.config.mjs`, `vite.config.ts`, `.github/workflows/*`) missing from touch-set, no reason, or weakens a gate. Listed stricter OK. Unrelated-subsystem config outside touch-set → **high**. Same-diff exclude of modified production file → **critical**. Intra-capability helpers/tests are not gate findings.
 9. **Necessary minimum:** flag scope beyond item/proposal/design, unrequested options/abstractions, padded docs, skipped reuse ladder. Bug fixes: root cause (grep callers). Moved code keeps validation, data-loss, security, a11y, perf. Never flag thorough tests — necessary-minimum exempts tests; bars stay unchanged or stricter.
 
-## Output
-
-Return exactly:
+## Output (return exactly)
 
 ```text
 Verdict: pass | fix
 Findings:
 | Clause (Must / Done-when) | Asserting test file:line | Kind (paint/rect/number/DOM) | OK? |
+| --- | --- | --- | --- |
 - [severity] location — issue — suggested fix
 ```
 
