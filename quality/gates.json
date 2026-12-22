@@ -286,6 +286,11 @@
         "maxChars": 1200
       },
       {
+        "path": ".claude/commands/task.md",
+        "maxLines": 17,
+        "maxChars": 1500
+      },
+      {
         "path": ".claude/rules/architecture.md",
         "maxLines": 13,
         "maxChars": 673
