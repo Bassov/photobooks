@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item must-walk
+Status: done
 
 Process item P-20261222-2316-1: the worker's pre-push implementation reviewer walks every Must / Done-when clause of the brief and its Spec, naming the test `file:line` that asserts each one, so half-tested Musts are caught before the push (feature first pass 0.25, RESUME/STOP 0.49 in 7 d; PR reviews 1337, 1308, 1304, 1310, 1301, 1356).
 
