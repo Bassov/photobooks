@@ -169,7 +169,7 @@ When `showDirectoryPicker` is not a function, the browsing context is not secure
 
 ### Requirement: Welcome screen
 
-With no remembered library handle, or after permission denied/missing with no usable grant path, the system SHALL show a welcome screen matching kit first-run chrome (hero photo, Polka mark, primary **Create Library**). Activating Create Library MUST open the library directory picker described above and, on success, remember the handle and enter the library surface. Cancel MUST return to Welcome unchanged. The screen MUST show a plain CC BY-SA photo caption (no capsule) for the hero. Restore-pending, permission-required regrant, and homeError status MUST remain reachable on this surface. The tab SHALL read `Polka` with the Polka icon, and `<book title>, Polka` while a book is open.
+With no remembered library handle, or after permission denied/missing with no usable grant path, the system SHALL show a welcome screen matching kit first-run chrome (hero photo, Polka mark, primary **Create Library**). Activating Create Library MUST open the library directory picker described above and, on success, remember the handle and enter the library surface. Cancel MUST return to Welcome unchanged. The screen MUST show a plain CC BY-SA photo caption (no capsule) for the hero. Restore-pending, permission-required regrant, and homeError status MUST remain reachable on this surface. The tab SHALL read `Polka` with the Polka icon, and `<book title>, Polka` while a book is open in either interface, following a rename at once.
 
 #### Scenario: Choose folder from welcome
 
@@ -397,12 +397,3 @@ The system SHALL let the user reorder spreads by dragging a thumbnail in the lef
 ### Requirement: Layout grid overlay and snap state
 
 The editor SHALL draw the effective layout grid (content box, columns, rows per page) as a non-interactive editor-only overlay when shown, toggled by a TopBar control and Ctrl+'; Shift+S flips a snap on/off flag (default on). The pure grid snap (16 px pull; off when hidden, snap off or Alt) is dormant until frame move/resize.
-
-### Requirement: Tab title names the open book
-
-While a book is open in the editor (either interface) the document title SHALL be `<book title>, Polka` (the display title for an untitled book) and SHALL follow a rename at once; on every other surface it SHALL be `Polka`.
-
-#### Scenario: Open, rename, leave
-
-- **WHEN** the user opens a book, renames it, then goes back to the library
-- **THEN** the tab title reads `<book>, Polka`, then the new name, then `Polka`
