@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { holdLayer, usePreview } from './previewStore'
+import { PreviewChunkBoundary } from './PreviewChunkBoundary'
+import { closePreview, holdLayer, usePreview } from './previewStore'
 
 // The site's modules (the book object, the engine, the reader) load with the first Preview: the editor's chunk
 // does not grow.
@@ -15,15 +16,19 @@ export function PreviewLayer() {
   if (open && !shown) setShown(true)
   useEffect(holdLayer, [])
   if (!shown) return null
+  const hide = () => {
+    setShown(false)
+  }
   return (
-    <Suspense fallback={null}>
-      <PreviewOpen
-        leaving={!open}
-        opener={opener}
-        onLeft={() => {
-          setShown(false)
-        }}
-      />
-    </Suspense>
+    <PreviewChunkBoundary
+      onFailed={() => {
+        closePreview()
+        hide()
+      }}
+    >
+      <Suspense fallback={null}>
+        <PreviewOpen leaving={!open} opener={opener} onLeft={hide} />
+      </Suspense>
+    </PreviewChunkBoundary>
   )
 }
