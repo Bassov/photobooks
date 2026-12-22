@@ -94,10 +94,6 @@
         "argv": ["pnpm", "codecov-yml"]
       },
       {
-        "name": "roadmap",
-        "argv": ["pnpm", "-s", "roadmap", "check"]
-      },
-      {
         "name": "css-tokens",
         "argv": ["pnpm", "check:css-tokens"]
       },
@@ -164,14 +160,6 @@
       {
         "name": "codecov-yml",
         "argv": ["pnpm", "codecov-yml"]
-      },
-      {
-        "name": "roadmap",
-        "argv": ["pnpm", "-s", "roadmap", "check"]
-      },
-      {
-        "name": "item-done",
-        "argv": ["node", "scripts/check-item-done.mjs"]
       }
     ],
     "afterUnit": [
@@ -296,11 +284,6 @@
         "path": ".claude/agents/code-scout.md",
         "maxLines": 30,
         "maxChars": 1200
-      },
-      {
-        "path": ".claude/commands/next-roadmap-item.md",
-        "maxLines": 77,
-        "maxChars": 5186
       },
       {
         "path": ".claude/rules/architecture.md",

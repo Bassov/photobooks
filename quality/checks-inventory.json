@@ -253,11 +253,6 @@
       },
       {
         "group": "core",
-        "name": "roadmap",
-        "argv": "pnpm -s roadmap check"
-      },
-      {
-        "group": "core",
         "name": "css-tokens",
         "argv": "pnpm check:css-tokens"
       },
@@ -327,16 +322,6 @@
         "argv": "pnpm codecov-yml"
       },
       {
-        "group": "integrity",
-        "name": "roadmap",
-        "argv": "pnpm -s roadmap check"
-      },
-      {
-        "group": "integrity",
-        "name": "item-done",
-        "argv": "node scripts/check-item-done.mjs"
-      },
-      {
         "group": "afterUnit",
         "name": "patch-coverage",
         "argv": "pnpm exec ts-rig-gate patch-coverage"
@@ -366,16 +351,6 @@
       {
         "path": "scripts/check-css-tokens.test.mjs",
         "lines": 204,
-        "test": true
-      },
-      {
-        "path": "scripts/check-item-done.mjs",
-        "lines": 69,
-        "test": false
-      },
-      {
-        "path": "scripts/check-item-done.test.mjs",
-        "lines": 136,
         "test": true
       },
       {

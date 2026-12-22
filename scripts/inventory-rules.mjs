@@ -9,12 +9,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// The instruction files plus the files they link as rules (RULES.md, openspec/config.yaml).
+// The instruction files plus the files they link as rules (openspec/config.yaml).
 export const RULE_FILE_RX =
-  /^(AGENTS\.md|CLAUDE\.md|\.claude\/(rules|skills|commands|agents)\/.+\.md|quality\/[^/]+\.md|docs\/agent-loop(\.md|\/.+\.md)|docs\/roadmap\/RULES\.md|openspec\/config\.yaml)$/
+  /^(AGENTS\.md|CLAUDE\.md|\.claude\/(rules|skills|commands|agents)\/.+\.md|quality\/[^/]+\.md|docs\/agent-loop(\.md|\/.+\.md)|openspec\/config\.yaml)$/
 // The orchestrator ledger's set (photobooks-orch bin/ledger.py RULE_RX): the 469/869 history.
 export const LEDGER_RX =
-  /^(CLAUDE\.md|AGENTS\.md|docs\/agent-loop.*|docs\/roadmap\/RULES\.md|openspec\/config\.yaml|quality\/.*\.md|\.claude\/(skills|commands|agents|hooks)\/.*)$/
+  /^(CLAUDE\.md|AGENTS\.md|docs\/agent-loop.*|openspec\/config\.yaml|quality\/.*\.md|\.claude\/(skills|commands|agents|hooks)\/.*)$/
 export const CLASSES = ['delete', 'script', 'judgement']
 export const INVENTORY_PATH = 'quality/rules-inventory.json'
 export const BUDGETS_PATH = 'quality/budgets.json'

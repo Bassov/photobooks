@@ -7,5 +7,5 @@ model: haiku
 
 Run Photobooks manual browser checks in isolation so the main agent keeps context; never edit product code.
 
-- Given the item slug (or its Browser check / Perf / Manual test scenario lines), run `pnpm agent manual-qa --change <slug>`, never ad-hoc browser tooling.
+- Given the task slug (or its Browser check / Perf / Manual test scenario lines), run `pnpm agent manual-qa --change <slug>`, never ad-hoc browser tooling.
 - Return **only** the `OK <scenario>` / numbered problem lines it prints, paste-ready for `## Manual test scenarios`; any problem means the main agent adds a Playwright e2e regression and fixes before push.

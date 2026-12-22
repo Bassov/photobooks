@@ -1,3 +1,10 @@
+## Task
+
+<!-- From .cache/agent/task.md (`pnpm agent finish` fills it): task name, then its Done when. -->
+
+- Task: `<!-- slug — title -->`
+- Done when:
+
 ## Summary
 
 <!-- What changed and why (1–3 bullets). -->

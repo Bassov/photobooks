@@ -913,7 +913,7 @@ describe('sharedGround', () => {
   })
 
   it.each([
-    'docs/roadmap.md',
+    'docs/agent-loop.md',
     'openspec/changes/x/proposal.md',
     'src/polka/editor/tray/TrayHost.tsx',
     'src/editor/Filmstrip.css',
@@ -1001,7 +1001,7 @@ describe('scopeSpecs', () => {
 
   it('a docs-only diff selects nothing', () => {
     const result = scopeSpecs({
-      changed: ['docs/roadmap.md'],
+      changed: ['docs/agent-loop.md'],
       signals: diffSignals(new Map()),
       e2eFiles,
       flaky,
@@ -1153,7 +1153,7 @@ describe('main --scope', () => {
   it('a docs-only diff writes count 0 and one shard', () => {
     const { outputs, text } = run(
       ['--scope', '--range', 'a..b', '--output', 'gh-out'],
-      ['docs/roadmap.md'],
+      ['docs/agent-loop.md'],
     )
 
     expect(text).toBe('e2e-scope: 0 of 2 specs in 1 shard(s)\n')

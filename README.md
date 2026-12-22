@@ -42,7 +42,7 @@ pnpm dev
 | `pnpm stryker:diff`      | Mutations on changed line ranges vs `origin/main` (B + CI; not in check:fast) |
 | `pnpm check:fast`        | A: typecheck + lint + deps + knip + diff-scoped vitest + patch-coverage       |
 | `pnpm check`             | alias of `check:fast`                                                         |
-| `pnpm check:integrity`   | C1: openspec-budget / codecov-yml / roadmap                                   |
+| `pnpm check:integrity`   | C1: openspec-budget / codecov-yml                                             |
 | `pnpm verify:fast`       | alias of `check:fast`                                                         |
 | `pnpm verify:fast:quiet` | alias of `check:fast`                                                         |
 | `pnpm verify`            | check:fast + Playwright                                                       |
@@ -56,7 +56,7 @@ Lefthook: pre-commit lint/format on staged files; pre-push is `ts-rig-ci hook-pr
 - Loop SoT: [`docs/agent-loop.md`](docs/agent-loop.md) (stages, A/B/C, stamp, thin finish)
 - Artifact config: `openspec/config.yaml` (proposal/design/tasks shape + change-quality rules)
 - Skills/commands/reviewers/rules: Claude Code only, under `.claude/` (`skills/`, `commands/`, `agents/`, `rules/`) + `CLAUDE.md` (harness: `docs/agent-loop.md`)
-- Unattended: `/next-roadmap-item` (executes the loop SoT)
+- Unattended: `/task <slug>` runs the task in `.cache/agent/task.md` (executes the loop SoT; how to work without the factory: `AGENTS.md` "Docs")
 
 ## CI
 
