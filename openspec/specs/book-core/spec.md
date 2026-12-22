@@ -376,6 +376,15 @@ A printer profile SHALL parse with Zod and carry trim and page-bleed ranges, cov
 - **WHEN** a 19 × 23 cm book with 20 pages uses the `generic` profile
 - **THEN** the spine is 12 mm and the cover sheet is 422 × 260 mm (32 mm spine, 442 mm wide at 120 pages)
 
+### Requirement: Spread guide ops
+
+Book ops SHALL add, move and remove a spread guide (`addGuide`, `moveGuide`, `removeGuide`) as undoable steps. Offsets MUST round to 0.1 mm; an unknown spread, a taken id or a non-finite offset MUST leave the book unchanged; a locked guide MUST NOT move or be removed.
+
+#### Scenario: Add then remove restores the list
+
+- **WHEN** a guide is added to a spread and then removed by id
+- **THEN** the spread's guides equal the original list
+
 ### Requirement: Parent guides on child spreads
 
 While guides are shown, every book spread SHALL show the guides of its resolved parent read-only, under its own guides (order parent → local copies → own), as dashed 1 px `--parent-soft` lines with the own guides' 24 px overhang, pointer-transparent (a press reaches what is under the line), and absent from thumbs, Preview and exports. Parent guides are in two-page mm: on the first single page (right) a vertical guide `v ≥ trim width` SHALL show at `v − trim width`, on the last single page (left) only `v ≤ trim width` shows; a mapped vertical outside the spread width SHALL NOT show; horizontals show unchanged. The Masters canvas SHALL keep showing the parent's guides as editable own guides. A parent edit that changes only its guides MUST NOT repaint child spreads.
@@ -384,12 +393,3 @@ While guides are shown, every book spread SHALL show the guides of its resolved 
 
 - **WHEN** a guide is added on Master A and Pages is shown
 - **THEN** every spread using Master A shows one dashed parent line at the guide's mm, a None spread shows none, and a press on the line over a frame selects that frame
-
-### Requirement: Print PDF marks and progress
-
-The PDF painter SHALL take a required `marks` choice that overrides the profile's crop marks on every page, blank padding pages included: on → bleed `printBleedMm(book bleed, profile)` and crop marks; off → bleed 0, no crop marks, MediaBox = TrimBox = trim. The PDF worker SHALL post `{ progress: { painted, sheets } }` after each page, `painted` 1..`sheets` in order, without waiting on the main thread, then `done`.
-
-#### Scenario: Marks off
-
-- **WHEN** a book below the profile minimum is painted with marks off and a profile asking for crop marks
-- **THEN** every page, padding included, has MediaBox = TrimBox = trim and no crop-mark paths
