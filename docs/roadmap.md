@@ -276,7 +276,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [design-r137-cut-undo](roadmap/P5/design-r137-cut-undo.md) — Bug: /next-roadmap-item design-r137-cut-undo
 - [ ] [lite] [design-r138-paste-undo](roadmap/P5/design-r138-paste-undo.md) — Bug: /next-roadmap-item design-r138-paste-undo
 - [ ] [lite] [arrange-pasted-frames-layouts](roadmap/P5/arrange-pasted-frames-layouts.md) — Bug: /next-roadmap-item arrange-pasted-frames-layouts
-- [ ] [feature] [must-walk](roadmap/P5/must-walk.md) — Bug: /next-roadmap-item must-walk
+- [ ] [lite] [must-walk](roadmap/P5/must-walk.md) — Bug: /next-roadmap-item must-walk
 - [ ] [lite] [design-r131-kit-template-dedupe](roadmap/P5/design-r131-kit-template-dedupe.md) — Bug: /next-roadmap-item design-r131-kit-template-dedupe
 - [ ] [lite] [flaky-finish-grow](roadmap/P5/flaky-finish-grow.md) — Bug: /next-roadmap-item flaky-finish-grow
 - [ ] [feature] [design-r113-changed-panel](roadmap/P5/design-r113-changed-panel.md) — Bug: /next-roadmap-item design-r113-changed-panel
