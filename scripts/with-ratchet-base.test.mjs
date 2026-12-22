@@ -15,10 +15,13 @@ const GATE = path.join(
 )
 
 // Hooks export GIT_DIR / GIT_INDEX_FILE; keep git pointed at the temp repo.
+// CI exports the live PR body as PR_POLICY_*; an owner waiver there must not
+// reach the fixture's gate.
 const cleanEnv = (extra = {}) => {
   const env = { ...process.env, ...extra }
   for (const k of Object.keys(env)) {
     if (k.startsWith('GIT_') && k !== 'GATE_RATCHET_BASE') delete env[k]
+    if (k.startsWith('PR_POLICY_') && !(k in extra)) delete env[k]
   }
   if (!('GATE_RATCHET_BASE' in extra)) delete env.GATE_RATCHET_BASE
   return env
