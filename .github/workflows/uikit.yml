@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup Node and pnpm
-        uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.25
+        uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.26
 
       - name: Uikit typecheck
         run: pnpm uikit:typecheck
