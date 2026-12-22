@@ -397,3 +397,12 @@ The system SHALL let the user reorder spreads by dragging a thumbnail in the lef
 ### Requirement: Layout grid overlay and snap state
 
 The editor SHALL draw the effective layout grid (content box, columns, rows per page) as a non-interactive editor-only overlay when shown, toggled by a TopBar control and Ctrl+'; Shift+S flips a snap on/off flag (default on). The pure grid snap (16 px pull; off when hidden, snap off or Alt) is dormant until frame move/resize.
+
+### Requirement: Tab title names the open book
+
+While a book is open in the editor (either interface) the document title SHALL be `<book title>, Polka` (the display title for an untitled book) and SHALL follow a rename at once; on every other surface it SHALL be `Polka`.
+
+#### Scenario: Open, rename, leave
+
+- **WHEN** the user opens a book, renames it, then goes back to the library
+- **THEN** the tab title reads `<book>, Polka`, then the new name, then `Polka`
