@@ -4,7 +4,7 @@
 - [x] 2. `mountPolka` installs the stale-chunk window recovery, unit test. — `src/polka/mountPolka.tsx`, `src/polka/mountPolka.test.tsx`
 - [x] 3. `PreviewChunkBoundary` around the lazy Preview with the kit toast and manual Reload, unit tests. — `src/polka/preview/PreviewChunkBoundary.test.tsx`, `src/polka/preview/PreviewLayer.failed.test.tsx`
 - [x] 4. e2e `e2e/polka-open-tab.spec.ts`: title follows open / rename / Books; 404 Preview chunk → one reload with the edit kept; second failure → Reload. — 2 passed locally
-- [x] 5. `editor-shell` delta: tab title names the open book. — `openspec/changes/polka-open-tab/specs/editor-shell/spec.md`
+- [x] 5. `editor-shell` delta: tab title names the open book. — synced into `openspec/specs/editor-shell/spec.md`, commit ab0672d2
 
 ## Manual test scenarios
 
