@@ -9,9 +9,9 @@ Process item P-20261222-2316-1: the worker's pre-push implementation reviewer wa
 
 ## Scope
 
-- [ ] `.claude/agents/openspec-implementation-reviewer.md` only: replace check 3's "matches success criteria" line and 3a with one "Must walk" check (read brief + Spec, split into clauses, name the asserting test line on the user-visible result — paint/rect for visual clauses, a measured number for numeric ones; missing or DOM-only → high; number Done-when without a measured value in `.cache/agent/pr-body.md` → high).
-- [ ] Spot-checks: a diff that changes what a shared host or component renders by default is cause enough for `pnpm test:quiet`.
-- [ ] Output: the clause → line table first in Findings.
+- [x] `.claude/agents/openspec-implementation-reviewer.md` only: replace check 3's "matches success criteria" line and 3a with one "Must walk" check (read brief + Spec, split into clauses, name the asserting test line on the user-visible result — paint/rect for visual clauses, a measured number for numeric ones; missing or DOM-only → high; number Done-when without a measured value in `.cache/agent/pr-body.md` → high).
+- [x] Spot-checks: a diff that changes what a shared host or component renders by default is cause enough for `pnpm test:quiet`.
+- [x] Output: the clause → line table first in Findings.
 - **Browser check:** none (agent prompt only).
 
 ## Done when
