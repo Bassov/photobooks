@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { turnPoint, type TurnCorner } from '../uikit/src/design/turn'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
+import { carry, frameMiddle, placeFromTray } from './fixtures/polkaSaving'
 
 // Designer Spec rd-prod-w3 §7 P23c (polka-frames-copy-draw): copy, draw, lock, delete frames in Design. Musts F4
 // (Alt pressed in the middle of a move changes nothing), F7 "A copy carried with Alt" (the originals stay, the copies
@@ -590,6 +591,58 @@ test.describe('Design copy, draw, lock, delete (rd-prod-w3 P23c) at 1440 × 900'
     await drag(page, from, 40, 0)
     await page.mouse.up()
     expect((await frameOf(page, 'A')).rect.x).toBeGreaterThan(OWN.A.x)
+  })
+
+  test('F9 arrange-lock: the menu locks, then reads Unlock; a locked frame takes no photo from the tray and no swap until unlocked', async ({
+    page,
+  }) => {
+    await openDesign(page, true)
+    await dispatch(page, { type: 'addToGallery', assetIds: ['e2e-z'] })
+    const lockRow = async (name: 'Lock' | 'Unlock') => {
+      await frameBox(page, 'A').click({ button: 'right' })
+      const row = page.getByRole('menuitem', { name: new RegExp(`^${name}`) })
+      await expect(row).toBeVisible()
+      return row
+    }
+    await (await lockRow('Lock')).click()
+    expect((await frameOf(page, 'A')).locked).toBe(true)
+    await expect(page.locator('.pk-lockmark')).toHaveCount(1)
+    await expect(await lockRow('Unlock')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // Arrange: a tile carried onto A and B's photo carried onto A change nothing
+    await modeSide(page, 'Arrange').click()
+    await expect(page.locator('.pk-ontable .pk-spread')).toBeVisible()
+    const before = (await framesNow(page)).map((f) => [f.id, f.assetId])
+    await placeFromTray(page, 'e2e-z', 'A')
+    await carry(
+      page,
+      await frameMiddle(page, 1, 'B'),
+      await frameMiddle(page, 1, 'A'),
+    )
+    expect((await framesNow(page)).map((f) => [f.id, f.assetId])).toEqual(
+      before,
+    )
+
+    // unlocked (the menu again): the tile fills A
+    await modeSide(page, 'Design').click()
+    await expect(designTable(page)).toBeVisible()
+    await (await lockRow('Unlock')).click()
+    expect((await frameOf(page, 'A')).locked).not.toBe(true)
+    await modeSide(page, 'Arrange').click()
+    await placeFromTray(page, 'e2e-z', 'A')
+    await expect
+      .poll(async () => (await frameOf(page, 'A')).assetId)
+      .toBe('e2e-z')
+    // and the same carry of B onto A now swaps them (the refused swap above was a live gesture)
+    const b = (await frameOf(page, 'B')).assetId
+    await carry(
+      page,
+      await frameMiddle(page, 1, 'B'),
+      await frameMiddle(page, 1, 'A'),
+    )
+    await expect.poll(async () => (await frameOf(page, 'A')).assetId).toBe(b)
+    expect((await frameOf(page, 'B')).assetId).toBe('e2e-z')
   })
 
   test("M334 the lock sentence leaves with the kit's fade: whole for 2.5 s, `is-out` for 240 ms, then gone; a new sentence during the fade replaces it at once, whole", async ({
