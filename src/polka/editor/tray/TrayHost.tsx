@@ -40,6 +40,7 @@ import {
   subscribeThumbPublishes,
 } from '../../../editor/thumbCache'
 import { regrantPhotoFolder } from '../../../editor/projectSession'
+import { displayBookTitle } from '../../../project/bookTitle'
 import { Dialog } from '../../kit'
 import { TrayNotice, TrayNoticeButton } from '../../kitBook'
 import { changeFolderWords, runToast, Tray, TRAY_SORTS } from '../../kitFrame'
@@ -234,7 +235,8 @@ export function TrayHost() {
       ),
     [book, placed, source],
   )
-  const name = folder ?? book.title ?? ''
+  // the folder button's name: a book with no folder and no title reads as the bar does, never an empty button
+  const name = folder ?? displayBookTitle(book.title)
   const removing = useRemove(photos, () => trayParts(marker.current).tray)
 
   const fill = () => {

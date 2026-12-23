@@ -160,6 +160,23 @@ describe('TrayHost', () => {
     ).toBeTruthy()
   })
 
+  it('names the folder button by the book’s title with no folder, `Untitled book` for an empty title', () => {
+    draw()
+    expect(document.querySelector('.pk-tray-folder')?.textContent.trim()).toBe(
+      'Trip',
+    )
+    cleanup()
+    resetBookStore({
+      book: makeBook({ title: '  ' }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    draw()
+    const button = need(document.querySelector('.pk-tray-folder'))
+    expect(button.textContent.trim()).toBe('Untitled book')
+  })
+
   it('recounts low-res photos when a decoded size lands without a book change', async () => {
     draw()
     expect(screen.getByText('1 low-res')).toBeTruthy()
