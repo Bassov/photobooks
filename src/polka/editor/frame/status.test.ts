@@ -168,6 +168,14 @@ describe('tableStatus', () => {
     ])
   })
 
+  it('says the photo folder was not kept (import-relink-stall)', () => {
+    expect(
+      tableStatus(
+        'Photos added; the folder will need to be added again after reload',
+      ),
+    ).toBe('Photos added; the folder will need to be added again after reload')
+  })
+
   it('an announcement or nothing: no line', () => {
     expect(tableStatus('Book renamed')).toBeNull()
     expect(tableStatus('')).toBeNull()

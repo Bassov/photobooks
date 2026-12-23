@@ -116,6 +116,7 @@ export const DOOR_LISTS = {
         'book/CaptionField/CaptionField',
         'book/Flatplan/Plan',
         'book/Flatplan/take',
+        'book/TrayNotice/TrayNotice',
       ],
       allow: {
         folders: [
@@ -130,8 +131,6 @@ export const DOOR_LISTS = {
       },
       heldBack: {
         'book/TileCross/TileCross':
-          "app strict tsc: 'exactOptionalPropertyTypes'",
-        'book/TrayNotice/TrayNotice':
           "app strict tsc: 'exactOptionalPropertyTypes'",
       },
     },

@@ -20,7 +20,10 @@ import {
   setImportRunning,
 } from '../bookStore'
 import { applyChromeImportHint } from '../chromeImportHint'
-import { setEditorStatus } from '../editorStatus'
+import {
+  PHOTO_FOLDER_NOT_REMEMBERED_STATUS,
+  setEditorStatus,
+} from '../editorStatus'
 import { enqueueScannedGalleryList } from '../enqueueScannedGalleryList'
 import { compareFileNames, parseCapturedAtMs } from '../galleryView'
 import { importErrorsStatusText } from '../importErrorsStatus'
@@ -62,9 +65,7 @@ export function folderSkippedStatusText(skipped: number): string {
     : `${String(skipped)} non-image files skipped`
 }
 
-/** Folder imported but its handle/binding could not be written to IDB. */
-export const PHOTO_FOLDER_NOT_REMEMBERED_STATUS =
-  'Photos added; the folder will need to be added again after reload'
+export { PHOTO_FOLDER_NOT_REMEMBERED_STATUS }
 
 /** What the caller's UI hears from an import (all optional; no React here). */
 export interface FolderImportHooks {

@@ -9,6 +9,11 @@ import {
 } from '../../../editor/bookStore'
 import { countLowResAssets } from '../../../editor/pageFillLowRes'
 import {
+  resetPhotoRootSessionForTests,
+  setPhotoAccessPhaseForTests,
+} from '../../../editor/photoRootSession'
+import { regrantPhotoFolder } from '../../../editor/projectSession'
+import {
   changePhotoFolder,
   checkForNewPhotos,
 } from '../../../editor/session/bookFromFolder'
@@ -39,6 +44,9 @@ import { TrayHost } from './TrayHost'
 vi.mock('../../../editor/session/bookFromFolder', () => ({
   checkForNewPhotos: vi.fn(() => Promise.resolve(2)),
   changePhotoFolder: vi.fn(() => Promise.resolve()),
+}))
+vi.mock('../../../editor/projectSession', () => ({
+  regrantPhotoFolder: vi.fn(() => Promise.resolve('granted')),
 }))
 vi.mock('../../../editor/thumbCache', async (load) => ({
   ...(await load<typeof import('../../../editor/thumbCache')>()),
@@ -287,6 +295,32 @@ describe('TrayHost', () => {
     expect(
       screen.queryByRole('button', { name: 'Fill empty frames' }),
     ).toBeNull()
+  })
+
+  it('a folder Chrome asks for again stands as the notice; Allow access re-grants it', () => {
+    act(() => {
+      setPhotoAccessPhaseForTests('permission-required', 'Trip')
+    })
+    draw()
+    expect(
+      screen.getByText('Chrome asks again before Polka can read Trip.'),
+    ).not.toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Fill empty frames' }),
+    ).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Allow access to Trip' }),
+    )
+    expect(regrantPhotoFolder).toHaveBeenCalledTimes(1)
+    act(() => {
+      resetPhotoRootSessionForTests()
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Allow access to Trip' }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Fill empty frames' }),
+    ).not.toBeNull()
   })
 
   it('Fill empty frames is off once every photo is placed', () => {

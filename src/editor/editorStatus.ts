@@ -1,5 +1,9 @@
 type Listener = () => void
 
+/** Folder imported but its handle/binding could not be written to IDB. */
+export const PHOTO_FOLDER_NOT_REMEMBERED_STATUS =
+  'Photos added; the folder will need to be added again after reload'
+
 let text = ''
 const listeners = new Set<Listener>()
 
