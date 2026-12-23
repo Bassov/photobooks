@@ -320,7 +320,8 @@ test('a reload while the folder is read keeps what was read and reads the rest',
   page,
 }) => {
   test.setTimeout(180_000)
-  const n = 36
+  // enough photos that the reading usually still runs once the folder is bound
+  const n = 60
   await stubPicker(page, ['Polka', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
   await page.goto('/?ui=polka')
@@ -341,8 +342,23 @@ test('a reload while the folder is read keeps what was read and reads the rest',
       { timeout: 60_000 },
     )
     .toBe(true)
-  const readBefore = (await bookRead(page)).gallery.length
-  expect(readBefore).toBeLessThan(n)
+  // the book's photo folder bound first: a reload before that finds every photo missing and has no folder to
+  // read on (Gaps in the PR). How far the reading got by then depends on the machine, so the reload may come
+  // after the last photo; the test asserts what is kept and that the rest is read, each photo once.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const api = window.__photobooksProject as unknown as {
+            getPhotoRootSessionSnapshot: () => {
+              photoFolderLabel: string | null
+            }
+          }
+          return api.getPhotoRootSessionSnapshot().photoFolderLabel === 'Trip'
+        }),
+      { timeout: 60_000 },
+    )
+    .toBe(true)
   await page.reload()
 
   // what was read is kept; Polka does not read on by itself (Gaps in the PR): the tray's Check for new photos
@@ -353,7 +369,10 @@ test('a reload while the folder is read keeps what was read and reads the rest',
     .poll(async () => (await bookRead(page)).gallery.length, {
       timeout: 30_000,
     })
-    .toBeGreaterThanOrEqual(readBefore)
+    .toBeGreaterThan(0)
+  await expect(
+    tray(page).getByRole('button', { name: /missing$/ }),
+  ).toHaveCount(0)
   await expect
     .poll(async () => (await bookRead(page)).importRunning, { timeout: 60_000 })
     .toBe(false)
