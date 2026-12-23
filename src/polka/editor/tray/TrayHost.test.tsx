@@ -156,21 +156,59 @@ function need<T>(value: T | null | undefined): T {
 }
 
 describe('TrayHost', () => {
-  it('runs the warm lane while it stands, and its strip scroll quiets the thumb pipeline, no other scroll', () => {
+  it('runs the warm lane while the book has photos, and its strip scroll quiets the thumb pipeline, no other scroll', () => {
+    const gallery = book().gallery
+    const withGallery = (next: readonly string[]) => {
+      act(() => {
+        resetBookStore({
+          ...getBookStoreSnapshot(),
+          book: { ...book(), gallery: [...next] },
+        })
+      })
+    }
+    // a strip that stays in the document whatever the tray draws
+    const strip = document.createElement('div')
+    strip.className = 'pk-tray-strip'
+    document.body.append(strip)
+    const listen = vi.spyOn(document, 'addEventListener')
+    withGallery([])
     const { unmount } = draw()
+    expect(installThumbBackgroundWarm).not.toHaveBeenCalled()
+    fireEvent.scroll(strip)
+    expect(noteFilmstripScroll).not.toHaveBeenCalled()
+
+    withGallery(gallery)
     expect(installThumbBackgroundWarm).toHaveBeenCalledTimes(1)
-    const strip = need(document.querySelector('.pk-tray-strip'))
+    // passive: the listener never holds a fling back
+    expect(listen).toHaveBeenCalledWith('scroll', expect.any(Function), {
+      capture: true,
+      passive: true,
+    })
     fireEvent.scroll(strip)
     expect(noteFilmstripScroll).toHaveBeenCalledTimes(1)
     // a scroll elsewhere (the page, the table) is not the strip's
     fireEvent.scroll(document.body)
     fireEvent.scroll(document)
     expect(noteFilmstripScroll).toHaveBeenCalledTimes(1)
+    // another photo keeps the one lane
+    withGallery([...gallery, 'e'])
+    expect(installThumbBackgroundWarm).toHaveBeenCalledTimes(1)
     expect(offWarm).not.toHaveBeenCalled()
-    unmount()
+
+    const unlisten = vi.spyOn(document, 'removeEventListener')
+    withGallery([])
     expect(offWarm).toHaveBeenCalledTimes(1)
+    // the capture listener goes as it came (a DOM matches a removal on its capture flag)
+    expect(unlisten).toHaveBeenCalledWith('scroll', expect.any(Function), {
+      capture: true,
+    })
+    unlisten.mockRestore()
     fireEvent.scroll(strip)
     expect(noteFilmstripScroll).toHaveBeenCalledTimes(1)
+    unmount()
+    expect(offWarm).toHaveBeenCalledTimes(1)
+    strip.remove()
+    listen.mockRestore()
   })
 
   it('draws the gallery with spread-only ticks, the counts and one low-res counter', () => {

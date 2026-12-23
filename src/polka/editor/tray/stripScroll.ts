@@ -1,9 +1,11 @@
+import { installThumbBackgroundWarm } from '../../../editor/thumbBackgroundWarm'
 import { noteFilmstripScroll } from '../../../editor/thumbCache'
 
-/** While the tray's strip scrolls, the thumb pipeline keeps quiet as it does for the old filmstrip
- *  (`noteFilmstripScroll`): off-screen thumb publishes wait, the warm lane runs one job, background decodes pause.
- *  The strip is the kit's, so its scroll (which does not bubble) is caught on the document. Returns the remover. */
-export function noteStripScrolls(): () => void {
+/**
+ * While the tray's strip scrolls, the thumb pipeline keeps quiet as it does for the old filmstrip (no thumb
+ * landings flushed mid-fling). Returns the remover.
+ */
+function noteStripScrolls(): () => void {
   const onScroll = (e: Event) => {
     if (
       e.target instanceof Element &&
@@ -17,5 +19,15 @@ export function noteStripScrolls(): () => void {
   })
   return () => {
     document.removeEventListener('scroll', onScroll, { capture: true })
+  }
+}
+
+/** The tray's thumb lanes: the idle warm lane and the strip's scroll quiet. Returns the remover of both. */
+export function trayThumbLanes(): () => void {
+  const offWarm = installThumbBackgroundWarm()
+  const offScroll = noteStripScrolls()
+  return () => {
+    offWarm()
+    offScroll()
   }
 }

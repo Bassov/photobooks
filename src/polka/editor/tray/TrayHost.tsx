@@ -39,7 +39,6 @@ import {
   subscribeThumb,
   subscribeThumbPublishes,
 } from '../../../editor/thumbCache'
-import { installThumbBackgroundWarm } from '../../../editor/thumbBackgroundWarm'
 import { regrantPhotoFolder } from '../../../editor/projectSession'
 import { Dialog } from '../../kit'
 import { TrayNotice, TrayNoticeButton } from '../../kitBook'
@@ -52,7 +51,7 @@ import { choose, useReplace } from '../state/replace'
 import { say } from '../state/toasts'
 import { useMode } from '../state/mode'
 import { open, pickFrame, useView } from '../state/view'
-import { noteStripScrolls } from './stripScroll'
+import { trayThumbLanes } from './stripScroll'
 import { tileTip } from './tileTip'
 import {
   fillOff,
@@ -222,11 +221,11 @@ export function TrayHost() {
       for (const off of unwatch) off()
     }
   }, [book.gallery])
-  // the old editor's warm lane, on Polka too: in idle time every gallery photo's thumb is encoded and stored, so a
-  // reload reads it back instead of decoding the photo again (thumb-background-warm, e2e-photos-perf-polka)
-  useEffect(() => installThumbBackgroundWarm(), [])
-  // the strip quiets the pipeline while it scrolls, as the old filmstrip does
-  useEffect(() => noteStripScrolls(), [])
+  // while the book has photos: the old editor's warm lane, on Polka too (in idle time every gallery photo's thumb
+  // is encoded and stored, so a reload reads it back instead of decoding the photo again; thumb-background-warm,
+  // e2e-photos-perf-polka), and the strip quiets the pipeline while it scrolls, as the old filmstrip does
+  const hasPhotos = book.gallery.length > 0
+  useEffect(() => (hasPhotos ? trayThumbLanes() : undefined), [hasPhotos])
   const placed = useMemo(() => spreadPlacedIds(book), [book])
   const photos = useMemo(
     () => trayPhotos(book, placed, source),
