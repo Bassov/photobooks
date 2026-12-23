@@ -1,10 +1,6 @@
 import { nextParentId, nextParentLetter } from '../../../core'
 import { bookPageNumberPosition } from '../../../core/pageNumbers'
-import {
-  dispatchBookOp,
-  getBookStoreSnapshot,
-  undoBook,
-} from '../../../editor/bookStore'
+import { dispatchBookOp, getBookStoreSnapshot } from '../../../editor/bookStore'
 import { deletedSentence } from '../../kitMasters'
 import { say } from '../state/toasts'
 import {
@@ -82,7 +78,7 @@ export function deleteMaster(letter: string): void {
   say({
     key: MASTER_DELETED,
     text: deletedSentence(letter, pages, def),
-    undo: undoBook,
+    undoStep: true,
   })
 }
 

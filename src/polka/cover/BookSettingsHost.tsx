@@ -5,7 +5,6 @@ import {
   dispatchBookOp,
   getBookStoreSnapshot,
   subscribeBookStore,
-  undoBook,
 } from '../../editor/bookStore'
 import {
   getPrintProfiles,
@@ -66,7 +65,7 @@ export function BookSettingsHost({ onClose }: { onClose: () => void }) {
     say({
       key: TAKEN_KEY,
       text: takenText(taken.spreads, taken.photos),
-      undo: undoBook,
+      undoStep: true,
     })
   }
 

@@ -16,7 +16,6 @@ import {
 import {
   getBookStoreSnapshot,
   subscribeBookStore,
-  undoBook,
 } from '../../../editor/bookStore'
 import { leftInFilmstripStatus } from '../../../editor/editorStatus'
 import { installLayoutCycleKeys } from '../../../editor/installLayoutCycleKeys'
@@ -97,7 +96,7 @@ export function takeLayout(spreadId: string, id: string): void {
       key: GONE_KEY,
       text: goneWords(book, index, id),
       ...(left > 0 && { more: tray }),
-      undo: undoBook,
+      undoStep: true,
     })
   } else if (left > 0) {
     say({ key: LEFT_KEY, text: tray })
