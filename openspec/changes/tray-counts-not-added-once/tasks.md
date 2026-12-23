@@ -8,3 +8,4 @@
 ## Manual test scenarios
 
 1. Make a book from a folder with 5 photos, a TIFF and a broken JPEG: "2 not added"; the list names both with reasons and says "The other 5 are in the tray."
+   - OK (headless Chromium, throwaway spec on `e2e/fixtures/polkaImport.ts`): "2 files in Trip were not added The other 5 are in the tray. Not a photo format Polka reads scan.tiff Could not be read broken.jpg"; 6 tiles (broken.jpg keeps its tile while the making runs), counted 5.
