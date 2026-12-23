@@ -7,3 +7,5 @@
 ## Manual test scenarios
 
 1. Design, Spread section: pick another master, press Ctrl Z at once: the pick is taken back. Type V on the same select: the tool does not change.
+   - manual-qa: problem: harness blocked at the welcome screen (`start-session` click intercepted by its header), no product verdict.
+   - OK by e2e: `e2e/polka-select-shortcuts.spec.ts` "the browser check" (Frame tool on, master pick, Ctrl Z restores the old master with focus on the trigger, V leaves Frame checked).

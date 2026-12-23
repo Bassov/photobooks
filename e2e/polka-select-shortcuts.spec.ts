@@ -141,3 +141,41 @@ test('Cover: Ctrl Z, Ctrl Shift Z, Ctrl S right after a pick in Cover material',
     pop(page).getByRole('button', { name: /Cover material$/ }),
   )
 })
+
+test('the browser check: a master pick, Ctrl Z at once takes it back; V on the same select changes no tool', async ({
+  page,
+}) => {
+  await openProduct(page, SIZE)
+  await dispatch(page, {
+    type: 'addParent',
+    id: 'master-b',
+    name: 'Chapter',
+    letter: true,
+  })
+  await openSpread(page, 3)
+  const design = page
+    .locator('.pk-mode')
+    .getByRole('radio', { name: 'Design', exact: true })
+  await design.click()
+  await expect(design).toBeChecked()
+  const inspector = page.getByRole('complementary', { name: 'Inspector' })
+  await expect(inspector.locator('h2')).toHaveText('Spread')
+  const tool = (name: 'Select' | 'Frame') =>
+    page.locator('.pk-spreadbar').getByRole('radio', { name, exact: true })
+  // the Frame tool on, so a V that reached the editor would show
+  await page.mouse.click(2, 450)
+  await page.keyboard.press('f')
+  await expect(tool('Frame')).toBeChecked()
+
+  const trigger = inspector.locator('.pk-insp-master .pk-select-btn')
+  const was = await valueOf(trigger)
+  expect(await pickOther(page, trigger)).not.toBe(was)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => valueOf(trigger)).toBe(was)
+  await expect(trigger).toBeFocused()
+
+  await page.keyboard.press('v')
+  await expect(tool('Frame')).toBeChecked()
+  await expect(tool('Select')).not.toBeChecked()
+  await expect.poll(() => valueOf(trigger)).toBe(was)
+})
