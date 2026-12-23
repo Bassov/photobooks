@@ -6,8 +6,11 @@ import { makeBook, makeSpread } from '../../../../core/testing/fixtures'
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
+  getHistorySnapshot,
   resetBookStore,
+  undoBook,
 } from '../../../../editor/bookStore'
+import { TYPING_IDLE_MS } from '../../../../editor/typingDraft'
 import {
   closeMaster,
   getMasterEdit,
@@ -213,6 +216,34 @@ describe('MasterPanel', () => {
     expect(name()).toBe('Chapter')
     expect(input.value).toBe('Chapter')
     expect(document.activeElement).not.toBe(input)
+  })
+
+  it('a name typed reaches the book a moment after the last key, its letters stay, one step; Esc takes it back', async () => {
+    render(<MasterPanel parentId="parent-2" picked={false} />)
+    const input = field('Name')
+    const wait = () =>
+      act(() => new Promise((r) => setTimeout(r, TYPING_IDLE_MS + 20)))
+    fireEvent.change(input, { target: { value: 'Open ' } })
+    expect(name()).toBe('Chapter')
+    await wait()
+    expect(name()).toBe('Open')
+    expect(input.value).toBe('Open ')
+    fireEvent.change(input, { target: { value: 'Openers' } })
+    fireEvent.blur(input)
+    expect(name()).toBe('Openers')
+    act(() => {
+      undoBook()
+    })
+    expect(name()).toBe('Chapter')
+    expect(getHistorySnapshot().canUndo).toBe(false)
+
+    fireEvent.change(input, { target: { value: 'Gone' } })
+    await wait()
+    expect(name()).toBe('Gone')
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(name()).toBe('Chapter')
+    expect(input.value).toBe('Chapter')
+    expect(getHistorySnapshot().redoLabel).toBeNull()
   })
 
   it('other keys type on', () => {

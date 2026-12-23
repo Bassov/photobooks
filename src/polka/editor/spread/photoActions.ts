@@ -29,11 +29,15 @@ export function photoCaption(target: PhotoTarget): string {
     : (frame.caption ?? '')
 }
 
-/** A caption kept: the trimmed text, an empty one removes it; one step `Edit caption`. */
-export function captionPhoto(target: PhotoTarget, text: string): void {
+/** A caption kept: the trimmed text, an empty one removes it; one step `Edit caption` (per `key`: one typing). */
+export function captionPhoto(
+  target: PhotoTarget,
+  text: string,
+  key = nextKey('caption'),
+): void {
   dispatchBookOp(
     { type: 'setFrameCaption', ...target, caption: text.trim() },
-    nextKey('caption'),
+    key,
   )
 }
 
