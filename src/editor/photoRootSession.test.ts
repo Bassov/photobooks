@@ -9,6 +9,8 @@ import {
   clearRegisteredAssetSources,
   getRegisteredAssetSource,
 } from './assetSourceRegistry'
+import type { Spread } from '../core'
+import { makeFrame, makeSpread } from '../core/testing/fixtures'
 import { getBookStoreSnapshot, resetBookStore } from './bookStore'
 import { placeResumedMaking } from './session/bookFromFolder'
 import {
@@ -26,6 +28,7 @@ import {
   photoFolderActionLabel,
   registerBoundPhotoFolderSource,
   regrantPhotoFolder,
+  regrantSamePhotoFolder,
   rescanPhotoFolderNow,
   resetPhotoRootSessionForTests,
   restorePhotoFolderForActiveBook,
@@ -324,6 +327,187 @@ describe('photoRootSession bind/restore', () => {
     expect(clearHandle).toHaveBeenCalledWith(sourceRootId)
     expect(getBookStoreSnapshot().book.gallery).toEqual([])
     expect(getPhotoRootSessionSnapshot().hasPhotoFolder).toBe(false)
+  })
+
+  it('Change folder keeps the old folder’s photos on a page, the cover, an endpaper and a master', async () => {
+    const first = createFakeBrowserDirectory({ name: 'First' })
+    const { sourceRootId: root } = await bindPhotoFolder({ directory: first })
+    const asset = (name: string) => ({
+      sourceRootId: root,
+      relativePath: `${name}.jpg`,
+    })
+    const ids = ['page', 'copy', 'front', 'endpaper', 'master', 'loose']
+    const book = getBookStoreSnapshot().book
+    resetBookStore({
+      book: {
+        ...book,
+        gallery: ids,
+        assets: Object.fromEntries(ids.map((id) => [id, asset(id)])),
+        spreads: [
+          makeSpread({
+            frames: [makeFrame({ assetId: 'page' })],
+            parentOverrides: {
+              frames: [makeFrame({ id: 'c', assetId: 'copy' })],
+            },
+          } as Partial<Spread>),
+        ],
+        cover: {
+          ...book.cover,
+          front: { ...book.cover.front, assetId: 'front' },
+        },
+        endpapers: {
+          ...book.endpapers,
+          back: { ...book.endpapers.back, assetId: 'endpaper' },
+        },
+        parents: [
+          {
+            id: 'A',
+            name: 'Master',
+            frames: [
+              makeFrame({ assetId: 'master' }),
+              makeFrame({ id: 'empty' }),
+            ],
+            guides: [],
+          },
+        ],
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+
+    await clearBoundPhotoFolderForReplace()
+
+    const after = getBookStoreSnapshot().book
+    expect(after.gallery).toEqual(ids.slice(0, -1))
+    expect(after.spreads[0]?.frames[0]?.assetId).toBe('page')
+    expect(after.cover.front.assetId).toBe('front')
+    expect(after.endpapers.back.assetId).toBe('endpaper')
+    expect(after.parents?.[0]?.frames[0]?.assetId).toBe('master')
+    expect(Object.keys(after.assets).sort()).toEqual(ids.slice(0, -1).sort())
+  })
+
+  it('the re-scan keeps a photo only a master shows when its tile would leave', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    const book = getBookStoreSnapshot().book
+    resetBookStore({
+      book: {
+        ...book,
+        gallery: ['master', 'loose'],
+        assets: {
+          master: { sourceRootId, relativePath: '._master.jpg' },
+          loose: { sourceRootId, relativePath: '._loose.jpg' },
+        },
+        parents: [
+          {
+            id: 'A',
+            name: 'Master',
+            frames: [makeFrame({ assetId: 'master' })],
+            guides: [],
+          },
+        ],
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+
+    await expect(rescanPhotoFolderNow()).resolves.toBe(true)
+
+    expect(getBookStoreSnapshot().book.gallery).toEqual(['master'])
+  })
+
+  it('the book’s own folder picked again reads again under its root', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    openBookWithAssets({ placed: { sourceRootId, relativePath: 'shot.jpg' } })
+    setPhotoAccessPhaseForTests('permission-required', 'Trip')
+    clearRegisteredAssetSources()
+    const picked = Object.assign(Object.create(directory) as object, {
+      isSameEntry: (other: unknown) => Promise.resolve(other === directory),
+    }) as FileSystemDirectoryHandle
+    // the stored handle answers isSameEntry for the picked one (another object)
+    Object.assign(directory, {
+      isSameEntry: (other: unknown) => Promise.resolve(other === picked),
+    })
+
+    await expect(regrantSamePhotoFolder(picked)).resolves.toBe(true)
+    await awaitFolderRescanForTests()
+
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      photoAccessPhase: 'idle',
+      photoFolderLabel: 'Trip',
+    })
+    expect(getRegisteredAssetSource(sourceRootId)).toBeDefined()
+    expect(getBookStoreSnapshot().book.gallery).toContain('placed')
+    const recalled = await sourceRootHandles.peekSourceRootHandle(sourceRootId)
+    expect(recalled.ok && recalled.value).toBe(picked)
+  })
+
+  it('another folder, or none bound, is not the same folder', async () => {
+    const other = createFakeBrowserDirectory({ name: 'Other' })
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    await bindPhotoFolder({ directory })
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+    const throwing = Object.assign(directory, {
+      isSameEntry: () => Promise.reject(new Error('gone')),
+    })
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+    await expect(regrantSamePhotoFolder(throwing)).resolves.toBe(true)
+    await awaitFolderRescanForTests()
+  })
+
+  it('a stored folder that cannot compare entries is not the picked one', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    await bindPhotoFolder({ directory })
+    Object.assign(directory, {
+      isSameEntry: () => Promise.reject(new Error('gone')),
+    })
+    const other = createFakeBrowserDirectory({ name: 'Other' })
+
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+  })
+
+  it('no book binding and no bound root: nothing to pick again', async () => {
+    await sourceRootHandles.clearBookPhotoRoot(getBookStoreSnapshot().book.id)
+    const other = createFakeBrowserDirectory({ name: 'Other' })
+
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+    expect(sourceRootHandles.peekSourceRootHandle).not.toHaveBeenCalled()
+  })
+
+  it('a root whose handle is gone is not the same folder', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    await sourceRootHandles.clearSourceRootHandle(sourceRootId)
+
+    await expect(regrantSamePhotoFolder(directory)).resolves.toBe(false)
+  })
+
+  it('after a reload the book’s binding names the root, and a cut-short read goes on', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
+    const { sourceRootId } = await bindPhotoFolder({
+      directory,
+      persist: false,
+    })
+    await persistBoundPhotoFolder(sourceRootId, directory, 'folder')
+    // a reload: the session forgot the root and its label
+    resetPhotoRootSessionForTests()
+    clearRegisteredAssetSources()
+
+    await expect(regrantSamePhotoFolder(directory)).resolves.toBe(true)
+    await awaitFolderRescanForTests()
+
+    expect(getRegisteredAssetSource(sourceRootId)).toBeDefined()
+    const binding = await sourceRootHandles.getBookPhotoRoot(
+      getBookStoreSnapshot().book.id,
+    )
+    expect(binding.ok && binding.value.sourceRootId).toBe(sourceRootId)
   })
 
   it('restore with prompt then regrant rehydrates session files', async () => {
