@@ -9,4 +9,8 @@
 ## Manual test scenarios
 
 1. Design, 40-spread book: Next spread through all 40 by the arrow button — no stutter, flash or jump; the Inspector shows each spread's Grid and Master.
+   - problem (harness entry, not reached): `pnpm agent manual-qa` times out on the welcome `start-session` click.
+   - OK (Playwright on the painter book, 39 turns): no frame without the paper, one content transform throughout (fit), the same `.pk-table-view` node, 39 distinct pages; the Inspector reads `Pages 78`, Master, Grid; zoomed in, a turn stands at fit again. Stutter: the `polka table` turn gate.
 2. Book settings on a master used by 40 spreads: Page numbers Show on — the folios appear on the open spread; then Endpapers and Page size still change the book with the numbers kept on.
+   - problem (harness entry, not reached): as above.
+   - OK by e2e and unit: the `polka text` page-numbers gate (folios stand on the spread), `BookSettingsView.test.ts` (Show, then Endpapers keeps the numbers).
