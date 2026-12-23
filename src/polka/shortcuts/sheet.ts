@@ -67,7 +67,7 @@ export function installShortcutsKey(): () => void {
       e.ctrlKey ||
       e.metaKey ||
       e.altKey ||
-      isTypingTarget(e.target) ||
+      isTypingTarget(e.target, e) ||
       editorKeysSuspended()
     )
       return

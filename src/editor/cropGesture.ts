@@ -303,7 +303,7 @@ export function installCropGesture(): () => void {
     // Any input keeps its keys too: the inspector's crop sliders use arrows.
     if (
       action === null ||
-      isTypingTarget(event.target) ||
+      isTypingTarget(event.target, event) ||
       event.target instanceof HTMLInputElement
     ) {
       return
