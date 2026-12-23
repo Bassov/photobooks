@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScannedEntry } from '../../assets'
 import type { Book } from '../../core'
-import { makeBook } from '../../core/testing/fixtures'
+import { makeBook, makeFrame, makeSpread } from '../../core/testing/fixtures'
 import type { StorageResult } from '../../project/types'
 import { createImportFileError } from '../../photo/assetPool'
 import { getEditorStatus, setEditorStatus } from '../editorStatus'
@@ -641,6 +641,33 @@ describe('placeResumedMaking', () => {
     await placeResumedMaking()
 
     expect(placedOrder()).toEqual(['a'])
+  })
+})
+
+describe('placeResumedMaking on a spread half placed', () => {
+  it('one placed frame beside an empty one is enough to leave the book alone', async () => {
+    const book = makeBook({
+      assets: { a: {}, b: {} },
+      gallery: ['a', 'b'],
+      spreads: [
+        makeSpread({
+          frames: [
+            makeFrame({ id: 'f1', assetId: 'a' }),
+            makeFrame({ id: 'f2' }),
+          ],
+        }),
+      ],
+    })
+    resetBookStore({
+      book,
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+
+    await placeResumedMaking()
+
+    expect(getBookStoreSnapshot().book).toBe(book)
   })
 })
 
