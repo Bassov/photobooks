@@ -13,7 +13,8 @@ import { pixelsAt } from './fixtures/paintProbe'
 import { dispatch, need, openBook, readBook } from './fixtures/polkaAudit'
 import { adoptIntoOpfsLibrary, polkaBookReady } from './fixtures/polkaHost'
 import { polkaPrint, readExportBytes } from './fixtures/printJob'
-import { SAMPLE_ORIGIN, standInFor } from './fixtures/samplePhotos'
+import { fileSize, photoOf, sampleOf } from '../uikit/src/sample/photos'
+import { SAMPLE_ORIGIN, standInPng } from './fixtures/samplePhotos'
 
 // e2e-rest-polka: what the old specs `text-frames-core` (text painted in the Preview), `spread-frame-clip` (a photo
 // clipped to its frame) and `sample-book-pdf-paint` (every frame of the sample's PDF painted) held, on Polka: the
@@ -236,6 +237,32 @@ function onPage(rect: Rect, trim: Rect, slugMm: number, inset: number) {
 
 const PAPER = '#ff00ff'
 
+/** Long side of the PDF test's stand-ins, px. */
+const SMALL_STAND_IN = 640
+
+const smallStandIns = new Map<string, Buffer>()
+
+/** The sample picture at `url` as a stand-in of its own shape, at most 640 px a long side (null for any other
+ *  address). The sample's real files are WebP, which the painter decodes and re-encodes natively
+ *  (`rasterizePhoto`); a PNG stand-in goes in through pdf-lib's PNG reader, in script instead: 90 of them at the
+ *  files' 3840 px made the save crawl past a minute under the burn-in's load. A frame's paint does not depend on
+ *  the file's pixel count. */
+function smallStandIn(url: string): Buffer | null {
+  const at = sampleOf(url)
+  if (at === null) return null
+  const hit = smallStandIns.get(url)
+  if (hit !== undefined) return hit
+  const { w, h } = fileSize(at.id, at.width)
+  const k = Math.min(1, SMALL_STAND_IN / Math.max(w, h))
+  const png = standInPng(
+    Math.max(1, Math.round(w * k)),
+    Math.max(1, Math.round(h * k)),
+    photoOf(at.id).dominant,
+  )
+  smallStandIns.set(url, png)
+  return png
+}
+
 const rgbOf = (hex: string): [number, number, number] => {
   const n = Number.parseInt(hex.slice(1), 16)
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
@@ -247,7 +274,7 @@ test('the sample trip’s PDF: every photo frame painted over 90 % of its box, n
 }) => {
   test.setTimeout(480_000)
   await page.route(`${SAMPLE_ORIGIN}/**`, async (route) => {
-    const png = standInFor(route.request().url())
+    const png = smallStandIn(route.request().url())
     await route.fulfill({
       status: png === null ? 404 : 200,
       contentType: 'image/png',
