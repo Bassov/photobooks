@@ -99,13 +99,21 @@ test('text typed in a text frame is painted in the Preview, on its page, in ink'
   // the words are ink on the page: a share of their box's pixels far from the paper (one line of small type in a
   // 120 × 30 mm box reads about 1 %; unpainted words read 0), and the box on top there
   await expect.poll(() => inkShare(words)).toBeGreaterThan(0.004)
-  const box = need(await words.boundingBox(), 'words box')
-  const onTop = await page.evaluate(
-    ({ x, y }) =>
-      document.elementFromPoint(x, y)?.closest('.spread-frame-text') !== null,
-    { x: box.x + 4, y: box.y + box.height / 2 },
-  )
-  expect(onTop).toBe(true)
+  // the box's middle hits the words' frame once the page has turned (no leaf, layer or other frame over them)
+  await expect
+    .poll(() =>
+      words.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(
+          r.left + r.width / 2,
+          r.top + r.height / 2,
+        )
+        // the words take no pointer: the hit is their frame's own body
+        const frame = el.closest('.spread-frame')
+        return frame !== null && hit !== null && frame.contains(hit)
+      }),
+    )
+    .toBe(true)
 })
 
 /** Two pixels of one colour, within 6 levels a channel. */
