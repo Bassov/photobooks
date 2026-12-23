@@ -5,7 +5,11 @@ import { pageContent, pageLines } from '../src/core/pdf/pdfText.test-helpers'
 import { bookCoverGeometry } from '../src/core/print/coverGeometry'
 import type { Book } from '../src/core/schema'
 import { expect, test } from './fixtures/coverage'
-import { openPrintFixture, readExportBytes } from './fixtures/printJob'
+import {
+  openPolkaPrintFixture,
+  polkaPrint,
+  readExportBytes,
+} from './fixtures/printJob'
 
 // polka-cover-pdf (rd-prod-w5 P35p): a book with a cover design exports a
 // cover PDF whose band, photo and title stand in `coverFront`'s boxes, the
@@ -75,7 +79,7 @@ test('a band cover exports a PDF with the design’s band, photo and title', asy
   page,
 }, testInfo) => {
   const folder = folderFor(testInfo)
-  await openPrintFixture(page, folder)
+  await openPolkaPrintFixture(page, folder)
   await dispatch(page, { type: 'setCoverText', panel: 'front', text: TITLE })
   await dispatch(page, { type: 'setCoverStyle', patch: { design: 'band' } })
   const book = JSON.parse(
@@ -89,18 +93,8 @@ test('a band cover exports a PDF with the design’s band, photo and title', asy
   ) as Book
   expect(book.cover.style.design).toBe('band')
 
-  await page.getByTestId('print').click()
-  const dialog = page.getByTestId('print-dialog')
-  await expect(dialog).toHaveAttribute('data-step', 'opts')
-  await expect(page.getByTestId('print-check')).not.toHaveAttribute(
-    'data-state',
-    'checking',
-  )
-  await page.getByTestId('print-go').click()
-  await expect(dialog).toHaveAttribute('data-step', 'done', { timeout: 60_000 })
-  const [coverFile = ''] = (
-    (await page.getByTestId('print-done-cover').textContent()) ?? ''
-  ).split(' · ')
+  // Polka's Finish › PDF: the pages' file, then the cover's
+  const [, coverFile = ''] = await polkaPrint(page)
   expect(coverFile).toMatch(/-cover\.pdf$/)
 
   // The file opens: one page, the title set in the band.

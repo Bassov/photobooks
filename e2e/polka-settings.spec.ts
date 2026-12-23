@@ -2,7 +2,12 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { OPFS_MID_WRITE, readOpfsText } from './fixtures/opfsText'
 import { pixelsAt } from './fixtures/paintProbe'
-import { exportToDone, useOpfsFolder } from './fixtures/siteExport'
+import {
+  expectPolkaSurface,
+  polkaBookReady,
+  polkaUrl,
+} from './fixtures/polkaHost'
+import { polkaExportToDone, useOpfsFolder } from './fixtures/siteExport'
 
 // Settings in the new tree (Designer Spec rd-prod-w7 §5 P43a, Musts L1–L7, L9): the Library section on the
 // session's library, compared with `/uikit/#/full/site-settings?scenario=<name>&still=1` (rects relative to the
@@ -727,13 +732,12 @@ test('I6 the exported site takes the new title, author and lead', async ({
   await field(page, 'Intro').blur()
   await expect.poll(() => storedSite(page)).toEqual(site)
 
-  // the polka tree has no export yet: the same library under today's tree exports it
-  await page.goto('/?ui=old&testLibrary=1')
-  await expect(page.getByTestId('book-size')).toContainText(/· saved$/, {
-    timeout: 15_000,
-  })
+  // the same library reloaded, saved from Finish › Save website
+  await page.goto(polkaUrl('&testLibrary=1'))
+  await expectPolkaSurface(page, 'editor')
+  await polkaBookReady(page, { saved: true })
   await useOpfsFolder(page, 'polka-site-export')
-  await exportToDone(page, true)
+  await polkaExportToDone(page, true)
   const html = await readOpfsText(page, [
     'polka-site-export',
     'dist',
