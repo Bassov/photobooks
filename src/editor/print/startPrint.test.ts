@@ -24,6 +24,7 @@ import {
   type ExportFileHandle,
 } from '../../project'
 import { resetBookStore } from '../bookStore'
+import { getRelinkStatuses, resetRelinkStore } from '../relink/statusStore'
 import { bookFontFiles } from '../../core/pdf/pdfText.test-helpers'
 import { getOpenLibraryHandle } from '../projectSession'
 import {
@@ -663,13 +664,22 @@ describe('resolvePrintPhotos', () => {
       assets: { gone: {} },
     })
 
+    resetRelinkStore()
     const resolved = await resolvePrintPhotos(book)
-    const noRecord = await resolvePrintPhotos(ghost)
 
     expect(Object.keys(resolved.photos)).toEqual(['a'])
     expect(resolved.missing).toEqual(['gone'])
+    // the editor learns the file is gone (the session's File outlived it)
+    expect([...getRelinkStatuses()]).toEqual([['gone', 'missing']])
+
+    resetRelinkStore()
+    const noRecord = await resolvePrintPhotos(ghost)
+
     expect(Object.keys(noRecord.photos)).toEqual([])
     expect(new Set(noRecord.missing)).toEqual(new Set(['a', 'gone']))
+    // a photo without an asset record has no file to find
+    expect([...getRelinkStatuses()]).toEqual([['gone', 'missing']])
+    resetRelinkStore()
   })
 
   it('reads the front cover photo too', async () => {
