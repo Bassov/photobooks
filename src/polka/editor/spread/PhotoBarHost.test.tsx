@@ -177,6 +177,39 @@ describe('PhotoBarHost', () => {
     expect(shown()).toContain('100 %')
   })
 
+  it('Zoom: a key on the bar is a step each; a press on it starts a new one', async () => {
+    await draw()
+    const zoom = screen.getByRole('slider', { name: 'Zoom' })
+    act(() => {
+      zoom.focus()
+      fireEvent.keyDown(zoom, { key: 'ArrowRight' })
+      fireEvent.keyUp(zoom, { key: 'ArrowRight' })
+    })
+    act(() => {
+      fireEvent.keyDown(zoom, { key: 'ArrowRight' })
+      fireEvent.keyUp(zoom, { key: 'ArrowRight' })
+    })
+    expect(photoZoom(LEFT)).toBe(110)
+    act(() => {
+      undoBook()
+    })
+    expect(photoZoom(LEFT)).toBe(105)
+    // a press on the bar, then a double click: its own step back to 105
+    act(() => {
+      fireEvent.pointerDown(zoom)
+      fireEvent.doubleClick(zoom)
+    })
+    act(() => {
+      fireEvent.pointerDown(zoom)
+      fireEvent.doubleClick(zoom)
+    })
+    expect(photoZoom(LEFT)).toBe(100)
+    act(() => {
+      undoBook()
+    })
+    expect(photoZoom(LEFT)).toBe(105)
+  })
+
   it('Rotate turns the photo a quarter in one step `Rotate photo`', async () => {
     await draw()
     press('Rotate')
