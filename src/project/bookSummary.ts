@@ -1,6 +1,9 @@
 import { tryCacheKeyFromAsset } from '../assets/cacheKey'
-import type { Book } from '../core'
+import { BARE_PLATE_RATIO, type Book } from '../core'
+import { coverCropMove, orientedAspect } from '../core/pdf/pdfGeometry'
 import type { BookSummary } from './types'
+
+type Asset = Book['assets'][string]
 
 /** Build a list summary from a parsed book document. */
 export function bookSummaryFromBook(
@@ -21,13 +24,24 @@ export function bookSummaryFromBook(
   }
   const { assetId, crop } = book.cover.front
   const coverAsset = assetId === undefined ? undefined : book.assets[assetId]
-  const coverCacheKey =
-    coverAsset === undefined ? undefined : tryCacheKeyFromAsset(coverAsset)
+  if (coverAsset === undefined) return summary
+  const coverCacheKey = tryCacheKeyFromAsset(coverAsset)
   if (coverCacheKey !== undefined) {
     summary.coverCacheKey = coverCacheKey
     if (crop !== undefined) {
       summary.coverCenter = { x: crop.center.x, y: crop.center.y }
+      const { widthMm, heightMm } = book.settings.trim
+      const trim = { x: 0, y: 0, width: widthMm, height: heightMm }
+      const move = coverCropMove(trim, crop, ratioOf(coverAsset))
+      if (move !== undefined) summary.coverCrop = move
     }
   }
   return summary
+}
+
+/** The photo's width over its height, its EXIF turn applied; a bare plate's with no size (as the Cover screen). */
+function ratioOf({ widthPx = 0, heightPx = 0, orientation }: Asset): number {
+  return widthPx > 0 && heightPx > 0
+    ? orientedAspect(widthPx, heightPx, orientation)
+    : BARE_PLATE_RATIO
 }

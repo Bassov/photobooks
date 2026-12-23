@@ -35,6 +35,7 @@ import {
 } from './textLayout'
 import {
   compose,
+  coverCropMove,
   coverPhotoRect,
   coverSheetMarks,
   CROP_MARK_WIDTH_PT,
@@ -229,7 +230,9 @@ export async function paintCoverPdf(
       },
       bleedMm,
     )
-    ops.push(...paintDesigned(lib, page, designed, book.cover))
+    ops.push(
+      ...paintDesigned(lib, page, designed, book.cover, geometry.rects.front),
+    )
     for (const text of coverTexts(
       book.cover,
       geometry,
@@ -286,8 +289,9 @@ function paintFront(
   photo: Embedded,
   cover: Cover,
 ): PDFOperator[] {
-  const box = geometry.rects.frontPhoto
-  return paintPhoto(lib, page, box, frontBleedBox(box, bleedMm), photo, cover)
+  const { front, frontPhoto } = geometry.rects
+  const clip = frontBleedBox(frontPhoto, bleedMm)
+  return paintPhoto(lib, page, { box: front, clip, trim: front }, photo, cover)
 }
 
 /** A designed front: the photo in its box (grown to the open edges), then the white bands. */
@@ -296,11 +300,12 @@ function paintDesigned(
   page: PDFPage,
   designed: DesignedCover<Embedded>,
   cover: Cover,
+  trim: RectMm,
 ): PDFOperator[] {
   const ops: PDFOperator[] = []
   if (designed.photo !== undefined) {
-    const { wrapped, clip, image } = designed.photo
-    ops.push(...paintPhoto(lib, page, wrapped, clip, image, cover))
+    const { box, clip, image } = designed.photo
+    ops.push(...paintPhoto(lib, page, { box, clip, trim }, image, cover))
   }
   for (const { clip } of designed.bands) {
     ops.push(
@@ -312,20 +317,34 @@ function paintDesigned(
   return ops
 }
 
+/** Where the front photo goes: its place on the board (`box`, as the Cover screen draws it), the area it must cover
+ *  (`clip`: the place grown over the wrap and the bleed), the front's trim (the crop's window is the trim's). */
+interface PhotoPlace {
+  box: RectMm
+  clip: RectMm
+  trim: RectMm
+}
+
 /**
- * The front photo in `box` as the canvas places it, grown about its anchor
- * to cover `clip` and clipped to it.
+ * The front photo in its place as the Cover screen lays it (`coverCropMove`, `coverPhotoRect`: zoomed, moved and
+ * turned), grown about the place's middle to cover `clip` and clipped to it.
  */
 function paintPhoto(
   lib: PdfLib,
   page: PDFPage,
-  box: RectMm,
-  clip: RectMm,
+  { box, clip, trim }: PhotoPlace,
   photo: Embedded,
   cover: Cover,
 ): PDFOperator[] {
   const aspect = orientedAspect(photo.width, photo.height, photo.orientation)
-  const rect = coverPhotoRect(box, aspect, cover.front.crop, clip)
+  const { crop } = cover.front
+  const move =
+    crop === undefined ? undefined : coverCropMove(trim, crop, aspect)
+  const rect = coverPhotoRect(box, aspect, move, clip)
+  // the photo unturned: a quarter turn stands its box on its side
+  const odd = rect.turn % 2 === 1
+  const width = odd ? rect.height : rect.width
+  const height = odd ? rect.width : rect.height
   const name = page.node.newXObject('Image', photo.ref)
   return [
     lib.pushGraphicsState(),
@@ -335,8 +354,13 @@ function paintPhoto(
     cm(
       lib,
       compose(
-        translate(rect.x, rect.y),
-        imageMatrix({ rectMm: rect }, photo.orientation),
+        translate(rect.x + rect.width / 2, rect.y + rect.height / 2),
+        rotate(rect.turn * 90),
+        translate(-width / 2, -height / 2),
+        imageMatrix(
+          { rectMm: { x: 0, y: 0, width, height } },
+          photo.orientation,
+        ),
       ),
     ),
     lib.drawObject(name),
