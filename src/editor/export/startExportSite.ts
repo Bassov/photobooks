@@ -10,13 +10,30 @@ import { runExportSite, type SiteDerivativeDeps } from './exportSiteRun'
 import { exportSiteStore } from './exportSiteStore'
 import { loadSiteViewerBundle } from './siteViewerBundle'
 
-/** Session file, else the registered photo folder; any book's asset record (Export and Publish). */
+/**
+ * Whether `file`'s bytes can still be read. A session `File` outlives its file on disk: once the file is
+ * deleted or changed, every read throws (`NotFoundError` / `NotReadableError`), so a caller handed it would fail
+ * later, inside a worker, for the whole run.
+ */
+async function readable(file: Blob): Promise<boolean> {
+  try {
+    await file.slice(0, 1).arrayBuffer()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Session file, else the registered photo folder; any book's asset record (Export, Publish, Print and its
+ * check). Throws when neither holds a readable file: the photo is missing.
+ */
 export const readSource: SiteDerivativeDeps['readSource'] = async (
   assetId,
   asset,
 ) => {
   const retained = getAssetSource(assetId)
-  if (retained !== undefined) {
+  if (retained !== undefined && (await readable(retained))) {
     return retained
   }
   const { sourceRootId, relativePath } = asset
@@ -25,7 +42,7 @@ export const readSource: SiteDerivativeDeps['readSource'] = async (
       sourceRootId,
       relativePath,
     )
-    if (resolved?.ok === true) {
+    if (resolved?.ok === true && (await readable(resolved.value))) {
       return resolved.value
     }
   }

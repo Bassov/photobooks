@@ -141,6 +141,38 @@ describe('startExportSite', () => {
     vi.mocked(getRegisteredAssetSource).mockReset()
   })
 
+  it('passes over a session file whose bytes are gone for the folder’s file, else fails', async () => {
+    const gone = (name: string) => {
+      const file = new File(['x'], name)
+      vi.spyOn(file, 'slice').mockReturnValue({
+        arrayBuffer: () =>
+          Promise.reject(new DOMException('gone', 'NotFoundError')),
+      } as unknown as Blob)
+      return file
+    }
+    const fresh = new File(['y'], 'a.jpg')
+    const resolveFile = vi.fn((_root: string, path: string) =>
+      Promise.resolve({
+        ok: true as const,
+        value: path === 'a.jpg' ? fresh : gone(path),
+      }),
+    )
+    vi.mocked(getRegisteredAssetSource).mockReturnValue({
+      resolveFile,
+    } as unknown as ReturnType<typeof getRegisteredAssetSource>)
+    vi.mocked(getAssetSource).mockReturnValue(gone('a.jpg'))
+    const { readSource } = start().derivatives
+
+    expect(
+      await readSource('a', { sourceRootId: 'root', relativePath: 'a.jpg' }),
+    ).toBe(fresh)
+    await expect(
+      readSource('b', { sourceRootId: 'root', relativePath: 'b.jpg' }),
+    ).rejects.toThrow('Photo source unavailable')
+    vi.mocked(getAssetSource).mockReset()
+    vi.mocked(getRegisteredAssetSource).mockReset()
+  })
+
   it('posts the request with its transfers and keeps the worker for progress', () => {
     const worker = new FakeWorker()
     const { onMessage, request, transfer } = runWith(worker)
