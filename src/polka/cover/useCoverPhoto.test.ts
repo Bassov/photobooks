@@ -15,6 +15,7 @@ import {
   replaceIn,
 } from '../editor/state/replace'
 import { clearToasts, editorToasts } from '../editor/state/toasts'
+import { suspendEditorKeys } from '../../editor/editorKeysGate'
 import { coverOf, type CoverPicture } from './coverModel'
 import { useBook } from './useCoverPicture'
 import { REMOVED, useCoverPhoto } from './useCoverPhoto'
@@ -281,6 +282,22 @@ describe('useCoverPhoto', () => {
     field.remove()
     key('Delete')
     expect(front().assetId).toBeUndefined()
+  })
+
+  it('under a screen over the editor Esc and Del do nothing', () => {
+    const { result } = mount()
+    act(() => {
+      result.current.select()
+    })
+    const resume = suspendEditorKeys()
+    for (const k of ['Delete', 'Escape']) {
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: k }))
+      })
+    }
+    resume()
+    expect(result.current.selected).toBe(true)
+    expect(front().assetId).toBe('a1')
   })
 
   it('a press on the table outside the front lets go; on the front it stays', () => {

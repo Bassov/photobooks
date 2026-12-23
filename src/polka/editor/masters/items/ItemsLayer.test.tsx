@@ -12,6 +12,7 @@ import {
   resetBookStore,
   undoBook,
 } from '../../../../editor/bookStore'
+import { suspendEditorKeys } from '../../../../editor/editorKeysGate'
 import { resetFrameSelection } from '../../../../editor/frameSelection'
 import { choose, currentPicks } from '../../design/select/usePress'
 import { open, resetView } from '../../state/view'
@@ -332,6 +333,28 @@ describe('ItemsLayer: the menu', () => {
       `${String(TOP + 75 * PX)}px`,
     ])
     window.removeEventListener('keydown', later)
+  })
+
+  it('under a screen over the editor Del and Shift F10 on a picked copy are left', () => {
+    seed(withCopy('head'))
+    mount()
+    act(() => {
+      choose('s2', ['c1'])
+    })
+    const resume = suspendEditorKeys()
+    const del = new KeyboardEvent('keydown', {
+      key: 'Delete',
+      cancelable: true,
+    })
+    window.dispatchEvent(del)
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'F10', shiftKey: true }),
+      )
+    })
+    resume()
+    expect(del.defaultPrevented).toBe(false)
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 
   it('Del with a master’s item only under the pointer is the editor’s', () => {

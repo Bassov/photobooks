@@ -5,6 +5,7 @@ import {
   subscribeBookStore,
 } from '../../../../editor/bookStore'
 import { subscribeFrameSelection } from '../../../../editor/frameSelection'
+import { editorKeysOff } from '../../../../editor/editorKeysGate'
 import { isTypingTarget } from '../../../../editor/isTypingTarget'
 import { subscribeView } from '../../state/view'
 import { currentPicks } from '../select/usePress'
@@ -50,7 +51,8 @@ export function useCropOpener(spreadId: string | null): void {
     if (spreadId === null) return undefined
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || !plainKey(e) || e.repeat) return
-      if (isTypingTarget(e.target) || !onTable(e.target)) return
+      if (editorKeysOff() || isTypingTarget(e.target) || !onTable(e.target))
+        return
       if (getTyping() !== null || getCrop() !== null) return
       const id = openable(spreadId)
       if (id === null) return
@@ -98,7 +100,7 @@ export function useCropEnds(): void {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' && e.key !== 'Escape') return
-      if (!plainKey(e) || isTypingTarget(e.target)) return
+      if (!plainKey(e) || isTypingTarget(e.target) || editorKeysOff()) return
       e.preventDefault()
       e.stopPropagation()
       cropIn(null)

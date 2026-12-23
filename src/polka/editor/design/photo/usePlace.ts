@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getBookStoreSnapshot } from '../../../../editor/bookStore'
+import { editorKeysOff } from '../../../../editor/editorKeysGate'
 import { getThumbUrl } from '../../../../editor/thumbCache'
 import type { CarriedBox, CarriedPhoto } from '../../../kitBook'
 import { useLayoutsBar } from '../../layouts/useLayoutsBar'
@@ -212,7 +213,7 @@ export function usePlace(spreadId: string | null) {
   useEffect(() => {
     if (!choosing) return
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || editorKeysOff()) return
       e.preventDefault()
       e.stopPropagation()
       cancelReplace()

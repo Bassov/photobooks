@@ -1,10 +1,16 @@
 import { useEffect } from 'react'
+import { redoBook, undoBook } from '../../../editor/bookStore'
+import { suspendEditorKeys } from '../../../editor/editorKeysGate'
+import { isTypingTarget } from '../../../editor/isTypingTarget'
 import { LayoutsSheet } from '../../kitBook'
 import { useView } from '../state/view'
 import { closeSheet, toggleSheet, useSheet, useSheetOpen } from './useSheet'
 
 /** The bar's words of the button that opens the sheet (the kit `SpreadBar`). */
 const ALL_LAYOUTS = 'All layouts'
+
+/** The kit `LayoutsSheet`'s root. */
+const SHEET = '.pk-lsheet'
 
 function isAllLayouts(el: Element | null): el is HTMLElement {
   return el instanceof HTMLElement && el.textContent.trim() === ALL_LAYOUTS
@@ -100,6 +106,49 @@ function useEscCloses(on: boolean): void {
   }, [on])
 }
 
+/** Ctrl Z, Ctrl ⇧ Z or Ctrl Y: the undo step a key asks for, else null. */
+function historyKey(e: KeyboardEvent): 'undo' | 'redo' | null {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return null
+  const key = e.key.toLowerCase()
+  if (key === 'z') return e.shiftKey ? 'redo' : 'undo'
+  return key === 'y' && !e.shiftKey ? 'redo' : null
+}
+
+/**
+ * While the sheet is up the editor's keys stand down (Delete, ⇧], ← →, Ctrl Z from the table): the sheet covers
+ * the spread's keys. Its own keys still answer: Esc (`useEscCloses`), its controls' keys, and Undo / Redo once
+ * the last press or focus was in it: they take back what its tiles, sliders and swatches did, even when that
+ * step drew the control anew and the focus fell to the page.
+ */
+function useSheetKeys(on: boolean): void {
+  useEffect(() => {
+    if (!on) return
+    const resume = suspendEditorKeys()
+    let inSheet = false
+    const where = (e: Event) => {
+      if (e.target instanceof Element)
+        inSheet = e.target.closest(SHEET) !== null
+    }
+    const key = (e: KeyboardEvent) => {
+      const step = historyKey(e)
+      if (step === null || !inSheet || e.defaultPrevented) return
+      if (isTypingTarget(e.target)) return
+      e.preventDefault()
+      if (step === 'undo') undoBook()
+      else redoBook()
+    }
+    window.addEventListener('pointerdown', where, true)
+    window.addEventListener('focusin', where, true)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('pointerdown', where, true)
+      window.removeEventListener('focusin', where, true)
+      window.removeEventListener('keydown', key)
+      resume()
+    }
+  }, [on])
+}
+
 function Open({ spreadId }: { spreadId: string }) {
   const sheet = useSheet(spreadId)
   return sheet === null ? null : <LayoutsSheet sheet={{ ...sheet, close }} />
@@ -118,6 +167,7 @@ export function SheetHost() {
   const on = open && view === 'spread' && spreadId !== null
   useAllLayouts(on, spreadId)
   useEscCloses(on)
+  useSheetKeys(on)
   // M300: a spread left (the whole book, the cover) closes the sheet: the next spread opens without it
   useEffect(() => {
     if (view !== 'spread') closeSheet()

@@ -6,6 +6,7 @@ import {
   undoBook,
 } from '../../editor/bookStore'
 import { panCrop } from '../../editor/cropMath'
+import { editorKeysOff } from '../../editor/editorKeysGate'
 import { turnedCrop } from '../../editor/photoRotate'
 import {
   cancelReplace,
@@ -126,7 +127,7 @@ export function useCoverPhoto(book: Book, cover: Cover): CoverPhoto {
   useEffect(() => {
     if (!shown) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return
+      if (e.defaultPrevented || editorKeysOff()) return
       if (e.key === 'Escape') {
         e.preventDefault()
         if (replacing) setOn(null)

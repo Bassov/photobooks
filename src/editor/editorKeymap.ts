@@ -1,5 +1,5 @@
 import { getCropTarget } from './cropMode'
-import { editorKeysSuspended } from './editorKeysGate'
+import { editorKeysOff } from './editorKeysGate'
 import { isTypingTarget } from './isTypingTarget'
 
 /**
@@ -21,7 +21,7 @@ export interface KeyChord {
 /**
  * When a shortcut stands down (each rule names what it is off in):
  * - `typing-off`: the key goes to a text field;
- * - `suspended-off`: a layer over the editor owns the keys (`suspendEditorKeys`);
+ * - `suspended-off`: a layer over the editor owns the keys (`editorKeysOff`);
  * - `crop-off`: crop mode is open;
  * - `layer-off`: a modal layer, an inert editor shell or a live marquee is up.
  */
@@ -55,7 +55,7 @@ const RULE_HOLDS: Readonly<
   Record<KeyGateRule, (event: KeyboardEvent) => boolean>
 > = {
   'typing-off': (event) => isTypingTarget(event.target),
-  'suspended-off': () => editorKeysSuspended(),
+  'suspended-off': () => editorKeysOff(),
   'crop-off': () => getCropTarget() !== null,
   'layer-off': () => document.querySelector(MUTED_LAYER) !== null,
 }

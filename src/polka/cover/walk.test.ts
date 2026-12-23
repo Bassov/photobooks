@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { makeBook, makeSpread } from '../../core/testing/fixtures'
 import { dispatchBookOp, resetBookStore } from '../../editor/bookStore'
+import { suspendEditorKeys } from '../../editor/editorKeysGate'
 import { end, start } from '../editor/state/carry'
 import { cancelReplace, replaceIn } from '../editor/state/replace'
 import {
@@ -179,6 +180,19 @@ describe('useScreenKeys', () => {
       need(document.body.querySelector('input, textarea, button')),
     )
     expect(at()).toBe('front')
+  })
+
+  it('gives way to a screen over the editor', () => {
+    renderHook(() => {
+      useScreenKeys(false)
+    })
+    const resume = suspendEditorKeys()
+    press('Escape')
+    press('ArrowRight')
+    expect(at()).toBe('front')
+    resume()
+    press('Escape')
+    expect(at()).toBe('book')
   })
 
   it('gives way to an editable text, a carry, Replace and a key already answered', () => {

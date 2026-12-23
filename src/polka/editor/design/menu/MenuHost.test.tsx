@@ -13,6 +13,7 @@ import {
   resetEditorToolForTests,
   setEditorTool,
 } from '../../../../editor/editorToolStore'
+import { suspendEditorKeys } from '../../../../editor/editorKeysGate'
 import { resetFrameClipboard } from '../../../../editor/frameClipboard'
 import { resetFrameSelection } from '../../../../editor/frameSelection'
 import { open, resetView } from '../../state/view'
@@ -238,6 +239,16 @@ describe('the keys', () => {
       hold({ kind: 'move', snap: null, carried: [] })
     })
     expect(key({ key: 'F10', shiftKey: true })).toBe(false)
+    expect(menu()).toBeNull()
+  })
+
+  it('under a screen over the editor Shift F10 opens nothing', () => {
+    act(() => {
+      choose('s1', ['a'])
+    })
+    const resume = suspendEditorKeys()
+    expect(key({ key: 'F10', shiftKey: true })).toBe(false)
+    resume()
     expect(menu()).toBeNull()
   })
 

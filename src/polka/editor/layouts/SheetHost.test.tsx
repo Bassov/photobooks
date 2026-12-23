@@ -10,7 +10,9 @@ import {
 import type React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
+import * as bookStore from '../../../editor/bookStore'
 import { resetBookStore } from '../../../editor/bookStore'
+import { editorKeysSuspended } from '../../../editor/editorKeysGate'
 import { back, getView, open, resetView } from '../state/view'
 import { Sheet } from '../slots/Sheet'
 import { resetSheetForTests, toggleSheet } from './useSheet'
@@ -152,6 +154,96 @@ describe('SheetHost: the bar’s All layouts', () => {
       open('s1')
     })
     expect(sheet()).not.toBeNull()
+  })
+})
+
+describe('SheetHost: the editor’s keys with the sheet open', () => {
+  const openSheet = () => {
+    render(
+      <>
+        <Bar />
+        <Sheet />
+      </>,
+    )
+    fireEvent.click(allLayouts())
+    return need(sheet())
+  }
+  const step = (target: Element, init: KeyboardEventInit) => {
+    const e = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    })
+    act(() => {
+      target.dispatchEvent(e)
+    })
+    return e.defaultPrevented
+  }
+  const undo = vi.spyOn(bookStore, 'undoBook')
+  const redo = vi.spyOn(bookStore, 'redoBook')
+  beforeEach(() => {
+    undo.mockReset()
+    redo.mockReset()
+  })
+
+  it('held while it is open, given back once it closes', () => {
+    expect(editorKeysSuspended()).toBe(false)
+    openSheet()
+    expect(editorKeysSuspended()).toBe(true)
+    fireEvent.click(allLayouts())
+    expect(sheet()).toBeNull()
+    expect(editorKeysSuspended()).toBe(false)
+  })
+
+  it('Undo and Redo after a press or a focus in the sheet are its own; after the table, a field or another chord, not', () => {
+    const inside = need(openSheet().querySelector('button'))
+    // opened by the bar's button: the last press was not in the sheet
+    expect(step(document.body, { key: 'z', ctrlKey: true })).toBe(false)
+    fireEvent.pointerDown(inside)
+    // the control drawn anew by the step: the focus fell to the page, the sheet keeps its Undo
+    expect(step(document.body, { key: 'z', ctrlKey: true })).toBe(true)
+    expect(undo).toHaveBeenCalledTimes(1)
+    undo.mockReset()
+    fireEvent.pointerDown(document.body)
+    expect(step(document.body, { key: 'z', ctrlKey: true })).toBe(false)
+    fireEvent.pointerDown(window)
+    expect(step(document.body, { key: 'z', ctrlKey: true })).toBe(false)
+    fireEvent.focusIn(inside)
+    expect(step(inside, { key: 'z', ctrlKey: true })).toBe(true)
+    expect(step(inside, { key: 'Z', metaKey: true, shiftKey: true })).toBe(true)
+    expect(step(inside, { key: 'y', ctrlKey: true })).toBe(true)
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(redo).toHaveBeenCalledTimes(2)
+    // not undo: no modifier, Alt, Ctrl ⇧ Y, another letter
+    expect(step(inside, { key: 'z' })).toBe(false)
+    expect(step(inside, { key: 'z', ctrlKey: true, altKey: true })).toBe(false)
+    expect(step(inside, { key: 'y', ctrlKey: true, shiftKey: true })).toBe(
+      false,
+    )
+    expect(step(inside, { key: 'x', ctrlKey: true })).toBe(false)
+    // a field's in the sheet, one taken already
+    const field = document.createElement('input')
+    need(sheet()).append(field)
+    expect(step(field, { key: 'z', ctrlKey: true })).toBe(false)
+    const taken = new KeyboardEvent('keydown', {
+      key: 'z',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    taken.preventDefault()
+    act(() => {
+      inside.dispatchEvent(taken)
+    })
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(redo).toHaveBeenCalledTimes(2)
+  })
+
+  it('closed, the sheet hears no Undo', () => {
+    fireEvent.pointerDown(need(openSheet().querySelector('button')))
+    fireEvent.click(allLayouts())
+    expect(step(document.body, { key: 'z', ctrlKey: true })).toBe(false)
+    expect(undo).not.toHaveBeenCalled()
   })
 })
 

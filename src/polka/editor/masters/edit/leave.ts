@@ -1,3 +1,4 @@
+import { editorKeysOff } from '../../../../editor/editorKeysGate'
 import {
   getEditorTool,
   setEditorTool,
@@ -26,7 +27,7 @@ export function leaveMaster(): void {
 /** Esc on the master (Spec rd-prod-w4 §7 P32a): typing ends first and a selection is let go (Design's own keys);
  *  with neither it leaves. Read in the capture phase, before Design's keys change what is held. */
 export function onMasterEsc(e: KeyboardEvent): void {
-  if (e.key !== 'Escape' || e.defaultPrevented) return
+  if (e.key !== 'Escape' || e.defaultPrevented || editorKeysOff()) return
   if (e.target instanceof Element && e.target.closest(KEEPS_ESC) !== null) {
     return
   }

@@ -14,6 +14,7 @@ import {
   makeSpread,
 } from '../../../../core/testing/fixtures'
 import { dispatchBookOp, resetBookStore } from '../../../../editor/bookStore'
+import { suspendEditorKeys } from '../../../../editor/editorKeysGate'
 import { setFrameSelection } from '../../../../editor/frameSelection'
 import { open, pickFrame, resetView } from '../../state/view'
 import { Crop } from '../slots/Crop'
@@ -105,6 +106,17 @@ describe('opening crop', () => {
     const e = key(document.body, { key: 'Enter' })
     expect(getCrop()).toBe('f1')
     expect(e.defaultPrevented).toBe(true)
+  })
+
+  it('Enter under a screen over the editor does not', () => {
+    renderHook(() => {
+      useCropOpener('s1')
+    })
+    const resume = suspendEditorKeys()
+    const e = key(document.body, { key: 'Enter' })
+    resume()
+    expect(getCrop()).toBeNull()
+    expect(e.defaultPrevented).toBe(false)
   })
 
   it('a key from the table itself opens it too', () => {
@@ -312,6 +324,15 @@ describe('in crop', () => {
       expect(later).not.toHaveBeenCalled()
     },
   )
+
+  it('Esc under a screen over the editor keeps crop and is the screen’s', () => {
+    render(<Table />)
+    const resume = suspendEditorKeys()
+    const e = key(document.body, { key: 'Escape' })
+    resume()
+    expect(getCrop()).toBe('f1')
+    expect(e.defaultPrevented).toBe(false)
+  })
 
   it('other keys, a chord or a field keep crop', () => {
     render(

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { suspendEditorKeys } from '../../editor/editorKeysGate'
 import { finishRuns } from '../../editor/finish/finishRuns'
 import { BookSide, FinishSheet, SHEET_WORDS } from '../kitFinish'
 import { open as openSettings } from '../settings/settingsStore'
@@ -183,6 +184,8 @@ export function FinishHost() {
   )
   const host = useRef<HTMLDivElement>(null)
   useUnder(host, open)
+  // the editor under the sheet hears none of its keys; the sheet's own and Ctrl S still do
+  useLayoutEffect(() => (open ? suspendEditorKeys() : undefined), [open])
   // the toasts of a run that ends with the sheet closed (P42b), while the editor stands
   useEffect(() => startHiddenToasts(), [])
   useEffect(

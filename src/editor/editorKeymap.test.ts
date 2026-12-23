@@ -64,6 +64,13 @@ describe('gate rules per mode', () => {
     document.body.append(layer)
     return undefined
   }
+  const shell = () => {
+    const layer = document.createElement('div')
+    layer.className = 'editor-shell'
+    layer.inert = true
+    document.body.append(layer)
+    return undefined
+  }
   const crop = () => {
     resetBookStore({
       book: makeBook({
@@ -94,7 +101,14 @@ describe('gate rules per mode', () => {
       ['typing-off', 'crop-off', 'layer-off'],
     ],
     ['crop', crop, () => window, ['typing-off', 'suspended-off', 'layer-off']],
-    ['layer', modal, () => window, ['typing-off', 'suspended-off', 'crop-off']],
+    // a modal layer owns the keys: the layer rule and the suspended rule (`editorKeysOff`) both stand down
+    ['modal layer', modal, () => window, ['typing-off', 'crop-off']],
+    [
+      'inert shell',
+      shell,
+      () => window,
+      ['typing-off', 'suspended-off', 'crop-off'],
+    ],
   ])(
     'in %s mode only the matching rule stands the entry down',
     (_mode, enter, target, ran) => {

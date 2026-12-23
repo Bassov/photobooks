@@ -3,6 +3,7 @@ import {
   getSpreadIdsSnapshot,
   getSpreadPaintSnapshot,
 } from '../../../editor/bookStore'
+import { editorKeysOff } from '../../../editor/editorKeysGate'
 import { cancelReplace, getReplace } from '../state/replace'
 import { back, getView, open, pickFrame } from '../state/view'
 import { frameAt, pickBoxes } from './arrange'
@@ -94,6 +95,7 @@ export function usePick({
       if (
         hand ||
         e.defaultPrevented ||
+        editorKeysOff() ||
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||

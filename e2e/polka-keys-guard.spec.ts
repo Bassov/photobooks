@@ -44,7 +44,9 @@ async function pressChangesNothing(
     await page.evaluate(
       () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 100))),
     )
-    expect(await readBook(page), `${key} behind Settings`).toEqual(before)
+    expect(await readBook(page), `${key} under the covering screen`).toEqual(
+      before,
+    )
   }
 }
 
@@ -63,13 +65,72 @@ for (const key of EDIT_KEYS)
   test(`Settings over Design with a frame picked: ${key} changes nothing in the book`, async ({
     page,
   }) => {
-    // Gap (PR body, e2e-old-audit): today Design's keys still act behind Settings — Delete takes the picked frame
-    // away, ⇧] takes the next layout, Ctrl Z undoes, an arrow nudges — on a spread the user cannot see. The old
-    // `settings-over-canvas` pinned ⇧] off. Marked to fail until the product guards them; then drop the mark.
-    test.fail()
+    // polka-keys-behind-settings: Design's keys (Delete, ⇧], Ctrl Z, an arrow) stand down behind Settings
     const before = await settingsOverDesign(page)
     await pressChangesNothing(page, before, [key])
   })
+
+/** The top bar's button `name`. */
+const topButton = (page: Page, name: string) =>
+  page.locator('header.pk-topbar').getByRole('button', { name, exact: true })
+
+/** Pages 2–3 in Design with C nudged once (an undo step to take back) and still picked. Returns the book after. */
+async function designWithAStep(page: Page) {
+  await openBook(page)
+  await inDesign(page, 1)
+  await clickFrame(page, 'C')
+  await expect(designFrame(page, 'C')).toHaveAttribute('data-selected', '')
+  const start = await readBook(page)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => readBook(page)).not.toEqual(start)
+  return readBook(page)
+}
+
+const COVER_KEYS = ['Delete', 'Control+z'] as const
+
+test('Finish over Design with a frame picked: Delete and Ctrl Z change nothing in the book', async ({
+  page,
+}) => {
+  const before = await designWithAStep(page)
+  await topButton(page, 'Finish').click()
+  await expect(page.getByRole('dialog', { name: 'Finish' })).toBeVisible()
+  await pressChangesNothing(page, before, COVER_KEYS)
+})
+
+test('Preview over Design with a frame picked: Delete and Ctrl Z change nothing in the book', async ({
+  page,
+}) => {
+  const before = await designWithAStep(page)
+  await topButton(page, 'Preview').click()
+  await expect(page.getByRole('dialog', { name: 'Preview' })).toBeVisible()
+  await pressChangesNothing(page, before, COVER_KEYS)
+})
+
+test('All layouts open in Arrange: Delete, Ctrl Z and ⇧] from the table change nothing; Ctrl Z in the sheet undoes', async ({
+  page,
+}) => {
+  await openBook(page)
+  await inArrange(page, 1)
+  const start = await readBook(page)
+  // an undo step to take back: ⇧] takes the next layout
+  await page.mouse.move(2, 400)
+  await page.keyboard.press('Shift+BracketRight')
+  await expect.poll(() => readBook(page)).not.toEqual(start)
+  const before = await readBook(page)
+  const bar = page.getByRole('toolbar', { name: 'Spread' })
+  await bar.getByRole('button', { name: 'All layouts' }).click()
+  const sheet = page.getByRole('complementary', { name: 'Layouts' })
+  await expect(sheet).toBeVisible()
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur()
+  })
+  await pressChangesNothing(page, before, [...COVER_KEYS, 'Shift+BracketRight'])
+  // the sheet's own Undo: heard from inside it, it takes the step back
+  await sheet.getByRole('radio', { name: 'Any' }).focus()
+  await page.keyboard.press('Control+z')
+  await expect.poll(() => readBook(page)).toEqual(start)
+})
 
 test('Settings over Design with a frame picked: Alt ↓ changes nothing in the book', async ({
   page,
