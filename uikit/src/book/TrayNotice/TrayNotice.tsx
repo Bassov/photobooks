@@ -48,7 +48,7 @@ export function TrayNoticeButton({
   onPress?: () => void
 }) {
   return (
-    <Button form="main" className="pk-traynotice-go" onPress={onPress}>
+    <Button form="main" className="pk-traynotice-go" {...(onPress ? { onPress } : {})}>
       {why === "ask" ? (
         <>
           <Icon name="folder" className="pk-traynotice-mark" />

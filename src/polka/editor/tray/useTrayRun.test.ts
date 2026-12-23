@@ -19,7 +19,17 @@ import {
   reportMakingRead,
 } from '../../../editor/session/makingStore'
 import { setShow } from '../making/makingModel'
-import { droppedErrors, leftOutOf, trayRunOf, useTrayRun } from './useTrayRun'
+import {
+  resetFolderRescanForTests,
+  setFolderRescanProgressForTests,
+} from '../../../editor/photoRootSession'
+import {
+  droppedErrors,
+  leftOutOf,
+  trayCheckOf,
+  trayRunOf,
+  useTrayRun,
+} from './useTrayRun'
 
 const error = (name: string, reason: ImportFileError['reason']) =>
   createImportFileError({ name, message: 'x', reason })
@@ -27,6 +37,7 @@ const error = (name: string, reason: ImportFileError['reason']) =>
 afterEach(() => {
   resetImportErrorsStoreForTests()
   resetImportProgressForTests()
+  resetFolderRescanForTests()
 })
 
 describe('trayRunOf', () => {
@@ -46,6 +57,27 @@ describe('trayRunOf', () => {
     ).toBeNull()
     expect(
       trayRunOf({ total: 0, completed: 0, errors: [], running: true }),
+    ).toBeNull()
+  })
+})
+
+describe('trayCheckOf', () => {
+  it('reads a running folder check as Checking photos, either phase', () => {
+    expect(
+      trayCheckOf({ total: 8, completed: 2, running: true, phase: 'priority' }),
+    ).toEqual({ kind: 'check', done: 2, all: 8, step: 0 })
+    expect(
+      trayCheckOf({ total: 3, completed: 9, running: true, phase: 'lazy' }),
+    ).toEqual({ kind: 'check', done: 3, all: 3, step: 0 })
+  })
+
+  it('has no run at rest or with nothing to check', () => {
+    expect(trayCheckOf(null)).toBeNull()
+    expect(
+      trayCheckOf({ total: 8, completed: 8, running: false, phase: 'lazy' }),
+    ).toBeNull()
+    expect(
+      trayCheckOf({ total: 0, completed: 0, running: true, phase: 'priority' }),
     ).toBeNull()
   })
 })
@@ -143,5 +175,32 @@ describe('useTrayRun', () => {
       setShow(null)
       clearMaking()
     })
+  })
+
+  it('with nothing read, follows the folder check; a read comes first', () => {
+    const { result } = renderHook(() => useTrayRun())
+    act(() => {
+      setFolderRescanProgressForTests({
+        total: 8,
+        completed: 2,
+        running: true,
+        phase: 'priority',
+      })
+    })
+    expect(result.current.run).toEqual({
+      kind: 'check',
+      done: 2,
+      all: 8,
+      step: 0,
+    })
+    act(() => {
+      setImportProgress({ total: 4, completed: 1, errors: [], running: true })
+    })
+    expect(result.current.run).toMatchObject({ kind: 'read', all: 4 })
+    act(() => {
+      setImportProgress(null)
+      setFolderRescanProgressForTests(null)
+    })
+    expect(result.current.run).toBeNull()
   })
 })

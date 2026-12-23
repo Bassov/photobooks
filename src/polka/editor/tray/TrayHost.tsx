@@ -39,7 +39,9 @@ import {
   subscribeThumb,
   subscribeThumbPublishes,
 } from '../../../editor/thumbCache'
+import { regrantPhotoFolder } from '../../../editor/projectSession'
 import { Dialog } from '../../kit'
+import { TrayNotice, TrayNoticeButton } from '../../kitBook'
 import { changeFolderWords, runToast, Tray, TRAY_SORTS } from '../../kitFrame'
 import { useTrayMaking } from '../making/makingModel'
 import { useMissingTray } from '../missing/missingModel'
@@ -172,10 +174,11 @@ export function TrayHost() {
     subscribeThumbPublishes,
     getThumbPublishGeneration,
   )
-  const folder = useSyncExternalStore(
+  const photoRoot = useSyncExternalStore(
     subscribePhotoRootSession,
     getPhotoRootSessionSnapshot,
-  ).photoFolderLabel
+  )
+  const folder = photoRoot.photoFolderLabel
   const view = useView()
   // the full tray stands in Design only on a spread with its photos shown (EditorScreen's `design`)
   const design = useMode() === 'design' && view.view === 'spread'
@@ -307,6 +310,23 @@ export function TrayHost() {
         onRemove={removing.remove}
         leaving={removing.leaving}
         fill={{ off, onFill: fill }}
+        // Chrome asks again before the folder is read (rd-book hand-off 4.10): one press re-grants it
+        {...(photoRoot.photoAccessPhase === 'permission-required'
+          ? {
+              withheld: {
+                notice: <TrayNotice why="ask" folder={name} />,
+                action: (
+                  <TrayNoticeButton
+                    why="ask"
+                    folder={name}
+                    onPress={() => {
+                      void regrantPhotoFolder()
+                    }}
+                  />
+                ),
+              },
+            }
+          : {})}
         missingReview={<ReviewHost />}
         {...missing}
       />

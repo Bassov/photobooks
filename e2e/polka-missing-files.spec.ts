@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { standInPng } from './fixtures/samplePhotos'
+import { PERF_BUDGETS } from './perf/budgets'
+import {
+  browserAssertNoLoaf,
+  browserClearLoafEntries,
+  waitFrames,
+} from './perf/perfFixture'
 
 // The product's review of missing files on the kit's MissingReview (Designer Spec rd-prod-w2 §8 P18, Musts X1–X5).
 // Books are made from OPFS photo folders behind the folder dialog's double (as `polka-tray.spec.ts`); a file goes
@@ -166,10 +172,10 @@ async function settled(page: Page) {
 }
 
 /** `?ui=polka`, the library `Polka`, a book from the OPFS folder `Trip` holding `files`. */
-async function makeBook(page: Page, files: readonly FileSpec[]) {
+async function makeBook(page: Page, files: readonly FileSpec[], query = '') {
   await stubPicker(page, ['Polka', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto(`/?ui=polka${query}`)
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
@@ -451,5 +457,51 @@ test.describe('X5 missing-assets-relink on the new screen', () => {
       await page.evaluate(() => [window.scrollX, window.scrollY]),
     ).toStrictEqual([0, 0])
     await expect(link(page)).toHaveText('1 missing')
+  })
+})
+
+// missing-assets-relink's `filmstrip scrolls during rescan … within frame-budget gates` (e2e-import-polka): the
+// folder check's row held (`Checking photos`), the tray strip scrolls with no LoAF and the page does not scroll.
+test.describe('frame-budget gates', () => {
+  test('polka: the tray strip scrolls while the folder is checked, no LoAF, the page does not scroll', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    const many: FileSpec[] = [...photos(12), ...photos(12)].map(
+      ([, bytes], i) => [`q${String(i + 1).padStart(2, '0')}.png`, bytes],
+    )
+    await makeBook(page, many, '&perf=1')
+    await page.waitForFunction(() => window.__photobooksPerf !== undefined)
+    const strip = tray(page).locator('.pk-tray-strip')
+    await expect(strip.locator('[data-photo]')).not.toHaveCount(0)
+    await page.evaluate(() => {
+      const api = window.__photobooksProject as unknown as
+        { setFolderRescanProgressForTests: (s: unknown) => void } | undefined
+      api?.setFolderRescanProgressForTests({
+        total: 64,
+        completed: 8,
+        running: true,
+        phase: 'priority',
+      })
+    })
+    await expect(tray(page).locator('.pk-tray-l2')).toContainText(
+      'Checking photos',
+    )
+    await waitFrames(page, 6)
+    await page.evaluate(browserClearLoafEntries)
+    for (let i = 0; i < 30; i += 1) {
+      await strip.evaluate((el) => {
+        el.scrollLeft += 160
+        el.scrollTop += 40
+      })
+      await waitFrames(page, 2)
+    }
+    await page.evaluate(browserAssertNoLoaf, PERF_BUDGETS.loafEntriesMax)
+    expect(
+      await strip.evaluate((el) => el.scrollLeft + el.scrollTop),
+    ).toBeGreaterThan(0)
+    expect(
+      await page.evaluate(() => [window.scrollX, window.scrollY]),
+    ).toStrictEqual([0, 0])
   })
 })

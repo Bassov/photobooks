@@ -9,6 +9,11 @@ import {
   getImportProgress,
   subscribeImportProgress,
 } from '../../../editor/importProgressStore'
+import {
+  getFolderRescanProgress,
+  subscribeFolderRescanProgress,
+  type FolderRescanProgress,
+} from '../../../editor/photoRootSession'
 import type { ImportFileError } from '../../../photo/assetPool'
 import type { LeftOutFile, LeftOutReason, TrayRun } from '../../kitFrame'
 import { useMakingRun } from '../making/makingModel'
@@ -20,6 +25,22 @@ export function trayRunOf(progress: ImportProgress | null): TrayRun | null {
   }
   return {
     kind: 'read',
+    done: Math.min(progress.completed, progress.total),
+    all: progress.total,
+    step: 0,
+  }
+}
+
+/** The folder checked as the book opens (or access is allowed again): `Checking photos`, `completed` of `total`.
+ *  Nothing when no check runs. */
+export function trayCheckOf(
+  progress: FolderRescanProgress | null,
+): TrayRun | null {
+  if (progress === null || !progress.running || progress.total <= 0) {
+    return null
+  }
+  return {
+    kind: 'check',
     done: Math.min(progress.completed, progress.total),
     all: progress.total,
     step: 0,
@@ -74,11 +95,16 @@ export function useTrayRun(): {
     getImportErrors,
     getImportErrors,
   )
+  const rescan = useSyncExternalStore(
+    subscribeFolderRescanProgress,
+    getFolderRescanProgress,
+    getFolderRescanProgress,
+  )
   const leftOut = useMemo(() => leftOutOf(errors), [errors])
-  // a folder's import counts its own reading; the sample's is the making's
+  // a folder's import counts its own reading; the sample's is the making's; the book's folder checked on opening
   const making = useMakingRun()
   return {
-    run: trayRunOf(progress) ?? making,
+    run: trayRunOf(progress) ?? making ?? trayCheckOf(rescan),
     leftOut,
     // the kit's list after a file is taken off, or emptied by `Clear`
     onLeftOut: (files) => {

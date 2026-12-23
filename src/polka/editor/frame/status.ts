@@ -3,6 +3,7 @@ import {
   getEditorStatusLine,
   isStatusPillVisible,
   subscribeEditorStatus,
+  PHOTO_FOLDER_NOT_REMEMBERED_STATUS,
 } from '../../../editor/editorStatus'
 
 /** Today's sentences in the new tree's words (Spec rd-prod-w2 §6, Designer decision): the filmstrip is the tray. */
@@ -30,7 +31,11 @@ function lockLine(status: string): boolean {
 /** What the table's status line says for today's `editorStatus`: the sentences today's pill shows (a gesture or a
  *  tool in hand, a note), in the tray's words; every other status is an announcement only, so no line (null). */
 export function tableStatus(status: string): string | null {
-  return isStatusPillVisible(status) || designLine(status) || lockLine(status)
+  return isStatusPillVisible(status) ||
+    designLine(status) ||
+    lockLine(status) ||
+    // photos in, the folder not kept: the user adds it again after a reload
+    status === PHOTO_FOLDER_NOT_REMEMBERED_STATUS
     ? trayWords(status)
     : null
 }

@@ -29,13 +29,15 @@ const modules = import.meta.glob<Record<string, unknown>>(
     // P13 (polka-place-replace): the carried photos and the white of a page.
     '../../uikit/src/book/Carried/Carried.tsx',
     '../../uikit/src/book/PageDrop/PageDrop.tsx',
+    // e2e-import-polka: the tray's line and button while the photo folder waits for access.
+    '../../uikit/src/book/TrayNotice/TrayNotice.tsx',
   ],
   { eager: true },
 )
 
 describe('polka kit book door', () => {
-  it('resolves each of the 20 book modules', () => {
-    expect(Object.keys(modules)).toHaveLength(20)
+  it('resolves each of the 21 book modules', () => {
+    expect(Object.keys(modules)).toHaveLength(21)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }
