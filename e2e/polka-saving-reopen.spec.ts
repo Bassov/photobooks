@@ -316,7 +316,7 @@ test('a session book adopted into a library is written, and the next visit opens
   await expect(savingWord(page)).toHaveText('Saved')
 })
 
-test('a reload while the folder is read keeps what was read and reads the rest', async ({
+test('a reload once the photo folder is bound keeps what was read; Check for new photos reads the rest, each once', async ({
   page,
 }) => {
   test.setTimeout(180_000)

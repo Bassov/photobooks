@@ -634,6 +634,15 @@ test.describe('Design copy, draw, lock, delete (rd-prod-w3 P23c) at 1440 × 900'
     await expect
       .poll(async () => (await frameOf(page, 'A')).assetId)
       .toBe('e2e-z')
+    // and the same carry of B onto A now swaps them (the refused swap above was a live gesture)
+    const b = (await frameOf(page, 'B')).assetId
+    await carry(
+      page,
+      await frameMiddle(page, 1, 'B'),
+      await frameMiddle(page, 1, 'A'),
+    )
+    await expect.poll(async () => (await frameOf(page, 'A')).assetId).toBe(b)
+    expect((await frameOf(page, 'B')).assetId).toBe('e2e-z')
   })
 
   test("M334 the lock sentence leaves with the kit's fade: whole for 2.5 s, `is-out` for 240 ms, then gone; a new sentence during the fade replaces it at once, whole", async ({
