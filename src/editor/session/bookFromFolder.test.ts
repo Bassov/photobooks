@@ -49,6 +49,7 @@ const io = vi.hoisted(() => ({
     vi.fn<(dir: unknown, entries: unknown, o: unknown) => Promise<unknown>>(),
   importFiles: vi.fn<(files: unknown, o: unknown) => Promise<unknown>>(),
   rescan: vi.fn<() => Promise<boolean>>(),
+  regrantSame: vi.fn<(dir: unknown) => Promise<boolean>>(),
   hasPhotoFolder: false,
   listFails: false,
   persistIndex: vi.fn<() => Promise<void>>(),
@@ -96,6 +97,7 @@ vi.mock('../photoRootSession', async (original) => ({
   importScannedEntriesInBatches: io.importEntries,
   importFilesInBatches: io.importFiles,
   rescanPhotoFolderNow: io.rescan,
+  regrantSamePhotoFolder: io.regrantSame,
   endUnfinishedRead: io.endRead,
   getPhotoRootSessionSnapshot: () => ({
     photoAccessPhase: 'idle',
@@ -145,6 +147,7 @@ beforeEach(() => {
   io.endRead.mockResolvedValue(undefined)
   io.remove.mockResolvedValue({ ok: true, value: undefined })
   io.clearForReplace.mockResolvedValue(undefined)
+  io.regrantSame.mockResolvedValue(false)
   io.persistIndex.mockResolvedValue(undefined)
   io.importEntries.mockResolvedValue({ imported: 1, skipped: 0, errors: [] })
   io.importFiles.mockResolvedValue({ imported: 1, skipped: 0, errors: [] })
@@ -942,8 +945,21 @@ describe('changePhotoFolder', () => {
     await changePhotoFolder(folder('New'))
 
     expect(confirm).not.toHaveBeenCalled()
+    expect(io.regrantSame).toHaveBeenCalledWith(folder('New'))
     expect(io.clearForReplace).toHaveBeenCalledOnce()
     expect(io.importEntries).toHaveBeenCalledOnce()
+  })
+
+  it('the book’s own folder picked again reads again: no clear, no import', async () => {
+    io.hasPhotoFolder = true
+    io.regrantSame.mockResolvedValue(true)
+    scanFinds('a.jpg')
+
+    await changePhotoFolder(folder('Trip'))
+
+    expect(io.clearForReplace).not.toHaveBeenCalled()
+    expect(io.bind).not.toHaveBeenCalled()
+    expect(io.importEntries).not.toHaveBeenCalled()
   })
 
   it('binds a first folder without a replace', async () => {
