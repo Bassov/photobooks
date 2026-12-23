@@ -92,6 +92,11 @@ test.describe('Delete after leaving picked frames for the cover', () => {
     ] as const)
       await dispatch(page, { type: 'place', spreadId, frameId, assetId })
     await dispatch(page, { type: 'setCoverPhoto', assetId: 'e2e-d' })
+    await dispatch(page, {
+      type: 'setEndpaperPhoto',
+      side: 'front',
+      assetId: 'e2e-c',
+    })
     await toDesign(page)
     await expect(designFrame(page, 'r3')).toBeVisible()
   }
@@ -100,6 +105,12 @@ test.describe('Delete after leaving picked frames for the cover', () => {
     (await bookNow(page)).spreads[1]?.frames.map((f) => [f.id, f.assetId])
   const cover = async (page: Page) =>
     JSON.stringify(((await bookNow(page)) as { cover?: unknown }).cover)
+  const frontEndpaper = async (page: Page) =>
+    (
+      (await bookNow(page)) as {
+        endpapers?: { front?: { assetId?: string } }
+      }
+    ).endpapers?.front?.assetId
 
   async function pickTwo(page: Page) {
     await designFrame(page, 'r1').click()
@@ -127,6 +138,7 @@ test.describe('Delete after leaving picked frames for the cover', () => {
     const before = await framesOnSpread(page)
     const coverBefore = await cover(page)
     expect(coverBefore).toContain('e2e-d')
+    expect(await frontEndpaper(page)).toBe('e2e-c')
     await pickTwo(page)
 
     // back past page 1 (if the pager shows it alone) to the front endpaper
@@ -134,13 +146,18 @@ test.describe('Delete after leaving picked frames for the cover', () => {
     await page.keyboard.press('Delete')
     await page.keyboard.press('Backspace')
     expect(await framesOnSpread(page)).toEqual(before)
+    // the endpaper's photo is not picked: the keys leave it, and the endpaper screen stays
+    expect(await frontEndpaper(page)).toBe('e2e-c')
+    await expect(endsheet(page)).toBeVisible()
 
     await previous(page).click()
     await expect(coverScreen(page)).toBeVisible()
     await page.keyboard.press('Delete')
     await page.keyboard.press('Backspace')
     expect(await cover(page)).toBe(coverBefore)
+    expect(await frontEndpaper(page)).toBe('e2e-c')
     expect(await framesOnSpread(page)).toEqual(before)
+    await expect(coverScreen(page)).toBeVisible()
 
     await backToSpread(page)
     expect(await framesOnSpread(page)).toEqual(before)
