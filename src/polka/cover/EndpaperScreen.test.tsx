@@ -264,17 +264,23 @@ describe('EndpaperScreen: the photo across the sheet (N2)', () => {
   it('Zoom: a key on the bar is a step each (cover-zoom-undo-steps)', () => {
     render(<EndpaperScreen side="front" />)
     fireEvent.click(paper() ?? document.body)
-    const zoom = screen.getByRole('slider', { name: 'Zoom' })
-    zoom.focus()
-    fireEvent.keyDown(zoom, { key: 'ArrowRight' })
-    fireEvent.keyUp(zoom, { key: 'ArrowRight' })
-    fireEvent.keyDown(zoom, { key: 'ArrowRight' })
-    fireEvent.keyUp(zoom, { key: 'ArrowRight' })
-    expect(book().endpapers.front.crop?.zoom).toBeCloseTo(1.1)
+    const bar = screen.getByRole('slider', { name: 'Zoom' })
+    bar.focus()
+    fireEvent.keyDown(bar, { key: 'ArrowRight' })
+    fireEvent.keyUp(bar, { key: 'ArrowRight' })
+    fireEvent.keyDown(bar, { key: 'ArrowRight' })
+    fireEvent.keyUp(bar, { key: 'ArrowRight' })
+    {
+      const { zoom } = { ...book().endpapers.front.crop }
+      expect(zoom).toBeCloseTo(1.1)
+    }
     act(() => {
       undoBook()
     })
-    expect(book().endpapers.front.crop?.zoom).toBeCloseTo(1.05)
+    {
+      const { zoom } = { ...book().endpapers.front.crop }
+      expect(zoom).toBeCloseTo(1.05)
+    }
   })
 
   it('Enter on the sheet selects too; a drag on the ring moves the photo', () => {
