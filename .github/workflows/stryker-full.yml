@@ -18,8 +18,11 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
+      # 6 of the account's 20 machines, so PR checks are not queued behind us.
+      max-parallel: 6
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        # Longest shards first (minutes from recent runs), so they start early.
+        shard: [6, 4, 8, 11, 1, 2, 12, 13, 7, 14, 0, 9, 5, 10, 3]
     steps:
       - uses: actions/checkout@v7
 
