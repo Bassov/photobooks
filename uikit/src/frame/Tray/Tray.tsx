@@ -39,6 +39,7 @@ import {
   clampTile,
   defaultTile,
   type LeftOutFile,
+  readCount,
   readingStrip,
   runLabel,
   sortLabel,
@@ -330,7 +331,7 @@ export function Tray({
               <LeftOutPopover
                 folder={folder}
                 files={leftOut}
-                inTray={counts.all}
+                inTray={readCount(photos, leftOut)}
                 onTakeOff={(file) => {
                   setList(leftOut.filter((f) => f.file !== file))
                 }}

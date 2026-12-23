@@ -36,7 +36,7 @@ const setSpaceHeld = (next: boolean, change: SpaceChange): void => {
 // Space typed into a field, or under a layer that owns the keys, is not pan.
 const onKeyDown = (event: KeyboardEvent): void => {
   if (!isSpaceKey(event)) return
-  if (isTypingTarget(event.target) || editorKeysSuspended()) return
+  if (isTypingTarget(event.target, event) || editorKeysSuspended()) return
   setSpaceHeld(true, 'keydown')
 }
 const onKeyUp = (event: KeyboardEvent): void => {
@@ -87,10 +87,13 @@ export function subscribeSpaceHeld(listener: SpaceListener): () => void {
   }
 }
 
-/** The current mode as seen by a key event aimed at `target`. */
-export function interactionMode(target: EventTarget | null): InteractionMode {
+/** The current mode as seen by a key event aimed at `target` (`event`, when given, judges a Select trigger's key). */
+export function interactionMode(
+  target: EventTarget | null,
+  event?: Event,
+): InteractionMode {
   if (editorKeysSuspended()) return 'dialog'
-  if (isTypingTarget(target)) return 'typing'
+  if (isTypingTarget(target, event)) return 'typing'
   if (spaceHeld) return 'pan'
   if (isEditorGestureActive()) return 'gesture'
   if (getCropTarget() !== null) return 'crop'
@@ -102,6 +105,6 @@ export function interactionMode(target: EventTarget | null): InteractionMode {
  * the keys, not while typing, not while Space is held.
  */
 export function mayRunEditorShortcut(event: KeyboardEvent): boolean {
-  const mode = interactionMode(event.target)
+  const mode = interactionMode(event.target, event)
   return mode !== 'dialog' && mode !== 'typing' && mode !== 'pan'
 }

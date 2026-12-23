@@ -887,9 +887,14 @@ describe('importPhotoFiles', () => {
     const heic = new File([new Uint8Array([1])], 'phone.heic', {
       type: 'image/heic',
     })
-    const result = await importPhotoFiles([heic])
+    const onDecodeError = vi.fn()
+    const result = await importPhotoFiles([heic], { onDecodeError })
     expect(result.errors).toEqual([])
     expect(getGalleryIdsSnapshot()).toHaveLength(1)
+    // the placeholder stays, and the failure is still listed (`not added`)
+    expect(onDecodeError).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'heic-err', reason: 'heic' }),
+    )
   })
 
   it('marks signature-sniffed HEIC files for lazy decode', async () => {
