@@ -31,7 +31,7 @@ afterEach(() => {
 const FIT = "translate(0px, 0px) scale(2)"
 
 function table(turn: string) {
-  return h(Table, { insets: INSETS, turn, bars: h("p", null, "bar") }, h("i", null, turn))
+  return h(Table, { insets: INSETS, turn, bars: h("p", null, "bar"), children: h("i", null, turn) })
 }
 
 const at = () => document.querySelector<HTMLElement>(".pk-table-content")?.style.transform
