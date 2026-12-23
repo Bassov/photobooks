@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
+import { expectPolkaSurface, polkaBookReady, polkaUrl } from './polkaHost'
 import { waitForProjectApi } from './projectApi'
 
 export interface TrimMm {
@@ -10,16 +11,12 @@ export interface TrimMm {
 /** Kit #/demo reference book: "Lake trip", 19 × 23 cm pages. */
 export const LAKE_TRIP_TRIM: TrimMm = { widthMm: 190, heightMm: 230 }
 
-/** Cold start → in-memory library → new book with `trim` open in the editor (saved). */
-export async function openLibraryBook(
+/** In-memory library attached, a book `title` of `trim` made in it (the session opens it). */
+async function makeMemoryLibraryBook(
   page: Page,
-  title = 'Lake trip',
-  trim: TrimMm = LAKE_TRIP_TRIM,
+  title: string,
+  trim: TrimMm,
 ): Promise<void> {
-  await page.goto('/')
-  await expect(page.getByTestId('welcome-screen')).toBeVisible({
-    timeout: 15_000,
-  })
   await waitForProjectApi(page, 'createBookInLibrary')
   await page.evaluate(
     async ({ title, trim }) => {
@@ -38,6 +35,34 @@ export async function openLibraryBook(
     },
     { title, trim },
   )
+}
+
+/** Polka form: `?ui=polka`'s first run → in-memory library → new book with `trim` open in Polka's editor
+ *  (saved). */
+export async function openPolkaLibraryBook(
+  page: Page,
+  title = 'Lake trip',
+  trim: TrimMm = LAKE_TRIP_TRIM,
+): Promise<void> {
+  await page.goto(polkaUrl())
+  await expectPolkaSurface(page, 'welcome')
+  await makeMemoryLibraryBook(page, title, trim)
+  await expectPolkaSurface(page, 'editor')
+  await polkaBookReady(page, { saved: true })
+}
+
+/** Old-tree form, kept until `polka-only` (Polka: `openPolkaLibraryBook`). Cold start → in-memory library →
+ *  new book with `trim` open in the editor (saved). */
+export async function openLibraryBook(
+  page: Page,
+  title = 'Lake trip',
+  trim: TrimMm = LAKE_TRIP_TRIM,
+): Promise<void> {
+  await page.goto('/')
+  await expect(page.getByTestId('welcome-screen')).toBeVisible({
+    timeout: 15_000,
+  })
+  await makeMemoryLibraryBook(page, title, trim)
   await expect(page.getByTestId('editor-shell')).toBeVisible({
     timeout: 15_000,
   })

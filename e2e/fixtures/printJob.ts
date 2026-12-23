@@ -1,5 +1,14 @@
 import { expect, type Page } from '@playwright/test'
 
+import {
+  adoptIntoOpfsLibrary,
+  expectPolkaSurface,
+  openFinishSheet,
+  pdfCard,
+  polkaBookReady,
+  polkaUrl,
+} from './polkaHost'
+
 // pdf-export e2e: the `?fixture=painter` editor (40 spreads, empty first
 // frame) adopted into a fresh OPFS library, so Print writes
 // `<library>/exports/`. The PDF worker's paint messages pass a page-side
@@ -73,7 +82,38 @@ export const releasePdf = (page: Page, n = Number.POSITIVE_INFINITY) =>
     ;(window as unknown as { __pdfGate: Gate }).__pdfGate.release(count)
   }, n)
 
-/** Painter fixture adopted into a fresh OPFS library folder `folder`. */
+/** Polka form: the painter fixture in Polka's editor (`?ui=polka&fixture=painter`), adopted into a fresh OPFS
+ *  library folder `folder`, the PDF worker gated. */
+export async function openPolkaPrintFixture(
+  page: Page,
+  folder: string,
+  query = '',
+): Promise<void> {
+  await gatePdfWorker(page)
+  await page.goto(polkaUrl(`&fixture=painter${query}`))
+  await expectPolkaSurface(page, 'editor')
+  await polkaBookReady(page)
+  await adoptIntoOpfsLibrary(page, folder)
+  await polkaBookReady(page, { saved: true })
+}
+
+/** Polka form of Print: Finish → the PDF card's `Save PDF`, run to its end; the files' names as the card lists
+ *  them (`[pages, cover]`), the sheet left open. */
+export async function polkaPrint(page: Page): Promise<string[]> {
+  await openFinishSheet(page)
+  const card = pdfCard(page)
+  await card.getByRole('button', { name: 'Save PDF' }).click()
+  await expect(card.getByRole('status')).toHaveText('The PDF is ready', {
+    timeout: 60_000,
+  })
+  return card
+    .getByRole('list', { name: 'Files' })
+    .locator('li code')
+    .allTextContents()
+}
+
+/** Old-tree form (`/?fixture=painter`, the old editor's `spread-view`), kept until `polka-only`: the painter
+ *  fixture adopted into a fresh OPFS library folder `folder`. Polka: `openPolkaPrintFixture`. */
 export async function openPrintFixture(
   page: Page,
   folder: string,
@@ -82,15 +122,7 @@ export async function openPrintFixture(
   await gatePdfWorker(page)
   await page.goto(`/?fixture=painter${query}`)
   await expect(page.getByTestId('spread-view').first()).toBeVisible()
-  const attached = await page.evaluate(async (name) => {
-    const root = await navigator.storage.getDirectory()
-    await root.removeEntry(name, { recursive: true }).catch(() => undefined)
-    const api = window.__photobooksProject
-    if (!api) return 'missing api'
-    const result = await api.attachOpfsTestLibrary(name)
-    return result.ok ? 'ok' : result.code
-  }, folder)
-  expect(attached).toBe('ok')
+  await adoptIntoOpfsLibrary(page, folder)
   await expect(page.getByTestId('book-size')).toContainText(/· (un)?saved$/)
 }
 

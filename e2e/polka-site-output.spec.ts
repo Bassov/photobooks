@@ -12,7 +12,12 @@ import {
   shelfRead,
   type ShelfRead,
 } from './fixtures/shelfMeasure'
-import { exportToDone, openFixture, useOpfsFolder } from './fixtures/siteExport'
+import {
+  openPolkaFixture,
+  polkaExportToDone,
+  polkaPublishToDone,
+  useOpfsFolder,
+} from './fixtures/siteExport'
 
 // rd-prod-w8 §8 P49b polka-site-swap: every export and publish writes the new shelf viewer (`site.html` →
 // `src/shelf/main.ts`). X1 an exported site, served, is the shelf: SH01's parts, a book opens, turns, zooms; X2 no
@@ -278,15 +283,15 @@ function asTheKit(ours: ShelfRead, kit: ShelfRead) {
   ])
 }
 
-/* ── X1, X2: Export site from the old editor ── */
+/* ── X1, X2: Save website from Polka's Finish sheet ── */
 
 test('X1 X2: an exported site, served, is the shelf; a book opens, turns and zooms; no three.js, no siteSystem CSS', async ({
   page,
 }) => {
   test.setTimeout(180_000)
-  await openFixture(page)
+  await openPolkaFixture(page)
   await useOpfsFolder(page, 'served')
-  await exportToDone(page, true)
+  await polkaExportToDone(page, true)
   const files = await readDist(page, 'served')
 
   // X2: the written viewer is the shelf's bundle, with no three.js chunk and no `siteSystem` stylesheet
@@ -469,31 +474,41 @@ async function routeR2(
   return r2
 }
 
-/** Connect the fake bucket in Settings → Hosting, then back to the book. */
-async function connect(page: Page): Promise<void> {
-  await page.getByTestId('editor-settings-open').click()
-  await page.getByTestId('settings-nav-hosting').click()
-  await expect(page.locator('h1')).toHaveText('Hosting')
-  await page.getByTestId('hosting-manual').click()
-  await page.getByTestId('hosting-account').fill(ACCOUNT)
-  await page.getByTestId('hosting-bucket').fill('my-books')
-  await page.getByTestId('hosting-key').fill(KEY)
-  await page.getByTestId('hosting-secret').fill(SECRET)
-  await page.getByTestId('hosting-url').fill('https://books.example.com')
-  await page.getByTestId('hosting-connect').click()
-  await expect(page.getByTestId('hosting-connected')).toBeVisible()
-  await page.getByTestId('editor-settings-back').click()
-  await expect(page.getByTestId('editor-settings')).toHaveCount(0)
+interface SettingsWindow {
+  __polkaSettings?: {
+    open: (section: string, back: string) => void
+    close: () => void
+  }
 }
 
-async function publishToDone(page: Page): Promise<void> {
-  const dialog = page.getByTestId('publish-dialog')
-  await page.getByTestId('publish').click()
-  await expect(dialog).toHaveAttribute('data-step', 'opts')
-  await page.getByTestId('publish-go').click()
-  await expect(dialog).toHaveAttribute('data-step', 'done', {
-    timeout: 60_000,
+/** Connect the fake bucket in Polka's Settings › Hosting (keys entered by hand), then back to the book. */
+async function connect(page: Page): Promise<void> {
+  const settings = page.locator('.po-settings')
+  await page.evaluate(() => {
+    ;(window as unknown as SettingsWindow).__polkaSettings?.open(
+      'Hosting',
+      'book',
+    )
   })
+  await settings
+    .getByRole('link', {
+      name: 'Already have a bucket? Enter its keys yourself',
+    })
+    .click()
+  const field = (label: string) =>
+    settings.getByRole('textbox', { name: label, exact: true })
+  await field('Account ID').fill(ACCOUNT)
+  await field('Bucket').fill('my-books')
+  await field('Access key ID').fill(KEY)
+  await settings.getByLabel('Secret access key').fill(SECRET)
+  await field('Site address').fill('https://books.example.com')
+  await field('Site address').press('Tab')
+  await settings.getByRole('button', { name: 'Connect' }).click()
+  await expect(settings.locator('.pk-set-state')).toBeVisible()
+  await page.evaluate(() => {
+    ;(window as unknown as SettingsWindow).__polkaSettings?.close()
+  })
+  await expect(settings).toHaveCount(0)
 }
 
 /** A page's `#site-data` (and a `book.json`) as a site written before P49a's `design` has it. */
@@ -526,13 +541,13 @@ test('X3 X4: a site published before, published again: the same tree goes up, on
     ),
   )
   const r2 = await routeR2(page, bucket)
-  await openFixture(page)
+  await openPolkaFixture(page)
   await useOpfsFolder(page, 'served')
-  await exportToDone(page, true)
+  await polkaExportToDone(page, true)
   const tree = await readDist(page, 'served')
   await connect(page)
   r2.puts = []
-  await publishToDone(page)
+  await polkaPublishToDone(page)
 
   // X3: the exported tree is what goes up (the ICO aside, see `routeR2`); only the old viewer's listed files go
   const written = [...tree.keys()].filter((key) => !key.endsWith('.ico'))
