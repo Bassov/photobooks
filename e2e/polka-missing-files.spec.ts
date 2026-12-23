@@ -361,6 +361,8 @@ test('X4 a file on the cover and in a frame has one row saying cover', async ({
   await review(page)
     .getByRole('button', { name: `Remove ${first.name} from the book` })
     .click()
+  // it is in a frame: the tray's question first
+  await confirmRemove(page)
   await expect(page.locator('.pk-toast')).toHaveText(
     '1 photo removed from the book',
   )
@@ -371,6 +373,14 @@ test('X4 a file on the cover and in a frame has one row saying cover', async ({
     (await placed(page)).filter((f) => f.assetId === first.assetId),
   ).toHaveLength(0)
 })
+
+/** The tray's question before a photo in a frame leaves the book, answered `Remove photo`. */
+async function confirmRemove(page: Page) {
+  const ask = page.getByRole('alertdialog')
+  await expect(ask).toContainText('Remove this photo from the book?')
+  await ask.getByRole('button', { name: 'Remove photo' }).click()
+  await expect(ask).toHaveCount(0)
+}
 
 /** The tray's `N of M placed`, as numbers. */
 async function placedCount(page: Page) {
@@ -403,6 +413,17 @@ test('X6 a file deleted from disk: Remove from the book takes it out of the list
   await review(page)
     .getByRole('button', { name: `Remove ${gone.name} from the book` })
     .click()
+  // Cancel changes nothing; Remove photo takes it out
+  const ask = page.getByRole('alertdialog')
+  await expect(ask).toContainText('Remove this photo from the book?')
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(ask).toHaveCount(0)
+  await expect(link(page)).toHaveText('1 missing')
+  await expect(reviewRows(page)).toHaveCount(1)
+  await review(page)
+    .getByRole('button', { name: `Remove ${gone.name} from the book` })
+    .click()
+  await confirmRemove(page)
 
   // the photo has left the book: no row, no link, no missing tile, one photo fewer in the count
   await expect(review(page)).toHaveCount(0)

@@ -26,7 +26,8 @@ import {
 } from '../../../editor/relink/statusStore'
 import { MissingReview } from '../../kitBook'
 import { say } from '../state/toasts'
-import { removedText } from '../tray/useRemove'
+import { RemoveHost } from '../tray/RemoveHost'
+import { pagesOf, removedText } from '../tray/useRemove'
 import {
   folderFiles,
   missingRows,
@@ -69,6 +70,10 @@ export function ReviewHost() {
     ''
   const [looking, setLooking] = useState<string | null>(null)
   const [foundIn, setFoundIn] = useState(folder)
+  // the row whose photo is in a frame, while the question before it leaves stands
+  const [asking, setAsking] = useState<{ id: string; pages: string } | null>(
+    null,
+  )
   // a search that is stopped or followed by another one says nothing when it ends
   const run = useRef(0)
   const files = missingRows(book, statuses, found, foundIn)
@@ -101,36 +106,60 @@ export function ReviewHost() {
       say({ key: TOAST, text: stillMissingText(folder) })
   }
 
+  // the photo leaves the book as the tray's Remove takes it: outside the undo history, so the toast has no Undo
+  const remove = (id: string) => {
+    for (const op of removeOps(readBook(), id)) dispatchBookOp(op)
+    say({ key: TOAST, text: removedText(1) })
+  }
+
   return (
-    <MissingReview
-      folder={folder}
-      files={files}
-      state={looking === null ? 'rest' : 'looking'}
-      {...(looking === null ? {} : { looking })}
-      onLook={() => {
-        void look()
-      }}
-      onCheck={() => {
-        void check()
-      }}
-      onStop={() => {
-        run.current += 1
-        cancelFolderRescan()
-        clearPendingRelinkMatches()
-        setLooking(null)
-      }}
-      onRelink={() => {
-        void resolvePendingRelink().then((n) => {
-          say({ key: TOAST, text: relinkedText(n) })
-          closeWhenDone()
-        })
-      }}
-      onRemove={(id) => {
-        // the photo leaves the book as the tray's Remove takes it: outside the undo history, so the toast has no Undo
-        for (const op of removeOps(readBook(), id)) dispatchBookOp(op)
-        say({ key: TOAST, text: removedText(1) })
-      }}
-    />
+    <>
+      <MissingReview
+        folder={folder}
+        files={files}
+        state={looking === null ? 'rest' : 'looking'}
+        {...(looking === null ? {} : { looking })}
+        onLook={() => {
+          void look()
+        }}
+        onCheck={() => {
+          void check()
+        }}
+        onStop={() => {
+          run.current += 1
+          cancelFolderRescan()
+          clearPendingRelinkMatches()
+          setLooking(null)
+        }}
+        onRelink={() => {
+          void resolvePendingRelink().then((n) => {
+            say({ key: TOAST, text: relinkedText(n) })
+            closeWhenDone()
+          })
+        }}
+        onRemove={(id) => {
+          // a photo in a frame asks the tray's question first (rd-book B15); one only on the cover or an endpaper leaves
+          const pages = pagesOf(readBook(), id)
+          if (pages === null) remove(id)
+          else setAsking({ id, pages })
+        }}
+      />
+      <RemoveHost
+        folder={folder}
+        dialog={{
+          photos: asking === null ? [] : [{ pages: asking.pages }],
+          isOpen: asking !== null,
+          onOpenChange: (open) => {
+            if (!open) setAsking(null)
+          },
+          onConfirm: () => {
+            if (asking === null) return
+            setAsking(null)
+            remove(asking.id)
+          },
+        }}
+      />
+    </>
   )
 }
 
