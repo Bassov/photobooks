@@ -176,6 +176,33 @@ async function closeSheet(page: Page) {
   await expect(sheet(page)).toBeHidden()
 }
 
+/** A file row's `x.y KB|MB` (1024-based, as the card rounds it) is `bytes`, within the figure's last digit. */
+async function expectSizeSaid(row: Locator, bytes: number) {
+  const said = /([\d.]+) (KB|MB)$/.exec((await row.textContent()) ?? '')
+  expect(said, 'a size').not.toBeNull()
+  const [, figure = '', unit = ''] = said ?? []
+  const decimals = figure.split('.')[1]?.length ?? 0
+  const scale = unit === 'MB' ? 1024 * 1024 : 1024
+  expect(
+    Math.abs(bytes / scale - Number(figure)),
+    `${figure} ${unit} for ${String(bytes)} bytes`,
+  ).toBeLessThanOrEqual(0.5 * 10 ** -decimals + 1e-9)
+}
+
+/** The names in the library's `exports/`. */
+const exportNames = (page: Page) =>
+  page.evaluate(async (folder) => {
+    const root = await navigator.storage.getDirectory()
+    const library = await root.getDirectoryHandle(folder)
+    const exports = await library.getDirectoryHandle('exports')
+    const names: string[] = []
+    for await (const name of (
+      exports as unknown as { keys: () => AsyncIterable<string> }
+    ).keys())
+      names.push(name)
+    return names
+  }, LIBRARY)
+
 async function heightOf(loc: Locator): Promise<number> {
   const b = await loc.boundingBox()
   if (b === null) throw new Error(`no box: ${loc.toString()}`)
@@ -470,9 +497,11 @@ test.describe('polka Finish: the PDF card (rd-prod-w6 §6 P40)', () => {
     await expect(files(page).nth(1)).toContainText(/cover, [\d.]+ (KB|MB)$/)
     await expect(runNote(page)).toHaveText(/^Saved in .+\/exports\.$/)
     await expect(pdf(page).getByRole('status')).toHaveText('The PDF is ready')
-    for (const name of [pagesFile, coverFile]) {
+    for (const [i, name] of [pagesFile, coverFile].entries()) {
       const written = await readExport(page, LIBRARY, name ?? '')
       expect(written?.head, name).toBe('%PDF-')
+      // the row's size is the written file's
+      await expectSizeSaid(files(page).nth(i), written?.bytes ?? 0)
     }
     const openPages = pdf(page).getByRole('button', { name: 'Open pages' })
     await expect(openPages).toBeFocused()
@@ -509,31 +538,58 @@ test.describe('polka Finish: the PDF card (rd-prod-w6 §6 P40)', () => {
       ])
   })
 
-  test('P7 a booklet: one file, PE13’s fold words, Open PDF', async ({
-    page,
-  }) => {
-    await openProduct(page)
-    await openSheet(page)
-    await head(page).click()
-    await pickBooklet(page, '2 pages a side')
-    await pdf(page).getByRole('button', { name: 'Save PDF' }).click()
-    await expect(files(page)).toHaveCount(1, { timeout: 60_000 })
-    const [file] = await fileNames(page)
-    expect(file).toMatch(new RegExp(`^${SLUG}-.+-2up\\.pdf$`))
-    await expect(files(page).nth(0)).toContainText(
-      /\d+ pages on \d+ sheets?, [\d.]+ (KB|MB)$/,
-    )
-    await expect(runNote(page)).toHaveText(
-      /^Saved in .+\/exports\. Print on both sides and flip on the short edge\./,
-    )
-    expect((await readExport(page, LIBRARY, file ?? ''))?.head).toBe('%PDF-')
-    await expect(
-      pdf(page).getByRole('button', { name: 'Open PDF' }),
-    ).toBeVisible()
-    await expect(
-      pdf(page).getByRole('button', { name: 'Open cover' }),
-    ).toHaveCount(0)
-  })
+  // each paper sheet is two PDF pages and no cover file is written (both booklets)
+  for (const [title, booklet, tag, edge] of [
+    [
+      'P7 a booklet: one file, PE13’s fold words, Open PDF',
+      '2 pages a side',
+      '2up',
+      'short',
+    ],
+    [
+      'P7 a booklet of 4 pages a side: one file, flip on the long edge, Open PDF',
+      '4 pages a side',
+      '4up',
+      'long',
+    ],
+  ] as const)
+    test(title, async ({ page }) => {
+      await openProduct(page)
+      await openSheet(page)
+      await head(page).click()
+      await pickBooklet(page, booklet)
+      await pdf(page).getByRole('button', { name: 'Save PDF' }).click()
+      await expect(files(page)).toHaveCount(1, { timeout: 60_000 })
+      const [file = ''] = await fileNames(page)
+      expect(file).toMatch(new RegExp(`^${SLUG}-.+-${tag}\\.pdf$`))
+      await expect(files(page).nth(0)).toContainText(
+        /\d+ pages on \d+ sheets?, [\d.]+ (KB|MB)$/,
+      )
+      await expect(runNote(page)).toHaveText(
+        new RegExp(
+          `^Saved in .+/exports\\. Print on both sides and flip on the ${edge} edge\\.`,
+        ),
+      )
+      expect((await readExport(page, LIBRARY, file))?.head).toBe('%PDF-')
+      // each paper sheet is two PDF pages (front and back); the booklet writes no cover file
+      const sheets = Number(
+        / on (\d+) sheets?,/.exec(
+          (await files(page).nth(0).textContent()) ?? '',
+        )?.[1],
+      )
+      expect(sheets).toBeGreaterThan(0)
+      const doc = await PDFDocument.load(
+        await readExportBytes(page, LIBRARY, file),
+      )
+      expect(doc.getPageCount()).toBe(2 * sheets)
+      expect(await exportNames(page)).toEqual([file])
+      await expect(
+        pdf(page).getByRole('button', { name: 'Open PDF' }),
+      ).toBeVisible()
+      await expect(
+        pdf(page).getByRole('button', { name: 'Open cover' }),
+      ).toHaveCount(0)
+    })
 
   test('P8 photos not read: the triangle row with its pages and the cover, as PE14', async ({
     page,
@@ -608,8 +664,10 @@ test.describe('polka Finish: the PDF card (rd-prod-w6 §6 P40)', () => {
       await dispatch(page, { type: 'setTitle', title: 'Renamed' })
       await again.click()
       await expect(files(page)).toHaveCount(2, { timeout: 60_000 })
-      const [file] = await fileNames(page)
+      const [file = ''] = await fileNames(page)
       expect(file, name).toMatch(new RegExp(`^${SLUG}-`))
+      // the retried file is written whole: a PDF
+      expect((await readExport(page, LIBRARY, file))?.head, name).toBe('%PDF-')
       await closeSheet(page)
     }
   })
