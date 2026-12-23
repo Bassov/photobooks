@@ -386,11 +386,21 @@ test('F7 one error toast: storage-unavailable has Try again and stays; the lock 
       return request as unknown as IDBOpenDBRequest
     }
   })
+  const pageErrors: string[] = []
+  page.on('pageerror', (error) => {
+    pageErrors.push(error.message)
+  })
   await openProduct(page)
 
   const toasts = page.locator('.pk-toast:not([data-exiting])')
+  const choose = page.getByRole('button', {
+    name: 'Choose the library folder…',
+  })
   await expect(toasts).toHaveCount(1)
   await expect(toasts).toContainText(STORAGE)
+  // idb-blocked: Start stays usable under the toast, its Try again and the first step both on
+  await expect(toasts.getByRole('button', { name: 'Try again' })).toBeEnabled()
+  await expect(choose).toBeEnabled()
   await page.clock.runFor(10_000)
   await expect(toasts).toHaveCount(1)
 
@@ -400,6 +410,8 @@ test('F7 one error toast: storage-unavailable has Try again and stays; the lock 
   await toasts.getByRole('button', { name: 'Try again' }).click()
   await expect(toasts).toHaveCount(0)
   await expect(h1(page)).toBeVisible()
+  await expect(choose).toBeEnabled()
+  expect(pageErrors).toEqual([])
 })
 
 test('F7 a book open in another tab: the same toast with the lock sentence, 4 s', async ({
