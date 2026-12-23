@@ -1,13 +1,13 @@
 # Future architecture notes
 
-Target product architecture and the technical decisions behind it. Do not implement these in drive-by changes — each piece lands through an OpenSpec change listed in `docs/roadmap.md`.
+Target product architecture and the technical decisions behind it. Do not implement these in drive-by changes — each piece lands through its own task and OpenSpec change.
 
 ## Product shape
 
 - Local-first photobook editor in the browser (Chromium-first; HTTPS required for File System Access).
 - **One document, three outputs:** the editor view, a static showcase site, and a print PDF are all rendered from the same book model.
 - **60 fps, no main-thread stutter** in every interaction is a product requirement, not a polish item (see "Performance model").
-- Personal tool first: the local editor is completed before any output. Then the showcase site, then print, then deploying the author's own site. Letting others create their own books, sites and prints on their own accounts comes last (`docs/roadmap.md`, M8); no shared hosting is ever provided.
+- Personal tool first: the local editor is completed before any output. Then the showcase site, then print, then deploying the author's own site. Letting others create their own books, sites and prints on their own accounts comes last; no shared hosting is ever provided.
 
 ## Core decision: one geometry resolver, thin painters
 
@@ -290,6 +290,6 @@ Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/lim
 
 ## Visual regression e2e
 
-Screenshot / `toHaveScreenshot` Playwright tests (Docker Playwright image parity, fixture photos including EXIF-rotated and low-DPI cases) are deferred until the M2.5 redesign settles (tracked in `docs/backlog/visual-regression-e2e.md`; screenshot baselines would churn on every redesign/feature PR).
+Screenshot / `toHaveScreenshot` Playwright tests (Docker Playwright image parity, fixture photos including EXIF-rotated and low-DPI cases) are deferred until the M2.5 redesign settles (screenshot baselines would churn on every redesign/feature PR).
 
 Tracking issue: https://github.com/Bassov/photobooks/issues/8

@@ -60,12 +60,13 @@ describe('isPerfPath', () => {
     expect(isPerfPath(file)).toBe(true)
   })
 
-  it.each(['src/core/book.ts', 'docs/roadmap.md', 'e2e/book-titles.spec.ts'])(
-    'is out of scope: %s',
-    (file) => {
-      expect(isPerfPath(file)).toBe(false)
-    },
-  )
+  it.each([
+    'src/core/book.ts',
+    'docs/agent-loop.md',
+    'e2e/book-titles.spec.ts',
+  ])('is out of scope: %s', (file) => {
+    expect(isPerfPath(file)).toBe(false)
+  })
 
   it('pulls in a spec that declares a frame-budget describe', () => {
     expect(isPerfPath('e2e/book-titles.spec.ts', () => true)).toBe(true)

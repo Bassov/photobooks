@@ -12,7 +12,7 @@ The checklist is `openspec/config.yaml` `rules.proposal`, `rules.design` and `ru
 ## Proposal checklist
 
 1. **No implementation dump:** fail if API shapes, file trees, pseudocode, or long how-to appear — those belong in design.
-2. **Scope:** Scope out is concrete; any success notes are observable. **Necessary minimum:** flag scope beyond the item, unrequested options/abstractions, padded sections, and plans that re-implement helpers instead of the reuse ladder. Never flag thorough tests as excessive.
+2. **Scope:** Scope out is concrete; any success notes are observable. **Necessary minimum:** flag scope beyond the task (`.cache/agent/task.md`), unrequested options/abstractions, padded sections, and plans that re-implement helpers instead of the reuse ladder. Never flag thorough tests as excessive.
 
 ## Design checklist (skip when `design.md` is absent)
 

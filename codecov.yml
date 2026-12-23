@@ -30,7 +30,7 @@ comment:
   # Two uploads per commit (unit + e2e); must match notify.after_n_builds.
   after_n_builds: 2
   # flags requested; Codecov on this repo still omits the Flags table in GitHub comments
-  # (same class as project/components — see docs/backlog/codecov-project-components.md).
+  # (same class as project/components).
   layout: 'header, diff, flags, files'
   behavior: default
   require_changes: false

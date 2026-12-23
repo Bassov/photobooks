@@ -30,9 +30,9 @@ File System Access, workers/`postMessage`, blob/object URLs, CSP/headers, depend
 ## Docs
 
 - Commands: `package.json` scripts; when to run which (A / B / C1, Stryker C-session): `docs/agent-loop.md`. Target architecture (incl. 60 fps model): `docs/future-architecture.md`.
-- Execution plan: `docs/roadmap.md` + `docs/roadmap/` via `pnpm roadmap` (skill `roadmap`); process: `docs/roadmap/RULES.md`. Skills for workflows; specs for behavior.
+- Task: the factory keeps the queue and writes the ONE task to `.cache/agent/task.md`; without the factory write that file by hand (format: `node_modules/@albasov/ts-agent-rig/README.md` "Task file"). Skills for workflows; specs for behavior.
 
 ## Toolchain / headless agents
 
-Interactive shells: `source scripts/agent-env.sh` once (asdf + Node from `.nvmrc`); headless: preloaded, do not source. Unattended: `/next-roadmap-item`. Harness (Claude Code only: `CLAUDE.md` + `.claude/`): `docs/agent-loop.md` `## Harnesses`. Prefer preflight run card / `pnpm agent instructions` over raw OpenSpec reads (denied headless). `pnpm agent stats <log>` (a `stream-json --verbose` log) exits 1 if peak context >300K or first-round input >400K.
+Interactive shells: `source scripts/agent-env.sh` once (asdf + Node from `.nvmrc`); headless: preloaded, do not source. Unattended: `/task <slug>`. Harness (Claude Code only: `CLAUDE.md` + `.claude/`): `docs/agent-loop.md` `## Harnesses`. Prefer preflight run card / `pnpm agent instructions` over raw OpenSpec reads (denied headless). `pnpm agent stats <log>` (a `stream-json --verbose` log) exits 1 if peak context >300K or first-round input >400K.
 `pnpm install` fails while `core.hooksPath` is set (`prepare` → lefthook): `pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm rebuild esbuild workerd lefthook`. Dev: `pnpm exec vite --host 0.0.0.0 --port 5173`.

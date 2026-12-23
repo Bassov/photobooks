@@ -37,7 +37,7 @@ Reviewer briefs: `pnpm agent review-brief --out <file> --base origin/main`; pass
 | **C1** | `pnpm check:integrity`                                                                                                                                                                                                                              | Stage 11; hand-push; CI                      |
 | **C2** | `pnpm quality:self-check`                                                                                                                                                                                                                           | Stage 11 only                                |
 
-**B lanes:** `test:e2e:changed:quiet` is the functional lane (`E2E_LANE=functional`, no `frame-budget gates` describes). Run frame-budget only when the touch-set hits `src/render|perf|photo|assets`, filmstrip, pasteboard, `e2e/perf`, `e2e/*frame*` or a spec with a `frame-budget gates` describe: `E2E_LANE=perf E2E_COVERAGE=0 pnpm test:e2e:quiet -g "frame-budget gates"` (or `pnpm perf`). CI mirrors this: `e2e` (functional) and the scoped required `perf` job (`perf.yml`: 3 runs; red if a scenario fails in ≥2 runs or any frame blocks >50 ms; out of scope → green "not in scope"). Thresholds stay as in #249. A red nightly `perf` run on main → `pnpm roadmap add` a flake/perf item (no new GH issue). A PR scenario that is red on the latest main push run and whose spec / sources the PR leaves alone is reported "pre-existing on main" and does not fail `perf` (`scripts/perf-baseline.mjs`): do not prove "red on main too" or wait for the main fix; if you touch it, fix it.
+**B lanes:** `test:e2e:changed:quiet` is the functional lane (`E2E_LANE=functional`, no `frame-budget gates` describes). Run frame-budget only when the touch-set hits `src/render|perf|photo|assets`, filmstrip, pasteboard, `e2e/perf`, `e2e/*frame*` or a spec with a `frame-budget gates` describe: `E2E_LANE=perf E2E_COVERAGE=0 pnpm test:e2e:quiet -g "frame-budget gates"` (or `pnpm perf`). CI mirrors this: `e2e` (functional) and the scoped required `perf` job (`perf.yml`: 3 runs; red if a scenario fails in ≥2 runs or any frame blocks >50 ms; out of scope → green "not in scope"). Thresholds stay as in #249. A red nightly `perf` run on main → report it to the factory as a flake/perf task (no new GH issue). A PR scenario that is red on the latest main push run and whose spec / sources the PR leaves alone is reported "pre-existing on main" and does not fail `perf` (`scripts/perf-baseline.mjs`): do not prove "red on main too" or wait for the main fix; if you touch it, fix it.
 
 **Perf red:** frame gates use `e2e/perf/frames.ts` (`measureFrames`): read its per-frame split (`perf-frames.json`, inside `perf-runs/run-N.json` of the run's `perf-frame-stats` artifact) or reproduce with `pnpm perf:ci-like <spec>` (CI core count, 3 runs); do not write ad-hoc frame diagnostics.
 
@@ -47,8 +47,8 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 ### 1–2 · Plan, plan review
 
-- **Plan review:** `openspec-planning-reviewer` once (≤1 re-review); skip on fast-track and lite. **Lite track (`[lite]` items):** no `openspec/changes/<slug>`, no plan review, no archive; the item and the PR body (scope, touch-set, Done when) are the plan; `pnpm -s agent finalize <slug>` still runs (if it errors on the missing change: `pnpm roadmap done <slug>`, `check:integrity`, `quality:self-check`, `stamp-green` by hand); A, B, stage 6 review, `ui-review` + browser smoke for UI and thin finish all stay. Apply past ~200 changed lines or needing a spec delta / domain behaviour → re-tag `[feature]`/`[prep]` (or `roadmap add --after`) and run the normal track.
-- **Lite by default (cfix/bug items):** a cfix/bug item (brief `Kind cfix`, or title `Bug:` / `Fix:`) touching ≤3 source files (tests, e2e, docs and its own roadmap file not counted) with no spec delta is re-tagged `[lite]` right after the code map (item `Tag:` + its own `docs/roadmap.md` line together, no other index edits); growing past that re-tags it `[feature]`.
+- **Plan review:** `openspec-planning-reviewer` once (≤1 re-review); skip on fast-track and lite. **Lite track (`tag: lite` tasks):** no `openspec/changes/<slug>`, no plan review, no archive; the task and the PR body (scope, touch-set, Done when) are the plan; `pnpm -s agent finalize <slug>` still runs (if it errors on the missing change: `check:integrity`, `quality:self-check`, `stamp-green` by hand); A, B, stage 6 review, `ui-review` + browser smoke for UI and thin finish all stay. Apply past ~200 changed lines or needing a spec delta / domain behaviour → run the normal track (overflow → PR body `Follow-ups`).
+- **Lite by default (cfix/bug tasks):** a cfix/bug task (brief `Kind cfix`, or title `Bug:` / `Fix:`) touching ≤3 source files (tests, e2e and docs not counted) with no spec delta runs the lite track (record it in the PR body; never edit the task file); growing past that runs the normal track.
 
 ### 3–4 · Apply, first B
 
@@ -61,12 +61,12 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 ### 9 · Browser / security QA (if needed)
 
-- `pnpm agent manual-qa` (N/A non-UI): scenarios from roadmap Browser/Perf + `tasks.md` `## Manual test scenarios`; paste OK/problem lines back into that section (not an Implementation checkbox). Rework via A (patch vs `origin/main`); re-B only if UI/e2e/tests changed (B base = stage 8).
+- `pnpm agent manual-qa` (N/A non-UI): scenarios from the task's Browser/Perf lines + `tasks.md` `## Manual test scenarios`; paste OK/problem lines back into that section (not an Implementation checkbox). Rework via A (patch vs `origin/main`); re-B only if UI/e2e/tests changed (B base = stage 8).
 - An item whose output is a file the Owner opens (PDF, image) renders ≥3 pages with `pnpm pdf:pages <file.pdf> --pages 1-4` and Reads them before exit.
 
 ### 10–11 · Finalize
 
-- `pnpm -s agent finalize <slug>`: delta-spec sync check → archive → roadmap done (item file only) → `check:integrity` → `quality:self-check` → `stamp-green`. Prints only failures + one OK line; fix what it prints, re-run, commit.
+- `pnpm -s agent finalize <slug>`: delta-spec sync check → archive → `check:integrity` → `quality:self-check` → `stamp-green`. Prints only failures + one OK line; fix what it prints, re-run, commit.
 
 ### 12 · Thin finish
 

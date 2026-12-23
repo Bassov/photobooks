@@ -9,6 +9,6 @@ Single review checklist for Photobooks agents and reviewers; cite row ids, do no
 - `disables`: Stryker disables within budget, no file-wide or illegal forms (pr-policy ratchet; `quality:self-check` scans the local report)
 - `tests-first`: failing tests or scenarios before production code where the change claims behavior
 - `evidence`: ticked `tasks.md` boxes name a test (`file::title`), link, or commit SHA
-- `roadmap-follow-ups`: deferred blocking findings scheduled with `pnpm roadmap add --after`
+- `follow-ups`: deferred blocking findings and out-of-scope work listed under `Follow-ups` in the PR body
 - `english`: repository English (code, commits, OpenSpec); no non-English in committed product paths
 - `real-input`: modules that parse external tool/file formats have a `test/fixtures/real/` capture referenced by tests

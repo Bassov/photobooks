@@ -51,7 +51,6 @@
     "gate-values": "ts-rig-gate gate-values",
     "openspec-budget": "ts-rig-gate openspec-budget",
     "codecov-yml": "ts-rig-gate codecov-yml",
-    "roadmap": "roadmap",
     "agent": "node scripts/with-ratchet-base.mjs agent",
     "audit:ci": "pnpm audit --audit-level=high --prod",
     "check:fast": "node scripts/with-ratchet-base.mjs ts-rig-check",

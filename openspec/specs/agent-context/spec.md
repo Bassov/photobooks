@@ -10,7 +10,7 @@ Agent / OpenSpec pipeline **behavior is owned by the harness package and agent c
 | Navigation map                                          | `AGENTS.md`                               |
 | Finish / PR precedence                                  | `.claude/rules/git-finish.md`             |
 | Verify / flake pointer                                  | `.claude/rules/testing.md`                |
-| Unattended runner                                       | `.claude/commands/next-roadmap-item.md`   |
+| Unattended runner (task: `.cache/agent/task.md`)        | `.claude/commands/task.md`                |
 | Reviewers                                               | `.claude/agents/openspec-*-reviewer.md`   |
 | Claude Code entry (only harness)                        | `CLAUDE.md`                               |
 | Rule-file budgets                                       | `quality/gates.json` `agentRules.budgets` |
