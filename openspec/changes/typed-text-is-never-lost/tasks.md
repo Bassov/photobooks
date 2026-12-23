@@ -8,3 +8,4 @@
 ## Manual test scenarios
 
 1. Library book, spread 2–3, photo on page 3, Caption, type "Sunset at the lake" without Enter, wait 3 s, reload: the caption is there; while typing the bar does not say Saved.
+2. Click the book title, type "Lake days" without Enter, wait, reload: the title reads "Lake days".

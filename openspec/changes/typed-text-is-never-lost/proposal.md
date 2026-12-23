@@ -1,12 +1,13 @@
 ## Proposal
 
-Task: typed-text-is-never-lost — Bug, loses work: a caption typed without Enter is lost on reload (scope / Done when / Browser / Perf SoT: `.cache/agent/task.md`; name and Done when go to the PR body).
+Scope/acceptance SoT: `.cache/agent/task.md`.
 
 ### Scope out
 
-- The old editor (`src/editor/*` inspector and canvas overlay): its fields already write per change or through `textEditStore`'s leave flush.
-- The library list's rename (`BooksScreen`): it writes the library, not an open book.
+- The old editor (`src/editor/*`): its fields write per change or through `textEditStore`.
+- The library list's rename: it writes the library, not an open book.
 
 ### Delta / Risk
 
-- One shared store (`src/editor/typingDraft.ts`) owns waiting text; risk: a write mid-typing re-renders a field that resets its draft from the book (the master name) — guarded and unit-tested.
+- e2e locks: while text waits the bar reads `Unsaved changes`/`Saving…`, never `Saved`; the caption and title are in storage without Enter and back after reload.
+- Risk: a write mid-typing resets a field drawn from the book (master name): guarded.
