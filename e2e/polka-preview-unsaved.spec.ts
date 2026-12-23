@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { openPolkaFixture } from './fixtures/siteExport'
 
 // e2e-publish-polka, the old tree's `site-preview-mode` "Preview shows unsaved edits" on Polka's Preview: a frame
 // (and its photo) taken off a spread and a new title, the autosave held, show in the Preview. `polka-preview` V3
@@ -15,7 +16,6 @@ interface Spread {
 interface PreviewWindow {
   __polkaPreview?: { open: () => void; close: () => void }
   __photobooksProject?: {
-    getSnapshot: () => unknown
     getBookStoreSnapshot: () => { book: { spreads: Spread[] } }
     dispatchBookOpForTests: (op: object) => void
     configureProjectSession: (options: object) => void
@@ -34,28 +34,16 @@ async function dispatch(page: Page, op: object) {
   }, op)
 }
 
-/** `?ui=polka&testLibrary`: the test library's book in the new editor, saved, the Preview's seam up. */
+/** The painter fixture (photos placed; the test library has none) in Polka's editor, adopted into an OPFS
+ *  library and saved, the Preview's seam up. */
 async function openEditor(page: Page) {
-  await page.goto('/?ui=polka&testLibrary')
-  await expect(page.locator('main.po-root')).toHaveAttribute(
-    'data-surface',
-    'editor',
-  )
+  // `polkaBookReady` inside: the book open and idle (`?fixture=painter` keeps `restorePending` set)
+  await openPolkaFixture(page, 'preview-unsaved')
   await expect
     .poll(() =>
-      page.evaluate(() => {
-        const w = window as unknown as PreviewWindow
-        const s = w.__photobooksProject?.getSnapshot() as
-          | { restorePending: boolean; actionBusy: boolean; bookId: unknown }
-          | undefined
-        return (
-          s !== undefined &&
-          !s.restorePending &&
-          !s.actionBusy &&
-          s.bookId !== null &&
-          w.__polkaPreview !== undefined
-        )
-      }),
+      page.evaluate(
+        () => (window as unknown as PreviewWindow).__polkaPreview !== undefined,
+      ),
     )
     .toBe(true)
   await expect(saved(page)).toHaveAttribute('data-state', 'saved')

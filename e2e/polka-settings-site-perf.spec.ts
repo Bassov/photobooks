@@ -50,14 +50,28 @@ test.describe('frame-budget gates', () => {
     const count = settings.locator('.pk-set-count')
     await expect(count).toHaveText('0 / 160')
     await intro.click()
+    // the first edit of a Site field re-renders the editor's photo strip under Settings once, in a commit of its
+    // own (a Gap of e2e-publish-polka; later keys render nothing outside the rows): make it before the window,
+    // then wait for a 300 ms window with no commit, so the count below is the typing's alone
+    await intro.press('A')
+    await expect(count).toHaveText('1 / 160')
+    await expect
+      .poll(async () => {
+        await clearReactCommits(page)
+        await page.evaluate(
+          () => new Promise((resolve) => setTimeout(resolve, 300)),
+        )
+        return (await reactCommitsOutside(page, 'body')).commits
+      })
+      .toBe(0)
 
     await clearPerfScenario(page)
     await page.evaluate(browserStartLoafScripts)
     await page.evaluate(browserBeginLoafScenarioWindow)
     await clearReactCommits(page)
     await intro.pressSequentially('Twenty chars of text')
-    await expect(intro).toHaveValue('Twenty chars of text')
-    await expect(count).toHaveText('20 / 160')
+    await expect(intro).toHaveValue('ATwenty chars of text')
+    await expect(count).toHaveText('21 / 160')
     // a late LoAF lands after the last frame: give it time to arrive
     await page.evaluate(
       () => new Promise((resolve) => setTimeout(resolve, 500)),

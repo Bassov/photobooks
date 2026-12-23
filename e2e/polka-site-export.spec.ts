@@ -167,6 +167,47 @@ test('E3: only published books are saved, a draft stays out', async ({
   await useOpfsFolder(page, 'library-site')
 
   await polkaExportToDone(page, true)
+  expect(siteBookIds(await readDist(page, 'library-site'))).toEqual([BOOK_ID])
+
+  // the draft holds a stored revision too (as a book set back to draft keeps it): its status alone keeps it out
+  await page.evaluate(
+    async ({ from, to }) => {
+      const root = await navigator.storage.getDirectory()
+      const books = await (
+        await root.getDirectoryHandle('site-export-library')
+      ).getDirectoryHandle('books')
+      const source = await (
+        await (
+          await books.getDirectoryHandle(from)
+        ).getFileHandle('published.json')
+      ).getFile()
+      const revision = JSON.parse(await source.text()) as {
+        bookId: string
+        book: { id: string }
+      }
+      revision.bookId = to
+      revision.book.id = to
+      const target = await (
+        await books.getDirectoryHandle(to)
+      ).getFileHandle('published.json', { create: true })
+      const writable = await target.createWritable()
+      await writable.write(JSON.stringify(revision))
+      await writable.close()
+      // …and its entry in library.json reads draft
+      const library = await (
+        await root.getDirectoryHandle('site-export-library')
+      ).getFileHandle('library.json')
+      const meta = JSON.parse(await (await library.getFile()).text()) as {
+        books?: Record<string, { status: string }>
+      }
+      meta.books = { ...meta.books, [to]: { status: 'draft' } }
+      const metaWritable = await library.createWritable()
+      await metaWritable.write(JSON.stringify(meta))
+      await metaWritable.close()
+    },
+    { from: BOOK_ID, to: draftId },
+  )
+  await polkaExportToDone(page, false)
 
   const ids = siteBookIds(await readDist(page, 'library-site'))
   expect(ids).toEqual([BOOK_ID])
