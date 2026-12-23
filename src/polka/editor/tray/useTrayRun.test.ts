@@ -71,6 +71,18 @@ describe('trayCheckOf', () => {
     ).toEqual({ kind: 'check', done: 3, all: 3, step: 0 })
   })
 
+  it('reads a check that reads on a cut-short read as that read: Reading photos', () => {
+    expect(
+      trayCheckOf({
+        total: 8,
+        completed: 2,
+        running: true,
+        phase: 'priority',
+        read: true,
+      }),
+    ).toEqual({ kind: 'read', done: 2, all: 8, step: 0 })
+  })
+
   it('has no run at rest or with nothing to check', () => {
     expect(trayCheckOf(null)).toBeNull()
     expect(

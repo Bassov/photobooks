@@ -17,8 +17,8 @@ import { standInPng } from './fixtures/samplePhotos'
    again after a reload with every photo in the tray (painted at the start, middle and end of the strip) and the
    photos in their frames; a fresh browser session opens the saved library and the book again (its photos missing
    until the folder is found again); a book of the session (no library) adopted into a library is written and
-   comes back on the next visit; a reload while the folder is read keeps what was read, and Check for new photos
-   reads the rest. */
+   comes back on the next visit; a reload while the folder is read keeps what was read, and Polka reads the rest
+   by itself (`polka-reload-read.spec.ts` holds the read; here it is the plain making, wherever the reload lands). */
 
 declare global {
   interface Window {
@@ -132,13 +132,6 @@ async function makeBook(page: Page, n: number) {
   await folder(page, 'Trip', photos(n))
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
   await settled(page, n)
-  // the making's closing toast comes once the book's photo folder is written: a reload before it finds every
-  // photo missing
-  await expect(
-    page
-      .locator('.pk-toast:not([data-exiting])')
-      .filter({ hasText: `${String(n)} photos from Trip` }),
-  ).toHaveCount(1, { timeout: 30_000 })
 }
 
 /** The editor with its tray, `n` photos read, no read running and the making's show over. */
@@ -316,7 +309,7 @@ test('a session book adopted into a library is written, and the next visit opens
   await expect(savingWord(page)).toHaveText('Saved')
 })
 
-test('a reload once the photo folder is bound keeps what was read; Check for new photos reads the rest, each once', async ({
+test('a reload while the folder is read keeps what was read; Polka reads the rest by itself, each once', async ({
   page,
 }) => {
   test.setTimeout(180_000)
@@ -342,47 +335,29 @@ test('a reload once the photo folder is bound keeps what was read; Check for new
       { timeout: 60_000 },
     )
     .toBe(true)
-  // the book's photo folder bound first: a reload before that finds every photo missing and has no folder to
-  // read on (Gaps in the PR). How far the reading got by then depends on the machine, so the reload may come
-  // after the last photo; the test asserts what is kept and that the rest is read, each photo once.
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => {
-          const api = window.__photobooksProject as unknown as {
-            getPhotoRootSessionSnapshot: () => {
-              photoFolderLabel: string | null
-            }
-          }
-          return api.getPhotoRootSessionSnapshot().photoFolderLabel === 'Trip'
-        }),
-      { timeout: 60_000 },
-    )
-    .toBe(true)
+  // the book's folder is bound before its first photo is read, so the reload needs no wait for it. How far the
+  // reading got by then depends on the machine (the reload may come after the last photo); the test asserts
+  // what is kept and that Polka reads the rest by itself, each photo once.
   await page.reload()
 
-  // what was read is kept; Polka does not read on by itself (Gaps in the PR): the tray's Check for new photos
-  // reads the rest of the folder, each photo once
   await editorOpen(page)
   await expect(tray(page)).toBeVisible({ timeout: 30_000 })
   await expect
-    .poll(async () => (await bookRead(page)).gallery.length, {
-      timeout: 30_000,
-    })
-    .toBeGreaterThan(0)
+    .poll(
+      async () => {
+        const b = await bookRead(page)
+        return b.importRunning ? -1 : b.gallery.length
+      },
+      { timeout: 120_000 },
+    )
+    .toBe(n)
+  // the read that went on is over (its row gone), nothing reads missing
+  await expect(tray(page).getByRole('progressbar')).toHaveCount(0, {
+    timeout: 120_000,
+  })
   await expect(
     tray(page).getByRole('button', { name: /missing$/ }),
   ).toHaveCount(0)
-  await expect
-    .poll(async () => (await bookRead(page)).importRunning, { timeout: 60_000 })
-    .toBe(false)
-  await tray(page).locator('.pk-tray-folder').click()
-  await page.getByRole('menuitem', { name: 'Check for new photos' }).click()
-  await expect
-    .poll(async () => (await bookRead(page)).gallery.length, {
-      timeout: 120_000,
-    })
-    .toBe(n)
   const { gallery, names } = await bookRead(page)
   expect(new Set(gallery.map((id) => names[id])).size).toBe(n)
   await expect(tiles(page)).toHaveCount(n)
