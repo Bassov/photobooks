@@ -69,6 +69,15 @@ export function barTool(tool: EditorTool): BarTool {
   return tool === 'hand' ? 'select' : tool
 }
 
+/** A select's trigger or its open list: letters there are its own type-ahead (the kit's `Select` is a button, which
+ *  the editor's typing check does not count), so they pick no tool (old `principles-select-keys`). */
+function inSelect(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest('[aria-haspopup="listbox"], [role="listbox"]') !== null
+  )
+}
+
 /**
  * Design's keys while it is on: V, F, T pick the bar's tool alone (no modifier; `H` is the camera's hand, never a
  * tool, D10.6) and today's chords flip Grid, Guides, Snap, Rulers (`installEditorGridKeys`); none while a field
@@ -85,7 +94,8 @@ export function installDesignKeys(): () => void {
       id: `design-tool-${tool}`,
       chords: [{ key }],
       off: EDITOR_SHORTCUT,
-      run: () => {
+      run: (event) => {
+        if (inSelect(event.target)) return false
         setEditorTool(tool)
         return true
       },

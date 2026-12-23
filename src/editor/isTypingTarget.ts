@@ -17,13 +17,20 @@ const NON_TYPING_INPUTS: ReadonlySet<string> = new Set([
 /**
  * The editor's one "keys belong to the focused field" check: a text-like
  * input, anything in a textarea or select (they use arrows and letters), or
- * anything inside an editable `contenteditable` host. Editor shortcuts and
- * Space pan stand down for these.
+ * anything inside an editable `contenteditable` host. A React Aria `Select`
+ * counts too: its trigger is a button with `aria-haspopup="listbox"` and its
+ * open list sits in a popover with `data-trigger="Select"`; letters there are
+ * the list's type-ahead. Editor shortcuts and Space pan stand down for these.
  */
 export function isTypingTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false
   if (el instanceof HTMLInputElement) return !NON_TYPING_INPUTS.has(el.type)
-  if (el.closest('textarea, select') !== null) return true
+  if (
+    el.closest(
+      'textarea, select, [aria-haspopup="listbox"], [data-trigger="Select"]',
+    ) !== null
+  )
+    return true
   const host = el.closest('[contenteditable]')
   return host !== null && host.getAttribute('contenteditable') !== 'false'
 }

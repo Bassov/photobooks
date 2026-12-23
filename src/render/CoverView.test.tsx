@@ -99,7 +99,7 @@ describe('CoverView', () => {
     )
   })
 
-  it('anchors the front photo where the print places it (coverPhotoAnchor)', () => {
+  it('anchors the front photo at its own 45 % / 50 %, or the crop centre (the old interface)', () => {
     const book = coverBook()
     const { container, rerender } = render(
       <CoverView book={book} frontUrl="a1.jpg" />,

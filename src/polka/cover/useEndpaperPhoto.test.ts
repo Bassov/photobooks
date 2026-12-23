@@ -7,6 +7,7 @@ import {
   resetBookStore,
   undoBook,
 } from '../../editor/bookStore'
+import { suspendEditorKeys } from '../../editor/editorKeysGate'
 import { end, getCarry, over, start } from '../editor/state/carry'
 import { clearToasts, editorToasts } from '../editor/state/toasts'
 import type { EndpaperSide } from './endpaperModel'
@@ -551,6 +552,19 @@ describe('useEndpaperPhoto: the picture and the keys', () => {
     })
     unmount()
     fire('Delete')
+    expect(ends().front.assetId).toBe('a1')
+  })
+
+  it('keys: under a screen over the editor Esc and Del are left', () => {
+    const { result } = mount()
+    act(() => {
+      result.current.select()
+    })
+    const resume = suspendEditorKeys()
+    expect(fire('Delete').defaultPrevented).toBe(false)
+    expect(fire('Escape').defaultPrevented).toBe(false)
+    resume()
+    expect(result.current.selected).toBe(true)
     expect(ends().front.assetId).toBe('a1')
   })
 })

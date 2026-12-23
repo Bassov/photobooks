@@ -301,6 +301,40 @@ describe('browserSourceRootHandles edge records', () => {
     })
   })
 
+  it('keeps the unfinished-read mark of a making or a folder; any other value, and an old binding, has none', async () => {
+    const options = opts()
+    await setBookPhotoRoot(
+      'book-making',
+      { sourceRootId: 'root-1', label: 'Trip', reading: 'making' },
+      options,
+    )
+    await expect(
+      getBookPhotoRoot('book-making', options),
+    ).resolves.toStrictEqual({
+      ok: true,
+      value: { sourceRootId: 'root-1', label: 'Trip', reading: 'making' },
+    })
+    await setBookPhotoRoot(
+      'book-folder',
+      { sourceRootId: 'root-2', reading: 'folder' },
+      options,
+    )
+    await expect(
+      options.bookPhotoRootIdb.get('book-folder'),
+    ).resolves.toStrictEqual({
+      present: true,
+      value: { sourceRootId: 'root-2', reading: 'folder' },
+    })
+    await options.bookPhotoRootIdb.set('book-odd', {
+      sourceRootId: 'root-3',
+      reading: 'yes',
+    })
+    await expect(getBookPhotoRoot('book-odd', options)).resolves.toStrictEqual({
+      ok: true,
+      value: { sourceRootId: 'root-3' },
+    })
+  })
+
   it('reads a ref-shaped record as itself outside the test-fixtures build', async () => {
     const options = opts()
     const record = {

@@ -1,4 +1,7 @@
-import { getAssetSource } from '../../photo/assetSources'
+import {
+  getAssetSource,
+  subscribeAssetSourceRetains,
+} from '../../photo/assetSources'
 import { getBookStoreSnapshot, subscribeBookStore } from '../bookStore'
 import {
   getProjectSessionSnapshot,
@@ -83,9 +86,14 @@ export function installRelinkAutoDetect(): () => void {
   const unsubBook = subscribeBookStore(() => {
     syncRelinkAutoDetect()
   })
+  // a File that attaches after the last store publish (a rescan's verify after `Allow access`) clears its mark
+  const unsubSources = subscribeAssetSourceRetains(() => {
+    syncRelinkAutoDetect()
+  })
   return () => {
     unsubSession()
     unsubBook()
+    unsubSources()
     installed = false
   }
 }

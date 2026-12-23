@@ -4,6 +4,7 @@ import {
   getSpreadIdsSnapshot,
   subscribeBookStore,
 } from '../../editor/bookStore'
+import { editorKeysOff } from '../../editor/editorKeysGate'
 import { getCarry } from '../editor/state/carry'
 import { getReplace } from '../editor/state/replace'
 import {
@@ -70,6 +71,7 @@ function typing(target: EventTarget | null): boolean {
 function free(e: KeyboardEvent): boolean {
   return !(
     e.defaultPrevented ||
+    editorKeysOff() ||
     e.altKey ||
     e.ctrlKey ||
     e.metaKey ||

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { bookPageNumberPosition } from '../../../../core/pageNumbers'
 import { pageNumberPosition } from '../../../../core'
 import {
@@ -19,6 +19,7 @@ import { masterName, usedPages } from '../mastersModel'
 import { renameMaster } from '../rowActions'
 import { holdSameOff, isSameOff, unpick } from '../state/edit'
 import { gridOp, masterGrid } from './gridValues'
+import { typeGridNumber } from './typeGridNumber'
 import './panel.css'
 
 interface GridField {
@@ -43,6 +44,36 @@ const MARGINS: readonly GridField[] = [
 ]
 const MM = { maximumFractionDigits: 1 } as const
 const COUNT = { maximumFractionDigits: 0 } as const
+
+/** One grid number. Its props are plain values, so a commit re-renders only the field whose number changed (the
+ *  kit's NumberField is heavy, and Enter renders in a sync flush: eight of them on every edit were most of the
+ *  edit's frame); the write reads the master's panel from the store when the number is typed. */
+const GridNumber = memo(function GridNumber({
+  parentId,
+  field,
+  value,
+  off,
+}: {
+  parentId: string
+  field: GridField
+  value: number
+  off: boolean
+}) {
+  const { key, label, mm } = field
+  return (
+    <div>
+      <NumberField
+        label={label}
+        {...(mm && { unit: 'mm' })}
+        value={value}
+        formatOptions={mm ? MM : COUNT}
+        onChange={(v) => {
+          typeGridNumber(parentId, key, v, off)
+        }}
+      />
+    </div>
+  )
+})
 
 /** The master's name in place (the kit's `NameField`): Enter or leaving keeps it, trimmed; Esc or an empty field
  *  leaves the old one. `picked`: a master just made opens with its name picked, to be typed over. */
@@ -130,18 +161,14 @@ export function MasterPanel({
   }
   const block = (fields: readonly GridField[]) => (
     <div className="pk-insp-g2 pk-insp-grid">
-      {fields.map(({ key, label, mm }) => (
-        <div key={key}>
-          <NumberField
-            label={label}
-            {...(mm && { unit: 'mm' })}
-            value={gridValue(grid.grid, key)}
-            formatOptions={mm ? MM : COUNT}
-            onChange={(v) => {
-              run(gridOp(panel, key, v, same))
-            }}
-          />
-        </div>
+      {fields.map((field) => (
+        <GridNumber
+          key={field.key}
+          parentId={parentId}
+          field={field}
+          value={gridValue(grid.grid, field.key)}
+          off={off}
+        />
       ))}
     </div>
   )

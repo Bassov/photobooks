@@ -39,10 +39,14 @@ async function open(page: Page, scenario: string) {
   await expect(page.locator('.pk-set')).toBeVisible()
 }
 
-/** Stops the page's clock: `runFor` then moves it exactly (timers pending from the start stay pending). */
-async function pause(page: Page) {
-  const now = await page.evaluate(() => Date.now())
-  await page.clock.pauseAt(now + 1000)
+/** The clock's stopped time; the page loads on it. */
+const START = new Date('2026-01-05T10:00:00Z').getTime()
+
+/** Installs the page's clock stopped, before the page loads: a scenario's timers start at the stopped time, so a
+ *  slow load moves nothing and only `runFor` moves them, exactly (a moment that stands 3 s is due at 3000). */
+async function stopClock(page: Page) {
+  await page.clock.install({ time: START })
+  await page.clock.pauseAt(START + 1000)
 }
 
 async function box(loc: Locator) {
@@ -130,9 +134,8 @@ async function expectRowBoxes(page: Page, reason = 0) {
 test('HS09 Setting up: six rows 29 tall, row 3 in hand; it stands 3 s, then runs on to the fresh page', async ({
   page,
 }) => {
-  await page.clock.install()
+  await stopClock(page)
   await open(page, 'Setting up')
-  await pause(page)
   await expect(steps(page).nth(2)).toHaveAttribute('aria-current', 'step')
   await expectBox(steps(page).nth(2), {
     x: COL,
@@ -181,14 +184,17 @@ test('HS09 Setting up: six rows 29 tall, row 3 in hand; it stands 3 s, then runs
   // paint, once: the rows are on top and visible
   for (const i of [0, 2, 5]) expect(await paintsOnTop(t(i))).toBe(true)
 
-  await page.clock.runFor(1500)
+  // the moment is due 3000 after the page's start, on the stopped clock: one ms before, row 3 is still in hand
+  await page.clock.runFor(2999)
   await expectRun(page, 2)
-  await page.clock.runFor(500)
+  await page.clock.runFor(1)
   await expectRun(page, 3)
   await page.clock.runFor(ROW_MS)
   await expectRun(page, 4)
   await page.clock.runFor(ROW_MS * 2)
   await expect(stateRow(page)).toContainText('Set up a minute ago')
+  // focus moves on the next frame, and the stopped clock holds frames too
+  await page.clock.runFor(50)
   await expect(button(page, 'Check again')).toBeFocused()
   await expect(said(page, 'Hosting is set up')).toHaveCount(1)
 })
@@ -196,9 +202,8 @@ test('HS09 Setting up: six rows 29 tall, row 3 in hand; it stands 3 s, then runs
 test('HS06 → the run: Set up hosting runs the six rows, one each 1.2 s, to the fresh page', async ({
   page,
 }) => {
-  await page.clock.install()
+  await stopClock(page)
   await open(page, 'Choose the address')
-  await pause(page)
   await expect(toKeys(page)).toBeVisible()
   await button(page, 'Set up hosting').click()
   await expectRun(page, 0)
@@ -222,9 +227,8 @@ test('HS06 → the run: Set up hosting runs the six rows, one each 1.2 s, to the
 test('HS10 Setup failed: row 3 in 600 with its reason under it; Try again goes on from row 3', async ({
   page,
 }) => {
-  await page.clock.install()
+  await stopClock(page)
   await open(page, 'Setup failed')
-  await pause(page)
   await expectRun(page, 2, true)
   // `51` fig 5: the reason 24 in, 3 up into the row's foot; the rows after it move down by its height
   await expectBox(why(page), {
@@ -280,9 +284,8 @@ test('HS10 Setup failed: row 3 in 600 with its reason under it; Try again goes o
 test('HS10 Cancel and Change: back to step 2 with the address typed; a run that hits a taken address fails at row 3', async ({
   page,
 }) => {
-  await page.clock.install()
+  await stopClock(page)
   await open(page, 'Setup failed')
-  await pause(page)
   await button(page, 'Cancel').click()
   await expect(steps(page).nth(1)).toHaveAttribute('aria-current', 'step')
   // focus moves on the next frame, and the paused clock holds frames too

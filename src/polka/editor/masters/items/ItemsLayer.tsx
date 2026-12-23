@@ -14,6 +14,7 @@ import {
   getBookStoreSnapshot,
   subscribeBookStore,
 } from '../../../../editor/bookStore'
+import { editorKeysOff } from '../../../../editor/editorKeysGate'
 import {
   getFrameSelection,
   subscribeFrameSelection,
@@ -208,7 +209,7 @@ function useItemKeys(
     if (items === null) return
     const copies = new Set(items.items.filter((i) => i.own).map((i) => i.id))
     const key = (e: KeyboardEvent) => {
-      if (inField(e.target)) return
+      if (inField(e.target) || editorKeysOff()) return
       const act = keyAction(e, currentPicks(spreadId), copies, under.current)
       if (act === null) return
       const item = items.items.find((i) => i.id === act)

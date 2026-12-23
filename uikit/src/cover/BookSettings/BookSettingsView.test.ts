@@ -10,6 +10,7 @@ import { BookSettings } from "./BookSettings"
 import { BookSettingsView, type BookSettingsViewProps } from "./BookSettingsView"
 import { PagesGroup } from "./PagesGroup"
 import { PrintGroup } from "./PrintGroup"
+import { sameButNumbers } from "./sameButNumbers"
 
 /* `.test.ts` with `createElement`: the root vitest include takes `uikit/src/**\/*.test.ts` only. */
 
@@ -157,6 +158,67 @@ describe("BookSettingsView (rd-prod-w5 KC4): the popover by props", () => {
     expect(screen.getByRole("button", { name: /More/ }).hasAttribute("disabled")).toBe(true)
     fireEvent.click(screen.getByRole("button", { name: /Fewer/ }))
     expect(pagesTaken).toHaveBeenCalledWith(40, 38)
+  })
+})
+
+describe("sameButNumbers: Size, Pages and Print draw again only for what they read", () => {
+  const props = (more: Record<string, unknown> = {}) => ({ value: VALUE, onChange: noop, shops: SHOPS_OF_TEST, ...more })
+
+  it("the page numbers alone apart, the shops and the range made anew with the same content: the same", () => {
+    expect(
+      sameButNumbers(
+        props({ pages: { least: 20, most: 40, step: 2 } }),
+        props({
+          value: { ...VALUE, numbers: { ...VALUE.numbers, show: !VALUE.numbers.show } },
+          shops: SHOPS_OF_TEST.map((s) => ({ ...s })),
+          pages: { least: 20, most: 40, step: 2 },
+        }),
+      ),
+    ).toBe(true)
+  })
+
+  it("any other field of the book, a shop's content, the range, another prop or a prop more: apart", () => {
+    expect(sameButNumbers(props(), props({ value: { ...VALUE, pages: 42 } }))).toBe(false)
+    expect(sameButNumbers(props(), props({ shops: [PLAIN] }))).toBe(false)
+    expect(sameButNumbers(props({ pages: { least: 20 } }), props({ pages: { least: 22 } }))).toBe(false)
+    expect(sameButNumbers(props(), props({ onChange: () => undefined }))).toBe(false)
+    expect(sameButNumbers(props(), props({ listOpen: true }))).toBe(false)
+    expect(sameButNumbers(props({ listOpen: true }), props())).toBe(false)
+  })
+
+  it("a book with a field more or less: apart", () => {
+    const { bleed: _bleed, ...less } = VALUE
+    expect(sameButNumbers(props(), props({ value: less }))).toBe(false)
+    expect(sameButNumbers(props({ value: less }), props())).toBe(false)
+  })
+})
+
+describe("BookSettingsView: a page-number change draws Page numbers alone", () => {
+  /** The view on a book held here, as a host holds it: each change is the next book. */
+  function held(start: BookSettingsValue) {
+    let value = start
+    const seen: BookSettingsValue[] = []
+    const onChange = (next: BookSettingsValue) => {
+      seen.push(next)
+      value = next
+      result.rerender(popover())
+    }
+    const popover = () =>
+      h(DialogTrigger, {
+        defaultOpen: true,
+        children: [h(Button, { key: "b" }, "Size"), h(BookSettingsView, { key: "v", value, onChange, shops: SHOPS_OF_TEST })],
+      })
+    const result = render(popover())
+    return seen
+  }
+
+  it("Show, then Endpapers from the group left out of that render: the book keeps its page numbers on", () => {
+    const seen = held({ ...VALUE, numbers: { ...VALUE.numbers, show: false }, endpapers: false })
+    fireEvent.click(screen.getByRole("switch", { name: "Show" }))
+    expect(seen.at(-1)?.numbers.show).toBe(true)
+    expect((screen.getByRole("switch", { name: "Show" }) as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(screen.getByRole("switch", { name: "Endpapers" }))
+    expect(seen.at(-1)).toMatchObject({ endpapers: true, numbers: { show: true } })
   })
 })
 

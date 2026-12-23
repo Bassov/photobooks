@@ -1,7 +1,9 @@
+import { shownCropRect } from '../geometry/cropRect'
 import { getSpreadPageCount } from '../geometry/spreadSize'
 import type { NormalizedRect, RectMm, ResolvedItem } from '../geometry/types'
 import { pagesOf } from '../pages'
 import type { PrintProfile } from '../print/profileSchema'
+import type { Frame } from '../schema'
 
 /** PDF points per millimetre (72 pt per inch). */
 export const PT_PER_MM = 72 / 25.4
@@ -243,63 +245,96 @@ export function coverSheetMarks(
   ]
 }
 
-/** A front photo crop (book schema `crop`): zoom ≥ 1 and the image point kept in place. */
-export interface CoverPhotoCrop {
-  zoom: number
-  center: { x: number; y: number }
-}
+/** A cover photo crop (book schema `crop`): zoom ≥ 1, the window's middle in the turned photo, quarter turns. */
+export type CoverPhotoCrop = NonNullable<Frame['crop']>
 
 /**
- * The front photo's anchor as box fractions: the image point at these
- * fractions sits on the box point at the same fractions (CSS
- * `background-position` percentages); uncropped 45 % / 50 % (kit v7).
+ * The cover photo's crop as the Cover screen draws it (the kit's `crop`, P34d): the zoom in %, the move of the
+ * photo's middle in fractions of its place, the quarter turns. The engine's window on the trim (`shownCropRect`, in
+ * the turned photo of `ratio`) gives the move; an old crop out of the kit's reach ((zoom − 100) / 200 of the place
+ * each way, M332) draws at its edge. None as placed (100 %, the middle, unturned). One rule for the screen, the
+ * print and the Start tile.
  */
-export function coverPhotoAnchor(crop?: CoverPhotoCrop): {
+export interface CoverCropMove {
+  zoom: number
   x: number
   y: number
-} {
-  return crop?.center ?? { x: 0.45, y: 0.5 }
+  turn: number
 }
 
-/** Scale about the anchor that moves an edge `have` away out to `need`. */
+export function coverCropMove(
+  trim: RectMm,
+  crop: CoverPhotoCrop,
+  ratio: number,
+): CoverCropMove | undefined {
+  const turn = crop.quarterTurns ?? 0
+  const win = shownCropRect(trim, crop, ratio)
+  const zoom = crop.zoom * 100
+  const reach = (zoom - 100) / 200
+  const x = within((0.5 - (win.x + win.width / 2)) / win.width, reach)
+  const y = within((0.5 - (win.y + win.height / 2)) / win.height, reach)
+  if (zoom <= 100 && turn === 0 && x === 0 && y === 0) return undefined
+  return { zoom, x, y, turn }
+}
+
+/** `value` held to ±`reach` (a zero reach gives +0, never -0). */
+function within(value: number, reach: number): number {
+  return Math.min(reach, Math.max(-reach, value)) || 0
+}
+
+/** Scale about the place's middle that moves an edge `have` away out to `need`. */
 function grow(need: number, have: number): number {
   return have > 0 ? need / have : 1
 }
 
+/** The cover photo laid in mm: the box of the turned photo and its quarter turns (about the box's middle). */
+export interface CoverPhotoRect extends RectMm {
+  turn: number
+}
+
 /**
- * The cover's front photo (oriented aspect `imageAspect`) in the units of
- * `box`, as CoverView paints it (Designer cover-pdf C6): cover fit times the
- * crop zoom, placed at `coverPhotoAnchor`. With `bleedBox` (the box grown by
- * the bleed) it is scaled about the anchor point by the least k ≥ 1 that
- * covers that too.
+ * The cover photo (oriented aspect `imageAspect`) in its place `box` as the Cover screen lays it (the kit's
+ * `.pk-cover-crop`): cover fit in the place turned by `move.turn`, scaled by the zoom about the place's middle,
+ * moved by `x` · its width and `y` · its height. With `bleedBox` (the place grown over the wrap and the bleed) it is
+ * scaled about the place's middle by the least k ≥ 1 that covers that too.
  */
 export function coverPhotoRect(
   box: RectMm,
   imageAspect: number,
-  crop?: CoverPhotoCrop,
+  move?: CoverCropMove,
   bleedBox?: RectMm,
-): RectMm {
-  const zoom = crop?.zoom ?? 1
-  const height = Math.max(box.width / imageAspect, box.height) * zoom
-  const width = height * imageAspect
-  const anchor = coverPhotoAnchor(crop)
-  const x = box.x + (box.width - width) * anchor.x
-  const y = box.y + (box.height - height) * anchor.y
-  if (bleedBox === undefined) return { x, y, width, height }
-  const px = box.x + box.width * anchor.x
-  const py = box.y + box.height * anchor.y
-  const k = Math.max(
-    1,
-    grow(px - bleedBox.x, px - x),
-    grow(bleedBox.x + bleedBox.width - px, x + width - px),
-    grow(py - bleedBox.y, py - y),
-    grow(bleedBox.y + bleedBox.height - py, y + height - py),
-  )
+): CoverPhotoRect {
+  const turn = (((move?.turn ?? 0) % 4) + 4) % 4
+  const odd = turn % 2 === 1
+  const zoom = (move?.zoom ?? 100) / 100
+  // the photo unturned, fit to the place turned
+  const [placeW, placeH] = odd
+    ? [box.height, box.width]
+    : [box.width, box.height]
+  const tall = Math.max(placeW / imageAspect, placeH) * zoom
+  const [width, height] = odd
+    ? [tall, tall * imageAspect]
+    : [tall * imageAspect, tall]
+  const px = box.x + box.width / 2
+  const py = box.y + box.height / 2
+  const x = px + (move?.x ?? 0) * box.width - width / 2
+  const y = py + (move?.y ?? 0) * box.height - height / 2
+  const k =
+    bleedBox === undefined
+      ? 1
+      : Math.max(
+          1,
+          grow(px - bleedBox.x, px - x),
+          grow(bleedBox.x + bleedBox.width - px, x + width - px),
+          grow(py - bleedBox.y, py - y),
+          grow(bleedBox.y + bleedBox.height - py, y + height - py),
+        )
   return {
     x: px - (px - x) * k,
     y: py - (py - y) * k,
     width: width * k,
     height: height * k,
+    turn,
   }
 }
 

@@ -134,6 +134,22 @@ describe('SpreadPanel', () => {
     expect(grid()).toMatchObject({ inside: 15, top: 15 })
   })
 
+  it('a turn away and back starts the switch again from the margins, as a mount did; the fields stay', () => {
+    const { rerender } = render(<SpreadPanel spreadId="s1" />)
+    custom()
+    act(() => {
+      fireEvent.click(sameSwitch())
+    })
+    expect(sameSwitch().checked).toBe(false)
+    const top = field('Top')
+    rerender(<SpreadPanel spreadId="s0" />)
+    rerender(<SpreadPanel spreadId="s1" />)
+    // the four margins are one number: read on again
+    expect(sameSwitch().checked).toBe(true)
+    // the same input: drawn again, not mounted again
+    expect(field('Top')).toBe(top)
+  })
+
   it('Reset to master drops the own numbers', () => {
     render(<SpreadPanel spreadId="s1" />)
     custom()

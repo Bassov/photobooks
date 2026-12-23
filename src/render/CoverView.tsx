@@ -13,11 +13,11 @@ import {
   type CoverGeometry,
   type CoverGeometryBook,
 } from '../core/print/coverGeometry'
-// The print's own placement (`coverPhotoRect`): zod-free like the geometry.
-import { coverPhotoAnchor } from '../core/pdf/pdfGeometry'
 import { coverLayout, type CoverLayout, type PctBox } from './coverLayout'
 import { COVER_TITLE_FACES, coverInk } from './coverTitleFace'
 import './CoverView.css'
+
+const OLD_ANCHOR = { x: 0.45, y: 0.5 } as const
 
 /** Editor chrome: labels, test ids, sheet overlays and the photo drop target. */
 export interface CoverEdit {
@@ -209,8 +209,9 @@ export const CoverPainter = memo(function CoverPainter({
   const { style: look } = cover
   const mini = edit === undefined
   const layout = coverLayout(geometry)
-  // `coverPhotoRect`'s anchor; its cover fit is the CSS `background-size`.
-  const anchor = coverPhotoAnchor(cover.front.crop)
+  // The old interface's own anchor (CSS `background-position`, uncropped 45 % / 50 %); the print follows the
+  // Polka Cover screen now. Its cover fit is the CSS `background-size`.
+  const anchor = cover.front.crop?.center ?? OLD_ANCHOR
   const id = (name: string): string | undefined => (mini ? undefined : name)
   const face = COVER_TITLE_FACES[look.titleFont]
   const vars: Record<string, number | string> = {

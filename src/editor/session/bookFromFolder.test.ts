@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScannedEntry } from '../../assets'
 import type { Book } from '../../core'
-import { makeBook } from '../../core/testing/fixtures'
+import { makeBook, makeFrame, makeSpread } from '../../core/testing/fixtures'
 import type { StorageResult } from '../../project/types'
 import { createImportFileError } from '../../photo/assetPool'
 import { getEditorStatus, setEditorStatus } from '../editorStatus'
 import {
+  applyBookOpWithoutHistory,
   getBookStoreSnapshot,
   getHistorySnapshot,
   resetBookStore,
@@ -28,6 +29,7 @@ import {
   importFolderIntoBook,
   makeBookFromFiles,
   makeBookFromFolder,
+  placeResumedMaking,
 } from './bookFromFolder'
 import {
   clearMaking,
@@ -51,6 +53,8 @@ const io = vi.hoisted(() => ({
   listFails: false,
   persistIndex: vi.fn<() => Promise<void>>(),
   registerBound: vi.fn<(id: string, dir: unknown) => void>(),
+  endRead: vi.fn<(bookId: string, rootId?: string) => Promise<void>>(),
+  remove: vi.fn<(bookId: string) => Promise<unknown>>(),
   sources: [] as { options: unknown; scanRoot: () => Promise<unknown> }[],
 }))
 
@@ -80,6 +84,7 @@ vi.mock('../projectSession', async (original) => ({
       })),
     }),
   createBookInLibrary: io.create,
+  deleteBookInLibrary: io.remove,
 }))
 
 vi.mock('../photoRootSession', async (original) => ({
@@ -91,6 +96,7 @@ vi.mock('../photoRootSession', async (original) => ({
   importScannedEntriesInBatches: io.importEntries,
   importFilesInBatches: io.importFiles,
   rescanPhotoFolderNow: io.rescan,
+  endUnfinishedRead: io.endRead,
   getPhotoRootSessionSnapshot: () => ({
     photoAccessPhase: 'idle',
     photoFolderLabel: io.hasPhotoFolder ? 'Old' : null,
@@ -136,6 +142,8 @@ beforeEach(() => {
   })
   io.bind.mockResolvedValue({ sourceRootId: 'root-new' })
   io.persist.mockResolvedValue(true)
+  io.endRead.mockResolvedValue(undefined)
+  io.remove.mockResolvedValue({ ok: true, value: undefined })
   io.clearForReplace.mockResolvedValue(undefined)
   io.persistIndex.mockResolvedValue(undefined)
   io.importEntries.mockResolvedValue({ imported: 1, skipped: 0, errors: [] })
@@ -530,6 +538,185 @@ describe('the making of a new book', () => {
 
     expect(getMakingSnapshot()).toBeNull()
   })
+
+  it('binds the folder as a making before the first photo, and ends the mark once the photos are placed', async () => {
+    scanFinds('a.jpg', 'b.jpg')
+    let placedAtEnd: string[] = []
+    io.endRead.mockImplementation(() => {
+      placedAtEnd = placedOrder()
+      return Promise.resolve()
+    })
+    importLands(
+      [
+        { id: 'a', name: 'a.jpg' },
+        { id: 'b', name: 'b.jpg' },
+      ],
+      () => {
+        expect(io.persist).toHaveBeenCalledExactlyOnceWith(
+          'root-new',
+          folder('Trip'),
+          'making',
+        )
+      },
+    )
+
+    const result = await makeBookFromFolder(folder('Trip'))
+
+    expect(result.ok).toBe(true)
+    // the making's own read ends after the fill, for the made book
+    expect(io.endRead).toHaveBeenCalledExactlyOnceWith(
+      result.ok ? result.book.id : '',
+    )
+    expect(placedAtEnd).toEqual(['a', 'b'])
+  })
+
+  it('a making that throws leaves nothing: the folder binding and the new book go', async () => {
+    scanFinds('a.jpg')
+    io.importEntries.mockRejectedValue(new Error('gone'))
+    io.create.mockImplementation(() => {
+      const made = makeBook({ title: 'Trip' })
+      // the session opens the new book, as `createBookInLibrary` does
+      resetBookStore({
+        book: made,
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      return Promise.resolve({ ok: true, value: made })
+    })
+
+    await expect(makeBookFromFolder(folder('Trip'))).rejects.toThrow('gone')
+
+    const made = getBookStoreSnapshot().book.id
+    expect(io.clearForReplace).toHaveBeenCalledOnce()
+    expect(io.remove).toHaveBeenCalledExactlyOnceWith(made)
+    expect(io.endRead).not.toHaveBeenCalled()
+  })
+
+  it('a failed clean-up still says the making’s own error', async () => {
+    scanFinds('a.jpg')
+    io.importEntries.mockRejectedValue(new Error('gone'))
+    io.remove.mockRejectedValue(new Error('locked'))
+
+    await expect(makeBookFromFolder(folder('Trip'))).rejects.toThrow('gone')
+  })
+})
+
+describe('placeResumedMaking', () => {
+  it('lands the read photos in the making’s order, with nothing to undo', async () => {
+    importLands([
+      { id: 'b', name: 'b.jpg', capturedAt: '2024-05-02T10:00:00' },
+      { id: 'a', name: 'a.jpg', capturedAt: '2024-05-01T10:00:00' },
+    ])
+    await io.importEntries(null, [], { onProgress: () => undefined })
+
+    await placeResumedMaking()
+
+    expect(placedOrder()).toEqual(['a', 'b'])
+    expect(getHistorySnapshot()).toEqual(
+      expect.objectContaining({ canUndo: false, canRedo: false }),
+    )
+  })
+
+  it('leaves a book with any photo placed as it is', async () => {
+    importLands([
+      { id: 'a', name: 'a.jpg' },
+      { id: 'b', name: 'b.jpg' },
+    ])
+    await io.importEntries(null, [], { onProgress: () => undefined })
+    await placeResumedMaking()
+    // the user takes one photo off the pages again: the other stays where it is, the free one is not filled in
+    const { book } = getBookStoreSnapshot()
+    const spread = book.spreads.find((s) =>
+      s.frames.some((f) => f.assetId === 'b'),
+    )
+    const frame = spread?.frames.find((f) => f.assetId === 'b')
+    applyBookOpWithoutHistory({
+      type: 'unplace',
+      spreadId: spread?.id ?? '',
+      frameId: frame?.id ?? '',
+    })
+    expect(placedOrder()).toEqual(['a'])
+
+    await placeResumedMaking()
+
+    expect(placedOrder()).toEqual(['a'])
+  })
+})
+
+describe('placeResumedMaking on a spread half placed', () => {
+  it('one placed frame beside an empty one is enough to leave the book alone', async () => {
+    const book = makeBook({
+      assets: { a: {}, b: {} },
+      gallery: ['a', 'b'],
+      spreads: [
+        makeSpread({
+          frames: [
+            makeFrame({ id: 'f1', assetId: 'a' }),
+            makeFrame({ id: 'f2' }),
+          ],
+        }),
+      ],
+    })
+    resetBookStore({
+      book,
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+
+    await placeResumedMaking()
+
+    expect(getBookStoreSnapshot().book).toBe(book)
+  })
+})
+
+describe('a book switched while its folder is read', () => {
+  /** Another book is open by the time the import returns. */
+  function switchedDuringRead(): void {
+    io.importEntries.mockImplementation(() => {
+      resetBookStore({
+        book: makeBook({ title: 'Other' }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      return Promise.resolve({ imported: 0, skipped: 0, errors: [] })
+    })
+  }
+
+  it('keeps the folder read marked unfinished (the read stopped short)', async () => {
+    scanFinds('a.jpg')
+    switchedDuringRead()
+
+    await changePhotoFolder(folder('Trip'))
+
+    expect(io.endRead).not.toHaveBeenCalled()
+  })
+
+  it('a failed making leaves the other book’s folder alone and removes only the new book', async () => {
+    scanFinds('a.jpg')
+    let made = ''
+    io.create.mockImplementation(() => {
+      const book = makeBook({ title: 'Trip' })
+      made = book.id
+      return Promise.resolve({ ok: true, value: book })
+    })
+    io.importEntries.mockImplementation(() => {
+      resetBookStore({
+        book: { ...makeBook({ title: 'Other' }), id: 'other-book' },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      return Promise.reject(new Error('gone'))
+    })
+
+    await expect(makeBookFromFolder(folder('Trip'))).rejects.toThrow('gone')
+
+    expect(io.clearForReplace).not.toHaveBeenCalled()
+    expect(io.remove).toHaveBeenCalledExactlyOnceWith(made)
+  })
 })
 
 describe('makeBookFromFiles', () => {
@@ -684,16 +871,19 @@ describe('importFolderIntoBook', () => {
       phase: 'lazy',
     })
     scanFinds('a.jpg', 'b.jpg')
-    io.importEntries.mockImplementation(async (_dir, _list, options) => {
-      await (
-        options as { onFirstBatchYielded: () => Promise<void> }
-      ).onFirstBatchYielded()
-      expect(io.persist).toHaveBeenCalledOnce()
+    io.importEntries.mockImplementation(() => {
+      // the binding, marked as an unfinished read, is written before a photo is read
+      expect(io.persist).toHaveBeenCalledExactlyOnceWith(
+        'root-new',
+        folder('Trip'),
+        'folder',
+      )
       expect(io.registerBound).toHaveBeenCalledWith(
         'root-new',
         expect.anything(),
       )
-      return { imported: 2, skipped: 0, errors: [] }
+      expect(io.endRead).not.toHaveBeenCalled()
+      return Promise.resolve({ imported: 2, skipped: 0, errors: [] })
     })
 
     await changePhotoFolder(folder('Trip'))
@@ -709,6 +899,11 @@ describe('importFolderIntoBook', () => {
     expect(getRegisteredAssetSource('root-new')).toBe(io.sources[1])
     expect(getBookStoreSnapshot().importRunning).toBe(true)
     expect(io.persist).toHaveBeenCalledOnce()
+    // the read is over: the mark goes
+    expect(io.endRead).toHaveBeenCalledExactlyOnceWith(
+      getBookStoreSnapshot().book.id,
+      'root-new',
+    )
   })
 
   it('says the folder could not be read and clears progress', async () => {

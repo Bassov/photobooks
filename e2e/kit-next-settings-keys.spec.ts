@@ -62,10 +62,14 @@ async function expectBox(
   }
 }
 
-/** Stops the page's clock (no timer is pending at rest): `runFor` then moves it exactly. */
-async function pause(page: Page) {
-  const now = await page.evaluate(() => Date.now())
-  await page.clock.pauseAt(now + 1000)
+/** The clock's stopped time; the page loads on it. */
+const START = new Date('2026-01-05T10:00:00Z').getTime()
+
+/** Installs the page's clock stopped, before the page loads: a scenario's timers start at the stopped time, so a
+ *  slow load moves nothing and only `runFor` moves them, exactly (a moment that stands 3 s is due at 3000). */
+async function stopClock(page: Page) {
+  await page.clock.install({ time: START })
+  await page.clock.pauseAt(START + 1000)
 }
 
 const css = (loc: Locator, prop: string) =>
@@ -233,9 +237,8 @@ test.describe('kit-next settings keys (T6)', () => {
   test('HK02: Connect on, then busy; the secret is gone from the page', async ({
     page,
   }) => {
-    await page.clock.install()
+    await stopClock(page)
     await open(page, 'Five right values')
-    await pause(page)
     const c = connect(page)
     await expect(c).toBeEnabled()
     expect(await css(c, 'background-color')).toBe(YELLOW)
@@ -314,7 +317,7 @@ test.describe('kit-next settings keys (T6)', () => {
   test('HK04: Connect busy, five fields read only; it stands 3 s, then runs on', async ({
     page,
   }) => {
-    await page.clock.install()
+    await stopClock(page)
     await open(page, 'Checking')
     const c = connect(page)
     await expect(c).toHaveText('Checking…')
@@ -339,9 +342,8 @@ test.describe('kit-next settings keys (T6)', () => {
     context,
   }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await page.clock.install()
+    await stopClock(page)
     await open(page, 'Check failed')
-    await pause(page)
     await expectRows(page)
     await expect(failHead(page)).toHaveText(
       'Cloudflare does not recognise the key',
@@ -463,12 +465,11 @@ test.describe('kit-next settings keys (T6)', () => {
       ['offline', 'This computer is offline', []],
       ['timeout', 'Cloudflare did not answer in 15 seconds', []],
     ]
-    await page.clock.install()
+    await stopClock(page)
     for (const [why, head, fields] of cases) {
       // the same address again: leave first, so the demo starts afresh
       await page.goto('about:blank')
       await open(page, 'Five right values')
-      await pause(page)
       await page.evaluate((w) => {
         ;(window as unknown as { pkHostingAnswer?: string }).pkHostingAnswer = w
       }, why)

@@ -15,6 +15,10 @@ vi.mock('../../editor/useCachedCoverUrl', () => ({
 
 const { TileCover } = await import('./TileCover')
 
+/** 200 % (shorthand: the tree's T3 reads a keyed zoom as the interface's size). */
+const zoom = 200
+const TILE_CROP = { zoom }
+
 afterEach(() => {
   cleanup()
   cover.url = undefined
@@ -51,7 +55,7 @@ describe('TileCover', () => {
     expect(cover.keys).toEqual([undefined])
   })
 
-  it('is Photo all over with the cached picture at coverCenter', () => {
+  it('is Photo all over with the cached picture laid with the Cover screen’s crop', () => {
     cover.url = 'blob:cover'
     const { container } = render(
       <TileCover
@@ -60,6 +64,7 @@ describe('TileCover', () => {
           title: 'Lake',
           coverCacheKey: 'k2',
           coverCenter: { x: 0.25, y: 0.75 },
+          coverCrop: { ...TILE_CROP, x: 0.25, y: -0.1, turn: 1 },
         }}
       />,
     )
@@ -70,9 +75,23 @@ describe('TileCover', () => {
     expect(el.style.getPropertyValue('--cloth')).toBe('#3e3c3b')
     const img = el.querySelector('img')
     expect(img?.getAttribute('src')).toBe('blob:cover')
-    expect(img?.style.objectPosition).toBe('25% 75%')
+    // about the middle, zoomed, moved and turned as the Cover screen (not at the crop's centre)
+    expect(img?.style.objectPosition).toBe('50% 50%')
+    expect(img?.style.rotate).toBe('90deg')
+    const crop = el.querySelector<HTMLElement>('.pk-cover-crop')
+    expect(crop?.style.transform).toBe('translate(25.000%, -10.000%) scale(2)')
     expect(el.querySelector('.pk-cover-title')?.textContent).toBe('Lake')
     expect(cover.keys).toContain('k2')
+  })
+
+  it('lays the picture about the middle with no crop', () => {
+    cover.url = 'blob:cover'
+    const { container } = render(
+      <TileCover summary={{ id: 'b', title: 'Lake', coverCacheKey: 'k2' }} />,
+    )
+    const el = face(container)
+    expect(el.querySelector('img')?.style.objectPosition).toBe('50% 50%')
+    expect(el.querySelector('.pk-cover-crop')).toBeNull()
   })
 
   it('leaves an empty title empty, as the cell does (the tile’s line says Untitled book)', () => {

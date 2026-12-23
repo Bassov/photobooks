@@ -208,12 +208,16 @@ describe('main', () => {
     )
   })
 
-  it('resolve reads the real gates (empty list) without a changed file', () => {
-    const { code, out } = run(['resolve'], {
-      cwd: path.resolve(import.meta.dirname, '..'),
-    })
+  it('resolve reads the real gates (count from quality/gates.json) without a changed file', () => {
+    const root = path.resolve(import.meta.dirname, '..')
+    // the list is whatever main quarantines today: a quarantine PR adds an entry and must still pass
+    const gates = JSON.parse(
+      fs.readFileSync(path.join(root, 'quality/gates.json'), 'utf8'),
+    )
+    const want = gates.e2e.flakySpecs.length
+    const { code, out } = run(['resolve'], { cwd: root })
     expect(code).toBe(0)
-    expect(out).toBe('@flaky list count=0 edited=0')
+    expect(out).toBe(`@flaky list count=${String(want)} edited=0`)
   })
 
   it('report appends the table to the step summary and never fails', () => {

@@ -15,6 +15,7 @@ import {
   gridLayout,
   gridNumbers,
   sameOp,
+  samePanel,
   sourceOp,
   spreadGridPanel,
   valueOp,
@@ -157,6 +158,49 @@ describe('spreadGridPanel', () => {
     expect(need(spreadGridPanel(page, 's1')).background).toBe(5)
     const odd = withSpread(book(), 's1', { backgroundColor: '#123456' })
     expect(need(spreadGridPanel(odd, 's1')).background).toBe(-1)
+  })
+})
+
+describe('samePanel', () => {
+  const panel = (b: Book, id = 's1') => spreadGridPanel(b, id)
+
+  it('reads two builds of an unchanged spread, or one with a guide added, as the same', () => {
+    expect(samePanel(panel(book()), panel(book()))).toBe(true)
+    const guided = applyBookOp(book(), {
+      type: 'addGuide',
+      spreadId: 's1',
+      orientation: 'vertical',
+      offsetMm: 20,
+    })
+    expect(samePanel(panel(book()), panel(guided))).toBe(true)
+    expect(samePanel(null, null)).toBe(true)
+  })
+
+  it('tells apart a panel and none', () => {
+    expect(samePanel(panel(book()), null)).toBe(false)
+    expect(samePanel(null, panel(book()))).toBe(false)
+  })
+
+  it.each<[string, (p: SpreadGridPanel) => SpreadGridPanel]>([
+    ['the spread', (p) => ({ ...p, spreadId: 's2' })],
+    ['the master', (p) => ({ ...p, master: 'B' })],
+    ['the source', (p) => ({ ...p, source: 'custom' })],
+    ['a number', (p) => ({ ...p, values: { ...p.values, gutter: 99 } })],
+    ['a dot', (p) => ({ ...p, differs: new Set(['top'] as const) })],
+    ['an own field', (p) => ({ ...p, own: new Set(['rows'] as const) })],
+    ['the margins as one', (p) => ({ ...p, equalMargins: true })],
+    ['the swatch', (p) => ({ ...p, background: 3 })],
+  ])('tells apart %s', (_, change) => {
+    const p = need(panel(book()))
+    expect(samePanel(p, change(p))).toBe(false)
+  })
+
+  it('tells apart sets of one size with other members', () => {
+    const p = need(panel(withSpread(book(), 's1', { layoutGrid: { rows: 3 } })))
+    expect(samePanel(p, { ...p, own: new Set(['columns'] as const) })).toBe(
+      false,
+    )
+    expect(samePanel(p, { ...p, own: new Set(['rows'] as const) })).toBe(true)
   })
 })
 

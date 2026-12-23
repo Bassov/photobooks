@@ -150,6 +150,41 @@ describe('autoDetect', () => {
     expect(getRelinkStatus('a1')).toBeUndefined()
   })
 
+  it('an installed detect clears a missing mark when its File attaches with no store publish', async () => {
+    resetBookStore({
+      book: {
+        ...getBookStoreSnapshot().book,
+        gallery: ['a1'],
+        assets: { a1: { sourceRootId: 'root', relativePath: 'a1.jpg' } },
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    vi.spyOn(projectSession, 'getProjectSessionSnapshot').mockReturnValue({
+      ...projectSession.getProjectSessionSnapshot(),
+      surface: 'editor',
+      bookId: 'book-1',
+      restorePending: false,
+      accessPhase: 'idle',
+    })
+    const off = installRelinkAutoDetect()
+    try {
+      expect(getRelinkStatus('a1')).toBe('missing')
+      // `Allow access`: the rescan's verify retains the File after the last publish
+      retainAssetSource('a1', new File([new Uint8Array([1])], 'a1.jpg'))
+      await Promise.resolve()
+      expect(getRelinkStatus('a1')).toBeUndefined()
+    } finally {
+      off()
+    }
+    // uninstalled: a retain no longer detects
+    const spy = vi.spyOn(detect, 'detectMissingAssets')
+    retainAssetSource('a1', new File([new Uint8Array([2])], 'a1.jpg'))
+    await Promise.resolve()
+    expect(spy).not.toHaveBeenCalled()
+  })
+
   it('installRelinkAutoDetect is idempotent and uninstalls', () => {
     vi.spyOn(projectSession, 'getProjectSessionSnapshot').mockReturnValue({
       ...projectSession.getProjectSessionSnapshot(),

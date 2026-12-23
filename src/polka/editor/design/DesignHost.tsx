@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import { pageLabel } from '../../../core'
 import {
   getBookStoreSnapshot,
@@ -60,18 +60,39 @@ export interface DesignHostProps {
  * Select's (P23a): `usePress` on the table, `SelectLayer` around `Layers`.
  */
 export function DesignHost({
-  spreadId,
+  turnKey,
+  ...props
+}: DesignHostProps & {
+  /** Design's open spread: what stands on the table (paper, frames, guides, picks) mounts again when it changes and
+   *  the camera comes back to fit, as on a new table; the table, its bars and the panel stay and draw the next
+   *  spread, so a turn mounts the spread alone. */
+  turnKey?: string
+}) {
+  const view = useView()
+  const id = props.spreadId ?? view.spreadId ?? ''
+  return (
+    <>
+      {/* beside the table in React's tree too: a press in the panel never reaches the table's handlers */}
+      <PanelHost
+        spreadId={id}
+        panelRest={props.panelRest}
+        headerOf={props.headerOf}
+      />
+      <DesignHostTable {...props} id={id} turnKey={turnKey} />
+    </>
+  )
+}
+
+function DesignHostTable({
+  id,
+  turnKey,
   band,
   bar,
   over,
-  panelRest,
-  headerOf,
   pages: named,
   onPaper,
   insets,
-}: DesignHostProps) {
-  const view = useView()
-  const id = spreadId ?? view.spreadId ?? ''
+}: DesignHostProps & { id: string; turnKey: string | undefined }) {
   const ids = useSyncExternalStore(subscribeBookStore, getSpreadIdsSnapshot)
   const trim = useSyncExternalStore(
     subscribeBookStore,
@@ -105,27 +126,26 @@ export function DesignHost({
           snapshot.resolved.spreadHeightMm,
         )
   return (
-    <>
-      {/* beside the table in React's tree too: a press in the panel never reaches the table's handlers */}
-      <PanelHost spreadId={id} panelRest={panelRest} headerOf={headerOf} />
-      <DesignTable
-        pages={pages}
-        tool={tool}
-        typing={typing?.frameId ?? null}
-        {...press}
+    <DesignTable
+      pages={pages}
+      tool={tool}
+      typing={typing?.frameId ?? null}
+      {...press}
+    >
+      {band}
+      <TableArea
+        spread
+        {...designTable(insets, views.has('rulers'))}
+        turn={turnKey}
+        over={
+          <>
+            {over}
+            {bar ?? <DesignBar spreadId={id} />}
+            <DesignStatus />
+          </>
+        }
       >
-        {band}
-        <TableArea
-          spread
-          {...designTable(insets, views.has('rulers'))}
-          over={
-            <>
-              {over}
-              {bar ?? <DesignBar spreadId={id} />}
-              <DesignStatus />
-            </>
-          }
-        >
+        <Fragment key={turnKey}>
           <div
             className="po-design-page"
             data-side={side}
@@ -164,9 +184,9 @@ export function DesignHost({
           </div>
           <Guides spreadId={id} />
           <Select spreadId={id} />
-        </TableArea>
-        <Menu />
-      </DesignTable>
-    </>
+        </Fragment>
+      </TableArea>
+      <Menu />
+    </DesignTable>
   )
 }

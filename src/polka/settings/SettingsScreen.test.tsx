@@ -23,6 +23,7 @@ const { SettingsScreen } = await import('./SettingsScreen')
 const { clearToasts, editorToasts, say } =
   await import('../editor/state/toasts')
 const store = await import('./settingsStore')
+const gate = await import('../../editor/editorKeysGate')
 
 afterEach(() => {
   cleanup()
@@ -140,6 +141,14 @@ describe('SettingsScreen', () => {
     esc()
 
     expect(store.getSettings().open).toBe(true)
+  })
+
+  it('holds the editor’s keys while it stands, gives them back once gone', () => {
+    expect(gate.editorKeysSuspended()).toBe(false)
+    const { unmount } = openOn()
+    expect(gate.editorKeysSuspended()).toBe(true)
+    unmount()
+    expect(gate.editorKeysSuspended()).toBe(false)
   })
 
   it('the editor’s toasts leave as it opens and stay away until it is gone (M341)', () => {
