@@ -122,11 +122,10 @@ function paintInput(request: PdfPaintRequest) {
     photos: async (assetId: string) => {
       const blob = request.photos[assetId]
       if (blob === undefined) return undefined
-      try {
-        return new Uint8Array(await blob.arrayBuffer())
-      } catch {
-        return undefined
-      }
+      return blob.arrayBuffer().then(
+        (bytes) => new Uint8Array(bytes),
+        () => undefined,
+      )
     },
     fonts: fetchBookFont,
     marks: request.marks,
@@ -307,18 +306,17 @@ async function spineFonts(
 }
 
 /** A file that no longer reads is `other`: no colour row (its missing row says it). */
-async function sourceColor(
-  assetId: string,
-  blob: Blob,
-): Promise<SourceColorEntry> {
-  let head: ArrayBuffer
-  try {
-    head = await blob.slice(0, COLOR_READ_BYTES).arrayBuffer()
-  } catch {
-    return { assetId, family: 'other' }
-  }
-  const { family } = await readSourceColor(new Uint8Array(head))
-  return { assetId, family }
+function sourceColor(assetId: string, blob: Blob): Promise<SourceColorEntry> {
+  return blob
+    .slice(0, COLOR_READ_BYTES)
+    .arrayBuffer()
+    .then(
+      async (head) => ({
+        assetId,
+        family: (await readSourceColor(new Uint8Array(head))).family,
+      }),
+      () => ({ assetId, family: 'other' as const }),
+    )
 }
 
 type PdfWorkerMessage =

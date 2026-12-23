@@ -11,17 +11,18 @@ import { exportSiteStore } from './exportSiteStore'
 import { loadSiteViewerBundle } from './siteViewerBundle'
 
 /**
- * Whether `file`'s bytes can still be read. A session `File` outlives its file on disk: once the file is
- * deleted or changed, every read throws (`NotFoundError` / `NotReadableError`), so a caller handed it would fail
- * later, inside a worker, for the whole run.
+ * `file` while its bytes can still be read, else `undefined`. A session `File` outlives its file on disk: once
+ * the file is deleted or changed, every read throws (`NotFoundError` / `NotReadableError`), so a caller handed it
+ * would fail later, inside a worker, for the whole run.
  */
-async function readable(file: Blob): Promise<boolean> {
-  try {
-    await file.slice(0, 1).arrayBuffer()
-    return true
-  } catch {
-    return false
-  }
+function readable(file: Blob): Promise<Blob | undefined> {
+  return file
+    .slice(0, 1)
+    .arrayBuffer()
+    .then(
+      () => file,
+      () => undefined,
+    )
 }
 
 /**
@@ -33,8 +34,9 @@ export const readSource: SiteDerivativeDeps['readSource'] = async (
   asset,
 ) => {
   const retained = getAssetSource(assetId)
-  if (retained !== undefined && (await readable(retained))) {
-    return retained
+  const session = retained === undefined ? undefined : await readable(retained)
+  if (session !== undefined) {
+    return session
   }
   const { sourceRootId, relativePath } = asset
   if (sourceRootId !== undefined && relativePath !== undefined) {
@@ -42,8 +44,10 @@ export const readSource: SiteDerivativeDeps['readSource'] = async (
       sourceRootId,
       relativePath,
     )
-    if (resolved?.ok === true && (await readable(resolved.value))) {
-      return resolved.value
+    const found =
+      resolved?.ok === true ? await readable(resolved.value) : undefined
+    if (found !== undefined) {
+      return found
     }
   }
   throw new Error('Photo source unavailable')

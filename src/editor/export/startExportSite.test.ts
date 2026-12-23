@@ -138,6 +138,11 @@ describe('startExportSite', () => {
     await expect(readSource('e', { relativePath: 'b.jpg' })).rejects.toThrow(
       'Photo source unavailable',
     )
+    // a folder no longer registered holds no file either
+    vi.mocked(getRegisteredAssetSource).mockReturnValueOnce(undefined)
+    await expect(
+      readSource('b', { sourceRootId: 'root', relativePath: 'b.jpg' }),
+    ).rejects.toThrow('Photo source unavailable')
     vi.mocked(getRegisteredAssetSource).mockReset()
   })
 
