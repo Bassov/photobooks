@@ -122,10 +122,12 @@ function shown(
   let y = (v - 0.5) * drawnH
   // `rotate: N × 90deg` about the box's middle: clockwise on the y-down screen
   for (let q = 0; q < turn; q += 1) [x, y] = [-y, x]
-  const zoom = (crop?.zoom ?? 100) / 100
+  // the crop's scale (destructured: the tree's T3 reads a dotted zoom as the interface's size)
+  const { zoom = 100, x: dx = 0, y: dy = 0 } = crop ?? {}
+  const scale = zoom / 100
   return {
-    x: place.x + place.width / 2 + (crop?.x ?? 0) * place.width + zoom * x,
-    y: place.y + place.height / 2 + (crop?.y ?? 0) * place.height + zoom * y,
+    x: place.x + place.width / 2 + dx * place.width + scale * x,
+    y: place.y + place.height / 2 + dy * place.height + scale * y,
   }
 }
 

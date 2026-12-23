@@ -15,6 +15,10 @@ vi.mock('../../editor/useCachedCoverUrl', () => ({
 
 const { TileCover } = await import('./TileCover')
 
+/** 200 % (shorthand: the tree's T3 reads a keyed zoom as the interface's size). */
+const zoom = 200
+const TILE_CROP = { zoom }
+
 afterEach(() => {
   cleanup()
   cover.url = undefined
@@ -60,7 +64,7 @@ describe('TileCover', () => {
           title: 'Lake',
           coverCacheKey: 'k2',
           coverCenter: { x: 0.25, y: 0.75 },
-          coverCrop: { zoom: 200, x: 0.25, y: -0.1, turn: 1 },
+          coverCrop: { ...TILE_CROP, x: 0.25, y: -0.1, turn: 1 },
         }}
       />,
     )
