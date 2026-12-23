@@ -363,7 +363,10 @@ describe('photoRootSession bind/restore', () => {
           {
             id: 'A',
             name: 'Master',
-            frames: [makeFrame({ assetId: 'master' })],
+            frames: [
+              makeFrame({ assetId: 'master' }),
+              makeFrame({ id: 'empty' }),
+            ],
             guides: [],
           },
         ],
@@ -456,6 +459,55 @@ describe('photoRootSession bind/restore', () => {
     await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
     await expect(regrantSamePhotoFolder(throwing)).resolves.toBe(true)
     await awaitFolderRescanForTests()
+  })
+
+  it('a stored folder that cannot compare entries is not the picked one', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    await bindPhotoFolder({ directory })
+    Object.assign(directory, {
+      isSameEntry: () => Promise.reject(new Error('gone')),
+    })
+    const other = createFakeBrowserDirectory({ name: 'Other' })
+
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+  })
+
+  it('no book binding and no bound root: nothing to pick again', async () => {
+    await sourceRootHandles.clearBookPhotoRoot(getBookStoreSnapshot().book.id)
+    const other = createFakeBrowserDirectory({ name: 'Other' })
+
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+    expect(sourceRootHandles.peekSourceRootHandle).not.toHaveBeenCalled()
+  })
+
+  it('a root whose handle is gone is not the same folder', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    await sourceRootHandles.clearSourceRootHandle(sourceRootId)
+
+    await expect(regrantSamePhotoFolder(directory)).resolves.toBe(false)
+  })
+
+  it('after a reload the book’s binding names the root, and a cut-short read goes on', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
+    const { sourceRootId } = await bindPhotoFolder({
+      directory,
+      persist: false,
+    })
+    await persistBoundPhotoFolder(sourceRootId, directory, 'folder')
+    // a reload: the session forgot the root and its label
+    resetPhotoRootSessionForTests()
+    clearRegisteredAssetSources()
+
+    await expect(regrantSamePhotoFolder(directory)).resolves.toBe(true)
+    await awaitFolderRescanForTests()
+
+    expect(getRegisteredAssetSource(sourceRootId)).toBeDefined()
+    const binding = await sourceRootHandles.getBookPhotoRoot(
+      getBookStoreSnapshot().book.id,
+    )
+    expect(binding.ok && binding.value.sourceRootId).toBe(sourceRootId)
   })
 
   it('restore with prompt then regrant rehydrates session files', async () => {
