@@ -55,5 +55,8 @@ export function coverOf(
     onPhoto: lightOn(entry.ink) ? 'ink' : 'white',
     onSpine: lightOn(dominant) ? 'white' : 'ink',
     wash: cloth,
+    ...(entry.cover === null || entry.coverCrop === undefined
+      ? {}
+      : { crop: entry.coverCrop }),
   }
 }

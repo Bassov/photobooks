@@ -132,7 +132,7 @@ function useSheetKeys(on: boolean): void {
     const key = (e: KeyboardEvent) => {
       const step = historyKey(e)
       if (step === null || !inSheet || e.defaultPrevented) return
-      if (isTypingTarget(e.target)) return
+      if (isTypingTarget(e.target, e)) return
       e.preventDefault()
       if (step === 'undo') undoBook()
       else redoBook()

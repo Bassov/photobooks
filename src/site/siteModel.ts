@@ -3,6 +3,7 @@ import type { Book } from '../core'
 import { getSpreadSizeMm } from '../core/geometry/spreadSize'
 import { pageLabel, pagesOf, pagesText } from '../core/pages'
 import { resolveParentFrames } from '../core/parentSpreads'
+import { coverCropOf } from '../project/bookSummary'
 import { displayBookTitle } from '../project/bookTitle'
 import type { LibraryMeta } from '../project/types'
 import type { SiteBookFacts, SiteCatalogBook, SiteMeta } from './siteInput'
@@ -138,7 +139,9 @@ export function siteBookFacts(
 ): SiteBookFacts {
   const cloth = book.cover.style.backFill
   const spineText = book.cover.spine.text.trim()
+  const coverCrop = coverCropOf(book)
   return {
+    ...(coverCrop === undefined ? {} : { coverCrop }),
     year: new Date(publishedAtMs).getUTCFullYear(),
     trimMm: { w: book.settings.trim.widthMm, h: book.settings.trim.heightMm },
     pageCount: pagesOf(book.spreads.length),

@@ -837,4 +837,66 @@ describe('startFolderRescan', () => {
     await awaitFolderRescanForTests()
     expect(decodeErrors()).toEqual(['broken.jpg', 'broken2.jpg'])
   })
+
+  it('a placed known failure keeps its tile and its error names it (the tray leaves it out of its count)', async () => {
+    const tree = createMemoryAssetDirectory()
+    const bytes = new Uint8Array([1, 2, 3])
+    tree.putFile('ok.jpg', bytes, 5)
+    tree.putFile('broken.jpg', bytes, 5)
+    tree.putFile('loose.jpg', bytes, 5)
+    const sourceRootId = 'root-placed-failure'
+    registerAssetSource(
+      sourceRootId,
+      createFsaAssetSource({ rootId: sourceRootId, directory: tree.root }),
+    )
+    const failed = { byteSize: 3, mtimeMs: 5, decodeFailed: true as const }
+    await putSourceRootEntryIndex(sourceRootId, {
+      version: 1,
+      entries: {
+        'ok.jpg': { byteSize: 3, mtimeMs: 5 },
+        'broken.jpg': failed,
+        'loose.jpg': failed,
+      },
+    })
+    const asset = (relativePath: string) => ({
+      sourceRootId,
+      relativePath,
+      byteSize: 3,
+      mtimeMs: 5,
+    })
+    resetBookStore({
+      book: makeBook({
+        spreads: [
+          makeSpread({
+            id: 's0',
+            frames: [makeFrame({ assetId: 'g-broken' })],
+          }),
+        ],
+        gallery: ['g-ok', 'g-broken'],
+        assets: {
+          'g-ok': asset('ok.jpg'),
+          'g-broken': asset('broken.jpg'),
+          // the same name in another folder is another photo
+          'g-other': { ...asset('loose.jpg'), sourceRootId: 'root-other' },
+        },
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+
+    await startFolderRescan({ sourceRootId, runLazy: false })
+    await awaitFolderRescanForTests()
+
+    expect(getBookStoreSnapshot().book.gallery).toContain('g-broken')
+    expect(
+      getImportErrors()
+        .filter((error) => error.reason === 'decode-failed')
+        .map(({ name, assetId }) => ({ name, assetId }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    ).toEqual([
+      { name: 'broken.jpg', assetId: 'g-broken' },
+      { name: 'loose.jpg', assetId: undefined },
+    ])
+  })
 })

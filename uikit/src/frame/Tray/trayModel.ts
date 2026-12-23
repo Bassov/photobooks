@@ -103,6 +103,14 @@ export const LEFT_OUT_REASONS: readonly { id: LeftOutReason; label: string }[] =
 export interface LeftOutFile {
   file: string
   reason: LeftOutReason
+  /** The tile the file keeps, by photo id (a placed photo, a HEIC placeholder): it was not read either. */
+  photo?: string
+}
+
+/** The help's "The other N": the photos that were read, so no tile of a file named as not added. */
+export function readCount(photos: readonly TrayPhoto[], files: readonly LeftOutFile[]): number {
+  const named = new Set(files.map((f) => f.photo))
+  return photos.filter((p) => !named.has(p.id)).length
 }
 
 /** The list's groups: a heading per reason that has files, in the reasons' order. */
