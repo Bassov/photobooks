@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 const NEXT = '/uikit/'
 const SLUG = 'editor-chrome-toolbar'
 const INK = 'rgb(18, 19, 17)'
-const INK_3 = 'rgb(142, 146, 139)'
+const INK_2 = 'rgb(91, 95, 89)'
 const SURFACE = 'rgb(250, 251, 248)'
 const TITLE = 'Thailand, summer 2026'
 /** The title before the history's rename step: the folder's name. */
@@ -88,7 +88,8 @@ async function expectWordAfterSize(page: Page, text: string) {
     await css(bar(page).locator('.pk-size'), 'font-family'),
   )
   expect(await css(word(page), 'font-size')).toBe('12px')
-  expect(await css(word(page), 'color')).toBe(INK_3)
+  // --ink-2: readable (4.5:1) on the bar, still quieter than the ink (kit-a11y-findings)
+  expect(await css(word(page), 'color')).toBe(INK_2)
   await expect(word(page)).toHaveAttribute('role', 'status')
 }
 

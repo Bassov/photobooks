@@ -1,4 +1,4 @@
-import { type ClipboardEvent, type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type ClipboardEvent, Fragment, type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { type CoverTextState, oneLine, PLACES, type TextPlace } from "../types"
 import "./CoverText.css"
 
@@ -181,7 +181,14 @@ export function CoverText({
       <>
         {shownSel ? <span className="pk-covertext-caret" aria-hidden="true" /> : null}
         <span className="pk-covertext-empty">
-          {lines ? words.map((l, i) => <span key={i} className="pk-covertext-line">{l}</span>) : empty}
+          {lines
+            ? words.map((l, i) => (
+                <Fragment key={i}>
+                  {i > 0 ? " " : null}
+                  <span className="pk-covertext-line">{l}</span>
+                </Fragment>
+              ))
+            : empty}
         </span>
       </>
     )
@@ -194,10 +201,12 @@ export function CoverText({
       if (here) placed = true
       const piece = <Piece text={line} at={at} sel={shownSel} caretHere={here} />
       at += line.length + 1
+      // a space between the lines (it draws nothing between blocks): the place's words read as its name has them
       return (
-        <span key={i} className="pk-covertext-line">
-          {piece}
-        </span>
+        <Fragment key={i}>
+          {i > 0 ? " " : null}
+          <span className="pk-covertext-line">{piece}</span>
+        </Fragment>
       )
     })
   } else body = <Piece text={text} at={0} sel={shownSel} caretHere />

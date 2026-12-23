@@ -21,33 +21,8 @@ const BLOCKING = new Set(['serious', 'critical'])
  * e2e-rest-polka PR. The list may only shrink: a node of the same rule elsewhere still fails, and so does any other
  * rule on these nodes.
  */
-const KIT_FINDINGS: readonly { id: string; target: string; why: string }[] = [
-  {
-    id: 'color-contrast',
-    target: '.pk-saved',
-    why: 'the bar’s Saved: kit token --ink-3 #8e928b on #fafbf8 is 3.04:1',
-  },
-  {
-    id: 'color-contrast',
-    target: '.pk-fld-unit',
-    why: 'the inspector fields’ mm: kit token --ink-3 on #fafbf8 is 3.04:1',
-  },
-  {
-    id: 'color-contrast',
-    target: '.pk-set-step-t',
-    why: 'SetupSteps’ later steps: kit token --ink-3 on #f3f4f2 is 2.86:1',
-  },
-  {
-    id: 'aria-allowed-attr',
-    target: '.pk-viewgroup',
-    why: 'kit ViewToggle: aria-orientation on its group',
-  },
-  {
-    id: 'label-content-name-mismatch',
-    target: '[data-place="title"]',
-    why: 'kit CoverText: the title’s name is not its words',
-  },
-]
+// empty since kit-a11y-findings (the five of e2e-rest-polka fixed in the kit)
+const KIT_FINDINGS: readonly { id: string; target: string; why: string }[] = []
 
 interface AxeNode {
   target: string[]
