@@ -165,7 +165,7 @@ describe('PhotoBarHost', () => {
 
   it('Zoom shows the crop’s zoom; a double click on it returns to 100 %', async () => {
     act(() => {
-      zoomPhoto(LEFT, 160)
+      zoomPhoto(LEFT, 160, 'a')
     })
     await draw()
     const shown = () => document.querySelector('.pk-pbar-zoom')?.textContent
