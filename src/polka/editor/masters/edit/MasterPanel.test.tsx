@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ComponentProps } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyBookOp, type Book, type BookOp } from '../../../../core'
 import { makeBook, makeSpread } from '../../../../core/testing/fixtures'
 import {
@@ -15,6 +16,18 @@ import {
 } from '../state/edit'
 import { masterGrid } from './gridValues'
 import { MasterPanel } from './MasterPanel'
+
+/** Renders of the kit's NumberField, by its label. */
+const renders = vi.hoisted(() => new Map<string, number>())
+vi.mock('../../../kit', async (importOriginal) => {
+  const kit = await importOriginal<typeof import('../../../kit')>()
+  function NumberField(props: ComponentProps<typeof kit.NumberField>) {
+    const label = typeof props.label === 'string' ? props.label : ''
+    renders.set(label, (renders.get(label) ?? 0) + 1)
+    return <kit.NumberField {...props} />
+  }
+  return { ...kit, NumberField }
+})
 
 const run = (book: Book, ...ops: BookOp[]) => ops.reduce(applyBookOp, book)
 const book = () => getBookStoreSnapshot().book
@@ -106,6 +119,48 @@ describe('MasterPanel', () => {
     fireEvent.change(field('Gutter'), { target: { value: '7.5' } })
     fireEvent.blur(field('Gutter'))
     expect(values()?.gutter).toBe(7.5)
+  })
+
+  it('a typed number renders its own field again, not the other seven', () => {
+    render(<MasterPanel parentId="parent-1" picked={false} />)
+    renders.clear()
+    fireEvent.change(field('Columns'), { target: { value: '5' } })
+    fireEvent.blur(field('Columns'))
+    expect(values()?.cols).toBe(5)
+    expect(field('Columns').value).toBe('5')
+    expect(renders.get('Columns')).toBeGreaterThan(0)
+    for (const label of [
+      'Rows',
+      'Gutter',
+      'Row gap',
+      'Top',
+      'Bottom',
+      'Inside',
+      'Outside',
+    ])
+      expect(renders.get(label) ?? 0).toBe(0)
+  })
+
+  it('a margin typed with Same on all sides on stores all four; off, only its own', () => {
+    render(<MasterPanel parentId="parent-1" picked={false} />)
+    expect(sameSwitch()).toHaveProperty('checked', true)
+    fireEvent.change(field('Top'), { target: { value: '21' } })
+    fireEvent.blur(field('Top'))
+    expect(values()).toMatchObject({
+      top: 21,
+      bottom: 21,
+      inside: 21,
+      outside: 21,
+    })
+    fireEvent.click(sameSwitch())
+    fireEvent.change(field('Bottom'), { target: { value: '9' } })
+    fireEvent.blur(field('Bottom'))
+    expect(values()).toMatchObject({
+      top: 21,
+      bottom: 9,
+      inside: 21,
+      outside: 21,
+    })
   })
 
   it('Same on all sides starts off when held off this session', () => {
