@@ -176,7 +176,8 @@ test('fling back and forth after the import: every stopped tile gets its thumb',
   page,
 }) => {
   test.setTimeout(360_000)
-  test.fail(true, IN_VIEW_FIRST_GAP)
+  // Green since the first import stopped piling gallery flushes into one frame (RESUME 7): once the import is
+  // done, the tiles in view get their thumbs; the twin during the import still waits behind the queue.
   await startImport(page)
   await settledWith(page, COUNT, 240_000)
   expect(await flingAndCountStuck(page)).toEqual(NONE_STUCK)

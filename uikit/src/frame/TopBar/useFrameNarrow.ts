@@ -11,18 +11,25 @@ export interface FrameNarrow {
   under900: boolean
 }
 
+/** 0: wide (or not measured yet), 1: under 1100, 2: under 900. */
+type Band = 0 | 1 | 2
+
+const bandOf = (width: number): Band => (width < NARROWER ? 2 : width < NARROW ? 1 : 0)
+
 export function useFrameNarrow<T extends HTMLElement>() {
   const ref = useRef<T>(null)
-  const [width, setWidth] = useState<number | null>(null)
+  // the band, not the width: a measure that keeps the band (the first one on a wide frame, every resize step)
+  // re-renders nothing
+  const [band, setBand] = useState<Band>(0)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     // layout width, not the box on screen: the feature page scales its stage
-    setWidth(el.offsetWidth)
+    setBand(bandOf(el.offsetWidth))
     const ro = new ResizeObserver(([entry]) => {
       // one observed element: one entry with one box
       const box = entry?.borderBoxSize[0]
-      if (box) setWidth(box.inlineSize)
+      if (box) setBand(bandOf(box.inlineSize))
     })
     ro.observe(el)
     return () => {
@@ -30,8 +37,8 @@ export function useFrameNarrow<T extends HTMLElement>() {
     }
   }, [])
   const narrow: FrameNarrow = {
-    under1100: width !== null && width < NARROW,
-    under900: width !== null && width < NARROWER,
+    under1100: band >= 1,
+    under900: band === 2,
   }
   return { ref, narrow }
 }
