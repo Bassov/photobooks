@@ -55,6 +55,42 @@ async function warm(page: Page, from: Point, over: Point, to: Point) {
   await landOn(page, to)
 }
 
+// The functional half (the `functional` lane, burn-in): the same gestures, unthrottled, held to their result.
+test('a photo carried from the tray over the spread is placed in the frame it is dropped on', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await openPainter(page)
+  await openDesign(page)
+  const to = frameId(FULL, 0)
+  await showTray(page)
+  expect(await assetIn(page, PAINTER_SPREAD, to)).not.toBe('painter-d')
+  const paper = await rect(designPaper(page))
+  await press(page, middle(await rect(tile(page, 'painter-d'))))
+  await movesFor(page, 500, orbit(paper))
+  await landOn(page, middle(await rect(designFrame(page, to))))
+  await expect.poll(() => assetIn(page, PAINTER_SPREAD, to)).toBe('painter-d')
+})
+
+test("a frame's photo carried over the table onto another frame swaps the two", async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await openPainter(page)
+  await openSpread(page, PAINTER_SPREAD)
+  const cell = (id: string) =>
+    page.locator(`.pk-ontable [data-frame-id="${id}"]`)
+  const [a, d] = [frameId(FULL, 0), frameId(FULL, 3)]
+  expect(await assetIn(page, PAINTER_SPREAD, a)).toBe('painter-a')
+  expect(await assetIn(page, PAINTER_SPREAD, d)).toBe('painter-d')
+  const spread = await rect(page.locator('.pk-ontable .pk-spread'))
+  await press(page, middle(await rect(cell(a))))
+  await movesFor(page, 500, orbit(spread))
+  await landOn(page, middle(await rect(cell(d))))
+  await expect.poll(() => assetIn(page, PAINTER_SPREAD, a)).toBe('painter-d')
+  expect(await assetIn(page, PAINTER_SPREAD, d)).toBe('painter-a')
+})
+
 test.describe('polka photos frame-budget gates', () => {
   test('placing a photo from the tray: carried over the frames and gaps of a spread for 4 s, dropped on a frame', async ({
     page,

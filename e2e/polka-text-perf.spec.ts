@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import {
   designFrame,
+  designPaper,
   frames,
   middle,
   movesFor,
@@ -40,6 +41,54 @@ async function textOf(page: Page, id: string) {
   ) as { content?: { text?: string; template?: string } } | undefined
   return frame?.content?.text ?? frame?.content?.template
 }
+
+// The functional half (the `functional` lane, burn-in): the same gestures, unthrottled, held to their result.
+test('text typed in a text frame stands in the book after Esc', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await openPainter(page, '&designed=1')
+  await openDesign(page)
+  const at = middle(await rect(designFrame(page, TITLE)))
+  await page.mouse.dblclick(at.x, at.y)
+  await expect(field(page)).toBeFocused()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' at dawn')
+  await page.keyboard.press('Escape')
+  await expect.poll(() => textOf(page, TITLE)).toBe('By the water at dawn')
+  // painted on the paper (the frame itself is the overlay)
+  await expect(designPaper(page)).toContainText('By the water at dawn')
+})
+
+test('page numbers on for the master stand on the spread, and a reorder renumbers the book', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await openPainter(page, '&parent=a')
+  await expect(spreadCells(page)).toHaveCount(40)
+  await openSpread(page, PAINTER_SPREAD)
+  const folios = page.locator(
+    '.spread-view:not(.spread-view--thumb) .spread-view-folio',
+  )
+  await expect(folios).toHaveCount(0)
+  await openSettings(page)
+  await pop(page).locator('.pk-bs-switch', { hasText: 'Show' }).click()
+  await expect(pop(page).getByRole('switch', { name: 'Show' })).toBeChecked()
+  await expect(folios).toHaveText(['2', '3'])
+  await page.keyboard.press('Escape')
+  await expect(pop(page)).toHaveCount(0)
+  await inWholeBook(page)
+  const ids = async () => (await readBook(page)).spreads.map((s) => s.id)
+  const before = await ids()
+  await spreadCells(page).nth(1).focus()
+  await page.keyboard.press('Alt+ArrowDown')
+  await expect(page.locator('.pk-fp-status')).toHaveText(
+    'Pages 2–3 moved after 4–5',
+  )
+  await expect
+    .poll(ids)
+    .toEqual([before[0], before[2], before[1], ...before.slice(3)])
+})
 
 test.describe('polka text frame-budget gates', () => {
   test('typing 200 characters in a text frame keeps INP within budget', async ({

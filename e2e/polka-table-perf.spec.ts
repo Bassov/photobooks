@@ -31,6 +31,39 @@ async function rulersOn(page: Page) {
   await expect(ruler(page, 'h')).toBeVisible()
 }
 
+// The functional half (the `functional` lane, burn-in): the same gestures, unthrottled, held to their result.
+test('Ctrl + wheel zooms the table in and its paper grows; Next spread turns through all 40', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await openPainter(page)
+  await openDesign(page, 0)
+  const fit = await zoomWord(page).getAttribute('aria-label')
+  const paper = await rect(designPaper(page))
+  const table = await rect(designTable(page))
+  await page.mouse.move(table.x + table.width / 2, table.y + table.height / 2)
+  await page.keyboard.down('Control')
+  for (let notch = 0; notch < 6; notch += 1) {
+    await page.mouse.wheel(0, -60)
+    await frames(page)
+  }
+  await page.keyboard.up('Control')
+  await expect(zoomWord(page)).not.toHaveAttribute('aria-label', fit ?? '')
+  await expect
+    .poll(async () => (await rect(designPaper(page))).width)
+    .toBeGreaterThan(paper.width)
+  await page.mouse.move(2, 450)
+  const next = bar(page).getByRole('button', { name: 'Next spread' })
+  const labels = [await designPaper(page).getAttribute('aria-label')]
+  for (let turn = 0; turn < 39; turn += 1) {
+    const last = labels[labels.length - 1] ?? ''
+    await next.click()
+    await expect(designPaper(page)).not.toHaveAttribute('aria-label', last)
+    labels.push(await designPaper(page).getAttribute('aria-label'))
+  }
+  expect(new Set(labels).size, String(labels)).toBe(40)
+})
+
 test.describe('polka table frame-budget gates', () => {
   test('zooming the table in and out by Ctrl + wheel and panning it with the hand, rulers on', async ({
     page,

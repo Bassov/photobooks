@@ -72,6 +72,54 @@ async function warmMove(page: Page, id: string) {
   await page.mouse.up()
 }
 
+// The functional half (the `functional` lane, burn-in): the same gestures, unthrottled, held to their result.
+test('a frame held and moved across the dense spread lands moved, the spread keeps its 20 frames', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await openPainter(page)
+  await openDesign(page)
+  const ids = await denseSpread(page)
+  await expect(designFrame(page, 'd33')).toBeVisible()
+  const before = await rectOf(page, 'd11')
+  const at = middle(await rect(designFrame(page, 'd11')))
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await page.mouse.move(at.x + 60, at.y + 40, { steps: 12 })
+  await page.mouse.up()
+  await expect.poll(() => rectOf(page, 'd11')).not.toEqual(before)
+  const after = await rectOf(page, 'd11')
+  expect(after.x).toBeGreaterThan(before.x)
+  expect(after.y).toBeGreaterThan(before.y)
+  expect([after.width, after.height]).toEqual([before.width, before.height])
+  expect((await spreadAt(page, PAINTER_SPREAD)).frames).toHaveLength(ids.length)
+})
+
+test('a frame resized by its corner grows from that corner, its top-left stays', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await openPainter(page)
+  await openDesign(page)
+  const id = `${SPREAD}-f0`
+  await designFrame(page, id).click()
+  await expect(
+    inspector(page).locator('.pk-sec-h', { hasText: 'Frame' }),
+  ).toBeVisible()
+  const before = await rectOf(page, id)
+  // the handles' order: nw n ne w e sw s se
+  const corner = middle(await rect(page.locator('.pk-handle-hit').nth(7)))
+  await page.mouse.move(corner.x, corner.y)
+  await page.mouse.down()
+  await page.mouse.move(corner.x + 40, corner.y + 30, { steps: 12 })
+  await page.mouse.up()
+  await expect.poll(() => rectOf(page, id)).not.toEqual(before)
+  const after = await rectOf(page, id)
+  expect(after.width).toBeGreaterThan(before.width)
+  expect(after.height).toBeGreaterThan(before.height)
+  expect([after.x, after.y]).toEqual([before.x, before.y])
+})
+
 test.describe('polka frames frame-budget gates', () => {
   test('moving a frame across a dense spread with snapping (20 frames, 12 columns) for 4 s', async ({
     page,
