@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { standInPng } from './fixtures/samplePhotos'
 import { PERF_BUDGETS } from './perf/budgets'
 import {
@@ -497,9 +498,16 @@ test.describe('frame-budget gates', () => {
       await waitFrames(page, 2)
     }
     await page.evaluate(browserAssertNoLoaf, PERF_BUDGETS.loafEntriesMax)
-    expect(
-      await strip.evaluate((el) => el.scrollLeft + el.scrollTop),
-    ).toBeGreaterThan(0)
+    // the strip is the scrollport (it overflows and moved); the document fits the window (Polka draws no
+    // testids, so `assertNamedScrollport`'s check is read off the strip itself)
+    const port = await strip.evaluate((el) => ({
+      overflows:
+        el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight,
+      moved: el.scrollLeft + el.scrollTop,
+    }))
+    expect(port.overflows).toBe(true)
+    expect(port.moved).toBeGreaterThan(0)
+    await assertDocumentFitsViewport(page)
     expect(
       await page.evaluate(() => [window.scrollX, window.scrollY]),
     ).toStrictEqual([0, 0])
