@@ -116,8 +116,9 @@ export function spreadGridPanel(
   }
 }
 
-const sameSet = <T>(a: ReadonlySet<T>, b: ReadonlySet<T>) =>
-  a.size === b.size && [...a].every((v) => b.has(v))
+function sameSet<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
+  return a.size === b.size && [...a].every((v) => b.has(v))
+}
 
 /** Two panels that read the same (a guide added, a frame moved): the panel drawn from the first one stays. */
 export function samePanel(

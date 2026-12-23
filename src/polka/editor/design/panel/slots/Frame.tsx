@@ -10,9 +10,10 @@ import {
 import { usePickedFrame } from '../usePicked'
 
 // a key typed in a text frame (its content alone) leaves the section as it was drawn
-const Panel = memo(FramePanel, (a: FramePanelProps, b: FramePanelProps) =>
-  sameFrameSection({ ...a }, { ...b }),
-)
+function sameProps(a: FramePanelProps, b: FramePanelProps): boolean {
+  return sameFrameSection({ ...a }, { ...b })
+}
+const Panel = memo(FramePanel, sameProps)
 
 /** A photo or empty frame's Frame section (Spec rd-prod-w3 §9 P25b). */
 export function Frame() {

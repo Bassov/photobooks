@@ -43,8 +43,9 @@ function sameFields(
   )
 }
 
-const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
-  typeof v === 'object' && v !== null
+function isRecord(v: unknown): v is Readonly<Record<string, unknown>> {
+  return typeof v === 'object' && v !== null
+}
 
 /**
  * Two Frame sections' props that draw the same: the frame alike but for its content (a key typed in a text frame;

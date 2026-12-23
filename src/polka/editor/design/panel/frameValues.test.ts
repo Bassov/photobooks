@@ -92,9 +92,17 @@ describe('sameFrameSection', () => {
     ['a value taken for none', { look: null }],
     ['a value for an object', { size: 560 }],
     ['one prop more', { atFront: false }],
+    ['the other end', { atBack: false }],
   ])('tells apart %s', (_, over) => {
     expect(sameFrameSection(props(), props(over))).toBe(false)
     expect(sameFrameSection(props(over), props())).toBe(false)
+  })
+
+  it('passes over the words of the frame alone', () => {
+    const look = (content: string) => ({ mat: 0, content })
+    expect(
+      sameFrameSection(props({ look: look('a') }), props({ look: look('b') })),
+    ).toBe(false)
   })
 })
 
