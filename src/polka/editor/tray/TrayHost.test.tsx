@@ -179,6 +179,11 @@ describe('TrayHost', () => {
 
     withGallery(gallery)
     expect(installThumbBackgroundWarm).toHaveBeenCalledTimes(1)
+    // a photo the lane fails to decode stays in the tray as the import left it (gray tile, read again when shown;
+    // never dropped or reported not added by the lane)
+    expect(installThumbBackgroundWarm).toHaveBeenCalledWith({
+      keepImportOnFailure: true,
+    })
     // passive: the listener never holds a fling back
     expect(listen).toHaveBeenCalledWith('scroll', expect.any(Function), {
       capture: true,

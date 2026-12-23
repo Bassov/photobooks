@@ -36,6 +36,7 @@ const lane = vi.hoisted(() => ({
   onSourceFile: undefined as ((assetId: string) => void) | undefined,
   slotLimit: 8,
   keyReads: 0,
+  promoteKeeps: [] as boolean[],
 }))
 const processAsset = vi.hoisted(() => vi.fn())
 const setThumbUrl = vi.hoisted(() => vi.fn())
@@ -43,7 +44,8 @@ const restoreAspectFromDecode = vi.hoisted(() => vi.fn())
 
 vi.mock('../photo/assetPool', () => ({
   processAsset: (...args: unknown[]): unknown => processAsset(...args),
-  promoteDeferredLazyToWarm: (assetId: string) => {
+  promoteDeferredLazyToWarm: (assetId: string, keep?: boolean) => {
+    lane.promoteKeeps.push(keep === true)
     const deferred = lane.deferred.get(assetId)
     lane.deferred.delete(assetId)
     return deferred
@@ -213,6 +215,7 @@ describe('thumb background warm lane', () => {
     lane.onSourceFile = undefined
     lane.slotLimit = 8
     lane.keyReads = 0
+    lane.promoteKeeps = []
     processAsset.mockReset()
     processAsset.mockImplementation((options: { assetId: string }) =>
       Promise.resolve(decoded(options.assetId)),
@@ -318,6 +321,30 @@ describe('thumb background warm lane', () => {
     // The import owner publishes the promoted result.
     expect(setThumbUrl).not.toHaveBeenCalled()
     expect(getBackgroundWarmStatsForTests().encoded).toBe(1)
+  })
+
+  it('keepImportOnFailure: a failed promoted import decode is settled, never retried, and the import is kept (Polka)', async () => {
+    addPhoto('broken')
+    lane.pending.add('broken')
+    const failed = Promise.reject(new Error('bad data'))
+    failed.catch(() => undefined)
+    lane.deferred.set('broken', failed)
+    uninstall = installThumbBackgroundWarm({ keepImportOnFailure: true })
+    await drain()
+    expect(lane.promoteKeeps).toEqual([true])
+    expect(processAsset).not.toHaveBeenCalled()
+    expect(getBackgroundWarmStatsForTests()).toMatchObject({
+      encoded: 0,
+      settledCount: 1,
+    })
+    uninstall()
+    // the old editor's install fails the import as before
+    addPhoto('other')
+    lane.pending.add('other')
+    lane.deferred.set('other', Promise.resolve(decoded('other')))
+    uninstall = installThumbBackgroundWarm()
+    await drain()
+    expect(lane.promoteKeeps).toEqual([true, false])
   })
 
   it('leaves an asset to a now-lane decode that owns it', async () => {

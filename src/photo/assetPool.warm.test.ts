@@ -62,6 +62,13 @@ class ManualWorker {
     }
   }
 
+  fail(id: string): void {
+    const event = { data: { id, ok: false, error: 'bad data' } } as MessageEvent
+    for (const listener of [...this.listeners]) {
+      listener(event)
+    }
+  }
+
   terminate(): void {
     this.listeners.clear()
   }
@@ -86,12 +93,28 @@ function replyTo(name: string): void {
   throw new Error(`${name} was not posted`)
 }
 
+function failTo(name: string): void {
+  for (const worker of ManualWorker.instances) {
+    const request = worker.posted.find((entry) => entry.file.name === name)
+    if (request !== undefined) {
+      worker.fail(request.id)
+      return
+    }
+  }
+  throw new Error(`${name} was not posted`)
+}
+
 function jpeg(name: string): File {
   return new File([new Uint8Array([0xff, 0xd8])], name, { type: 'image/jpeg' })
 }
 
 function png(name: string): File {
   return new File([new Uint8Array([1])], name, { type: 'image/png' })
+}
+
+function need<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('missing')
+  return value
 }
 
 describe('assetPool background warm jobs', () => {
@@ -147,6 +170,59 @@ describe('assetPool background warm jobs', () => {
     const [fromOwner, fromWarm] = await Promise.all([owner, promoted])
     expect(fromOwner.assetId).toBe('deferred')
     expect(fromWarm).toBe(fromOwner)
+  })
+
+  it('a failed promoted decode rejects the owner too, by default', async () => {
+    const owner = processAsset({ assetId: 'bad', file: jpeg('bad.jpg') })
+    const promoted = promoteDeferredLazyToWarm('bad')
+    setDecodeBackgroundIdleForTests(true)
+    failTo('bad.jpg')
+    await expect(promoted).rejects.toThrow()
+    await expect(owner).rejects.toThrow()
+    expect(hasDeferredLazyDecode('bad')).toBe(false)
+  })
+
+  it('keepOwnerOnFailure: a failed promoted decode puts the owner back to waiting for now, never rejected', async () => {
+    let ownerSettled = false
+    const owner = processAsset({ assetId: 'bad', file: jpeg('bad.jpg') })
+    void owner.then(
+      () => (ownerSettled = true),
+      () => (ownerSettled = true),
+    )
+    const promoted = promoteDeferredLazyToWarm('bad', true)
+    setDecodeBackgroundIdleForTests(true)
+    failTo('bad.jpg')
+    await expect(promoted).rejects.toThrow()
+    await Promise.resolve()
+    expect(ownerSettled).toBe(false)
+    expect(hasDeferredLazyDecode('bad')).toBe(true)
+    // shown later: the owner's own decode runs and the owner hears its result
+    setVisibleAssetIds(['bad'])
+    expect(postedNames()).toEqual(['bad.jpg', 'bad.jpg'])
+    const second = need(
+      ManualWorker.instances
+        .flatMap((worker) =>
+          worker.posted.map((request) => ({ worker, request })),
+        )
+        .filter(({ request }) => request.file.name === 'bad.jpg')
+        .at(-1),
+    )
+    second.worker.fail(second.request.id)
+    await expect(owner).rejects.toThrow()
+  })
+
+  it('keepOwnerOnFailure still rejects the owner on an abort', async () => {
+    const controller = new AbortController()
+    const owner = processAsset({
+      assetId: 'gone',
+      file: jpeg('g.jpg'),
+      signal: controller.signal,
+    })
+    controller.abort()
+    const promoted = promoteDeferredLazyToWarm('gone', true)
+    await expect(promoted).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(owner).rejects.toMatchObject({ name: 'AbortError' })
+    expect(hasDeferredLazyDecode('gone')).toBe(false)
   })
 
   it('promotion rejects both owners when the deferred signal is aborted', async () => {

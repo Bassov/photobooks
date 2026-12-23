@@ -24,7 +24,8 @@ function noteStripScrolls(): () => void {
 
 /** The tray's thumb lanes: the idle warm lane and the strip's scroll quiet. Returns the remover of both. */
 export function trayThumbLanes(): () => void {
-  const offWarm = installThumbBackgroundWarm()
+  // a photo the lane cannot read stays in the tray as the import left it (a gray tile, read again when shown)
+  const offWarm = installThumbBackgroundWarm({ keepImportOnFailure: true })
   const offScroll = noteStripScrolls()
   return () => {
     offWarm()

@@ -479,9 +479,14 @@ export function hasDeferredLazyDecode(assetId: string): boolean {
  * Background warm lane: move an import-deferred JPEG/HEIC onto the
  * background lane. The original owner still receives the result; the
  * returned promise settles with it. Undefined when nothing is deferred.
+ * `keepOwnerOnFailure`: a failed decode (not an abort) goes back to waiting
+ * for now instead of rejecting the owner, so the owner hears of it only as
+ * it would have without the lane (Polka: the lane never makes an import drop
+ * a photo it could not read).
  */
 export function promoteDeferredLazyToWarm(
   assetId: string,
+  keepOwnerOnFailure = false,
 ): Promise<AssetProcessResult> | undefined {
   const deferred = deferredLazyByAsset.get(assetId)
   if (deferred === undefined) {
@@ -497,7 +502,17 @@ export function promoteDeferredLazyToWarm(
           resolve(result)
         },
         reject: (error) => {
-          deferred.reject(error)
+          const aborted =
+            error instanceof DOMException && error.name === 'AbortError'
+          if (
+            keepOwnerOnFailure &&
+            !aborted &&
+            !deferredLazyByAsset.has(assetId)
+          ) {
+            deferredLazyByAsset.set(assetId, deferred)
+          } else {
+            deferred.reject(error)
+          }
           reject(error)
         },
       },
