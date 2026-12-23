@@ -262,7 +262,10 @@ test('F1 Trip picked again after a refused ask keeps all 30 photos in their fram
   await spreadPaintsPhotos(page)
 
   await reopen(page)
-  expect(await placed(page)).toEqual(before)
+  // the reopened book reaches the store a moment after the editor stands
+  await expect
+    .poll(async () => await placed(page), { timeout: 30_000 })
+    .toEqual(before)
   expect((await api(page)).gallery).toHaveLength(30)
   await spreadPaintsPhotos(page)
 })
