@@ -1,8 +1,16 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { Button, DialogTrigger } from 'react-aria-components'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import {
+  dispatchBookOp,
   getBookStoreSnapshot,
   resetBookStore,
   undoBook,
@@ -259,24 +267,61 @@ describe('ReviewHost', () => {
     expect(toasts()).toStrictEqual([])
   })
 
-  it('a row’s cross unplaces the photo from its frames and the cover, one undo step', () => {
+  it('a row’s cross on a photo in a frame asks the tray’s question; Cancel changes nothing', () => {
+    draw()
+    const before = getBookStoreSnapshot().book
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove a.png from the book' }),
+    )
+    const ask = screen.getByRole('alertdialog')
+    expect(ask.textContent).toContain('Remove this photo from the book?')
+    expect(ask.textContent).toContain('pages 2–3')
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(getBookStoreSnapshot().book).toBe(before)
+    expect(toasts()).toStrictEqual([])
+  })
+
+  it('a photo in no frame leaves at its cross, with no question', () => {
+    act(() => {
+      dispatchBookOp({ type: 'unplace', spreadId: 's1', frameId: 'f2' })
+    })
+    draw()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove b.png from the book' }),
+    )
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(getBookStoreSnapshot().book.gallery).toStrictEqual(['a'])
+    expect(toasts()).toStrictEqual(['1 photo removed from the book'])
+  })
+
+  it('a row’s cross, confirmed, takes the photo out of the book: its frames, the cover, the gallery and the list, as the tray’s Remove', () => {
     draw()
     fireEvent.click(
       screen.getByRole('button', { name: 'Remove a.png from the book' }),
     )
+    expect(getBookStoreSnapshot().book.gallery).toStrictEqual(['a', 'b'])
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Remove photo',
+      }),
+    )
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     const book = () => getBookStoreSnapshot().book
     expect(book().cover.front.assetId).toBeUndefined()
     expect(
       book().spreads.flatMap((s) => s.frames.map((f) => f.assetId)),
     ).toStrictEqual([undefined, 'b', undefined])
-    expect(rows()[1]).toContain('in no frame')
+    expect(book().gallery).toStrictEqual(['b'])
+    expect('a' in book().assets).toBe(false)
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0]).toContain('b.png')
+    expect(toasts()).toStrictEqual(['1 photo removed from the book'])
+    // outside the undo history, as the tray's Remove: Undo does not bring it back
     act(() => {
       undoBook()
     })
-    expect(book().cover.front.assetId).toBe('a')
-    expect(
-      book().spreads.flatMap((s) => s.frames.map((f) => f.assetId)),
-    ).toStrictEqual(['a', 'b', 'a'])
+    expect(book().gallery).toStrictEqual(['b'])
   })
 })
 

@@ -129,22 +129,25 @@ describe('fileName', () => {
 })
 
 describe('removeOps', () => {
-  it('unplaces every frame and the front cover, not the endpaper', () => {
-    expect(removeOps(book(), 'a')).toStrictEqual([
-      { type: 'removeCoverPhoto' },
-      { type: 'unplace', spreadId: 's1', frameId: 'f1' },
-      { type: 'unplace', spreadId: 's2', frameId: 'f4' },
-    ])
-    expect(removeOps(book(), 'd')).toStrictEqual([])
+  it('takes the photo out of the book, placed or in no frame', () => {
+    for (const id of ['a', 'd', 'e'])
+      expect(removeOps(book(), id)).toStrictEqual([
+        { type: 'removeFromGallery', assetId: id },
+      ])
   })
 
-  it('leaves the spine and back panels', () => {
+  it('a photo only in the assets map or only in the gallery still leaves', () => {
     const b = book()
-    const spine: Book = {
-      ...b,
-      cover: { ...b.cover, spine: { ...b.cover.spine, assetId: 'e' } },
-    }
-    expect(removeOps(spine, 'e')).toStrictEqual([])
+    expect(
+      removeOps({ ...b, gallery: b.gallery.filter((id) => id !== 'a') }, 'a'),
+    ).toStrictEqual([{ type: 'removeFromGallery', assetId: 'a' }])
+    expect(
+      removeOps({ ...b, gallery: [...b.gallery, 'g'] }, 'g'),
+    ).toStrictEqual([{ type: 'removeFromGallery', assetId: 'g' }])
+  })
+
+  it('a photo gone from the book already: nothing to do', () => {
+    expect(removeOps(book(), 'zz')).toStrictEqual([])
   })
 })
 
