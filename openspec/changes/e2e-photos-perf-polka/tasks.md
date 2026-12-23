@@ -1,6 +1,6 @@
 ## Implementation
 
-- [x] 1. `e2e/fixtures/polkaPhotoPipeline.ts`: OPFS folders of generated photos, tray fling probe, thumb stats, derived-thumb count. Evidence: used by all five specs below.
+- [x] 1. `e2e/fixtures/polkaPhotoPipeline.ts`: OPFS folders of generated photos, tray fling probe, thumb stats, derived-thumb count. Evidence: used by `e2e/polka-thumbs.spec.ts`, `e2e/polka-photo-tiers.spec.ts` and the three other specs below.
 - [x] 2. `e2e/polka-import-perf.spec.ts`: first folder import with a 24 MP photo, LoAF window from the old `import-folder-loaf`. Evidence: functional test green; perf test an expected failure (Gap: 42 / 89 ms app frames).
 - [x] 3. `e2e/polka-thumbs.spec.ts`: background thumbs, bulk read-back after reload, hot cache fling, warm-slice fling, tail tiles upright. Evidence: functional tests green; hot-cache perf green; background-warm / bulk-hydrate / warm-slice perf expected failures (Gap: tray re-render per publish).
 - [x] 4. `e2e/polka-thumbs-fling.spec.ts`: every stopped tile gets its thumb after a fling during and after the import. Evidence: both expected failures (Gap: 9–30 stuck tiles in view).
