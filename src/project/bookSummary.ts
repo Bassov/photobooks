@@ -1,6 +1,10 @@
 import { tryCacheKeyFromAsset } from '../assets/cacheKey'
 import { BARE_PLATE_RATIO, type Book } from '../core'
-import { coverCropMove, orientedAspect } from '../core/pdf/pdfGeometry'
+import {
+  coverCropMove,
+  type CoverCropMove,
+  orientedAspect,
+} from '../core/pdf/pdfGeometry'
 import type { BookSummary } from './types'
 
 type Asset = Book['assets'][string]
@@ -30,13 +34,24 @@ export function bookSummaryFromBook(
     summary.coverCacheKey = coverCacheKey
     if (crop !== undefined) {
       summary.coverCenter = { x: crop.center.x, y: crop.center.y }
-      const { widthMm, heightMm } = book.settings.trim
-      const trim = { x: 0, y: 0, width: widthMm, height: heightMm }
-      const move = coverCropMove(trim, crop, ratioOf(coverAsset))
-      if (move !== undefined) summary.coverCrop = move
     }
+    const move = coverCropOf(book)
+    if (move !== undefined) summary.coverCrop = move
   }
   return summary
+}
+
+/**
+ * The front photo's crop as the Cover screen draws it on the trim (`coverCropMove`, the one rule of the print, the
+ * Start tile and the published cover); none with no photo, no crop or one as placed.
+ */
+export function coverCropOf(book: Book): CoverCropMove | undefined {
+  const { assetId, crop } = book.cover.front
+  const asset = assetId === undefined ? undefined : book.assets[assetId]
+  if (asset === undefined || crop === undefined) return undefined
+  const { widthMm, heightMm } = book.settings.trim
+  const trim = { x: 0, y: 0, width: widthMm, height: heightMm }
+  return coverCropMove(trim, crop, ratioOf(asset))
 }
 
 /** The photo's width over its height, its EXIF turn applied; a bare plate's with no size (as the Cover screen). */

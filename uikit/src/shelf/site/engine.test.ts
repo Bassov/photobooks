@@ -13,6 +13,7 @@ import {
   type PhotoSize,
   planBook,
   refaceAt,
+  renderCover,
   renderPage,
   renderSpread,
   type Slot,
@@ -237,6 +238,46 @@ describe("geom", () => {
       expect(book.page).toEqual(FORMATS[format])
       expect(book.format).toBe(format)
     }
+  })
+})
+
+describe("renderCover: the front photo's crop", () => {
+  const sample = sets.eight()[0]
+  if (!sample) throw new Error("no sample book")
+  const withCover = (extra: Partial<Book["cover"]>): Book => ({ ...sample, cover: { ...sample.cover, ...extra } })
+  const front = (book: Book, face: "front" | "spine" = "front") => renderCover(book, { photosById, face })
+
+  it("draws a cover with no crop as before: the image itself is the photo's place", () => {
+    const root = front(withCover({ design: "A" }))
+    expect(root.querySelector(".ps-pb-cover-crop")).toBeNull()
+    expect(root.querySelector("img")?.className).toContain("ps-pb-cover-photo")
+  })
+
+  it("zooms and moves a box with the photo's class, and turns the image inside it a quarter, sized as its place turned", () => {
+    const root = front(withCover({ design: "A", crop: { zoom: 200, x: 0.125, y: -0.25, turn: 1 } }))
+    const box = root.querySelector<HTMLElement>(".ps-pb-cover-crop")
+    expect(box?.className).toBe("ps-pb-cover-crop ps-pb-cover-photo")
+    expect(box?.style.transform).toBe("translate(12.500%, -25.000%) scale(2)")
+    const img = box?.querySelector("img")
+    expect(img?.className).not.toContain("ps-pb-cover-photo")
+    expect(img?.style.rotate).toBe("90deg")
+    expect([img?.style.position, img?.style.left, img?.style.top, img?.style.translate]).toEqual(["absolute", "50%", "50%", "-50% -50%"])  })
+
+  it("turns a half turn in place and leaves a crop with no turn unturned", () => {
+    const half = front(withCover({ design: "A", crop: { zoom: 100, x: 0, y: 0, turn: 2 } })).querySelector("img")
+    expect(half?.style.rotate).toBe("180deg")
+    expect(half?.style.width).toBe("")
+    const none = front(withCover({ design: "A", crop: { zoom: 150, x: 0, y: 0, turn: 0 } })).querySelector("img")
+    expect(none?.style.rotate).toBe("")
+  })
+
+  it("crops the photo in design B's plate and design D's top, never the spine's slice", () => {
+    const crop = { zoom: 200, x: 0, y: 0, turn: 3 }
+    const b = front(withCover({ design: "B", crop }))
+    expect(b.querySelector(".ps-pb-cover-plate > .ps-pb-cover-crop")).not.toBeNull()
+    const d = front(withCover({ design: "D", crop }))
+    expect(d.querySelector(".ps-pb-cover-top > .ps-pb-cover-crop.ps-pb-cover-photo")).not.toBeNull()
+    expect(front(withCover({ design: "A", crop }), "spine").querySelector(".ps-pb-cover-crop")).toBeNull()
   })
 })
 
