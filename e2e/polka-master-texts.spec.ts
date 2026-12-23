@@ -819,24 +819,160 @@ const twoFrames = (page: Page) =>
       }),
   )
 
-/** No LoAF over the budget in the window `run` makes (attribution logged as `label`), and the INP budget. */
+interface Key {
+  key: string
+  code: string
+  keyCode: number
+  text?: string
+  /** CDP bits: 2 Ctrl, 8 Shift. */
+  modifiers?: number
+  commands?: string[]
+}
+
+const ENTER: Key = { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' }
+const SHIFT_RIGHT: Key = {
+  key: 'ArrowRight',
+  code: 'ArrowRight',
+  keyCode: 39,
+  modifiers: 8,
+}
+const SELECT_ALL: Key = {
+  key: 'a',
+  code: 'KeyA',
+  keyCode: 65,
+  modifiers: 2,
+  commands: ['selectAll'],
+}
+
+/** Trusted input straight over CDP. A Playwright action (`fill`, `press`, `mouse.move`, a locator) runs its
+ *  locator query and, with tracing on (`retain-on-failure`: every CI run), a DOM snapshot of the whole page on
+ *  the page's main thread, between the input and its paint. That work is LoAF-blind (an evaluate task) and grows
+ *  with the DOM (the 40-spread plan): it was the INP the master gates measured on a slow runner, not the edit. */
+async function cdpInput(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+  const send = async (type: 'keyDown' | 'rawKeyDown' | 'keyUp', k: Key) => {
+    await cdp.send('Input.dispatchKeyEvent', {
+      type,
+      key: k.key,
+      code: k.code,
+      windowsVirtualKeyCode: k.keyCode,
+      modifiers: k.modifiers ?? 0,
+      ...(type === 'keyDown' && k.text !== undefined ? { text: k.text } : {}),
+      ...(type !== 'keyUp' && k.commands ? { commands: k.commands } : {}),
+    })
+  }
+  const mouse = async (
+    type: 'mouseMoved' | 'mousePressed' | 'mouseReleased',
+    x: number,
+    y: number,
+  ) => {
+    await cdp.send('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      button: type === 'mouseMoved' ? 'none' : 'left',
+      buttons: type === 'mouseReleased' ? 0 : pressed ? 1 : 0,
+      clickCount: type === 'mouseMoved' ? 0 : 1,
+    })
+  }
+  let pressed = false
+  return {
+    /** `n` animation frames, waited over CDP (a `page.evaluate` is a traced action too). A user's next key or
+     *  move comes frames later; back-to-back CDP input would fold several commits into one frame. */
+    frames: async (n: number) => {
+      await cdp.send('Runtime.evaluate', {
+        expression: `new Promise((done) => { let n = ${String(n)}; const step = () => { n -= 1; if (n > 0) requestAnimationFrame(step); else done(); }; requestAnimationFrame(step) })`,
+        awaitPromise: true,
+      })
+    },
+    press: async (k: Key) => {
+      await send(k.text === undefined ? 'rawKeyDown' : 'keyDown', k)
+      await send('keyUp', k)
+    },
+    type: async (text: string) => {
+      await cdp.send('Input.insertText', { text })
+    },
+    move: async (x: number, y: number) => {
+      await mouse('mouseMoved', x, y)
+    },
+    down: async (x: number, y: number) => {
+      pressed = true
+      await mouse('mousePressed', x, y)
+    },
+    up: async (x: number, y: number) => {
+      pressed = false
+      await mouse('mouseReleased', x, y)
+    },
+    click: async (x: number, y: number) => {
+      pressed = true
+      await mouse('mousePressed', x, y)
+      pressed = false
+      await mouse('mouseReleased', x, y)
+    },
+  }
+}
+
+type CdpInput = Awaited<ReturnType<typeof cdpInput>>
+
+const centre = async (loc: Locator) => {
+  const box = await loc.boundingBox()
+  if (!box) throw new Error('no box')
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+/** No LoAF over the budget in the window `input` makes (attribution logged as `label`), and the INP budget.
+ *  `input` sends only CDP input (`cdpInput`); `settled` waits for its result once its frames are painted. */
 async function withinBudget(
   page: Page,
   testInfo: TestInfo,
   label: string,
-  run: () => Promise<void>,
+  input: (cdp: CdpInput) => Promise<void>,
+  settled: () => Promise<void>,
 ) {
+  const cdp = await cdpInput(page)
+  // The last click leaves the pointer over the canvas; each edit then redraws
+  // the elements under it, and Chromium's synthetic pointerover/out (no
+  // interaction, no handler work) would carry a late frame's presentation into
+  // the INP proxy. Park it on the band's static label first.
+  const park = await band(page).boundingBox()
+  if (!park) throw new Error('no band')
+  await cdp.move(park.x + 4, park.y + 4)
+  await twoFrames(page)
   await clearPerfScenario(page)
   await page.evaluate(browserStartLoafScripts)
   await page.evaluate(browserBeginLoafScenarioWindow)
-  await run()
-  await twoFrames(page)
+  await input(cdp)
+  await cdp.frames(2)
+  await settled()
   const rows = await page.evaluate(browserTakeLoafScripts)
   const longest = Math.max(0, ...rows.map((row) => row.blocking))
   console.log(
     `${label}: ${String(rows.length)} LoAF, longest blocking ${String(longest)} ms ${JSON.stringify(rows)}`,
   )
   await page.evaluate(browserAssertNoLoaf, PERF_BUDGETS.loafEntriesMax)
+  const events = await page.evaluate(() => {
+    const perf = window.__photobooksPerf
+    perf?.flushEventTimingEntries()
+    const all = (perf?.getEventTimingEntries() ?? []) as readonly {
+      name: string
+      startTime: number
+      duration: number
+      processingStart: number
+      processingEnd: number
+    }[]
+    return [...all]
+      .sort((a, b) => b.duration - a.duration)
+      .slice(0, 3)
+      .map((e) => ({
+        name: e.name,
+        start: Math.round(e.startTime),
+        duration: e.duration,
+        delay: Math.round(e.processingStart - e.startTime),
+        processing: Math.round(e.processingEnd - e.processingStart),
+        present: Math.round(e.startTime + e.duration - e.processingEnd),
+      }))
+  })
+  console.log(`${label}: worst events ${JSON.stringify(events)}`)
   await page.evaluate((budgetMs) => {
     const perf = window.__photobooksPerf
     perf?.flushEventTimingEntries()
@@ -881,13 +1017,22 @@ test.describe('frame-budget gates', () => {
       const before = await gridLefts(page)
       await painterMaster(page)
       await frameBox(page, TEXT).click()
-      await withinBudget(page, testInfo, 'polka master nudge', async () => {
-        for (let i = 0; i < NUDGES; i += 1)
-          await page.keyboard.press('Shift+ArrowRight')
-        await expect
-          .poll(async () => (await masterText(page, TEXT, PAINTER_A))?.rect.x)
-          .toBeCloseTo(RIGHT_X + 10 * NUDGES, 5)
-      })
+      await withinBudget(
+        page,
+        testInfo,
+        'polka master nudge',
+        async (cdp) => {
+          for (let i = 0; i < NUDGES; i += 1) {
+            await cdp.press(SHIFT_RIGHT)
+            await cdp.frames(2)
+          }
+        },
+        async () => {
+          await expect
+            .poll(async () => (await masterText(page, TEXT, PAINTER_A))?.rect.x)
+            .toBeCloseTo(RIGHT_X + 10 * NUDGES, 5)
+        },
+      )
       await done(page).click()
       await expect
         .poll(async () => movedRight(before, await gridLefts(page)))
@@ -903,21 +1048,30 @@ test.describe('frame-budget gates', () => {
     await painterMaster(page)
     const k = await pxPerMm(page)
     const from = await onGuide(page, 'painter-parent-guide-v')
-    await withinBudget(page, testInfo, 'polka master guide drag', async () => {
-      await page.mouse.move(from.x, from.y)
-      await page.mouse.down()
-      for (let i = 1; i <= 20; i += 1)
-        await page.mouse.move(from.x - i * 2 * k, from.y)
-      await page.mouse.up()
-      await expect
-        .poll(
-          async () =>
-            (await masterGuides(page, PAINTER_A)).find(
-              (g) => g.id === 'painter-parent-guide-v',
-            )?.offsetMm,
-        )
-        .toBeLessThan(390)
-    })
+    await withinBudget(
+      page,
+      testInfo,
+      'polka master guide drag',
+      async (cdp) => {
+        await cdp.move(from.x, from.y)
+        await cdp.down(from.x, from.y)
+        for (let i = 1; i <= 20; i += 1) {
+          await cdp.move(from.x - i * 2 * k, from.y)
+          await cdp.frames(1)
+        }
+        await cdp.up(from.x - 40 * k, from.y)
+      },
+      async () => {
+        await expect
+          .poll(
+            async () =>
+              (await masterGuides(page, PAINTER_A)).find(
+                (g) => g.id === 'painter-parent-guide-v',
+              )?.offsetMm,
+          )
+          .toBeLessThan(390)
+      },
+    )
   })
 
   test('polka: editing the grid of a master used by 40 spreads stays within budget', async ({
@@ -929,17 +1083,31 @@ test.describe('frame-budget gates', () => {
     await painterMaster(page)
     const gridField = (name: string) =>
       inspector(page).getByRole('textbox', { name, exact: true })
-    await withinBudget(page, testInfo, 'polka master grid', async () => {
-      for (const columns of ['3', '4', '5', '6', '5']) {
-        await gridField('Columns').fill(columns)
-        await gridField('Columns').press('Enter')
-      }
-      for (const gutter of ['12', '24']) {
-        await gridField('Gutter').fill(gutter)
-        await gridField('Gutter').press('Enter')
-      }
-      await expect(page.locator('.pk-grid-under .pk-grid-col')).toHaveCount(10)
-    })
+    const columns = await centre(gridField('Columns'))
+    const gutter = await centre(gridField('Gutter'))
+    const commit = async (cdp: CdpInput, value: string) => {
+      await cdp.press(SELECT_ALL)
+      await cdp.type(value)
+      await cdp.press(ENTER)
+      await cdp.frames(2)
+    }
+    await withinBudget(
+      page,
+      testInfo,
+      'polka master grid',
+      async (cdp) => {
+        await cdp.click(columns.x, columns.y)
+        for (const value of ['3', '4', '5', '6', '5']) await commit(cdp, value)
+        await cdp.click(gutter.x, gutter.y)
+        for (const value of ['12', '24']) await commit(cdp, value)
+      },
+      async () => {
+        await expect(page.locator('.pk-grid-under .pk-grid-col')).toHaveCount(
+          10,
+        )
+        await expect(gridField('Gutter')).toHaveValue('24')
+      },
+    )
     await done(page).click()
     await openSpread(page, SIX_SEVEN)
     await expect(page.locator('.pk-grid-under .pk-grid-col')).toHaveCount(10)
