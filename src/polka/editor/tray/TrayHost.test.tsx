@@ -25,9 +25,11 @@ import {
   replaceRelinkStatuses,
   resetRelinkStore,
 } from '../../../editor/relink/statusStore'
+import { installThumbBackgroundWarm } from '../../../editor/thumbBackgroundWarm'
 import {
   ensureThumb,
   getThumbPublishGeneration,
+  noteFilmstripScroll,
   resetThumbCache,
   setThumbUrl,
 } from '../../../editor/thumbCache'
@@ -51,6 +53,11 @@ vi.mock('../../../editor/projectSession', () => ({
 vi.mock('../../../editor/thumbCache', async (load) => ({
   ...(await load<typeof import('../../../editor/thumbCache')>()),
   ensureThumb: vi.fn(),
+  noteFilmstripScroll: vi.fn(),
+}))
+const { offWarm } = vi.hoisted(() => ({ offWarm: vi.fn() }))
+vi.mock('../../../editor/thumbBackgroundWarm', () => ({
+  installThumbBackgroundWarm: vi.fn(() => offWarm),
 }))
 
 const meta = (name: string, w = 3600, h = 2400): AssetSessionMeta => ({
@@ -149,6 +156,23 @@ function need<T>(value: T | null | undefined): T {
 }
 
 describe('TrayHost', () => {
+  it('runs the warm lane while it stands, and its strip scroll quiets the thumb pipeline, no other scroll', () => {
+    const { unmount } = draw()
+    expect(installThumbBackgroundWarm).toHaveBeenCalledTimes(1)
+    const strip = need(document.querySelector('.pk-tray-strip'))
+    fireEvent.scroll(strip)
+    expect(noteFilmstripScroll).toHaveBeenCalledTimes(1)
+    // a scroll elsewhere (the page, the table) is not the strip's
+    fireEvent.scroll(document.body)
+    fireEvent.scroll(document)
+    expect(noteFilmstripScroll).toHaveBeenCalledTimes(1)
+    expect(offWarm).not.toHaveBeenCalled()
+    unmount()
+    expect(offWarm).toHaveBeenCalledTimes(1)
+    fireEvent.scroll(strip)
+    expect(noteFilmstripScroll).toHaveBeenCalledTimes(1)
+  })
+
   it('draws the gallery with spread-only ticks, the counts and one low-res counter', () => {
     draw()
     expect(order()).toEqual(['b', 'c', 'd', 'a'])
