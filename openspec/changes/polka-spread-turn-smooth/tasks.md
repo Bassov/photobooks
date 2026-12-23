@@ -3,6 +3,8 @@
 - [x] 1. A turn keeps the Design panel mounted; the Spread panel's held-off switch resets per spread (`Design.test.tsx`, `SpreadPanel.test.tsx`).
 - [x] 2. The tray keeps its tile list while the tiles read the same (`useSame.test.ts`).
 - [x] 3. Book settings: a page-number change draws Page numbers alone; a change from another group keeps the latest numbers (`BookSettingsView.test.ts`).
+- [x] 4. A turn keeps the Design table and its bar; the kit camera fits again on `turn` (`Design.test.tsx`, `Table.test.ts`).
+- [x] 5. A book op that leaves the Spread panel's grid and masters, or a text frame's Frame section, as they read keeps their fields (`gridValues.test.ts`, `SectionHost.test.tsx`, `frameValues.test.ts`).
 
 ## Manual test scenarios
 

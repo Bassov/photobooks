@@ -1,22 +1,30 @@
 ## Decisions
 
-1. A turn remounted the table and the Inspector; Show redrew the tray's grid and all four Book settings groups (profiles: PR body).
-2. `DesignHost` takes `turnKey`: only `DesignHostTable` is keyed (the camera fits on mount), `PanelHost` stays. The Spread slot drops its key; `SpreadPanel` resets its held-off `Same on all sides` on a new `spreadId`. Masters pass no key.
-3. Tray: `useSame(trayPhotos(…), sameItems)` keeps the list's identity while every tile reads the same.
-4. Kit: Size, Pages, Print are `memo` on `sameButNumbers`. Invariant: they never write `numbers`, so their stable `onChange` writes the latest numbers over theirs.
+1. A turn remounted the table and Inspector; Show redrew the tray and all Book settings groups; a book op redrew every panel field (profiles: PR body).
+2. `turnKey` keys only what stands on the table; the kit `Table` takes `turn` and refits. Masters pass none.
+3. `useSame(value, same)` keeps identity while a rebuild reads the same: tray tiles, Spread grid (`samePanel`), Master lists, own styles.
+4. Kit: Size, Pages, Print are `memo` on `sameButNumbers`; their stable `onChange` writes the latest numbers.
+5. Frame section: `memo` on `sameFrameSection` (frame minus content).
 
 ## Touch-set & Test Plan
 
-| File                                                | Why                       |
-| --------------------------------------------------- | ------------------------- |
-| `src/polka/editor/design/DesignHost.tsx`            | panel outside keyed table |
-| `src/polka/editor/slots/Design.tsx`                 | `turnKey`                 |
-| `src/polka/editor/design/panel/slots/Spread.tsx`    | no key                    |
-| `src/polka/editor/design/grid/SpreadPanel.tsx`      | reset per spread          |
-| `src/polka/editor/tray/TrayHost.tsx`                | kept tiles                |
-| `src/polka/editor/tray/useSame.ts`                  | `useSame`, `sameItems`    |
-| `uikit/src/cover/BookSettings/BookSettingsView.tsx` | memo groups               |
-| `uikit/src/cover/BookSettings/sameButNumbers.ts`    | comparator                |
+| File                                                | Why           |
+| --------------------------------------------------- | ------------- |
+| `src/polka/editor/design/DesignHost.tsx`            | keyed spread  |
+| `src/polka/editor/slots/Design.tsx`                 | `turnKey`     |
+| `src/polka/editor/frame/TableArea.tsx`              | `turn`        |
+| `uikit/src/frame/Table/Table.tsx`                   | `turn`        |
+| `uikit/src/frame/Table/useCamera.ts`                | refit on turn |
+| `src/polka/editor/design/panel/slots/Spread.tsx`    | no key        |
+| `src/polka/editor/design/grid/SpreadPanel.tsx`      | reset, kept   |
+| `src/polka/editor/design/grid/gridValues.ts`        | `samePanel`   |
+| `src/polka/editor/masters/SectionHost.tsx`          | kept lists    |
+| `src/polka/editor/design/panel/slots/Frame.tsx`     | memo          |
+| `src/polka/editor/design/panel/frameValues.ts`      | comparator    |
+| `src/polka/editor/design/panel/StylesHost.tsx`      | kept styles   |
+| `src/polka/editor/tray/TrayHost.tsx`                | kept tiles    |
+| `src/polka/editor/state/useSame.ts`                 | `useSame`     |
+| `uikit/src/cover/BookSettings/BookSettingsView.tsx` | memo groups   |
+| `uikit/src/cover/BookSettings/sameButNumbers.ts`    | comparator    |
 
-- Reuse: kit demo `useSame` pattern.
-- Unit: happy — a turn keeps the panel, new table (`Design.test.tsx`); empty — a gone spread draws no panel (`SpreadPanel.test.tsx`); interact — turn away and back resets the switch; Show then Endpapers keeps numbers (`BookSettingsView.test.ts`); `useSame.test.ts`. e2e: #1442's gates, measured only.
+- Unit: happy — a turn keeps table, bar, panel (`Design.test.tsx`), refits (`Table.test.ts`); empty — gone spread, no panel; interact — switch resets per spread, presses read the latest book (`SectionHost.test.tsx`), comparators (`gridValues`, `frameValues`, `BookSettingsView`, `useSame` tests). e2e: #1442's gates, measured only.
