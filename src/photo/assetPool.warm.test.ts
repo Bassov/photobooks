@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  askThumbDecode,
   getDeferredLazyAssetIds,
   getQueuedDecodeAssetIds,
   hasDeferredLazyDecode,
@@ -7,6 +8,7 @@ import {
   processAsset,
   promoteDeferredLazyToWarm,
   resetAssetPool,
+  setBookUsedAssetIds,
   setDecodeBackgroundIdleForTests,
   setVisibleAssetIds,
   warmAssetPool,
@@ -209,6 +211,48 @@ describe('assetPool background warm jobs', () => {
     )
     second.worker.fail(second.request.id)
     await expect(owner).rejects.toThrow()
+  })
+
+  it('keepOwnerOnFailure, lane first: a tile asking while the lane reads the file hears the failure through the owner', async () => {
+    const owner = processAsset({ assetId: 'bad', file: jpeg('bad.jpg') })
+    const promoted = promoteDeferredLazyToWarm('bad', true)
+    setDecodeBackgroundIdleForTests(true)
+    expect(postedNames()).toEqual(['bad.jpg'])
+    // the tile in view asks while the lane holds the decode: nothing is deferred to run
+    askThumbDecode('bad')
+    expect(postedNames()).toEqual(['bad.jpg'])
+    failTo('bad.jpg')
+    await expect(promoted).rejects.toThrow()
+    await expect(owner).rejects.toThrow()
+    expect(hasDeferredLazyDecode('bad')).toBe(false)
+  })
+
+  it('keepOwnerOnFailure, lane first: a photo shown or placed while the lane reads it hears the failure', async () => {
+    const shown = processAsset({ assetId: 'shown', file: jpeg('shown.jpg') })
+    const placed = processAsset({ assetId: 'placed', file: jpeg('p.jpg') })
+    const promotedShown = promoteDeferredLazyToWarm('shown', true)
+    const promotedPlaced = promoteDeferredLazyToWarm('placed', true)
+    setDecodeBackgroundIdleForTests(true)
+    setVisibleAssetIds(['shown'])
+    setBookUsedAssetIds(['placed'])
+    failTo('shown.jpg')
+    failTo('p.jpg')
+    await expect(promotedShown).rejects.toThrow()
+    await expect(promotedPlaced).rejects.toThrow()
+    await expect(shown).rejects.toThrow()
+    await expect(placed).rejects.toThrow()
+    expect(getDeferredLazyAssetIds()).toEqual([])
+  })
+
+  it('keepOwnerOnFailure, view first: the tile reads the file, the lane finds nothing to take, the owner hears the failure', async () => {
+    const owner = processAsset({ assetId: 'bad', file: jpeg('bad.jpg') })
+    askThumbDecode('bad')
+    expect(promoteDeferredLazyToWarm('bad', true)).toBeUndefined()
+    setDecodeBackgroundIdleForTests(true)
+    expect(postedNames()).toEqual(['bad.jpg'])
+    failTo('bad.jpg')
+    await expect(owner).rejects.toThrow()
+    expect(hasDeferredLazyDecode('bad')).toBe(false)
   })
 
   it('keepOwnerOnFailure still rejects the owner on an abort', async () => {

@@ -493,13 +493,27 @@ export function askThumbDecode(assetId: string): void {
 }
 
 /**
+ * The deferred decode's owner wants it now: a tile asked its thumb (`askThumbDecode`), it is on screen, or a frame
+ * holds it. A failure the warm lane met then goes to the owner, since nobody would ask for the decode again.
+ */
+function ownerWantsDecodeNow(deferred: DeferredLazyItem): boolean {
+  const { assetId, priority } = deferred.options
+  return (
+    askedThumbIds.has(assetId) ||
+    lazyMayDecodeNow(assetId, priority ?? 'prefetch')
+  )
+}
+
+/**
  * Background warm lane: move an import-deferred JPEG/HEIC onto the
  * background lane. The original owner still receives the result; the
  * returned promise settles with it. Undefined when nothing is deferred.
- * `keepOwnerOnFailure`: a failed decode (not an abort) goes back to waiting
- * for now instead of rejecting the owner, so the owner hears of it only as
- * it would have without the lane (Polka: the lane never makes an import drop
- * a photo it could not read).
+ * `keepOwnerOnFailure`: a failed decode (not an abort) of a photo nobody
+ * wants now goes back to waiting for now instead of rejecting the owner, so
+ * the owner hears of it only as it would have without the lane (Polka: the
+ * lane never makes an import drop an unplaced photo it could not read). When
+ * the owner wants it now (`ownerWantsDecodeNow`, also when asked while the
+ * lane was reading) the owner hears the failure, whoever read the file first.
  */
 export function promoteDeferredLazyToWarm(
   assetId: string,
@@ -524,7 +538,8 @@ export function promoteDeferredLazyToWarm(
           if (
             keepOwnerOnFailure &&
             !aborted &&
-            !deferredLazyByAsset.has(assetId)
+            !deferredLazyByAsset.has(assetId) &&
+            !ownerWantsDecodeNow(deferred)
           ) {
             deferredLazyByAsset.set(assetId, deferred)
           } else {
