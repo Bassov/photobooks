@@ -6,6 +6,7 @@ import { pdfjsDir, renderPdfPages } from '../scripts/pdf-pages.mjs'
 import { bookCoverGeometry } from '../src/core/print/coverGeometry'
 import type { Book } from '../src/core/schema'
 import { expect, test } from './fixtures/coverage'
+import { expectBookMade } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { polkaBookReady } from './fixtures/polkaHost'
 import { polkaPrint, readExportBytes } from './fixtures/printJob'
@@ -167,6 +168,7 @@ async function makeBook(page: Page, files: [string, Buffer][]) {
       timeout: 30_000,
     })
     .toBe(false)
+  await expectBookMade(page, files.length)
 }
 
 const front = (page: Page) =>

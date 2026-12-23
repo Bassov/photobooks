@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
+import { expectBookMade } from './fixtures/madeBook'
 import { standInPng } from './fixtures/samplePhotos'
 import { PERF_BUDGETS } from './perf/budgets'
 import {
@@ -184,12 +185,7 @@ async function makeBook(page: Page, files: readonly FileSpec[], query = '') {
   await folder(page, 'Trip', files)
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
   await settled(page)
-  // `importRunning` is false both before the making's read starts (the folder's binding is written first) and
-  // after it ends, before the photos are placed: the making's closing toast is what says the book is filled.
-  await expect(page.locator('.pk-toast:not([data-exiting])')).toContainText(
-    `${String(files.length)} photos from Trip`,
-    { timeout: 30_000 },
-  )
+  await expectBookMade(page, files.length)
 }
 
 /** The placed frames, in the book's order. */
