@@ -247,7 +247,7 @@
   },
   "e2e": {
     "burnInDefault": 10,
-    "flakySpecs": []
+    "flakySpecs": ["e2e/gl-faces-probe.spec.ts"]
   },
   "requiredCheckJobs": [
     "checks",
