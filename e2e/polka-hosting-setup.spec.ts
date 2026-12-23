@@ -2,6 +2,14 @@ import type { Locator, Page, Route } from '@playwright/test'
 import { routeCloudflare, TOKEN, type Cf } from './fixtures/cloudflareRelay'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
+import { PERF_BUDGETS } from './perf/budgets'
+import {
+  browserAssertNoLoaf,
+  browserBeginLoafScenarioWindow,
+  browserStartLoafScripts,
+  browserTakeLoafScripts,
+  clearPerfScenario,
+} from './perf/perfFixture'
 
 // Settings › Hosting, the setup way in the new tree (Designer Spec rd-prod-w7 §7 P45c, HS01–HS12, Musts H7–H15)
 // on the setup machine, compared with `/uikit/#/full/settings-hosting-setup?scenario=<name>&still=1` (rects relative
@@ -33,7 +41,7 @@ const BUCKET = 'pb-photos-example-com'
 test.use({ viewport: { width: 1440, height: 900 } })
 
 /** `?ui=polka` on Start with the library folder `Polka` (OPFS) chosen, Cloudflare and R2 faked. */
-async function library(page: Page): Promise<Cf> {
+async function library(page: Page, query = ''): Promise<Cf> {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'showDirectoryPicker', {
       configurable: true,
@@ -49,7 +57,7 @@ async function library(page: Page): Promise<Cf> {
     { id: 'z1', name: 'example.com', status: 'active' },
     { id: 'z2', name: 'mybooks.org', status: 'active' },
   ]
-  await page.goto('/?ui=polka')
+  await page.goto(`/?ui=polka${query}`)
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
@@ -517,6 +525,10 @@ test('HS08: no active domain: the waiting one named, Add and Buy on the account�
     'href',
     `https://dash.cloudflare.com/${ACCOUNT}/domains/register`,
   )
+  // with no domain to put the site on, setting up cannot start (hosting-setup)
+  await expect(
+    settings(page).getByRole('button', { name: 'Set up hosting' }),
+  ).toHaveCount(0)
   const product = await measure(page)
   cf.zones = [{ id: 'z1', name: 'example.com', status: 'active' }]
   await settings(page).getByRole('button', { name: 'Check again' }).click()
@@ -623,6 +635,9 @@ test('HS11, HS12: done: the kept key, Set up <when>, the new address; the token 
   await expect(
     settings(page).getByText('Polka setup', { exact: false }),
   ).toHaveCount(0)
+  // the setup token was deleted in Cloudflare, and is nowhere in the page (hosting-setup)
+  expect(cf.calls).toContain(`DELETE /user/tokens/${'f'.repeat(32)}`)
+  expect(await leaksOf(page)).toEqual(NO_LEAK)
   const setUp = await measure(page)
   // forget and set up again with a token Cloudflare cannot delete
   await settings(page).getByRole('button', { name: 'Forget key…' }).click()
@@ -707,4 +722,59 @@ test('the swap links: the keys way and back; at 480 wide the setup way stands in
       document.documentElement.clientWidth,
   )
   expect(pageScroll).toBeLessThanOrEqual(0)
+})
+
+/* ── hosting-setup (old tree) on Polka: the run against the relay fake, not the seam ── */
+
+test('the run, against the relay: the six rows with zero LoAF, then the kept key', async ({
+  page,
+}) => {
+  await library(page, '&perf=1')
+  await openHosting(page)
+  await photos(page)
+  await clearPerfScenario(page)
+  await page.evaluate(browserStartLoafScripts)
+  await page.evaluate(browserBeginLoafScenarioWindow)
+  await settings(page).getByRole('button', { name: 'Set up hosting' }).click()
+  await expect(settings(page).locator('.pk-set-state')).toBeVisible()
+  const rows = await page.evaluate(browserTakeLoafScripts)
+  console.log(
+    `polka hosting setup: ${String(rows.length)} LoAF ${JSON.stringify(rows)}`,
+  )
+  await page.evaluate(browserAssertNoLoaf, PERF_BUDGETS.loafEntriesMax)
+})
+
+test('a DNS conflict from Cloudflare fails row 3, its reason painted in the error colour; Try again goes on from row 3', async ({
+  page,
+}) => {
+  const cf = await library(page)
+  cf.dnsTaken = true
+  await openHosting(page)
+  await photos(page)
+  await settings(page).getByRole('button', { name: 'Set up hosting' }).click()
+  const failed = runRow(page, 3)
+  await expect(failed).toHaveAttribute('data-state', 'failed')
+  for (const n of [1, 2])
+    await expect(runRow(page, n)).toHaveAttribute('data-state', 'done')
+  await expect(runRow(page, 4)).not.toHaveAttribute('data-state', /done|now/)
+  const why = failed.locator('.pk-set-run-why')
+  await expect(why).toHaveText(
+    `${SITE} already points somewhere else in your DNS. Choose another address, or delete that record in Cloudflare.`,
+  )
+  // the failure is painted and set apart: the row's words in 600 (Polka's mark of a failed row), the reason under it
+  await expect(failed.locator('.pk-set-run-t')).toHaveCSS('font-weight', '600')
+  await expectPainted(failed.locator('.pk-set-run-row'))
+  await expectPainted(why)
+
+  cf.dnsTaken = false
+  const before = cf.calls.length
+  await settings(page).getByRole('button', { name: 'Try again' }).click()
+  await expect(settings(page).locator('.pk-set-state')).toBeVisible()
+  const again = cf.calls.slice(before)
+  // rows 1–2 (the bucket, its CORS) are not called again; row 3 is
+  expect(again.filter((c) => /^POST .*\/r2\/buckets$|\/cors$/.test(c))).toEqual(
+    [],
+  )
+  expect(again.some((c) => c.endsWith('/domains/custom'))).toBe(true)
+  expect(await leaksOf(page)).toEqual(NO_LEAK)
 })

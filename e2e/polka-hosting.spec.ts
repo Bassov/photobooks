@@ -1,6 +1,14 @@
 import type { Locator, Page, Route } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
+import { PERF_BUDGETS } from './perf/budgets'
+import {
+  browserAssertNoLoaf,
+  browserBeginLoafScenarioWindow,
+  browserStartLoafScripts,
+  browserTakeLoafScripts,
+  clearPerfScenario,
+} from './perf/perfFixture'
 
 // Settings › Hosting in the new tree (Designer Spec rd-prod-w7 §7 P45b, Musts HK01–HK12): the keys way on the keys
 // machine, compared with `/uikit/#/full/settings-hosting?scenario=<name>&still=1` (rects relative to the bar's
@@ -33,8 +41,15 @@ const SITE = 'https://photos.example.com'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-/** R2 answers every request with open CORS: a check of a right key passes. */
-async function routeR2(page: Page) {
+/** The requests R2 was sent; `answer` `cors` fails each like a blocked fetch (a network error to the page). */
+interface FakeR2 {
+  seen: { method: string; url: string }[]
+  answer: 'ok' | 'cors'
+}
+
+/** R2 answers every request with open CORS: a check of a right key passes (`answer` `ok`). */
+async function routeR2(page: Page): Promise<FakeR2> {
+  const r2: FakeR2 = { seen: [], answer: 'ok' }
   const reply = (route: Route) =>
     route.fulfill({
       status: route.request().method() === 'OPTIONS' ? 204 : 200,
@@ -46,11 +61,17 @@ async function routeR2(page: Page) {
       },
       body: '',
     })
-  await page.route(R2, reply)
+  await page.route(R2, async (route) => {
+    const request = route.request()
+    r2.seen.push({ method: request.method(), url: request.url() })
+    if (r2.answer === 'cors') return route.abort('failed')
+    return reply(route)
+  })
+  return r2
 }
 
-/** `?ui=polka` on Start with the library folder `Polka` (OPFS) chosen. */
-async function library(page: Page) {
+/** `?ui=polka` (plus `query`) on Start with the library folder `Polka` (OPFS) chosen. */
+async function library(page: Page, query = ''): Promise<FakeR2> {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'showDirectoryPicker', {
       configurable: true,
@@ -61,12 +82,45 @@ async function library(page: Page) {
     })
   })
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await routeR2(page)
-  await page.goto('/?ui=polka')
+  const r2 = await routeR2(page)
+  await page.goto(`/?ui=polka${query}`)
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
   ).toBeVisible()
+  return r2
+}
+
+/** Records in the `photobooks-secrets` store (the key and its last check's status). */
+function secretsCount(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('photobooks-secrets', 1)
+        open.onupgradeneeded = () => open.result.createObjectStore('r2')
+        open.onerror = () => {
+          reject(new Error('open'))
+        }
+        open.onsuccess = () => {
+          const count = open.result.transaction('r2').objectStore('r2').count()
+          count.onsuccess = () => {
+            open.result.close()
+            resolve(count.result)
+          }
+        }
+      }),
+  )
+}
+
+/** A reload of the tab: the library opens again, and Settings is reachable. */
+async function reload(page: Page) {
+  await page.reload()
+  await expect(
+    page.getByRole('heading', { name: 'Books are kept in Polka' }),
+  ).toBeVisible({ timeout: 15_000 })
+  await expect
+    .poll(() => page.evaluate(() => !!window.__polkaSettings))
+    .toBe(true)
 }
 
 const settings = (page: Page) => page.locator('.po-settings')
@@ -128,12 +182,13 @@ const answerCheck = (page: Page, answer: string) =>
   }, answer)
 
 /** Five right values, `Connect`, the kept key's page. */
-async function connected(page: Page) {
-  await library(page)
+async function connected(page: Page): Promise<FakeR2> {
+  const r2 = await library(page)
   await openHosting(page)
   await fill(page, RIGHT)
   await connectButton(page).click()
   await expect(settings(page).locator('.pk-set-state')).toBeVisible()
+  return r2
 }
 
 type Part = Record<string, number | string>
@@ -386,6 +441,15 @@ test('HK03: a wrong shape, when its field is left: the kit’s sentence, painted
   await expect(connectButton(page)).toBeDisabled()
   // the sentence is painted, not only in the tree
   expect(await inkAlong(msgs.first().locator('span'))).toBeGreaterThan(10)
+  // the wrong fields' frames are painted unlike the right one's (hosting-settings: the error ring)
+  const frames = await edges(page)
+  expect(outlinedOf(frames, frames[2] ?? [])).toEqual([
+    true,
+    true,
+    false,
+    false,
+    true,
+  ])
   const product = await measure(page)
 
   // a code the kit has no sentence for: the product's own (`hostingWords`)
@@ -556,7 +620,7 @@ test('HK09, HK10: Check again: busy; a failed re-check: the third sentence and C
 test('HK11: Replace key…: the kept account, bucket and address, the key fields empty; Cancel returns; a right check replaces', async ({
   page,
 }) => {
-  await connected(page)
+  const r2 = await connected(page)
   await settings(page).getByRole('button', { name: 'Replace key…' }).click()
   await expect(field(page, 'Account ID')).toHaveValue(ACCOUNT)
   await expect(field(page, 'Bucket')).toHaveValue(BUCKET)
@@ -565,10 +629,17 @@ test('HK11: Replace key…: the kept account, bucket and address, the key fields
   await expect(secret(page)).toHaveValue('')
   await expect(field(page, 'Access key ID')).toBeFocused()
   const product = await measure(page)
+  // Cancel changes nothing, a field edited before it included, and sends nothing (hosting-settings)
+  const sent = r2.seen.length
+  await field(page, 'Bucket').fill('other-bucket')
   await settings(page).getByRole('button', { name: 'Cancel' }).click()
   await expect(settings(page).locator('.pk-set-value').nth(3)).toHaveText(
     '…9f2c',
   )
+  await expect(settings(page).locator('.pk-set-value').nth(1)).toHaveText(
+    BUCKET,
+  )
+  expect(r2.seen.length).toBe(sent)
 
   await settings(page).getByRole('button', { name: 'Replace key…' }).click()
   await field(page, 'Access key ID').fill('c'.repeat(28) + '7d1e')
@@ -585,6 +656,8 @@ test('HK12: Forget key…: the kit’s question; Forget key → the keys way, em
   page,
 }) => {
   await connected(page)
+  // the key and its check's status are kept in IndexedDB; Forget empties the store (hosting-settings)
+  expect(await secretsCount(page)).toBe(2)
   await settings(page).getByRole('button', { name: 'Forget key…' }).click()
   const dialog = page.getByRole('alertdialog', {
     name: 'Forget the hosting key?',
@@ -598,6 +671,7 @@ test('HK12: Forget key…: the kit’s question; Forget key → the keys way, em
   await expect(field(page, 'Account ID')).toHaveValue('')
   await expect(field(page, 'Account ID')).toBeFocused()
   await expect(card(page)).toBeVisible()
+  expect(await secretsCount(page)).toBe(0)
   // gone from this computer: Hosting opened again reads no key
   await settings(page).locator('.pk-set-bar .pk-back').click()
   await expect(settings(page)).toHaveCount(0)
@@ -656,4 +730,116 @@ test('the secret: in its field only, never in the page’s markup, storage, the 
     window.__polkaSettings?.open('Hosting', 'books')
   })
   await expect(secret(page)).toHaveValue('')
+})
+
+/* ── hosting-settings (old tree) on Polka: the real check against the fake R2, not the seam ── */
+
+test('a real check: PUT, HEAD, DELETE on the account’s host with zero LoAF; kept over a reload, opening Settings sends nothing, the secret nowhere', async ({
+  page,
+}) => {
+  const logs: string[] = []
+  page.on('console', (message) => logs.push(message.text()))
+  const r2 = await library(page, '&perf=1')
+  await openHosting(page)
+  await expect(connectButton(page)).toBeDisabled()
+  expect(r2.seen).toEqual([])
+  await fill(page, RIGHT)
+  await expect(connectButton(page)).toBeEnabled()
+
+  await clearPerfScenario(page)
+  await page.evaluate(browserStartLoafScripts)
+  await page.evaluate(browserBeginLoafScenarioWindow)
+  await connectButton(page).click()
+  await expect(settings(page).locator('.pk-set-state')).toBeVisible()
+  const rows = await page.evaluate(browserTakeLoafScripts)
+  console.log(
+    `polka hosting connect: ${String(rows.length)} LoAF ${JSON.stringify(rows)}`,
+  )
+  await page.evaluate(browserAssertNoLoaf, PERF_BUDGETS.loafEntriesMax)
+
+  expect(
+    r2.seen.filter((r) => r.method !== 'OPTIONS').map((r) => r.method),
+  ).toEqual(['PUT', 'HEAD', 'DELETE'])
+  expect(
+    r2.seen.every(
+      (r) => new URL(r.url).host === `${ACCOUNT}.r2.cloudflarestorage.com`,
+    ),
+  ).toBe(true)
+  const values = settings(page).locator('.pk-set-value')
+  await expect(values.nth(3)).toHaveText('…9f2c')
+  // the site's address opens in a new tab with no referrer (and so no opener)
+  const site = settings(page).getByRole('link', {
+    name: 'photos.example.com, opens in a new tab',
+  })
+  await expect(site).toHaveAttribute('target', '_blank')
+  await expect(site).toHaveAttribute('rel', /\bnoreferrer\b/)
+
+  const leaks = async () => {
+    const html = await page.evaluate(() => document.documentElement.outerHTML)
+    const storage = await page.evaluate(() =>
+      JSON.stringify(Object.entries(localStorage)),
+    )
+    return [html, storage, page.url(), ...logs].filter((text) =>
+      text.includes(SECRET),
+    )
+  }
+  expect(await leaks()).toEqual([])
+
+  const before = r2.seen.length
+  await reload(page)
+  await page.evaluate(() => {
+    window.__polkaSettings?.open('Hosting', 'books')
+  })
+  await expect(settings(page).locator('.pk-set-state')).toBeVisible()
+  await expect(values.nth(1)).toHaveText(BUCKET)
+  await expect(values.nth(3)).toHaveText('…9f2c')
+  // opening Settings sends nothing (D9)
+  expect(r2.seen.length).toBe(before)
+  expect(await leaks()).toEqual([])
+})
+
+test('a real CORS failure: the uploads-blocked block, help step 3 marked, nothing kept', async ({
+  page,
+}) => {
+  const r2 = await library(page)
+  r2.answer = 'cors'
+  await openHosting(page)
+  await fill(page, RIGHT)
+  const marked = settings(page).locator('.pk-set-help li[data-marked]')
+  await expect(marked).toHaveCount(0)
+  await connectButton(page).click()
+  await expect(settings(page).locator('.pk-fail')).toBeVisible()
+  await expect(settings(page).locator('.pk-fail-h')).toHaveText(/blocked|CORS/i)
+  await expect(marked).toHaveCount(1)
+  await expect(marked).toContainText('CORS')
+  expect(await secretsCount(page)).toBe(0)
+})
+
+test('a failed Check again is kept: over a reload it reads the same, with no new check', async ({
+  page,
+}) => {
+  const r2 = await connected(page)
+  r2.answer = 'cors'
+  await settings(page).getByRole('button', { name: 'Check again' }).click()
+  const failed = async () => {
+    await expect(settings(page).locator('.pk-fail')).toBeVisible()
+    await expect(settings(page).locator('.pk-fail-r')).toHaveText(
+      /Checked today at \d\d:\d\d\.$/,
+    )
+    await expect(settings(page).locator('.pk-set-value').nth(3)).toHaveText(
+      '…9f2c',
+    )
+  }
+  await failed()
+  const said = await settings(page).locator('.pk-fail').textContent()
+
+  const before = r2.seen.length
+  await reload(page)
+  await page.evaluate(() => {
+    window.__polkaSettings?.open('Hosting', 'books')
+  })
+  await failed()
+  await expect(settings(page).locator('.pk-fail')).toHaveText(said ?? '')
+  // opening Settings sends nothing (D9)
+  expect(r2.seen.length).toBe(before)
 })
