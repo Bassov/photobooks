@@ -14,7 +14,8 @@ const designOfSummary = (summary: BookSummary): Cover['design'] =>
   summary.coverCacheKey === undefined ? 'C' : 'A'
 
 /** The summary as the kit's `Cover`, as the cover's `coverOf` reads the open book: the cloth `coverBackFill` with
- *  the kit's stamp, the title in the cover's font, the front photo at `coverCenter`. */
+ *  the kit's stamp, the title in the cover's font, the front photo laid about the middle with the Cover screen's
+ *  crop (`coverCrop`, the one rule of `coverCropMove`). */
 function coverOfSummary(summary: BookSummary, src: string | undefined): Cover {
   const colour = summary.coverBackFill ?? defaultCoverStyle().backFill
   return {
@@ -28,13 +29,14 @@ function coverOfSummary(summary: BookSummary, src: string | undefined): Cover {
       id: summary.coverCacheKey ?? '',
       src: src ?? '',
       alt: '',
-      focus: summary.coverCenter ?? { x: 0.5, y: 0.5 },
+      focus: { x: 0.5, y: 0.5 },
       ratio: BARE_PLATE_RATIO,
       onPhoto: 'white',
     },
     ...(summary.coverCacheKey === undefined
       ? { photoState: 'none' as const }
       : {}),
+    ...(summary.coverCrop === undefined ? {} : { crop: summary.coverCrop }),
   }
 }
 

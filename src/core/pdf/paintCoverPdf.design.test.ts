@@ -342,9 +342,10 @@ describe('paintCoverPdf with no design (R4)', () => {
       { p1: {} },
     )
     const bytes = await paintBytes(book, true, { p1: colorJpeg('front') })
-    // Painted by main's `paintCoverPdf` (20de3f56) under the same clock and random.
+    // Painted by main's `paintCoverPdf` (20de3f56) under the same clock and random; since
+    // cover-print-follows-screen with the photo laid as the Cover screen lays it (the trim's middle, not 45 %).
     expect(sha(bytes)).toBe(
-      'd5fceb3c7f1284418b35c19048a252595ce5dd01bcec4c9921982d1bf2e4629c',
+      '583dfc4058006bc20b1ccaa8c4248a82eafab4c7fec30771882ab37f17f3ed68',
     )
   })
 })

@@ -1,4 +1,5 @@
 import type { Book, CoverStyle, PrintProfile, SavedTemplate } from '../core'
+import type { CoverCropMove } from '../core/pdf/pdfGeometry'
 import type { PublishedRevision } from './publish'
 
 export type PublishStatus = 'draft' | 'published'
@@ -47,6 +48,9 @@ export interface BookSummary {
   coverCacheKey?: string
   /** Cover-front crop center (0..1), for the shelf card's object-position. */
   coverCenter?: { x: number; y: number }
+  /** Cover-front crop as the Cover screen draws it (`coverCropMove`: zoom %, move, quarter turns), for the Start
+   *  tile; absent as placed. */
+  coverCrop?: CoverCropMove
   /** `cover.style.backFill`: the shelf card's cloth when the front has no photo. */
   coverBackFill?: string
   /** `cover.style.titleFont`: the shelf card's title face. */

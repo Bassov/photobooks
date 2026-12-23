@@ -5,7 +5,7 @@ import {
   compose,
   CROP_MARK_LENGTH_MM,
   cropMarkOffsetMm,
-  coverPhotoAnchor,
+  coverCropMove,
   coverPhotoRect,
   coverSheetMarks,
   cropMarkSegments,
@@ -230,57 +230,93 @@ describe('coverSheetMarks', () => {
   })
 })
 
-describe('coverPhotoRect', () => {
-  // A5 Generic front photo box: front board plus the 15 mm wrap.
-  const box = { x: 175, y: 0, width: 163, height: 240 }
+describe('coverCropMove', () => {
+  // A 2:3 trim and a 2:3 photo: the window is the zoom's share of the photo on both axes.
+  const trim = { x: 0, y: 0, width: 160, height: 240 }
 
-  it('is the canvas cover fit at 45 % / 50 % without a crop', () => {
-    expect(coverPhotoAnchor()).toEqual({ x: 0.45, y: 0.5 })
-    // 3:2 landscape: height-limited, 360 mm wide, 45 % of the overflow left.
-    expect(coverPhotoRect(box, 1.5)).toEqual({
-      x: 175 - (360 - 163) * 0.45,
+  it('is none as placed: 100 %, the middle, unturned', () => {
+    const crop = { zoom: 1, center: { x: 0.5, y: 0.5 } }
+    expect(coverCropMove(trim, crop, 2 / 3)).toBeUndefined()
+  })
+
+  it('moves the photo’s middle by the window’s offset over its size: 200 % at x 0.25 shows 0 to 0.5', () => {
+    const crop = { zoom: 2, center: { x: 0.25, y: 0.5 } }
+    expect(coverCropMove(trim, crop, 2 / 3)).toEqual({
+      zoom: 200,
+      x: 0.5,
       y: 0,
+      turn: 0,
+    })
+  })
+
+  it('holds an old crop past the kit’s reach at its edge and keeps the turns', () => {
+    const crop = { zoom: 1.5, center: { x: 0.9, y: 0.5 }, quarterTurns: 3 }
+    // a turned 3:2 photo stands 2:3: the window is 2/3 of it, its middle held to 1/4 of the place
+    expect(coverCropMove(trim, crop, 1.5)).toEqual({
+      zoom: 150,
+      x: -0.25,
+      y: 0,
+      turn: 3,
+    })
+  })
+})
+
+describe('coverPhotoRect', () => {
+  const box = { x: 10, y: 20, width: 160, height: 240 }
+
+  it('is the Cover screen’s cover fit about the place’s middle without a crop', () => {
+    // 3:2 landscape: height-limited, 360 mm wide, centred
+    expect(coverPhotoRect(box, 1.5)).toEqual({
+      x: -90,
+      y: 20,
       width: 360,
       height: 240,
-    })
-    // 1:2 portrait: width-limited, 326 mm high, centred.
-    expect(coverPhotoRect(box, 0.5)).toEqual({
-      x: 175,
-      y: -43,
-      width: 163,
-      height: 326,
+      turn: 0,
     })
   })
 
-  it('scales by the crop zoom about the crop centre', () => {
-    const crop = { zoom: 2, center: { x: 0.25, y: 0.75 } }
-    expect(coverPhotoAnchor(crop)).toEqual({ x: 0.25, y: 0.75 })
-    expect(coverPhotoRect(box, 1.5, crop)).toEqual({
-      x: 175 - (720 - 163) * 0.25,
-      y: -(480 - 240) * 0.75,
+  it('scales by the zoom about the place’s middle and moves by x · width, y · height', () => {
+    const move = { zoom: 200, x: 0.25, y: -0.1, turn: 0 }
+    expect(coverPhotoRect(box, 1.5, move)).toEqual({
+      x: 10 + 80 + 40 - 360,
+      y: 20 + 120 - 24 - 240,
       width: 720,
       height: 480,
+      turn: 0,
     })
   })
 
-  it('grows about the anchor point just enough to cover the bleed box', () => {
-    // Portrait fit is flush with the board's outer edge: 3 mm bleed needs k.
-    const bleed = { x: 175, y: -3, width: 166, height: 246 }
-    const rect = coverPhotoRect(box, 0.5, undefined, bleed)
-    // Anchor point x = 175 + 0.45 · 163; the right edge is 0.55 · 163 away.
-    const k = (0.55 * 163 + 3) / (0.55 * 163)
-    expect(rect.width).toBeCloseTo(163 * k, 9)
-    expect(rect.x).toBeCloseTo(175 + 0.45 * 163 * (1 - k), 9)
-    expect(rect.x + rect.width).toBeCloseTo(341, 9)
-    // An anchor on the outer edge cannot grow that way: it stays finite.
-    const edge = { zoom: 1, center: { x: 1, y: 0.5 } }
-    const pinned = coverPhotoRect(box, 0.5, edge, bleed)
-    expect(pinned.x + pinned.width).toBeCloseTo(338, 9)
-    expect(pinned.height).toBeCloseTo(326, 9)
-    // Already covering (zoomed in): unchanged.
-    const zoomed = { zoom: 2, center: { x: 0.5, y: 0.5 } }
-    expect(coverPhotoRect(box, 1.5, zoomed, bleed)).toEqual(
-      coverPhotoRect(box, 1.5, zoomed),
+  it('fits a quarter-turned photo to the place turned: its box stands on its side', () => {
+    // the 3:2 photo turned stands 2:3 on the 2:3 place: flush
+    // turns are held to 0–3
+    for (const [turn, held] of [
+      [1, 1],
+      [3, 3],
+      [-1, 3],
+      [5, 1],
+    ] as const) {
+      expect(coverPhotoRect(box, 1.5, { zoom: 100, x: 0, y: 0, turn })).toEqual(
+        { ...box, turn: held },
+      )
+    }
+    expect(
+      coverPhotoRect(box, 1.5, { zoom: 100, x: 0, y: 0, turn: 2 }),
+    ).toEqual({ x: -90, y: 20, width: 360, height: 240, turn: 2 })
+  })
+
+  it('grows about the place’s middle just enough to cover the bleed box', () => {
+    // a 2:3 photo is flush with the place: 3 mm on the outer side needs k
+    const bleed = { x: 10, y: 17, width: 163, height: 246 }
+    const rect = coverPhotoRect(box, 2 / 3, undefined, bleed)
+    const k = 83 / 80
+    expect(rect.width).toBeCloseTo(160 * k, 9)
+    expect(rect.height).toBeCloseTo(240 * k, 9)
+    expect(rect.x).toBeCloseTo(90 - 80 * k, 9)
+    expect(rect.y).toBeCloseTo(140 - 120 * k, 9)
+    // already covering (zoomed in, in the middle): unchanged
+    const zoomed = { zoom: 200, x: 0, y: 0, turn: 0 }
+    expect(coverPhotoRect(box, 2 / 3, zoomed, bleed)).toEqual(
+      coverPhotoRect(box, 2 / 3, zoomed),
     )
   })
 })

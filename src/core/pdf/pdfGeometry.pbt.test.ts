@@ -8,6 +8,7 @@ import {
   applyMatrix,
   blankSheets,
   compose,
+  coverCropMove,
   coverPhotoRect,
   coverSheetMarks,
   cropMarkSegments,
@@ -229,23 +230,32 @@ describe('pdfGeometry properties', () => {
       height: fc.double({ min: 10, max: 400, noNaN: true }),
     })
     const aspect = fc.double({ min: 0.2, max: 5, noNaN: true })
-    const crop = fc.option(
+    const bookCrop = fc.option(
       fc.record({
         zoom: fc.double({ min: 1, max: 4, noNaN: true }),
         center: fc.record({
-          x: fc.double({ min: 0.05, max: 0.95, noNaN: true }),
-          y: fc.double({ min: 0.05, max: 0.95, noNaN: true }),
+          x: fc.double({ min: 0, max: 1, noNaN: true }),
+          y: fc.double({ min: 0, max: 1, noNaN: true }),
         }),
+        quarterTurns: fc.integer({ min: 0, max: 3 }),
       }),
       { nil: undefined },
     )
+    // the screen's move of a book crop on the place (the kit's reach holds it)
+    const crop = fc.tuple(box, aspect, bookCrop).map(([b, a, c]) => ({
+      b,
+      a,
+      c: c === undefined ? undefined : coverCropMove(b, c, a),
+    }))
 
-    it('covers its box at the image aspect', () => {
+    it('covers its box at the image aspect, turned by the quarter turns', () => {
       fc.assert(
-        fc.property(box, aspect, crop, (b, a, c) => {
+        fc.property(crop, ({ b, a, c }) => {
           const rect = coverPhotoRect(b, a, c)
           expect(covers(rect, b)).toBe(true)
-          expect(rect.width / rect.height).toBeCloseTo(a, 6)
+          expect(rect.turn).toBe(c?.turn ?? 0)
+          const shown = rect.turn % 2 === 1 ? 1 / a : a
+          expect(rect.width / rect.height).toBeCloseTo(shown, 6)
         }),
         runs,
       )
@@ -254,11 +264,9 @@ describe('pdfGeometry properties', () => {
     it('covers the box grown by the bleed on top, outer and bottom edges; no bleed = the canvas rect', () => {
       fc.assert(
         fc.property(
-          box,
-          aspect,
           crop,
           fc.double({ min: 0, max: 10, noNaN: true }),
-          (b, a, c, bleedMm) => {
+          ({ b, a, c }, bleedMm) => {
             const bleed = {
               x: b.x,
               y: b.y - bleedMm,
