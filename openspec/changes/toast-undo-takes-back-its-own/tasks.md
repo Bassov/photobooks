@@ -10,3 +10,10 @@
 
 1. Library "My books", folder "Trip": in the whole book, Pages 10–11 Alt ↓, Del, Ctrl Z: the "Spread deleted" toast goes; the order keeps 12–13 before 10–11.
 2. Same, but press the toast's Undo instead of Ctrl Z: the spread is back, the move stays.
+
+manual-qa (`pnpm agent manual-qa`): problem — blocked at the welcome gate (the welcome header intercepts the `start-session` click), so neither scenario was reached:
+
+- 1: expected editor-shell visible / observed missing
+- 2: expected pass / observed locator.click: Timeout 30000ms exceeded
+
+Both scenarios are driven by `e2e/polka-toast-undo.spec.ts` instead: 2 passed with the fix; with `src/` of main the Ctrl Z case fails at `toHaveCount(0)`.
