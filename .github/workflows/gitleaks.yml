@@ -5,9 +5,10 @@ on:
   push:
     branches: [main]
 
+# Only a pull request cancels its older run; a run on main finishes.
 concurrency:
   group: gitleaks-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

@@ -18,9 +18,11 @@ on:
     - cron: '17 3 * * *'
   workflow_dispatch:
 
+# By event too: a push to main must not displace the nightly run. Only a pull
+# request cancels its older run; a run on main finishes.
 concurrency:
-  group: perf-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: perf-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
