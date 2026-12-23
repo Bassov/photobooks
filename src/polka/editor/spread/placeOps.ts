@@ -1,9 +1,5 @@
 import { pageLabel, type Book, type BookOp } from '../../../core'
-import {
-  dispatchBookOp,
-  getBookStoreSnapshot,
-  undoBook,
-} from '../../../editor/bookStore'
+import { dispatchBookOp, getBookStoreSnapshot } from '../../../editor/bookStore'
 import { placedInChangedSpreads } from '../../../editor/multiDrop'
 import { getSavedTemplates } from '../../../editor/savedTemplates'
 import { say } from '../state/toasts'
@@ -138,7 +134,7 @@ export function drop(target: Drop): void {
   if (text === null) return
   say(
     target.kind === 'gap'
-      ? { key: 'carry', text, undo: undoBook }
+      ? { key: 'carry', text, undoStep: true }
       : { key: 'carry', text },
   )
 }

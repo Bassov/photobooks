@@ -6,11 +6,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { COVER_CROP, type Book } from '../../core'
-import {
-  dispatchBookOp,
-  getBookStoreSnapshot,
-  undoBook,
-} from '../../editor/bookStore'
+import { dispatchBookOp, getBookStoreSnapshot } from '../../editor/bookStore'
 import { panCrop } from '../../editor/cropMath'
 import { editorKeysOff } from '../../editor/editorKeysGate'
 import { turnedCrop } from '../../editor/photoRotate'
@@ -152,7 +148,7 @@ export function useEndpaperPhoto(
     dispatchBookOp({ type: 'setEndpaperPhoto', side, assetId: undefined })
     letGo()
     setRemoved((n) => n + 1)
-    say({ key: REMOVED_KEY, text: ENDPAPER_REMOVED, undo: undoBook })
+    say({ key: REMOVED_KEY, text: ENDPAPER_REMOVED, undoStep: true })
   }
 
   // Esc (the bar answers its own): Replace off, else let go; Del removes; a press on the table off the sheet lets go

@@ -933,9 +933,24 @@ let historySnapshot: HistoryAvailability = {
   redoLabel: null,
 }
 const historyListeners = new Set<Listener>()
+const newestStepListeners = new Set<Listener>()
+
+/**
+ * The book's newest step, as an opaque token: the pre-step snapshot, which is
+ * a new object per recorded step and stays the same while ops coalesce into it.
+ */
+export type BookStep = object
+
+function newestOf(of: History): BookStep | null {
+  return of.past[of.past.length - 1] ?? null
+}
 
 function setHistory(next: History): void {
+  const wasNewest = newestOf(history)
   history = next
+  if (newestOf(next) !== wasNewest) {
+    for (const listener of [...newestStepListeners]) listener()
+  }
   const avail = {
     canUndo: canUndo(next),
     canRedo: canRedo(next),
@@ -964,6 +979,29 @@ export function subscribeHistory(listener: Listener): () => void {
 
 export function getHistorySnapshot(): HistoryAvailability {
   return historySnapshot
+}
+
+/** The step Undo would take back now (null: nothing to undo). */
+export function newestStep(): BookStep | null {
+  return newestOf(history)
+}
+
+/** Called when the newest step becomes another one (a new step, an undo, a redo, an emptied history). */
+export function subscribeNewestStep(listener: Listener): () => void {
+  newestStepListeners.add(listener)
+  return () => {
+    newestStepListeners.delete(listener)
+  }
+}
+
+/**
+ * Take back `step` only while it is still the newest one; false (and nothing
+ * changes) once it was undone or another step came after it.
+ */
+export function undoStepIfNewest(step: BookStep): boolean {
+  if (newestOf(history) !== step) return false
+  undoBook()
+  return true
 }
 
 function publishBook(book: Book): void {
