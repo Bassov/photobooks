@@ -6,11 +6,13 @@ import {
   subscribeBookStore,
 } from '../../../../editor/bookStore'
 import { BACKGROUNDS, BackgroundSection, GridSection } from '../../../kitDesign'
+import { useSame } from '../../state/useSame'
 import { Master } from '../panel/slots/Master'
 import './grid.css'
 import {
   backgroundOp,
   sameOp,
+  samePanel,
   sameShown,
   sourceOp,
   spreadGridPanel,
@@ -33,7 +35,9 @@ function run(op: BookOp | null): void {
  */
 export function SpreadPanel({ spreadId }: { spreadId: string }) {
   const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
-  const panel = spreadGridPanel(book, spreadId)
+  // a book edit that leaves the spread's grid and colour as they were (a guide pulled out, a frame moved) keeps the
+  // panel, so its fields are not drawn again
+  const panel = useSame(spreadGridPanel(book, spreadId), samePanel)
   const [off, setOff] = useState(false)
   // a turn to another spread starts it again, as a mount would: the switch reads from that spread's margins
   const [shownFor, setShownFor] = useState(spreadId)

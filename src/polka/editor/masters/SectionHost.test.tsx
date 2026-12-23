@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyBookOp, type Book, type BookOp } from '../../../core'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import {
+  dispatchBookOp,
   getBookStoreSnapshot,
   resetBookStore,
   undoBook,
@@ -115,6 +116,36 @@ describe('SectionHost', () => {
       picked: false,
       opener: null,
     })
+  })
+
+  it('Edit master opens the master the spread follows after an edit made elsewhere', () => {
+    render(<SectionHost spreadId="s4" />)
+    act(() => {
+      dispatchBookOp({
+        type: 'addGuide',
+        spreadId: 's4',
+        orientation: 'vertical',
+        offsetMm: 20,
+      })
+      dispatchBookOp({
+        type: 'setSpreadParent',
+        spreadId: 's4',
+        parentId: 'parent-2',
+      })
+    })
+    fireEvent.click(edit())
+    expect(getMasterEdit()?.parentId).toBe('parent-2')
+  })
+
+  it('Reset to master names the pages the spread stands on after an edit made elsewhere', () => {
+    render(<SectionHost spreadId="s4" />)
+    act(() => {
+      dispatchBookOp({ type: 'moveSpread', spreadId: 's4', toIndex: 1 })
+    })
+    act(() => {
+      fireEvent.click(screen.getByText('Reset to master'))
+    })
+    expect(toasts()).toEqual(['Pages 2–3 follow master A again'])
   })
 
   it('a spread with no master reads None and Edit master is off', () => {

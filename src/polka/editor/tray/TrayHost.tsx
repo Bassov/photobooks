@@ -72,7 +72,7 @@ import {
 import { askState } from './trayAsk'
 import { RemoveHost } from './RemoveHost'
 import { useRemove } from './useRemove'
-import { sameItems, useSame } from './useSame'
+import { sameItems, useSame } from '../state/useSame'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book

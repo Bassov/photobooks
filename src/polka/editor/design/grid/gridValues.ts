@@ -116,6 +116,27 @@ export function spreadGridPanel(
   }
 }
 
+const sameSet = <T>(a: ReadonlySet<T>, b: ReadonlySet<T>) =>
+  a.size === b.size && [...a].every((v) => b.has(v))
+
+/** Two panels that read the same (a guide added, a frame moved): the panel drawn from the first one stays. */
+export function samePanel(
+  a: SpreadGridPanel | null,
+  b: SpreadGridPanel | null,
+): boolean {
+  if (a === null || b === null) return a === b
+  return (
+    a.spreadId === b.spreadId &&
+    a.master === b.master &&
+    a.source === b.source &&
+    a.equalMargins === b.equalMargins &&
+    a.background === b.background &&
+    KEYS.every((k) => a.values[k] === b.values[k]) &&
+    sameSet(a.differs, b.differs) &&
+    sameSet(a.own, b.own)
+  )
+}
+
 /** A grid write: the spread's own, or with no master the book's where the spread holds none of the fields. */
 function writeOp(panel: SpreadGridPanel, patch: GridPatch): BookOp {
   const fields = Object.keys(patch) as GridField[]
