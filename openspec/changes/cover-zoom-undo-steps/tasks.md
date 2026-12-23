@@ -10,3 +10,5 @@
 1. Cover: select the photo, drag Zoom twice, Ctrl Z: the first drag's zoom; Ctrl Z again: 100 %.
 2. Endpaper: the same on the front endpaper's photo.
 3. A photo in a frame: Zoom on its bar twice, Ctrl Z: the first zoom.
+
+`pnpm agent manual-qa`: problem (harness) — every scenario stopped at the welcome screen (`start-session` intercepted by its header; `editor-shell` missing), no product step reached. Evidence instead: 1–2 `e2e/polka-zoom-undo-steps.spec.ts` (2 passed; fails with the hosts reverted), 3 `e2e/polka-photo-bar.spec.ts` A3 (2 passed: two keys, two Ctrl Z).
