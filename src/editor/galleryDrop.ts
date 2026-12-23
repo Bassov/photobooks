@@ -648,7 +648,7 @@ function editSelectedText(event: KeyboardEvent): boolean {
     event.metaKey ||
     source === null ||
     sourceFrame(source)?.kind !== 'text' ||
-    isTypingTarget(event.target)
+    isTypingTarget(event.target, event)
   ) {
     return false
   }
@@ -681,7 +681,10 @@ export function installEditorKeys(): () => void {
     if (event.key !== 'Delete' && event.key !== 'Backspace') {
       return
     }
-    if (isTypingTarget(event.target) || !(event.target instanceof Element)) {
+    if (
+      isTypingTarget(event.target, event) ||
+      !(event.target instanceof Element)
+    ) {
       return
     }
     const thumbId =

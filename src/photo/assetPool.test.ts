@@ -1787,7 +1787,7 @@ describe('assetPool', () => {
     expect(Object.hasOwn(none, 'sourceBuffer')).toBe(false)
   })
 
-  it('deferred JPEG decode failure invokes onError (unlike HEIC)', async () => {
+  it('deferred JPEG decode failure invokes onError', async () => {
     mockWorkerFailure('jpeg boom')
     warmAssetPool()
     const onError = vi.fn()
@@ -2328,7 +2328,7 @@ describe('assetPool', () => {
     resetAssetPool()
   })
 
-  it('does not invoke onError for visible HEIC decode failures', async () => {
+  it('invokes onError for visible HEIC decode failures, reason heic (the caller keeps the placeholder)', async () => {
     mockWorkerFailure('no heic decoder')
     vi.stubGlobal(
       'requestAnimationFrame',
@@ -2346,7 +2346,34 @@ describe('assetPool', () => {
       priority: 'visible',
       onError,
     })
+    expect(onError).toHaveBeenCalledWith(
+      'heic-sync-fail',
+      expect.objectContaining({ reason: 'heic', assetId: 'heic-sync-fail' }),
+    )
+  })
+
+  it('a deferred HEIC decode that fails after the batch returned still reaches onError', async () => {
+    mockWorkerFailure('no heic decoder')
+    warmAssetPool()
+    const onError = vi.fn()
+    const heic = new File([new Uint8Array([1])], 'late.heic', {
+      type: 'image/heic',
+    })
+    const batch = runImportBatch([{ assetId: 'heic-late-fail', file: heic }], {
+      priority: 'prefetch',
+      onError,
+    })
+    await Promise.resolve()
+    expect(getDeferredLazyAssetIds()).toContain('heic-late-fail')
+    await batch
     expect(onError).not.toHaveBeenCalled()
+    setVisibleAssetIds(['heic-late-fail'])
+    await vi.waitFor(() => {
+      expect(onError).toHaveBeenCalledWith(
+        'heic-late-fail',
+        expect.objectContaining({ reason: 'heic', name: 'late.heic' }),
+      )
+    })
   })
 
   it('resolves deferred HEIC through runImportBatch onResult', async () => {

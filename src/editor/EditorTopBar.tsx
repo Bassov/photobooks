@@ -192,7 +192,7 @@ function ZoomChrome() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== '0' || !(event.ctrlKey || event.metaKey)) return
-      if (isTypingTarget(event.target)) return
+      if (isTypingTarget(event.target, event)) return
       event.preventDefault()
       getCameraCommands()?.fitSpread()
     }

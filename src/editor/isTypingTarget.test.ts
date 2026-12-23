@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { isTypingTarget, shouldDeferChromeSpacePan } from './isTypingTarget'
+import {
+  isTypingTarget,
+  selectOwnsKey,
+  shouldDeferChromeSpacePan,
+} from './isTypingTarget'
 
 describe('isTypingTarget', () => {
   it('detects text inputs, textarea, and contenteditable', () => {
@@ -66,6 +70,7 @@ describe('isTypingTarget', () => {
     trigger.append(value)
     expect(isTypingTarget(trigger)).toBe(true)
     expect(isTypingTarget(value)).toBe(true)
+    expect(isTypingTarget(value, new PointerEvent('pointerdown'))).toBe(true)
 
     const pop = document.createElement('div')
     pop.setAttribute('data-trigger', 'Select')
@@ -73,6 +78,13 @@ describe('isTypingTarget', () => {
     option.setAttribute('role', 'option')
     pop.append(option)
     expect(isTypingTarget(option)).toBe(true)
+    // the open list keeps Ctrl/Cmd keys too: nothing changes under it
+    expect(
+      isTypingTarget(
+        option,
+        new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }),
+      ),
+    ).toBe(true)
 
     // a menu's button and a menu's popover are not a Select
     const menuBtn = document.createElement('button')
@@ -83,6 +95,67 @@ describe('isTypingTarget', () => {
     const item = document.createElement('div')
     menuPop.append(item)
     expect(isTypingTarget(item)).toBe(false)
+  })
+
+  // shortcuts-after-a-select: a closed Select's trigger keeps only its list's keys
+  it.each([
+    ['v', {}, true],
+    ['F', { shiftKey: true }, true],
+    ['?', { shiftKey: true }, true],
+    ['é', {}, true],
+    [' ', {}, true],
+    ['ArrowUp', {}, true],
+    ['ArrowDown', {}, true],
+    ['ArrowLeft', {}, true],
+    ['ArrowRight', {}, true],
+    ['Home', {}, true],
+    ['End', {}, true],
+    ['Enter', {}, true],
+    ['Escape', {}, true],
+    ['Tab', {}, true],
+    ['Tab', { shiftKey: true }, true],
+    ['z', { ctrlKey: true }, false],
+    ['z', { metaKey: true }, false],
+    ['Z', { ctrlKey: true, shiftKey: true }, false],
+    ['y', { ctrlKey: true }, false],
+    ['s', { ctrlKey: true }, false],
+    ['c', { metaKey: true }, false],
+    ['0', { ctrlKey: true }, false],
+    ['ArrowDown', { ctrlKey: true }, false],
+    ['Enter', { metaKey: true }, false],
+    ['Delete', {}, false],
+    ['Backspace', {}, false],
+    ['F10', { shiftKey: true }, false],
+    ['ContextMenu', {}, false],
+  ] as const)(
+    'a Select trigger keeps %s %o: %s',
+    (key, mods: KeyboardEventInit, kept) => {
+      const trigger = document.createElement('button')
+      trigger.setAttribute('aria-haspopup', 'listbox')
+      const value = document.createElement('span')
+      trigger.append(value)
+      const event = new KeyboardEvent('keydown', { key, ...mods })
+      expect(selectOwnsKey(event)).toBe(kept)
+      expect(isTypingTarget(trigger, event)).toBe(kept)
+      expect(isTypingTarget(value, event)).toBe(kept)
+    },
+  )
+
+  it('a Select trigger leaves clipboard events to the editor; fields keep them and every key', () => {
+    const trigger = document.createElement('button')
+    trigger.setAttribute('aria-haspopup', 'listbox')
+    const copy = new ClipboardEvent('copy')
+    expect(isTypingTarget(trigger, copy)).toBe(false)
+    const undo = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true })
+    const input = document.createElement('input')
+    const area = document.createElement('textarea')
+    const select = document.createElement('select')
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', '')
+    for (const field of [input, area, select, editable]) {
+      expect(isTypingTarget(field, undo)).toBe(true)
+      expect(isTypingTarget(field, copy)).toBe(true)
+    }
   })
 
   it('treats anything inside an editable host as typing', () => {

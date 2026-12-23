@@ -1084,14 +1084,13 @@ export async function runImportBatch(
       assetId: processOptions.assetId,
     })
     errors.push(importError)
-    // Keep HEIC placeholder tiles (do not call onError discard).
-    if (!heic) {
-      notifyImportDecodeError(
-        options.onError,
-        processOptions.assetId,
-        importError,
-      )
-    }
+    // HEIC too: a deferred decode fails after the batch returned, and only
+    // onError reaches the list (the caller keeps the HEIC placeholder tile).
+    notifyImportDecodeError(
+      options.onError,
+      processOptions.assetId,
+      importError,
+    )
   }
   for (let offset = 0; offset < items.length; offset += START_CHUNK) {
     const slice = items.slice(offset, offset + START_CHUNK)

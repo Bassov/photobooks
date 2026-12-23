@@ -821,7 +821,7 @@ export function usePasteboardCamera({
     }
 
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (isTypingTarget(event.target) || editorKeysSuspended()) {
+      if (isTypingTarget(event.target, event) || editorKeysSuspended()) {
         return
       }
       if (event.code === 'Space' || event.key === ' ') {
