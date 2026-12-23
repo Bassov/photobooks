@@ -43,6 +43,7 @@ import {
   importScannedEntriesInBatches,
   persistBoundPhotoFolder,
   photoFolderBookKey,
+  regrantSamePhotoFolder,
   registerBoundPhotoFolderSource,
   rescanPhotoFolderNow,
 } from '../photoRootSession'
@@ -516,13 +517,18 @@ export async function checkForNewPhotos(): Promise<number> {
 }
 
 /**
- * Today's Change photo folder: the prior folder's photos leave the book and
+ * Today's Change photo folder. The book's own folder picked again reads again
+ * under its root (access back, nothing else changes). Another folder: the
+ * prior folder's unplaced photos leave the tray (placed ones stay) and
  * `directory` is imported. The question to the user is the caller's.
  */
-export function changePhotoFolder(
+export async function changePhotoFolder(
   directory: FileSystemDirectoryHandle,
   hooks: FolderImportHooks = {},
 ): Promise<void> {
+  if (await regrantSamePhotoFolder(directory)) {
+    return
+  }
   return importFolderIntoBook(
     directory,
     null,

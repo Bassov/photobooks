@@ -1,4 +1,5 @@
 import type { Book, CoverDesign, CoverStyle } from '../core'
+import type { CoverCropMove } from '../core/pdf/pdfGeometry'
 import type { BookObjectFmt } from '../render/bookObjectLayout'
 
 /** Site settings shown on every page. */
@@ -37,6 +38,8 @@ export interface SiteBookFacts {
   endpaper: string
   /** The cover's design (`designOf` the book); absent in sites written before it. */
   design?: CoverDesign
+  /** The front photo's crop (`coverCropOf`: zoom in %, move, quarter turns); absent as placed and in older sites. */
+  coverCrop?: CoverCropMove
 }
 
 export interface SiteCatalogBook extends SiteBookFacts {
