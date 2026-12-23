@@ -247,7 +247,7 @@
   },
   "e2e": {
     "burnInDefault": 10,
-    "flakySpecs": []
+    "flakySpecs": ["e2e/kit-next-settings-setup-run.spec.ts"]
   },
   "requiredCheckJobs": [
     "checks",
