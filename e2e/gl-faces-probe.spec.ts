@@ -155,7 +155,15 @@ test.describe('GL book faces', () => {
   test('6 pages at 2× paint without a long task over 50 ms', async ({
     page,
   }) => {
-    await page.goto('/')
+    // a same-origin page with no script: `/` boots the editor (its tree's
+    // chunks evaluate in tasks of their own, 60+ ms on CI) inside the window
+    await page.route('**/gl-faces-probe.html', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>GL faces</title>',
+      }),
+    )
+    await page.goto('/gl-faces-probe.html')
     await page.addScriptTag({ content: bundle })
 
     const run = await page.evaluate((px) => window.__glFaces.run(px), PAGE_PX)
