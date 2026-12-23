@@ -523,6 +523,14 @@ test.describe('Y3 a missing file on the cover', () => {
         })
         .toBe(false)
     }
+    // The making's closing toast, not `importRunning`: that is false before the import starts and again before
+    // the making ends, while the folder's book binding (`persistBoundPhotoFolder`) is still being written. A
+    // reload then reopens the book through the inferred root with no file attached: every photo reads missing.
+    await expect(
+      page.getByText(`${String(FILES.length)} photos from Trip`, {
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 30_000 })
     await settled()
     const id = need((await book(page)).gallery[0], 'a photo')
     const name = (await book(page)).names[id] ?? ''
