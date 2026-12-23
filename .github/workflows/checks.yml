@@ -12,6 +12,9 @@ concurrency:
 
 permissions:
   contents: read
+  # Fast checks runs the pr-policy gate; its flaky-journal check reads the
+  # run it cites through gh.
+  actions: read
   pull-requests: write
 
 jobs:
@@ -54,6 +57,7 @@ jobs:
         # PR body is only read for the Owner-approved waiver token (pin / ratchet); it has no content gate.
         env:
           PR_POLICY_BRANCH: ${{ github.head_ref }}
+          GH_TOKEN: ${{ github.token }}
         run: pnpm check:fast --verbose --skip-unit
 
       - name: Integrity checks
