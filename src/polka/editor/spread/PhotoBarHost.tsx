@@ -34,7 +34,9 @@ interface Place {
 const rectOf = (el: Element) => el.getBoundingClientRect()
 
 /** A fresh history key for the bar's Zoom. */
-const nextKey = (): string => `photo-bar:${crypto.randomUUID()}`
+function nextKey(): string {
+  return `photo-bar:${crypto.randomUUID()}`
+}
 
 /** The product's paper in the kit's paper box on the table. */
 const PAPER = '.po-spread .pk-spread'

@@ -44,22 +44,25 @@ describe('useStepPerPress', () => {
         }}
       />,
     )
-    view
-      .getByTestId('in')
-      .addEventListener('keydown', () => order.push('bar'), true)
-    fireEvent.keyDown(view.getByTestId('in'), { key: 'ArrowRight' })
-    expect(order).toEqual(['fresh', 'bar'])
+    const input = view.getByTestId('in')
+    input.addEventListener('keydown', () => order.push('key'), true)
+    input.addEventListener('pointerdown', () => order.push('press'), true)
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.pointerDown(input)
+    expect(order).toEqual(['fresh', 'key', 'fresh', 'press'])
   })
 
-  it('no bar, or the bar gone: no listener', () => {
+  it('no bar, or the bar let go: no listener', () => {
     const fresh = vi.fn()
     const view = render(<Bar fresh={fresh} on={false} />)
     fireEvent.pointerDown(view.getByTestId('bar'))
     view.rerender(<Bar fresh={fresh} />)
-    const bar = view.getByTestId('bar')
-    view.unmount()
-    fireEvent.pointerDown(bar)
-    fireEvent.keyDown(bar, { key: 'a' })
-    expect(fresh).not.toHaveBeenCalled()
+    fireEvent.pointerDown(view.getByTestId('bar'))
+    expect(fresh).toHaveBeenCalledTimes(1)
+    // the bar still in the page, no longer watched: its listeners are gone
+    view.rerender(<Bar fresh={fresh} on={false} />)
+    fireEvent.pointerDown(view.getByTestId('bar'))
+    fireEvent.keyDown(view.getByTestId('bar'), { key: 'a' })
+    expect(fresh).toHaveBeenCalledTimes(1)
   })
 })
