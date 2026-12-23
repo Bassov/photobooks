@@ -30,6 +30,44 @@ import {
 
 const KEYS: readonly FrameKey[] = ['x', 'y', 'w', 'h']
 
+/** The same own keys (but `skip`), each the same value. */
+function sameFields(
+  a: Readonly<Record<string, unknown>>,
+  b: Readonly<Record<string, unknown>>,
+  skip?: string,
+): boolean {
+  const keys = Object.keys(a).filter((k) => k !== skip)
+  return (
+    keys.length === Object.keys(b).filter((k) => k !== skip).length &&
+    keys.every((k) => Object.is(a[k], b[k]))
+  )
+}
+
+const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
+  typeof v === 'object' && v !== null
+
+/**
+ * Two Frame sections' props that draw the same: the frame alike but for its content (a key typed in a text frame;
+ * the section reads no words), a size or look alike field by field, all else the same value. The section drawn from
+ * the first ones stays.
+ */
+export function sameFrameSection(
+  a: Readonly<Record<string, unknown>>,
+  b: Readonly<Record<string, unknown>>,
+): boolean {
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => {
+      const x = a[key]
+      const y = b[key]
+      if (Object.is(x, y)) return true
+      if (!isRecord(x) || !isRecord(y)) return false
+      return sameFields(x, y, key === 'frame' ? 'content' : undefined)
+    })
+  )
+}
+
 /** The spread's size in mm: two pages side by side. */
 export function spreadMmOf(book: Book): SpreadMm {
   const { widthMm, heightMm } = book.settings.trim

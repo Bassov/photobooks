@@ -17,6 +17,7 @@ import {
   pickedFrame,
   pickedFrames,
   rectWithMm,
+  sameFrameSection,
   severalOff,
   spreadMmOf,
   stackEnds,
@@ -42,6 +43,59 @@ const onFold = makeFrame({
   id: 'f',
   rect: { x: 280, y: 0, width: 10, height: 10 },
   z: 3,
+})
+
+describe('sameFrameSection', () => {
+  const text = makeFrame({
+    id: 't',
+    kind: 'text',
+    rect: { x: 20, y: 18, width: 100, height: 40 },
+    content: { type: 'static', text: 'By the water' },
+  })
+  const props = (over: Record<string, unknown> = {}) => ({
+    spreadId: 's1',
+    frame: text,
+    size: { w: 560, h: 210 },
+    layer: 'layer 1 of 3',
+    atBack: true,
+    look: { mat: 0, line: 0, corners: 0 },
+    ...over,
+  })
+
+  it('reads a frame with other words, and sizes and looks built again, as the same', () => {
+    const typed = {
+      ...text,
+      content: { type: 'static', text: 'By the water.' },
+    }
+    expect(
+      sameFrameSection(
+        props(),
+        props({
+          frame: typed,
+          size: { w: 560, h: 210 },
+          look: { mat: 0, line: 0, corners: 0 },
+        }),
+      ),
+    ).toBe(true)
+    const words = { ...text }
+    delete words.content
+    expect(sameFrameSection(props(), props({ frame: words }))).toBe(true)
+  })
+
+  it.each<[string, Record<string, unknown>]>([
+    ['a moved frame', { frame: { ...text, rect: { ...text.rect, x: 21 } } }],
+    ['a locked frame', { frame: { ...text, locked: true } }],
+    ['another size', { size: { w: 560, h: 200 } }],
+    ['a size with one more field', { size: { w: 560, h: 210, d: 1 } }],
+    ['another look', { look: { mat: 2, line: 0, corners: 0 } }],
+    ['another layer word', { layer: 'layer 2 of 3' }],
+    ['a value taken for none', { look: null }],
+    ['a value for an object', { size: 560 }],
+    ['one prop more', { atFront: false }],
+  ])('tells apart %s', (_, over) => {
+    expect(sameFrameSection(props(), props(over))).toBe(false)
+    expect(sameFrameSection(props(over), props())).toBe(false)
+  })
 })
 
 describe('spreadMmOf', () => {
