@@ -3,8 +3,10 @@ import { expect, test } from './fixtures/coverage'
 import {
   clickFrame,
   designFrame,
+  designTable,
   inArrange,
   inDesign,
+  middle,
   openBook,
   readBook,
   rect,
@@ -69,6 +71,28 @@ for (const key of EDIT_KEYS)
     const before = await settingsOverDesign(page)
     await pressChangesNothing(page, before, [key])
   })
+
+test('Settings over Design: Delete pressed, Settings closed, the picked frame is still drawn where it was', async ({
+  page,
+}) => {
+  const before = await settingsOverDesign(page)
+  await page.keyboard.press('Delete')
+  await page.keyboard.press('Escape')
+  await expect(settings(page)).toHaveCount(0)
+  await expect(designTable(page)).toBeVisible()
+  expect(await readBook(page)).toEqual(before)
+  // paint: the frame's own element is what the middle of its box hits
+  const at = middle(await rect(designFrame(page, 'C')))
+  const hit = await page.evaluate(
+    ({ x, y }) =>
+      document
+        .elementFromPoint(x, y)
+        ?.closest('.pk-design-frame')
+        ?.getAttribute('data-frame') ?? null,
+    at,
+  )
+  expect(hit).toBe('C')
+})
 
 /** The top bar's button `name`. */
 const topButton = (page: Page, name: string) =>
