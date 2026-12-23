@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { suspendEditorKeys } from '../../editor/editorKeysGate'
 import { ToastQueue, ToastRegion } from '../kit'
 import {
   BAR,
@@ -55,6 +56,8 @@ export function SettingsScreen({ section, back }: SettingsScreenProps) {
 
   // M341: the toasts of the screen under leave before Settings' first paint and stay away while it is open
   useLayoutEffect(() => hushUnder(), [])
+  // the editor under Settings hears none of its keys (Delete, ⇧], Ctrl Z, …): Settings' own Esc and Ctrl S still do
+  useLayoutEffect(suspendEditorKeys, [])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

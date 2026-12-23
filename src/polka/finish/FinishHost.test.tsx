@@ -27,6 +27,7 @@ const { getView, open, resetView } = await import('../editor/state/view')
 const { checkSeam } = await import('./useCheck')
 const { openFinish } = await import('./useFinishButton')
 const { FinishHost } = await import('./FinishHost')
+const { editorKeysSuspended } = await import('../../editor/editorKeysGate')
 const { printStore } = await import('../../editor/print/printStore')
 const { exportSiteStore } = await import('../../editor/export/exportSiteStore')
 const { editorToasts, clearToasts } = await import('../editor/state/toasts')
@@ -172,6 +173,17 @@ describe('FinishHost', () => {
     render(<Editor />)
     expect(document.activeElement).toBe(other)
     other.remove()
+  })
+
+  it('holds the editor’s keys while open, gives them back on closing', () => {
+    render(<Editor />)
+    expect(editorKeysSuspended()).toBe(false)
+    act(() => {
+      openFinish()
+    })
+    expect(editorKeysSuspended()).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(editorKeysSuspended()).toBe(false)
   })
 
   it('closes on Esc and on the cross, the focus back on Finish', () => {

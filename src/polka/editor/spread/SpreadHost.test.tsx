@@ -8,6 +8,7 @@ import {
   resetBookStore,
   undoBook,
 } from '../../../editor/bookStore'
+import { suspendEditorKeys } from '../../../editor/editorKeysGate'
 import { FROM_TRAY } from '../../cover/carryStatus'
 import { TableArea } from '../frame/TableArea'
 import { end as endCarry, start as startCarry } from '../state/carry'
@@ -490,6 +491,24 @@ describe('SpreadHost', () => {
     key('Escape')
     expect(screen.queryByRole('textbox', { name: 'Caption' })).toBeNull()
     expect(getView().pickedFrame).toBe('left')
+    key('ArrowRight')
+    expect(getView().spreadId).toBe('s1')
+  })
+
+  it('under a covering screen ← → Esc and the end walk do nothing; given back they do', () => {
+    draw('s0')
+    const resume = suspendEditorKeys()
+    key('ArrowRight')
+    key('ArrowLeft')
+    key('Escape')
+    expect(getView()).toMatchObject({ view: 'spread', spreadId: 's0' })
+    resume()
+    const modal = document.createElement('div')
+    modal.setAttribute('aria-modal', 'true')
+    document.body.append(modal)
+    key('ArrowRight')
+    expect(getView().spreadId).toBe('s0')
+    modal.remove()
     key('ArrowRight')
     expect(getView().spreadId).toBe('s1')
   })

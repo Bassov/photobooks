@@ -9,6 +9,7 @@ import {
   setFrameSelection,
   setFrameSource,
 } from '../../../../editor/frameSelection'
+import { suspendEditorKeys } from '../../../../editor/editorKeysGate'
 import { stopTyping, typeIn } from '../../design/state/typing'
 import { closeMaster, getMasterEdit, openMaster } from '../state/edit'
 import { keepFrameOff, leaveMaster, onMasterEsc } from './leave'
@@ -81,6 +82,14 @@ describe('onMasterEsc', () => {
   it('other keys keep the master', () => {
     openMaster('parent-1')
     onMasterEsc(esc(document.body, { key: 'Enter' }))
+    expect(getMasterEdit()).not.toBeNull()
+  })
+
+  it('an Esc under a screen over the editor keeps it (the screen’s own Esc)', () => {
+    openMaster('parent-1')
+    const resume = suspendEditorKeys()
+    onMasterEsc(esc())
+    resume()
     expect(getMasterEdit()).not.toBeNull()
   })
 

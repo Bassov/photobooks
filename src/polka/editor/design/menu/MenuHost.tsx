@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getBookStoreSnapshot } from '../../../../editor/bookStore'
 import { getEditorTool } from '../../../../editor/editorToolStore'
 import { frameClipboardMirror } from '../../../../editor/frameClipboard'
+import { editorKeysOff } from '../../../../editor/editorKeysGate'
 import { isTypingTarget } from '../../../../editor/isTypingTarget'
 import { FrameMenu, pressedFrame, type FrameMenuAt } from '../../../kitDesign'
 import { choose, currentPicks } from '../select/usePress'
@@ -84,6 +85,7 @@ function useOpening(spreadId: string, open: (next: Open | null) => void) {
     }
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !opensMenu(e) || !onTable(e.target)) return
+      if (editorKeysOff()) return
       const picks = currentPicks(spreadId)
       if (picks.length === 0 || !free()) return
       e.preventDefault()

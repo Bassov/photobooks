@@ -9,6 +9,7 @@ import {
   getBookStoreSnapshot,
   resetBookStore,
 } from '../../../../editor/bookStore'
+import { suspendEditorKeys } from '../../../../editor/editorKeysGate'
 import { useLayoutsBar } from '../../layouts/useLayoutsBar'
 import { end, getCarry, start, subscribeCarry } from '../../state/carry'
 import { cancelReplace, getReplace, replaceIn } from '../../state/replace'
@@ -405,6 +406,22 @@ describe('usePlace', () => {
     expect(getReplace().on).not.toBeNull()
     expect(key('Escape').defaultPrevented).toBe(true)
     expect(getReplace().on).toBeNull()
+  })
+
+  it('leaves the choosing’s Esc to a screen over the editor', () => {
+    renderHook(() => {
+      usePlace('s1')
+    })
+    act(() => {
+      replaceIn({ spreadId: 's1', frameId: 'f2' })
+    })
+    const resume = suspendEditorKeys()
+    expect(key('Escape').defaultPrevented).toBe(false)
+    resume()
+    expect(getReplace().on).not.toBeNull()
+    act(() => {
+      cancelReplace()
+    })
   })
 
   // Designer parity rd-prod-w3 M308: Select's Esc (the keymap's, the window's bubble phase) never lets the frame go
