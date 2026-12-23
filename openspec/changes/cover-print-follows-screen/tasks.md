@@ -9,3 +9,5 @@
 ## Manual test scenarios
 
 1. A photo on the cover, zoomed in and moved to a corner, then turned: the PDF shows the same picture as the Cover screen.
+   - problem (harness entry, not reached): `pnpm agent manual-qa` times out on the old welcome screen's `start-session` (header intercepts the pointer; inherited from main).
+   - OK (e2e `e2e/polka-cover-print-crop.spec.ts`): turned once in the Polka bar, 200 %, dragged off its middle; the saved cover PDF drawn by pdf.js has the screen's quarter at every probe spot; the rendered sheet read by eye shows the turned photo (green | red over blue | yellow), split off centre.
