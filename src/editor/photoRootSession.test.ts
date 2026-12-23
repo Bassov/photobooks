@@ -379,7 +379,40 @@ describe('photoRootSession bind/restore', () => {
     expect(after.gallery).toEqual(ids.slice(0, -1))
     expect(after.spreads[0]?.frames[0]?.assetId).toBe('page')
     expect(after.cover.front.assetId).toBe('front')
-    expect(Object.keys(after.assets)).not.toContain('loose')
+    expect(after.endpapers.back.assetId).toBe('endpaper')
+    expect(after.parents?.[0]?.frames[0]?.assetId).toBe('master')
+    expect(Object.keys(after.assets).sort()).toEqual(ids.slice(0, -1).sort())
+  })
+
+  it('the re-scan keeps a photo only a master shows when its tile would leave', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    const book = getBookStoreSnapshot().book
+    resetBookStore({
+      book: {
+        ...book,
+        gallery: ['master', 'loose'],
+        assets: {
+          master: { sourceRootId, relativePath: '._master.jpg' },
+          loose: { sourceRootId, relativePath: '._loose.jpg' },
+        },
+        parents: [
+          {
+            id: 'A',
+            name: 'Master',
+            frames: [makeFrame({ assetId: 'master' })],
+            guides: [],
+          },
+        ],
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+
+    await expect(rescanPhotoFolderNow()).resolves.toBe(true)
+
+    expect(getBookStoreSnapshot().book.gallery).toEqual(['master'])
   })
 
   it('the book’s own folder picked again reads again under its root', async () => {

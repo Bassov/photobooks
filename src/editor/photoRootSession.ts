@@ -316,12 +316,10 @@ export function registerBoundPhotoFolderSource(
 }
 
 /**
- * The tray lets go of `rootId`'s unplaced photos. A photo on a page, the
- * cover or an endpaper (master copies included) stays where it is: its file
- * is missing once the folder is gone.
+ * Photos the book shows somewhere: spread frames and local copies, the cover,
+ * the endpapers, and master (parent) frames, which a remover must keep.
  */
-function clearGalleryAssetsForRoot(rootId: string): void {
-  const { book } = getBookStoreSnapshot()
+function placedAnywhere(book: Book): Set<string> {
   const placed = new Set(placementCountByAsset(book).keys())
   for (const parent of book.parents ?? []) {
     for (const frame of parent.frames) {
@@ -330,6 +328,17 @@ function clearGalleryAssetsForRoot(rootId: string): void {
       }
     }
   }
+  return placed
+}
+
+/**
+ * The tray lets go of `rootId`'s unplaced photos. A photo on a page, the
+ * cover or an endpaper (master copies included) stays where it is: its file
+ * is missing once the folder is gone.
+ */
+function clearGalleryAssetsForRoot(rootId: string): void {
+  const { book } = getBookStoreSnapshot()
+  const placed = placedAnywhere(book)
   const toRemove = book.gallery.filter(
     (assetId) =>
       book.assets[assetId]?.sourceRootId === rootId && !placed.has(assetId),
@@ -1084,10 +1093,10 @@ export async function startFolderRescan(options: {
     // metadata (`._*`) or failed decode before (keep placed).
     {
       const { book } = getBookStoreSnapshot()
-      const placedCounts = placementCountByAsset(book)
+      const placed = placedAnywhere(book)
       const removedSet = new Set(indexDiff.removedPaths)
       const toRemove = book.gallery.filter((assetId) => {
-        if ((placedCounts.get(assetId) ?? 0) > 0) {
+        if (placed.has(assetId)) {
           return false
         }
         const path = book.assets[assetId]?.relativePath
