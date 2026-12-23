@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ReactNode, Ref } from "react"
 import {
   ToggleButton,
   ToggleButtonGroup,
@@ -38,10 +38,18 @@ export interface ViewToggleGroupProps
   children: ReactNode
 }
 
-/** Several view switches side by side: each on or off, one Tab stop, arrows move. */
+/** Several view switches side by side: each on or off, one Tab stop, arrows move. Inside the bar's `Toolbar` React
+ *  Aria makes it a `group`, which takes no `aria-orientation`: the attribute stays only on a `toolbar`. */
 export function ViewToggleGroup({ children, ...props }: ViewToggleGroupProps) {
   return (
-    <ToggleButtonGroup {...props} selectionMode="multiple" className="pk-viewgroup">
+    <ToggleButtonGroup
+      {...props}
+      selectionMode="multiple"
+      className="pk-viewgroup"
+      render={({ ref, "aria-orientation": orientation, ...dom }) => (
+        <div {...dom} aria-orientation={dom.role === "toolbar" ? orientation : undefined} ref={ref as Ref<HTMLDivElement>} />
+      )}
+    >
       {children}
     </ToggleButtonGroup>
   )

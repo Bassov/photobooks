@@ -21,33 +21,8 @@ const BLOCKING = new Set(['serious', 'critical'])
  * e2e-rest-polka PR. The list may only shrink: a node of the same rule elsewhere still fails, and so does any other
  * rule on these nodes.
  */
-const KIT_FINDINGS: readonly { id: string; target: string; why: string }[] = [
-  {
-    id: 'color-contrast',
-    target: '.pk-saved',
-    why: 'the bar’s Saved: kit token --ink-3 #8e928b on #fafbf8 is 3.04:1',
-  },
-  {
-    id: 'color-contrast',
-    target: '.pk-fld-unit',
-    why: 'the inspector fields’ mm: kit token --ink-3 on #fafbf8 is 3.04:1',
-  },
-  {
-    id: 'color-contrast',
-    target: '.pk-set-step-t',
-    why: 'SetupSteps’ later steps: kit token --ink-3 on #f3f4f2 is 2.86:1',
-  },
-  {
-    id: 'aria-allowed-attr',
-    target: '.pk-viewgroup',
-    why: 'kit ViewToggle: aria-orientation on its group',
-  },
-  {
-    id: 'label-content-name-mismatch',
-    target: '[data-place="title"]',
-    why: 'kit CoverText: the title’s name is not its words',
-  },
-]
+// empty since kit-a11y-findings (the five of e2e-rest-polka fixed in the kit)
+const KIT_FINDINGS: readonly { id: string; target: string; why: string }[] = []
 
 interface AxeNode {
   target: string[]
@@ -79,6 +54,9 @@ interface AxeWindow {
 }
 
 let axeSource: string | undefined
+
+/** Frames in a row with nothing animating before axe reads the colours. */
+const QUIET_FRAMES = 10
 
 const kitNode = (id: string, node: AxeNode) =>
   KIT_FINDINGS.some(
@@ -121,16 +99,30 @@ async function axeOn(page: Page) {
 
 async function expectClean(page: Page, label: string) {
   await page.evaluate(() => document.fonts.ready)
-  // a sheet or a popover that is still fading in reads as low contrast
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          document.getAnimations().filter((a) => a.playState === 'running')
-            .length,
-      ),
-    )
-    .toBe(0)
+  // a sheet, a popover or a button that is still fading reads as low contrast:
+  // axe runs only after the page went QUIET_FRAMES frames in a row with no
+  // running animation or transition; one that starts meanwhile (a button
+  // turning on once the folder is read) is awaited and the count restarts
+  await page.evaluate(async (quietFrames) => {
+    const frame = () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          resolve()
+        })
+      })
+    for (let quiet = 0; quiet < quietFrames;) {
+      const running = document
+        .getAnimations()
+        .filter((a) => a.playState === 'running')
+      if (running.length === 0) {
+        quiet += 1
+        await frame()
+      } else {
+        quiet = 0
+        await Promise.all(running.map((a) => a.finished.catch(() => undefined)))
+      }
+    }
+  }, QUIET_FRAMES)
   const { blocking, checked } = await axeOn(page)
   expect
     .soft(blocking, `axe on ${label}:\n${formatAxeViolations(blocking)}`)
@@ -162,6 +154,10 @@ for (const scheme of SCHEMES) {
       await expect(
         page.getByRole('heading', { name: 'Your books' }),
       ).toBeVisible()
+      // the folder is read: `New book…` is on (its fade then waits in expectClean)
+      await expect(
+        page.getByRole('button', { name: 'New book…' }),
+      ).toBeEnabled()
       await expectClean(page, `Start, the books (${scheme})`)
     })
 

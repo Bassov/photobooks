@@ -98,7 +98,7 @@ test('M167: a label above a field is 12 / 500 --ink-2; a label beside one stays 
   near(ps.height, 17.5, 'Page size height')
 })
 
-test('M167: the unit "mm" in a number field is 12 / 400 --ink-3, 20 × 12, 8 in from the right edge', async ({
+test('M167: the unit "mm" in a number field is 12 / 400 --ink-2, 20 × 12, 8 in from the right edge', async ({
   page,
 }) => {
   await open(page, '#/components', '#card-fields')
@@ -113,7 +113,7 @@ test('M167: the unit "mm" in a number field is 12 / 400 --ink-3, 20 × 12, 8 in 
     'font-size': '12px',
     'font-weight': '400',
     'line-height': '12px',
-    color: INK_3,
+    color: INK_2,
   })
   const u = await box(unit)
   near(u.width, 20, 'unit width')

@@ -9,7 +9,7 @@ import { Icon } from "../Icon/Icon"
 import "./NumberField.css"
 
 export interface NumberFieldProps extends Omit<AriaNumberFieldProps, "children" | "className" | "style">, FieldLook {
-  /** The unit at the right end (`--ink-3`): "mm", "%", "°". */
+  /** The unit at the right end (`--ink-2`): "mm", "%", "°". */
   unit?: string
   /** The empty field's words, e.g. "Mixed" when the selection holds several values. */
   placeholder?: string

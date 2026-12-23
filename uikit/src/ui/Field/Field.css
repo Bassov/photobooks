@@ -41,7 +41,8 @@
 }
 .pk-fld-input::placeholder { color: var(--ink-3); opacity: 1; }
 .pk-fld-input:disabled { color: var(--ink-3); -webkit-text-fill-color: var(--ink-3); }
-.pk-fld-unit { flex: none; color: var(--ink-3); }
+/* the unit is words: --ink-2 reads at 4.5:1 on the field (--ink-3 is 3.04:1); a disabled field's stays --ink-3 */
+.pk-fld-unit { flex: none; color: var(--ink-2); }
 .pk-fld-wrong { flex: none; width: 14px; height: 14px; margin-left: auto; color: var(--ink); }
 .pk-fld-caret { flex: none; width: 11px; height: 11px; margin-left: auto; color: var(--ink-2); }
 .pk-fld-wrong + .pk-fld-caret { margin-left: 0; }

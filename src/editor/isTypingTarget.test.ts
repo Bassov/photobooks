@@ -59,6 +59,32 @@ describe('isTypingTarget', () => {
     expect(isTypingTarget(option)).toBe(true)
   })
 
+  it('treats a React Aria Select’s trigger and its open list as typing', () => {
+    const trigger = document.createElement('button')
+    trigger.setAttribute('aria-haspopup', 'listbox')
+    const value = document.createElement('span')
+    trigger.append(value)
+    expect(isTypingTarget(trigger)).toBe(true)
+    expect(isTypingTarget(value)).toBe(true)
+
+    const pop = document.createElement('div')
+    pop.setAttribute('data-trigger', 'Select')
+    const option = document.createElement('div')
+    option.setAttribute('role', 'option')
+    pop.append(option)
+    expect(isTypingTarget(option)).toBe(true)
+
+    // a menu's button and a menu's popover are not a Select
+    const menuBtn = document.createElement('button')
+    menuBtn.setAttribute('aria-haspopup', 'true')
+    expect(isTypingTarget(menuBtn)).toBe(false)
+    const menuPop = document.createElement('div')
+    menuPop.setAttribute('data-trigger', 'MenuTrigger')
+    const item = document.createElement('div')
+    menuPop.append(item)
+    expect(isTypingTarget(item)).toBe(false)
+  })
+
   it('treats anything inside an editable host as typing', () => {
     const host = document.createElement('div')
     host.setAttribute('contenteditable', '')
