@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { COVER_CROP, type Book, type Frame } from '../../core'
-import {
-  dispatchBookOp,
-  getBookStoreSnapshot,
-  undoBook,
-} from '../../editor/bookStore'
+import { dispatchBookOp, getBookStoreSnapshot } from '../../editor/bookStore'
 import { panCrop } from '../../editor/cropMath'
 import { editorKeysOff } from '../../editor/editorKeysGate'
 import { turnedCrop } from '../../editor/photoRotate'
@@ -112,7 +108,7 @@ export function useCoverPhoto(book: Book, cover: Cover): CoverPhoto {
     dispatchBookOp({ type: 'removeCoverPhoto' })
     letGo()
     setRemoved((n) => n + 1)
-    say({ key: REMOVED_KEY, text: REMOVED, undo: undoBook })
+    say({ key: REMOVED_KEY, text: REMOVED, undoStep: true })
   }
 
   // Replace on the cover ends with the screen

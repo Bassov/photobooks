@@ -27,6 +27,7 @@ import {
 } from '../../project'
 import { getBookPrintProfiles, getBookStoreSnapshot } from '../bookStore'
 import { readSource } from '../export/startExportSite'
+import { patchRelinkStatus } from '../relink/statusStore'
 import { openBookForCheck } from './checkBook'
 import {
   getOpenLibraryHandle,
@@ -389,7 +390,11 @@ export async function checkPrint(
   }
 }
 
-/** The placed photos' and the front cover photo's source files; unreadable ones are `missing`. */
+/**
+ * The placed photos' and the front cover photo's source files; unreadable ones are `missing`. A photo whose
+ * file is gone is marked `missing` for the editor too (its tray link, its frame's ▲, the review a check row's
+ * `Show` opens): the session's `File` outlived the file, so the relink's detection still counts it present.
+ */
 export async function resolvePrintPhotos(book: Book): Promise<PrintPhotos> {
   const photos: Record<string, Blob> = {}
   const missing: string[] = []
@@ -399,11 +404,15 @@ export async function resolvePrintPhotos(book: Book): Promise<PrintPhotos> {
   await Promise.all(
     [...ids].map(async (assetId) => {
       const asset = book.assets[assetId]
+      if (asset === undefined) {
+        missing.push(assetId)
+        return
+      }
       try {
-        if (asset === undefined) throw new Error('no asset')
         photos[assetId] = await readSource(assetId, asset)
       } catch {
         missing.push(assetId)
+        patchRelinkStatus(assetId, 'missing')
       }
     }),
   )

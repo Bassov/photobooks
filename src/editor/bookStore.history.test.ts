@@ -9,11 +9,20 @@ import {
   dispatchBookOp,
   getBookStoreSnapshot,
   getHistorySnapshot,
+  newestStep,
   redoBook,
   resetBookStore,
   subscribeHistory,
+  subscribeNewestStep,
   undoBook,
+  undoStepIfNewest,
+  type BookStep,
 } from './bookStore'
+
+function need(step: BookStep | null): BookStep {
+  if (step === null) throw new Error('no step')
+  return step
+}
 
 describe('bookStore history', () => {
   afterEach(() => {
@@ -24,6 +33,37 @@ describe('bookStore history', () => {
     expect(getHistorySnapshot()).toEqual(
       expect.objectContaining({ canUndo: false, canRedo: false }),
     )
+  })
+
+  it('names its newest step; a guarded undo takes back only that step', () => {
+    resetBookStore()
+    expect(newestStep()).toBeNull()
+    const listener = vi.fn()
+    const stop = subscribeNewestStep(listener)
+    dispatchBookOp({ type: 'addSpread', id: 'a' })
+    const first = newestStep()
+    expect(first).not.toBeNull()
+    expect(listener).toHaveBeenCalledTimes(1)
+    dispatchBookOp({ type: 'setTitle', title: 'T' })
+    const second = need(newestStep())
+    expect(second).not.toBe(first)
+    // ops that join the step keep its token and tell no one
+    dispatchBookOp({ type: 'setTitle', title: 'Tw' })
+    expect(newestStep()).toBe(second)
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    expect(undoStepIfNewest(need(first))).toBe(false)
+    expect(getBookStoreSnapshot().book.title).toBe('Tw')
+    expect(undoStepIfNewest(second)).toBe(true)
+    expect(newestStep()).toBe(first)
+    expect(listener).toHaveBeenCalledTimes(3)
+    expect(undoStepIfNewest(second)).toBe(false)
+    expect(getBookStoreSnapshot().book.spreads.some((s) => s.id === 'a')).toBe(
+      true,
+    )
+    stop()
+    undoBook()
+    expect(listener).toHaveBeenCalledTimes(3)
   })
 
   it('notifies subscribers only when availability changes', () => {

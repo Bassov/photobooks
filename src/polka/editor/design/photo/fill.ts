@@ -2,7 +2,6 @@ import { pageLabel, type Book, type Frame } from '../../../../core'
 import {
   getBookStoreSnapshot,
   subscribeBookStore,
-  undoBook,
 } from '../../../../editor/bookStore'
 import { say } from '../../state/toasts'
 
@@ -137,7 +136,7 @@ export function watchFill(): () => void {
     const done = filledBy(before, now)
     before = null
     if (done.placed > 0)
-      say({ key: 'design-fill', text: fillWords(done), undo: undoBook })
+      say({ key: 'design-fill', text: fillWords(done), undoStep: true })
   })
   const quit = new AbortController()
   const { signal } = quit
