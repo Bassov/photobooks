@@ -77,9 +77,6 @@ test.describe('frame-budget gates', () => {
     page,
   }, testInfo) => {
     test.setTimeout(180_000)
-    // Gap (PR body, e2e-photos-perf-polka): Polka's first import records two app-attributed long frames (42 and
-    // 89 ms locally, the making's show running). Marked to fail until they are gone; then drop the mark.
-    test.fail(true, 'the first import of a folder has long frames on Polka')
     const paths = qaFolderPaths()
     await stageBook(
       page,
