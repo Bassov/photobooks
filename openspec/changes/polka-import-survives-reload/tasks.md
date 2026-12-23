@@ -8,3 +8,5 @@
 ## Manual test scenarios
 
 1. Make a book from a folder of 100 photos, reload while it reads: the reading goes on (`Reading photos` row), every photo ends in the tray once, the pages fill.
+   - problem (tool): `pnpm agent manual-qa` stops at the welcome screen (`start-session` click intercepted by its header), before any folder is picked; not a product result.
+   - OK (e2e stand-in): `e2e/polka-reload-read.spec.ts` reloads before the first photo (20) and mid-read (40, held after 2 batches): `Reading photos` row only, every photo once, painted, none missing, pages filled.
