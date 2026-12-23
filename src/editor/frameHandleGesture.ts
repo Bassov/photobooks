@@ -451,7 +451,7 @@ export function installFrameHandleGesture(): () => void {
       event.ctrlKey ||
       event.metaKey ||
       event.altKey ||
-      isTypingTarget(event.target) ||
+      isTypingTarget(event.target, event) ||
       getCropTarget() !== null ||
       !(event.target instanceof Element) ||
       (event.target !== document.body &&

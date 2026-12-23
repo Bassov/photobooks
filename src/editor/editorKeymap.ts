@@ -54,7 +54,7 @@ const MUTED_LAYER =
 const RULE_HOLDS: Readonly<
   Record<KeyGateRule, (event: KeyboardEvent) => boolean>
 > = {
-  'typing-off': (event) => isTypingTarget(event.target),
+  'typing-off': (event) => isTypingTarget(event.target, event),
   'suspended-off': () => editorKeysOff(),
   'crop-off': () => getCropTarget() !== null,
   'layer-off': () => document.querySelector(MUTED_LAYER) !== null,
