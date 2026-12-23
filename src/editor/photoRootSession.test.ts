@@ -10,10 +10,16 @@ import {
   getRegisteredAssetSource,
 } from './assetSourceRegistry'
 import { getBookStoreSnapshot, resetBookStore } from './bookStore'
+import { placeResumedMaking } from './session/bookFromFolder'
 import {
   allowAccessPhotoFolderLabel,
+  awaitFolderRescanForTests,
   bindPhotoFolder,
+  cancelFolderRescan,
   clearBoundPhotoFolderForReplace,
+  endUnfinishedRead,
+  subscribeFolderRescanProgress,
+  type FolderRescanProgress,
   getFolderRescanProgress,
   getPhotoRootSessionSnapshot,
   persistBoundPhotoFolder,
@@ -26,6 +32,11 @@ import {
   setFolderRescanProgressForTests,
   setPhotoAccessPhaseForTests,
 } from './photoRootSession'
+
+// the making's placing is bookFromFolder's (its own tests); here only whether the re-scan asks for it
+vi.mock('./session/bookFromFolder', () => ({
+  placeResumedMaking: vi.fn(() => Promise.resolve()),
+}))
 
 function createMemoryIdb(): SessionIdb {
   const map = new Map<string, unknown>()
@@ -362,5 +373,177 @@ describe('photoRootSession bind/restore', () => {
     expect(result).toBe('granted')
     expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe('idle')
     expect(getAssetSource('asset-1')?.name).toBe('shot.jpg')
+  })
+
+  describe('a read a reload cut short', () => {
+    const binding = () =>
+      sourceRootHandles.getBookPhotoRoot(getBookStoreSnapshot().book.id)
+
+    /** The folder `Trip` with `shot.jpg`, bound and marked as an unfinished `reading`; then a reload. */
+    async function cutShort(
+      reading: 'making' | 'folder',
+      permission: 'granted' | 'prompt' = 'granted',
+    ) {
+      const directory = createFakeBrowserDirectory({ name: 'Trip' })
+      directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
+      const { sourceRootId } = await bindPhotoFolder({
+        directory,
+        persist: false,
+      })
+      await persistBoundPhotoFolder(sourceRootId, directory, reading)
+      directory.setPermission(permission)
+      clearRegisteredAssetSources()
+      resetPhotoRootSessionForTests()
+      return { directory, sourceRootId }
+    }
+
+    /** Every progress the re-scan puts out until it settles. */
+    function seenProgress() {
+      const seen: (FolderRescanProgress | null)[] = []
+      const stop = subscribeFolderRescanProgress((next) => seen.push(next))
+      return { seen, stop }
+    }
+
+    const grant = async (handle: FileSystemDirectoryHandle) => {
+      const state = await handle.requestPermission?.({ mode: 'read' })
+      return state === 'granted' ? ('granted' as const) : ('denied' as const)
+    }
+
+    it('the binding keeps the mark until the read ends; other roots and unmarked bindings stay as they are', async () => {
+      const { sourceRootId } = await cutShort('making')
+      expect(await binding()).toEqual({
+        ok: true,
+        value: { sourceRootId, label: 'Trip', reading: 'making' },
+      })
+      const bookId = getBookStoreSnapshot().book.id
+
+      await endUnfinishedRead(bookId, 'root-other')
+      expect((await binding()).ok && (await binding())).toMatchObject({
+        value: { reading: 'making' },
+      })
+
+      await endUnfinishedRead(bookId, sourceRootId)
+      expect(await binding()).toEqual({
+        ok: true,
+        value: { sourceRootId, label: 'Trip' },
+      })
+      const set = vi.spyOn(sourceRootHandles, 'setBookPhotoRoot')
+      set.mockClear()
+      await endUnfinishedRead(bookId)
+      await endUnfinishedRead('no-such-book')
+      expect(set).not.toHaveBeenCalled()
+    })
+
+    it('a reload reads on as the read: its progress says read, the photos list, the mark goes', async () => {
+      await cutShort('folder')
+      const { seen, stop } = seenProgress()
+
+      await restorePhotoFolderForActiveBook()
+      await awaitFolderRescanForTests()
+      stop()
+
+      const running = seen.filter((p) => p !== null)
+      expect(running.length).toBeGreaterThan(0)
+      expect(running.every((p) => p.read === true)).toBe(true)
+      expect(getFolderRescanProgress()).toBeNull()
+      const { book } = getBookStoreSnapshot()
+      expect(book.gallery.map((id) => book.assets[id]?.relativePath)).toEqual([
+        'shot.jpg',
+      ])
+      expect((await binding()).ok && (await binding())).not.toMatchObject({
+        value: { reading: expect.anything() },
+      })
+      expect(placeResumedMaking).not.toHaveBeenCalled()
+    })
+
+    it('a making read on places its photos before the mark goes', async () => {
+      await cutShort('making')
+      let markAtPlace: unknown = null
+      vi.mocked(placeResumedMaking).mockImplementation(async () => {
+        markAtPlace = (await binding()).ok && (await binding())
+      })
+
+      await restorePhotoFolderForActiveBook()
+      await awaitFolderRescanForTests()
+
+      expect(placeResumedMaking).toHaveBeenCalledOnce()
+      expect(markAtPlace).toMatchObject({ value: { reading: 'making' } })
+      expect(await binding()).toMatchObject({
+        value: { sourceRootId: expect.any(String) },
+      })
+      expect((await binding()).ok && (await binding())).not.toMatchObject({
+        value: { reading: expect.anything() },
+      })
+    })
+
+    it('a book opened elsewhere before the making is read on keeps it unplaced and marked', async () => {
+      await cutShort('making')
+      vi.mocked(placeResumedMaking).mockClear()
+      const before = getBookStoreSnapshot().book.id
+      const stop = subscribeFolderRescanProgress((next) => {
+        // the user opens another book as the read ends
+        const { book } = getBookStoreSnapshot()
+        if (next === null && book.id === before) {
+          resetBookStore({
+            book: { ...book, id: 'another-book', gallery: [], assets: {} },
+            sessionMeta: new Map(),
+            importRunning: false,
+            importExpectedCount: 0,
+          })
+        }
+      })
+
+      await restorePhotoFolderForActiveBook()
+      await awaitFolderRescanForTests()
+      stop()
+
+      expect(placeResumedMaking).not.toHaveBeenCalled()
+      const kept = await sourceRootHandles.getBookPhotoRoot(before)
+      expect(kept).toMatchObject({ value: { reading: 'making' } })
+    })
+
+    it('once access is allowed again the read goes on as the read', async () => {
+      const { directory } = await cutShort('folder', 'prompt')
+      await restorePhotoFolderForActiveBook()
+      expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe(
+        'permission-required',
+      )
+      const { seen, stop } = seenProgress()
+
+      directory.enqueueRequestResults('granted')
+      await expect(regrantPhotoFolder(grant)).resolves.toBe('granted')
+      await awaitFolderRescanForTests()
+      stop()
+
+      expect(seen.some((p) => p?.read === true)).toBe(true)
+      expect((await binding()).ok && (await binding())).not.toMatchObject({
+        value: { reading: expect.anything() },
+      })
+    })
+
+    it('Check for new photos during the cut-short read is that read; during an import it is a check', async () => {
+      await cutShort('folder')
+      await restorePhotoFolderForActiveBook()
+      cancelFolderRescan()
+      // the mark is still there: the read on was stopped before its end
+      expect(await binding()).toMatchObject({ value: { reading: 'folder' } })
+
+      const book = getBookStoreSnapshot()
+      resetBookStore({ ...book, importRunning: true })
+      const during = seenProgress()
+      await expect(rescanPhotoFolderNow()).resolves.toBe(true)
+      during.stop()
+      expect(during.seen.some((p) => p?.read === true)).toBe(false)
+      expect(await binding()).toMatchObject({ value: { reading: 'folder' } })
+
+      resetBookStore({ ...getBookStoreSnapshot(), importRunning: false })
+      const after = seenProgress()
+      await expect(rescanPhotoFolderNow()).resolves.toBe(true)
+      after.stop()
+      expect(after.seen.some((p) => p?.read === true)).toBe(true)
+      expect((await binding()).ok && (await binding())).not.toMatchObject({
+        value: { reading: expect.anything() },
+      })
+    })
   })
 })

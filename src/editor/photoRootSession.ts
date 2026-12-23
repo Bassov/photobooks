@@ -18,6 +18,7 @@ import { createImportFileError, type ImportFileError } from '../photo/assetPool'
 import { appendImportErrors, getImportErrors } from './importErrorsStore'
 import { IMPORT_BODY_READ_CAP, mapWithConcurrency } from './importBodyReads'
 import type { ImportPhotoResult, ImportProgress } from './importPhotos'
+import { readHold } from './readHold'
 import { runChromeImport } from './runChromeImport'
 import { hydrateGalleryThumbs } from './thumbCache'
 import { restorePlacedPixelSizes } from './restorePlacedDims'
@@ -30,6 +31,7 @@ import {
   rememberSourceRootHandle,
   setBookPhotoRoot,
   type BookPhotoRoot,
+  type UnfinishedRead,
 } from '../project/session/browserSourceRootHandles'
 import {
   clearSourceRootEntryIndex,
@@ -256,11 +258,14 @@ export async function bindPhotoFolder(options: {
 export async function persistBoundPhotoFolder(
   sourceRootId: string,
   directory: FileSystemDirectoryHandle,
+  /** The folder's read about to start: a reload before it ends reads on. */
+  reading?: UnfinishedRead,
 ): Promise<boolean> {
   const remembered = await rememberSourceRootHandle(sourceRootId, directory)
   const binding: BookPhotoRoot = {
     sourceRootId,
     label: directory.name,
+    ...(reading === undefined ? {} : { reading }),
   }
   const set = remembered.ok
     ? await setBookPhotoRoot(bookKey(), binding)
@@ -270,6 +275,36 @@ export async function persistBoundPhotoFolder(
   photoAccessPhase = 'idle'
   emit()
   return set.ok
+}
+
+/** The open book's id: a read notes it at start and ends only in that book. */
+export function photoFolderBookKey(): string {
+  return bookKey()
+}
+
+/**
+ * The folder's read is over: `bookId`'s binding (to `sourceRootId`, when
+ * named) drops its `reading` mark, so a reload no longer reads on. Nothing
+ * when the book is bound elsewhere by now or the mark is gone; never throws.
+ */
+export async function endUnfinishedRead(
+  bookId: string,
+  sourceRootId?: string,
+): Promise<void> {
+  const binding = await getBookPhotoRoot(bookId)
+  if (
+    !binding.ok ||
+    (sourceRootId !== undefined &&
+      binding.value.sourceRootId !== sourceRootId) ||
+    binding.value.reading === undefined
+  ) {
+    return
+  }
+  const { label } = binding.value
+  await setBookPhotoRoot(bookId, {
+    sourceRootId: binding.value.sourceRootId,
+    ...(label === undefined ? {} : { label }),
+  })
 }
 
 /** Register the durable FSA AssetSource after import seeding finishes. */
@@ -369,6 +404,7 @@ export async function restorePhotoFolderForActiveBook(): Promise<void> {
   await restoreBySourceRootId(
     binding.value.sourceRootId,
     binding.value.label ?? null,
+    binding.value.reading,
   )
 }
 
@@ -442,6 +478,7 @@ async function collectOtherBookAssets(
 async function restoreBySourceRootId(
   sourceRootId: string,
   label: string | null,
+  reading?: UnfinishedRead,
 ): Promise<void> {
   boundSourceRootId = sourceRootId
   photoFolderLabel = label
@@ -456,6 +493,7 @@ async function restoreBySourceRootId(
       loadOtherBookAssets: (isCancelled) =>
         collectOtherBookAssets(sourceRootId, isCancelled),
       runLazy: true,
+      ...(reading === undefined ? {} : { reading }),
     })
     return
   }
@@ -495,6 +533,11 @@ export async function regrantPhotoFolder(
   const state = await requestReadPermission(handle)
   if (state === 'granted') {
     registerGrantedRoot(resolvedId, handle, photoFolderLabel ?? undefined)
+    // a read the reload cut short goes on once access is allowed again
+    const reading =
+      binding.ok && binding.value.sourceRootId === resolvedId
+        ? binding.value.reading
+        : undefined
     await startFolderRescan({
       sourceRootId: resolvedId,
       directory: handle,
@@ -502,6 +545,7 @@ export async function regrantPhotoFolder(
       loadOtherBookAssets: (isCancelled) =>
         collectOtherBookAssets(resolvedId, isCancelled),
       runLazy: true,
+      ...(reading === undefined ? {} : { reading }),
     })
     return 'granted'
   }
@@ -648,6 +692,8 @@ export interface FolderRescanProgress {
   completed: number
   running: boolean
   phase: 'priority' | 'lazy'
+  /** The run reads on a read a reload cut short: the tray shows it as the read it continues. */
+  read?: true
 }
 
 type ProgressListener = (state: FolderRescanProgress | null) => void
@@ -657,8 +703,11 @@ const progressListeners = new Set<ProgressListener>()
 let cancelEpoch = 0
 let activeRun: Promise<void> | null = null
 
+/** The running re-scan reads on an unfinished read (its progress says so). */
+let readingOn = false
+
 function emitProgress(next: FolderRescanProgress | null): void {
-  progress = next
+  progress = next !== null && readingOn ? { ...next, read: true } : next
   for (const listener of progressListeners) {
     listener(progress)
   }
@@ -680,6 +729,7 @@ export function getFolderRescanProgress(): FolderRescanProgress | null {
 /** Stop the running re-scan (priority, lazy batches) and clear its progress. */
 export function cancelFolderRescan(): void {
   cancelEpoch += 1
+  readingOn = false
   if (progress !== null) {
     emitProgress(null)
   }
@@ -796,8 +846,14 @@ export async function startFolderRescan(options: {
     isCancelled: () => boolean,
   ) => Promise<readonly RescanAssetRef[]>
   runLazy?: boolean
+  /**
+   * The binding's mark of a read a reload cut short: the run reads on as that
+   * read, then drops the mark (a making's photos land in the book first).
+   */
+  reading?: UnfinishedRead
 }): Promise<void> {
   cancelFolderRescan()
+  readingOn = options.reading !== undefined
   const runEpoch = cancelEpoch
   // The run belongs to the book open at start: once another book (or the
   // library's empty book) is open, no further write may land in it.
@@ -813,6 +869,21 @@ export async function startFolderRescan(options: {
       emitProgress(null)
     }
     return true
+  }
+  /** Every photo of the folder read: an unfinished read is over now. */
+  const readOver = async (): Promise<void> => {
+    if (options.reading === undefined) {
+      return
+    }
+    if (options.reading === 'making') {
+      // Dynamic import avoids a static cycle (bookFromFolder → photoRootSession).
+      const { placeResumedMaking } = await import('./session/bookFromFolder')
+      if (bookKey() !== runBookId) {
+        return
+      }
+      await placeResumedMaking()
+    }
+    await endUnfinishedRead(runBookId, options.sourceRootId)
   }
 
   const run = (async () => {
@@ -1065,11 +1136,13 @@ export async function startFolderRescan(options: {
     void restorePlacedPixelSizes(isCancelled)
 
     const loadOthers = options.loadOtherBookAssets
-    if (
-      (loadOthers === undefined && (!runLazy || missingEntries.length === 0)) ||
-      isCancelled()
-    ) {
+    if (isCancelled()) {
       emitProgress(null)
+      return
+    }
+    if (loadOthers === undefined && (!runLazy || missingEntries.length === 0)) {
+      emitProgress(null)
+      await readOver()
       return
     }
 
@@ -1116,6 +1189,7 @@ export async function startFolderRescan(options: {
       }
       if (!runLazy || lazyEntries.length === 0) {
         emitProgress(null)
+        await readOver()
         return
       }
       const lazyStart = completed
@@ -1150,6 +1224,7 @@ export async function startFolderRescan(options: {
         })
         if (!stopped()) {
           emitProgress(null)
+          await readOver()
         }
         return
       }
@@ -1187,6 +1262,14 @@ export async function rescanPhotoFolderNow(): Promise<boolean> {
     return false
   }
   const directory = recalled.value as FileSystemDirectoryHandle
+  // a check while a cut-short read goes on is that read (it ends it, once)
+  const binding = await getBookPhotoRoot(bookKey())
+  const reading =
+    binding.ok &&
+    binding.value.sourceRootId === sourceRootId &&
+    !getBookStoreSnapshot().importRunning
+      ? binding.value.reading
+      : undefined
   await startFolderRescan({
     sourceRootId,
     directory,
@@ -1194,6 +1277,7 @@ export async function rescanPhotoFolderNow(): Promise<boolean> {
     loadOtherBookAssets: (isCancelled) =>
       collectOtherBookAssets(sourceRootId, isCancelled),
     runLazy: true,
+    ...(reading === undefined ? {} : { reading }),
   })
   await activeRun
   return true
@@ -1301,6 +1385,7 @@ export async function importScannedEntriesInBatches(
       offset < entries.length;
       offset += FOLDER_IMPORT_BATCH_SIZE
     ) {
+      await readHold(offset / FOLDER_IMPORT_BATCH_SIZE)
       const slice = entries.slice(offset, offset + FOLDER_IMPORT_BATCH_SIZE)
       const files: File[] = []
       for (const entry of slice) {
