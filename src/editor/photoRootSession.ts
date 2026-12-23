@@ -748,12 +748,29 @@ export function setFolderRescanProgressForTests(
 }
 
 /** Re-surface manifest-remembered decode failures once per file name. */
-function reportKnownDecodeFailures(paths: ReadonlySet<string>): void {
+function reportKnownDecodeFailures(
+  sourceRootId: string,
+  paths: ReadonlySet<string>,
+): void {
   const listed = new Set(
     getImportErrors()
       .filter((error) => error.reason === 'decode-failed')
       .map((error) => error.name),
   )
+  // the photo a failed file still is in the book (placed: bad data never unplaces), so the tray's count leaves
+  // its tile out
+  const assetIdByPath = new Map<string, string>()
+  for (const [assetId, asset] of Object.entries(
+    getBookStoreSnapshot().book.assets,
+  )) {
+    if (
+      asset.sourceRootId === sourceRootId &&
+      asset.relativePath !== undefined &&
+      paths.has(asset.relativePath)
+    ) {
+      assetIdByPath.set(asset.relativePath, assetId)
+    }
+  }
   const errors: ImportFileError[] = []
   for (const path of paths) {
     const name = path.slice(path.lastIndexOf('/') + 1)
@@ -761,11 +778,13 @@ function reportKnownDecodeFailures(paths: ReadonlySet<string>): void {
       continue
     }
     listed.add(name)
+    const assetId = assetIdByPath.get(path)
     errors.push(
       createImportFileError({
         name,
         message: 'Could not decode this photo on an earlier import',
         reason: 'decode-failed',
+        ...(assetId === undefined ? {} : { assetId }),
       }),
     )
   }
@@ -962,7 +981,7 @@ export async function startFolderRescan(options: {
       scanned.filter((entry) => !failedPaths.has(entry.relativePath)),
       { markImportRunning: false, dimsByPath },
     )
-    reportKnownDecodeFailures(failedPaths)
+    reportKnownDecodeFailures(options.sourceRootId, failedPaths)
     // Finish list-first gallery writes before priority planning so newly
     // enqueued placeholders are not misclassified into lazy "Scanning folder".
     await awaitPendingGalleryFlush(yieldForPaint)

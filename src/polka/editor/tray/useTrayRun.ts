@@ -58,9 +58,11 @@ export function leftOutOf(
     heic: 'heic',
     'decode-failed': 'unread',
   }
+  // a file that keeps its tile names it: the tray's "The other N" leaves it out (it was not read)
   return errors.map((error) => ({
     file: error.name,
     reason: reason[error.reason],
+    ...(error.assetId === undefined ? {} : { photo: error.assetId }),
   }))
 }
 
