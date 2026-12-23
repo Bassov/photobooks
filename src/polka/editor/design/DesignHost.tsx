@@ -60,18 +60,37 @@ export interface DesignHostProps {
  * Select's (P23a): `usePress` on the table, `SelectLayer` around `Layers`.
  */
 export function DesignHost({
-  spreadId,
+  turnKey,
+  ...props
+}: DesignHostProps & {
+  /** The table (not the panel) mounts again when it changes: Design's open spread. The panel stays and draws the
+   *  next spread's values, so a turn mounts one table, not the Inspector's fields too. */
+  turnKey?: string
+}) {
+  const view = useView()
+  const id = props.spreadId ?? view.spreadId ?? ''
+  return (
+    <>
+      {/* beside the table in React's tree too: a press in the panel never reaches the table's handlers */}
+      <PanelHost
+        spreadId={id}
+        panelRest={props.panelRest}
+        headerOf={props.headerOf}
+      />
+      <DesignHostTable key={turnKey} {...props} id={id} />
+    </>
+  )
+}
+
+function DesignHostTable({
+  id,
   band,
   bar,
   over,
-  panelRest,
-  headerOf,
   pages: named,
   onPaper,
   insets,
-}: DesignHostProps) {
-  const view = useView()
-  const id = spreadId ?? view.spreadId ?? ''
+}: DesignHostProps & { id: string }) {
   const ids = useSyncExternalStore(subscribeBookStore, getSpreadIdsSnapshot)
   const trim = useSyncExternalStore(
     subscribeBookStore,
@@ -105,68 +124,64 @@ export function DesignHost({
           snapshot.resolved.spreadHeightMm,
         )
   return (
-    <>
-      {/* beside the table in React's tree too: a press in the panel never reaches the table's handlers */}
-      <PanelHost spreadId={id} panelRest={panelRest} headerOf={headerOf} />
-      <DesignTable
-        pages={pages}
-        tool={tool}
-        typing={typing?.frameId ?? null}
-        {...press}
+    <DesignTable
+      pages={pages}
+      tool={tool}
+      typing={typing?.frameId ?? null}
+      {...press}
+    >
+      {band}
+      <TableArea
+        spread
+        {...designTable(insets, views.has('rulers'))}
+        over={
+          <>
+            {over}
+            {bar ?? <DesignBar spreadId={id} />}
+            <DesignStatus />
+          </>
+        }
       >
-        {band}
-        <TableArea
-          spread
-          {...designTable(insets, views.has('rulers'))}
-          over={
-            <>
-              {over}
-              {bar ?? <DesignBar spreadId={id} />}
-              <DesignStatus />
-            </>
-          }
+        <div
+          className="po-design-page"
+          data-side={side}
+          style={{
+            width: box.width,
+            marginLeft: side === 'right' ? box.width : 0,
+          }}
         >
-          <div
-            className="po-design-page"
-            data-side={side}
-            style={{
-              width: box.width,
-              marginLeft: side === 'right' ? box.width : 0,
-            }}
-          >
-            <SelectLayer
-              spreadId={id}
-              paper={
-                <Paper
-                  spreadId={id}
-                  width={pair.width}
-                  alone={side !== undefined}
-                  parts={{ Box: PaperBox, Slot }}
-                  under={
-                    <>
-                      <Grid spreadId={id} />
-                      {onPaper}
-                    </>
-                  }
-                />
-              }
-              pages={pages}
-              view={views}
-              frames={frames}
-              angles={angles}
-              size={{ w: box.width, h: box.height }}
-              snap={held.snap}
-              masters={<MasterItems />}
-              typed={typing?.frameId ?? null}
-              typing={() => <Typing />}
-              crop={crop === null ? null : { id: crop, box: <Crop /> }}
-            />
-          </div>
-          <Guides spreadId={id} />
-          <Select spreadId={id} />
-        </TableArea>
-        <Menu />
-      </DesignTable>
-    </>
+          <SelectLayer
+            spreadId={id}
+            paper={
+              <Paper
+                spreadId={id}
+                width={pair.width}
+                alone={side !== undefined}
+                parts={{ Box: PaperBox, Slot }}
+                under={
+                  <>
+                    <Grid spreadId={id} />
+                    {onPaper}
+                  </>
+                }
+              />
+            }
+            pages={pages}
+            view={views}
+            frames={frames}
+            angles={angles}
+            size={{ w: box.width, h: box.height }}
+            snap={held.snap}
+            masters={<MasterItems />}
+            typed={typing?.frameId ?? null}
+            typing={() => <Typing />}
+            crop={crop === null ? null : { id: crop, box: <Crop /> }}
+          />
+        </div>
+        <Guides spreadId={id} />
+        <Select spreadId={id} />
+      </TableArea>
+      <Menu />
+    </DesignTable>
   )
 }
