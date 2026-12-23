@@ -7,6 +7,7 @@ import {
   releaseAssetSource,
   resetAssetSources,
   retainAssetSource,
+  subscribeAssetSourceRetains,
 } from './assetSources'
 
 describe('assetSources', () => {
@@ -32,6 +33,30 @@ describe('assetSources', () => {
 
     expect(assetSourceCovers('asset-1')).toBe(false)
     expect(assetSourceCovers('missing')).toBe(false)
+  })
+
+  it('tells its listeners once per microtask which files became readable', async () => {
+    const heard: string[][] = []
+    const off = subscribeAssetSourceRetains((ids) => {
+      heard.push([...ids])
+    })
+    const a = new File([new Uint8Array([1])], 'a.jpg')
+    retainAssetSource('a1', a)
+    retainAssetSource('a2', new File([new Uint8Array([2])], 'b.jpg'))
+    expect(heard).toEqual([])
+    await Promise.resolve()
+    expect(heard).toEqual([['a1', 'a2']])
+
+    // the same File again is nothing new
+    retainAssetSource('a1', a)
+    await Promise.resolve()
+    expect(heard).toHaveLength(1)
+
+    off()
+    retainAssetSource('a3', new File([new Uint8Array([3])], 'c.jpg'))
+    await Promise.resolve()
+    expect(heard).toHaveLength(1)
+    expect(getAssetSource('a3')).toBeDefined()
   })
 
   it('releases a retained source so getAssetSource returns undefined', () => {

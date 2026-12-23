@@ -32,6 +32,7 @@ import {
 import {
   getAssetAspectSnapshot,
   getBookStoreSnapshot,
+  removeFailedImportAsset,
   resetBookStore,
 } from './bookStore'
 import { awaitPendingHashes, resetPendingHashesForTests } from './pendingHashes'
@@ -264,7 +265,7 @@ describe('ensureThumb DerivedCache miss decode', () => {
     expect(posted).toHaveLength(0)
   })
 
-  it('does not replace an import decode deferred for the same JPEG', async () => {
+  it('runs the import decode deferred for the same JPEG for its owner, never a second one', async () => {
     const file = jpeg('a1.jpg')
     retainAssetSource('a1', file)
     let importedName: string | undefined
@@ -272,6 +273,94 @@ describe('ensureThumb DerivedCache miss decode', () => {
       importedName = result.name
     })
     expect(getDeferredLazyAssetIds()).toEqual(['a1'])
+
+    // Polka's tray feeds no filmstrip window: the tile's ask runs it
+    ensureThumb('a1', KEY)
+    await vi.waitFor(() => {
+      expect(getQueuedDecodeAssetIds()).toEqual(['a1'])
+    })
+    expect(getDeferredLazyAssetIds()).toEqual([])
+    for (const run of backgroundTasks.splice(0)) {
+      run()
+    }
+    expect(posted).toHaveLength(1)
+    answer(0)
+    await vi.waitFor(() => {
+      expect(importedName).toBe('a1.jpg')
+    })
+    expect(posted).toHaveLength(1)
+  })
+
+  it('the import hears the failure of the deferred JPEG a tile asked for', async () => {
+    const file = jpeg('broken.jpg')
+    retainAssetSource('a1', file)
+    const imported = processAsset({ assetId: 'a1', file })
+
+    ensureThumb('a1', KEY)
+    await vi.waitFor(() => {
+      expect(getQueuedDecodeAssetIds()).toEqual(['a1'])
+    })
+    for (const run of backgroundTasks.splice(0)) {
+      run()
+    }
+    const job = posted[0]
+    assert.ok(job)
+    job.worker.fail(job.request)
+    await expect(imported).rejects.toThrow('decode failed')
+  })
+
+  it('an off-now JPEG a tile asks for decodes without waiting for the now set', async () => {
+    retainAssetSource('a1', jpeg('a1.jpg'))
+
+    ensureThumb('a1', KEY)
+    await vi.waitFor(() => {
+      expect(getQueuedDecodeAssetIds()).toEqual(['a1'])
+    })
+    expect(getDeferredLazyAssetIds()).toEqual([])
+    for (const run of backgroundTasks.splice(0)) {
+      run()
+    }
+    expect(posted).toHaveLength(1)
+    answer(0)
+    await vi.waitFor(() => {
+      expect(getThumbUrl('a1')).toBe('blob:decoded')
+    })
+  })
+
+  it('an import decode after the tile asked is not deferred: it decodes and hears its own failure', async () => {
+    setFilmstripVisibleAssetIds(['a1'])
+    const file = jpeg('broken.jpg')
+    retainAssetSource('a1', file)
+    ensureThumb('a1', KEY)
+    await vi.waitFor(() => {
+      expect(posted).toHaveLength(1)
+    })
+    setFilmstripVisibleAssetIds([])
+    await flush()
+
+    // the import reaches the file second, off-now: it still decodes
+    const imported = processAsset({ assetId: 'a1', file })
+    expect(getDeferredLazyAssetIds()).toEqual([])
+    await vi.waitFor(() => {
+      expect(getQueuedDecodeAssetIds()).toEqual(['a1'])
+    })
+    for (const run of backgroundTasks.splice(0)) {
+      run()
+    }
+    const job = posted[1]
+    assert.ok(job)
+    job.worker.fail(job.request)
+    await expect(imported).rejects.toThrow('decode failed')
+
+    // a reset forgets the ask
+    resetAssetPool()
+    void processAsset({ assetId: 'a1', file }).catch(() => undefined)
+    expect(getDeferredLazyAssetIds()).toEqual(['a1'])
+  })
+
+  it('a miss with no File to read asks again once the File is retained', async () => {
+    withAssets({ a1: { sourceRootId: 'gone', relativePath: 'a1.png' } })
+    setFilmstripVisibleAssetIds(['a1'])
     const get = vi.spyOn(cache, 'get')
 
     ensureThumb('a1', KEY)
@@ -279,30 +368,49 @@ describe('ensureThumb DerivedCache miss decode', () => {
       expect(get).toHaveBeenCalledTimes(1)
     })
     await flush()
-
-    setFilmstripVisibleAssetIds(['a1'])
-    expect(posted).toHaveLength(1)
-    answer(0)
-    await vi.waitFor(() => {
-      expect(importedName).toBe('a1.jpg')
-    })
-  })
-
-  it('keeps an off-now JPEG deferred until it enters the now set', async () => {
-    retainAssetSource('a1', jpeg('a1.jpg'))
-
-    ensureThumb('a1', KEY)
-    await vi.waitFor(() => {
-      expect(getDeferredLazyAssetIds()).toEqual(['a1'])
-    })
     expect(posted).toHaveLength(0)
 
-    setFilmstripVisibleAssetIds(['a1'])
-    expect(posted).toHaveLength(1)
+    // restore / `Allow access`: the folder's verify retains the File later
+    retainAssetSource('a1', png('a1.png'))
+    await vi.waitFor(() => {
+      expect(posted).toHaveLength(1)
+    })
     answer(0)
     await vi.waitFor(() => {
       expect(getThumbUrl('a1')).toBe('blob:decoded')
     })
+    // the wait is spent: a later retain asks nothing
+    retainAssetSource('a1', png('a1-again.png'))
+    await flush()
+    expect(posted).toHaveLength(1)
+  })
+
+  it('a reset or a removed photo forgets the miss that waits for its File', async () => {
+    withAssets({ a1: { sourceRootId: 'gone', relativePath: 'a1.png' } })
+    setFilmstripVisibleAssetIds(['a1'])
+    const get = vi.spyOn(cache, 'get')
+    ensureThumb('a1', KEY)
+    await vi.waitFor(() => {
+      expect(get).toHaveBeenCalledTimes(1)
+    })
+    await flush()
+
+    resetThumbCache()
+    retainAssetSource('a1', png('a1.png'))
+    await flush()
+    expect(get).toHaveBeenCalledTimes(1)
+
+    withAssets({ a2: { sourceRootId: 'gone', relativePath: 'a2.png' } })
+    ensureThumb('a2', 'e'.repeat(64))
+    await vi.waitFor(() => {
+      expect(get).toHaveBeenCalledTimes(2)
+    })
+    await flush()
+    removeFailedImportAsset('a2')
+    retainAssetSource('a2', png('a2.png'))
+    await flush()
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(posted).toHaveLength(0)
   })
 
   it('queues an off-now PNG on the idle background lane only', async () => {
