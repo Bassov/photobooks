@@ -1,6 +1,7 @@
 import { crc32, deflateSync } from 'node:zlib'
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { Book } from '../../src/core/schema'
+import { expectBookMade } from './madeBook'
 import { pixelsAt } from './paintProbe'
 
 // A cover photo of four coloured quarters, turned, zoomed and moved on Polka's Cover screen, and the screen's colour
@@ -158,6 +159,7 @@ export async function makeBook(page: Page, files: [string, Buffer][]) {
       timeout: 30_000,
     })
     .toBe(false)
+  await expectBookMade(page, files.length)
 }
 
 /** The Cover screen's front face. */
