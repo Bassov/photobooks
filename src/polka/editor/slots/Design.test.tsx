@@ -293,6 +293,31 @@ describe('DesignHost', () => {
     expect(table().getAttribute('aria-label')).toBe('Spread, pages 2–3')
   })
 
+  it("a turn mounts the next spread's table; the panel stays and draws the next spread", () => {
+    act(() => {
+      open('s1')
+      setMode('design')
+    })
+    render(
+      <>
+        <Design />
+        <aside className="pk-frame-insp" aria-label="Inspector" />
+      </>,
+    )
+    const slot = screen.getByRole('complementary', { name: 'Inspector' })
+    const panel = slot.querySelector('.pk-insp')
+    const before = table()
+    expect(panel).not.toBeNull()
+    act(() => {
+      open('s2')
+    })
+    // a new table (its camera fits the spread again, as it did) ...
+    expect(table()).not.toBe(before)
+    expect(table().getAttribute('aria-label')).toBe('Spread, pages 4')
+    // ... and the same panel, not mounted again
+    expect(slot.querySelector('.pk-insp')).toBe(panel)
+  })
+
   it("puts the panel in the frame's Inspector slot, with wave 4's rest and header words", () => {
     act(() => {
       open('s1')

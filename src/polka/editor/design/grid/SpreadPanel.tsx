@@ -29,16 +29,17 @@ function run(op: BookOp | null): void {
  * `BackgroundSection`. Each committed number, source, `Same on all sides` and swatch is one op. `Same on all sides`
  * reads from the four margins as the master's panel does (`sameShown`, M318); switched off it stays off until the
  * source changes (kit `customOf`: Custom takes the master's switch). Not keyed by the spread (a turn keeps
- * the fields mounted): the switched-off state is held for its spread only.
+ * the fields mounted): a new `spreadId` drops the switched-off state, as a mount did.
  */
 export function SpreadPanel({ spreadId }: { spreadId: string }) {
   const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
   const panel = spreadGridPanel(book, spreadId)
-  // the spread whose `Same on all sides` was switched off: a turn to another spread reads its own margins again
-  const [offOn, setOffOn] = useState<string | null>(null)
-  const off = offOn === spreadId
-  const setOff = (on: boolean) => {
-    setOffOn(on ? spreadId : null)
+  const [off, setOff] = useState(false)
+  // a turn to another spread starts it again, as a mount would: the switch reads from that spread's margins
+  const [shownFor, setShownFor] = useState(spreadId)
+  if (shownFor !== spreadId) {
+    setShownFor(spreadId)
+    setOff(false)
   }
   if (panel === null) return null
   const same = sameShown(panel, off)

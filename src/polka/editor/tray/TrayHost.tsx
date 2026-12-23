@@ -72,6 +72,7 @@ import {
 import { askState } from './trayAsk'
 import { RemoveHost } from './RemoveHost'
 import { useRemove } from './useRemove'
+import { sameItems, useSame } from './useSame'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
@@ -221,9 +222,11 @@ export function TrayHost() {
     }
   }, [book.gallery])
   const placed = useMemo(() => spreadPlacedIds(book), [book])
-  const photos = useMemo(
-    () => trayPhotos(book, placed, source),
-    [book, placed, source],
+  // a book edit that leaves every tile as it was (a page-number switch, a grid number) keeps the list: the kit's
+  // tray and its grid of tiles are not drawn again for it
+  const photos = useSame(
+    useMemo(() => trayPhotos(book, placed, source), [book, placed, source]),
+    sameItems,
   )
   const off = useMemo(
     () =>
