@@ -1,4 +1,5 @@
 import {
+  askThumbDecode,
   hasPendingThumbDecode,
   isNowAssetId,
   processAsset,
@@ -53,9 +54,16 @@ export async function decodeThumbOnCacheMiss(
 ): Promise<DecodedThumb | null> {
   // AssetSource.resolveFile reports failures as results; it does not throw.
   const file = await sourceFileFor(assetId)
+  if (file === undefined || signal.aborted) {
+    return null
+  }
+  // The tile asks: a deferred decode runs now and none defers later (Polka's
+  // tray feeds no filmstrip window, so it would wait for good and its failure
+  // would never reach `not added`).
+  askThumbDecode(assetId)
   // An import decode already owns this asset (it publishes + seeds on
   // result); a second deferral would orphan its promise.
-  if (file === undefined || signal.aborted || hasPendingThumbDecode(assetId)) {
+  if (hasPendingThumbDecode(assetId)) {
     return null
   }
   try {

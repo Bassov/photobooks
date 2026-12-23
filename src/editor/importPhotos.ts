@@ -49,6 +49,7 @@ import {
   seedAndHashEntry,
 } from './seedLibraryImport'
 import { trackHashJob } from './pendingHashes'
+import { getMakingSnapshot } from './session/makingStore'
 import { setThumbUrl } from './thumbCache'
 
 /** `performance.measure` label for the sync import kickoff (handler p95 gate). */
@@ -222,8 +223,14 @@ function discardFailedImport(assetId: string): void {
   tryMarkManifestDecodeFailed(getBookStoreSnapshot().book.assets[assetId])
   // Placed before its first decode (Fill book, a strip drag): keep it, like
   // the rescan's "keep placed" sweep. Removing would unplace it in every
-  // frame and wipe undo; the frame shows it as it can.
-  if (getPlacedAssetIdsSnapshot().has(assetId)) {
+  // frame and wipe undo; the frame shows it as it can. A making still under
+  // way places every photo it read: the same, whether its tile's thumb ask or
+  // the placing comes first.
+  const making = getMakingSnapshot()
+  if (
+    getPlacedAssetIdsSnapshot().has(assetId) ||
+    (making !== null && making.phase !== 'done')
+  ) {
     return
   }
   const clearSelection = getSelectedAssetId() === assetId

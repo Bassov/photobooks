@@ -1,6 +1,10 @@
 import { getDerivedCache } from '../assets/derivedCache/instance'
 import { THUMB_PRESET_ID } from '../assets/derivedCache/presets'
 import { revokeObjectUrlWhenUnused } from '../lib/objectUrlRevoke'
+import {
+  getAssetSource,
+  subscribeAssetSourceRetains,
+} from '../photo/assetSources'
 import { noteDecodeScrollActivity } from '../photo/decodeScrollQuiet'
 import type {
   DerivedCacheEntry,
@@ -96,8 +100,28 @@ let bulkInflight = new Set<string>()
 let bulkHold: Promise<void> | undefined
 let releaseBulkHold = (): void => undefined
 
+/** Ids whose cache miss found no session File (the folder not yet readable): asked again once it is. */
+const waitingForFile = new Map<string, string>()
+let unwatchRetains: (() => void) | undefined
+
+function askAgainOnRetain(assetIds: ReadonlySet<string>): void {
+  for (const assetId of assetIds) {
+    const cacheKey = waitingForFile.get(assetId)
+    if (cacheKey !== undefined) {
+      waitingForFile.delete(assetId)
+      ensureThumb(assetId, cacheKey)
+    }
+  }
+}
+
+function waitForFile(assetId: string, cacheKey: string): void {
+  waitingForFile.set(assetId, cacheKey)
+  unwatchRetains ??= subscribeAssetSourceRetains(askAgainOnRetain)
+}
+
 subscribeAssetRemovals((assetIds) => {
   for (const assetId of assetIds) {
+    waitingForFile.delete(assetId)
     // A read in flight for a removed asset must not store it again.
     bulkInflight.delete(assetId)
     hydrateQueue.delete(assetId)
@@ -439,6 +463,12 @@ async function runHydrate(request: HydrateRequest): Promise<void> {
       const decoded = await decodeThumbOnCacheMiss(assetId, controller.signal)
       if (decoded !== null) {
         setThumbUrl(assetId, decoded.buffer, decoded.mimeType, cacheKey)
+      } else if (
+        hydrateInflight.get(assetId) === controller &&
+        getAssetSource(assetId) === undefined
+      ) {
+        // no File to read yet (restore, `Allow access`): its retain asks again
+        waitForFile(assetId, cacheKey)
       }
     }
   } finally {
@@ -751,6 +781,9 @@ export function resetThumbCache(): void {
   hydrateQueue.clear()
   hydrateRunning.clear()
   hydrateInflight.clear()
+  waitingForFile.clear()
+  unwatchRetains?.()
+  unwatchRetains = undefined
   for (const [assetId, entry] of entries) {
     removeEntry(assetId, entry)
   }
