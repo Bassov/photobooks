@@ -59,15 +59,11 @@ export function missingRows(
   }))
 }
 
-/** `Remove` on a row: the photo leaves every frame and the front cover (one undo step is the caller's key). */
+/** `Remove` on a row: the photo leaves the book, as the tray's Remove does: its frames, cover and endpapers empty
+ *  and it leaves the gallery, so its file is no longer missing (outside the undo history, as the tray's). */
 export function removeOps(book: Book, assetId: string): BookOp[] {
-  return placementsOfAsset(book, assetId).flatMap((p): BookOp[] => {
-    if (p.kind === 'frame')
-      return [{ type: 'unplace', spreadId: p.spreadId, frameId: p.frameId }]
-    if (p.kind === 'cover' && p.panel === 'front')
-      return [{ type: 'removeCoverPhoto' }]
-    return []
-  })
+  if (!book.gallery.includes(assetId) && !(assetId in book.assets)) return []
+  return [{ type: 'removeFromGallery', assetId }]
 }
 
 /** A folder's files, each carrying its path below the folder (`webkitRelativePath`) for the relink match. */

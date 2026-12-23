@@ -259,7 +259,7 @@ describe('ReviewHost', () => {
     expect(toasts()).toStrictEqual([])
   })
 
-  it('a row’s cross unplaces the photo from its frames and the cover, one undo step', () => {
+  it('a row’s cross takes the photo out of the book: its frames, the cover, the gallery and the list, as the tray’s Remove', () => {
     draw()
     fireEvent.click(
       screen.getByRole('button', { name: 'Remove a.png from the book' }),
@@ -269,14 +269,16 @@ describe('ReviewHost', () => {
     expect(
       book().spreads.flatMap((s) => s.frames.map((f) => f.assetId)),
     ).toStrictEqual([undefined, 'b', undefined])
-    expect(rows()[1]).toContain('in no frame')
+    expect(book().gallery).toStrictEqual(['b'])
+    expect('a' in book().assets).toBe(false)
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0]).toContain('b.png')
+    expect(toasts()).toStrictEqual(['1 photo removed from the book'])
+    // outside the undo history, as the tray's Remove: Undo does not bring it back
     act(() => {
       undoBook()
     })
-    expect(book().cover.front.assetId).toBe('a')
-    expect(
-      book().spreads.flatMap((s) => s.frames.map((f) => f.assetId)),
-    ).toStrictEqual(['a', 'b', 'a'])
+    expect(book().gallery).toStrictEqual(['b'])
   })
 })
 

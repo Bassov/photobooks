@@ -354,27 +354,84 @@ test('X4 a file on the cover and in a frame has one row saying cover', async ({
   await expect(reviewRows(page).first()).toContainText(first.name)
   await expect(reviewRows(page).first()).toContainText('cover')
 
-  // its cross: the photo leaves its frames and the cover in one step; one Undo puts it back
-  const before = (await placed(page)).filter(
-    (f) => f.assetId === first.assetId,
-  ).length
-  expect(before).toBeGreaterThan(0)
+  // its cross: the photo leaves its frames, the cover and the book, as the tray's Remove (no Undo)
+  expect(
+    (await placed(page)).filter((f) => f.assetId === first.assetId).length,
+  ).toBeGreaterThan(0)
   await review(page)
     .getByRole('button', { name: `Remove ${first.name} from the book` })
     .click()
-  await expect(reviewRows(page).first()).toContainText('in no frame')
+  await expect(page.locator('.pk-toast')).toHaveText(
+    '1 photo removed from the book',
+  )
+  // nothing is missing any more: the review closes with the tray's link
+  await expect(review(page)).toHaveCount(0)
+  await expect(link(page)).toHaveCount(0)
   expect(
     (await placed(page)).filter((f) => f.assetId === first.assetId),
   ).toHaveLength(0)
-  await page.keyboard.press('Escape')
+})
+
+/** The tray's `N of M placed`, as numbers. */
+async function placedCount(page: Page) {
+  const text = await tray(page)
+    .locator('.pk-tray-l1 > span.pk-tray-mono')
+    .innerText()
+  const match = /^(\d+) of (\d+) placed$/.exec(text.trim())
+  if (match === null) throw new Error(`no placed count in "${text}"`)
+  return { placed: Number(match[1]), of: Number(match[2]) }
+}
+
+test('X6 a file deleted from disk: Remove from the book takes it out of the list, the strip and the count', async ({
+  page,
+}) => {
+  await makeBook(page, photos(6))
+  const gone = need((await placed(page))[0], 'a placed photo')
+  // on disk the file is deleted while the book is closed
+  await page.evaluate(async (name) => {
+    const root = await navigator.storage.getDirectory()
+    const trip = await root.getDirectoryHandle('Trip')
+    await trip.removeEntry(name)
+  }, gone.name)
+  await reopen(page)
+  await expect(link(page)).toHaveText('1 missing')
+  await expect(page.locator('.pk-tile[data-status="missing"]')).toHaveCount(1)
+  const was = await placedCount(page)
+
+  await link(page).click()
+  await expect(review(page).locator('b')).toHaveText('1 photo is not in Trip')
+  await review(page)
+    .getByRole('button', { name: `Remove ${gone.name} from the book` })
+    .click()
+
+  // the photo has left the book: no row, no link, no missing tile, one photo fewer in the count
   await expect(review(page)).toHaveCount(0)
-  await page.keyboard.press('Control+z')
+  await expect(link(page)).toHaveCount(0)
+  await expect(page.locator('.pk-tile[data-status="missing"]')).toHaveCount(0)
+  await expect(triangles(page)).toHaveCount(0)
   await expect
-    .poll(
-      async () =>
-        (await placed(page)).filter((f) => f.assetId === first.assetId).length,
-    )
-    .toBe(before)
+    .poll(() => placedCount(page))
+    .toStrictEqual({ placed: was.placed - 1, of: was.of - 1 })
+  // paint: the strip's first tile, at its middle, is a photo, not a missing one
+  const first = await tray(page)
+    .locator('.pk-tile')
+    .first()
+    .evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(
+        r.x + r.width / 2,
+        r.y + r.height / 2,
+      )
+      return hit?.closest('.pk-tile')?.getAttribute('data-status') ?? 'none'
+    })
+  expect(first).not.toBe('missing')
+
+  // it stays out after the book is opened again
+  await reopen(page)
+  await expect(link(page)).toHaveCount(0)
+  expect((await placed(page)).filter((f) => f.name === gone.name)).toHaveLength(
+    0,
+  )
 })
 
 test.describe('X5 missing-assets-relink on the new screen', () => {

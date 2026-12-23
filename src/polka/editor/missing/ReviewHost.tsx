@@ -26,6 +26,7 @@ import {
 } from '../../../editor/relink/statusStore'
 import { MissingReview } from '../../kitBook'
 import { say } from '../state/toasts'
+import { removedText } from '../tray/useRemove'
 import {
   folderFiles,
   missingRows,
@@ -125,10 +126,9 @@ export function ReviewHost() {
         })
       }}
       onRemove={(id) => {
-        // every place of the photo in one step: one Undo puts it back
-        const key = `missing-remove:${id}:${String(Date.now())}`
-        for (const op of removeOps(readBook(), id))
-          dispatchBookOp(op, key, 'Remove photo')
+        // the photo leaves the book as the tray's Remove takes it: outside the undo history, so the toast has no Undo
+        for (const op of removeOps(readBook(), id)) dispatchBookOp(op)
+        say({ key: TOAST, text: removedText(1) })
       }}
     />
   )
