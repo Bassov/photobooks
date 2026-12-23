@@ -121,11 +121,6 @@ Library-backed import MUST register a source root and write identity fields (pat
 - **WHEN** a library-backed folder import reloads after flushing some assets
 - **THEN** those gallery ids restore immediately and photo-root restore can continue background import
 
-#### Scenario: Text typed without Enter is kept
-
-- **WHEN** the user types a caption and reloads without pressing Enter
-- **THEN** the indicator is not clean while the text waits, and after the reload the caption is in the book
-
 ### Requirement: Single-writer lock and locked-elsewhere
 
 Activating a library-backed book MUST acquire its exclusive session lock until leave/detach. On `locked-elsewhere`, the tab MUST NOT become writable for that book; show a clear message; Save/mutations unavailable; library / New book remain reachable. Message MUST NOT create page scroll.
