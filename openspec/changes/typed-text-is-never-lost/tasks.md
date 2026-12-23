@@ -1,7 +1,7 @@
 ## Implementation
 
 - [x] 1. Shared `typingDraft` store: write after idle, flush on leave / unmount, waiting state (`src/editor/typingDraft.test.ts`).
-- [x] 2. Caption, cover title / back / spine, book title, master name write through it, one step, Esc takes it back (`SpreadHost`, `useCoverText`, `Bar`, `MasterPanel` tests).
+- [x] 2. Caption, cover title / back / spine, book title, master name write through it, one step, Esc takes it back (`src/polka/editor/spread/SpreadHost.test.tsx`, `src/polka/cover/useCoverText.test.ts`, `src/polka/editor/frame/Bar.test.tsx`, `src/polka/editor/masters/edit/MasterPanel.test.tsx`).
 - [x] 3. Save word says `Unsaved changes` while text waits (`barModel.test.ts`, `Bar.test.tsx`).
 - [x] 4. e2e: the item's steps end with the caption kept after reload (`e2e/polka-typed-text-kept.spec.ts`).
 
