@@ -105,6 +105,8 @@ const table = () => {
   return el
 }
 
+const bar = () => screen.getByRole('toolbar', { name: 'Spread' })
+
 describe('Design slot', () => {
   it('draws nothing in Arrange or on the whole book', () => {
     act(() => {
@@ -293,7 +295,7 @@ describe('DesignHost', () => {
     expect(table().getAttribute('aria-label')).toBe('Spread, pages 2–3')
   })
 
-  it("a turn mounts the next spread's table; the panel stays and draws the next spread", () => {
+  it("a turn mounts the next spread's page; the table, its bar and the panel stay", () => {
     act(() => {
       open('s1')
       setMode('design')
@@ -306,15 +308,19 @@ describe('DesignHost', () => {
     )
     const slot = screen.getByRole('complementary', { name: 'Inspector' })
     const panel = slot.querySelector('.pk-insp')
-    const before = table()
+    const page = () => table().querySelector('.po-design-page')
+    const before = { table: table(), page: page(), bar: bar() }
     expect(panel).not.toBeNull()
     act(() => {
       open('s2')
     })
-    // a new table (its camera fits the spread again, as it did) ...
-    expect(table()).not.toBe(before)
+    // the next spread's page, mounted anew ...
+    expect(page()).not.toBe(before.page)
     expect(table().getAttribute('aria-label')).toBe('Spread, pages 4')
-    // ... and the same panel, not mounted again
+    expect(bar().textContent).toContain('4 / 4')
+    // ... on the same table, under the same bar, beside the same panel
+    expect(table()).toBe(before.table)
+    expect(bar()).toBe(before.bar)
     expect(slot.querySelector('.pk-insp')).toBe(panel)
   })
 

@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import { pageLabel } from '../../../core'
 import {
   getBookStoreSnapshot,
@@ -63,8 +63,9 @@ export function DesignHost({
   turnKey,
   ...props
 }: DesignHostProps & {
-  /** The table (not the panel) mounts again when it changes: Design's open spread. The panel stays and draws the
-   *  next spread's values, so a turn mounts one table, not the Inspector's fields too. */
+  /** Design's open spread: what stands on the table (paper, frames, guides, picks) mounts again when it changes and
+   *  the camera comes back to fit, as on a new table; the table, its bars and the panel stay and draw the next
+   *  spread, so a turn mounts the spread alone. */
   turnKey?: string
 }) {
   const view = useView()
@@ -77,20 +78,21 @@ export function DesignHost({
         panelRest={props.panelRest}
         headerOf={props.headerOf}
       />
-      <DesignHostTable key={turnKey} {...props} id={id} />
+      <DesignHostTable {...props} id={id} turnKey={turnKey} />
     </>
   )
 }
 
 function DesignHostTable({
   id,
+  turnKey,
   band,
   bar,
   over,
   pages: named,
   onPaper,
   insets,
-}: DesignHostProps & { id: string }) {
+}: DesignHostProps & { id: string; turnKey: string | undefined }) {
   const ids = useSyncExternalStore(subscribeBookStore, getSpreadIdsSnapshot)
   const trim = useSyncExternalStore(
     subscribeBookStore,
@@ -134,6 +136,7 @@ function DesignHostTable({
       <TableArea
         spread
         {...designTable(insets, views.has('rulers'))}
+        turn={turnKey}
         over={
           <>
             {over}
@@ -142,44 +145,46 @@ function DesignHostTable({
           </>
         }
       >
-        <div
-          className="po-design-page"
-          data-side={side}
-          style={{
-            width: box.width,
-            marginLeft: side === 'right' ? box.width : 0,
-          }}
-        >
-          <SelectLayer
-            spreadId={id}
-            paper={
-              <Paper
-                spreadId={id}
-                width={pair.width}
-                alone={side !== undefined}
-                parts={{ Box: PaperBox, Slot }}
-                under={
-                  <>
-                    <Grid spreadId={id} />
-                    {onPaper}
-                  </>
-                }
-              />
-            }
-            pages={pages}
-            view={views}
-            frames={frames}
-            angles={angles}
-            size={{ w: box.width, h: box.height }}
-            snap={held.snap}
-            masters={<MasterItems />}
-            typed={typing?.frameId ?? null}
-            typing={() => <Typing />}
-            crop={crop === null ? null : { id: crop, box: <Crop /> }}
-          />
-        </div>
-        <Guides spreadId={id} />
-        <Select spreadId={id} />
+        <Fragment key={turnKey}>
+          <div
+            className="po-design-page"
+            data-side={side}
+            style={{
+              width: box.width,
+              marginLeft: side === 'right' ? box.width : 0,
+            }}
+          >
+            <SelectLayer
+              spreadId={id}
+              paper={
+                <Paper
+                  spreadId={id}
+                  width={pair.width}
+                  alone={side !== undefined}
+                  parts={{ Box: PaperBox, Slot }}
+                  under={
+                    <>
+                      <Grid spreadId={id} />
+                      {onPaper}
+                    </>
+                  }
+                />
+              }
+              pages={pages}
+              view={views}
+              frames={frames}
+              angles={angles}
+              size={{ w: box.width, h: box.height }}
+              snap={held.snap}
+              masters={<MasterItems />}
+              typed={typing?.frameId ?? null}
+              typing={() => <Typing />}
+              crop={crop === null ? null : { id: crop, box: <Crop /> }}
+            />
+          </div>
+          <Guides spreadId={id} />
+          <Select spreadId={id} />
+        </Fragment>
       </TableArea>
       <Menu />
     </DesignTable>
