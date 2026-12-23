@@ -117,6 +117,17 @@ describe('the published catalog as the shelf', () => {
     )
   })
 
+  it('D5 coverOf carries the entry’s cover crop; none on an older entry or one with no picture', () => {
+    const coverCrop = { zoom: 200, x: 0.1, y: -0.2, turn: 1 }
+    expect(coverOf(entry({ coverCrop }), 's', '#ffffff').crop).toEqual(
+      coverCrop,
+    )
+    expect('crop' in coverOf(entry(), 's', '#ffffff')).toBe(false)
+    expect(
+      'crop' in coverOf(entry({ coverCrop, cover: null }), 's', '#ffffff'),
+    ).toBe(false)
+  })
+
   it('D4 coverOf takes its rules from coverDesign.ts and coverTone.ts', () => {
     const text = readFileSync('src/shelf/model/coverOf.ts', 'utf8')
     expect(text).toMatch(/from '\.\.\/\.\.\/core\/coverDesign'/)
