@@ -11,9 +11,10 @@ on:
   workflow_dispatch:
 
 # By event too: a push to main must not cancel the scheduled full run.
+# Only a pull request cancels its older run; a run on main finishes.
 concurrency:
   group: integration-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

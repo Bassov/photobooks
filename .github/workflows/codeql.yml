@@ -7,9 +7,10 @@ on:
   schedule:
     - cron: '17 5 * * 1'
 
+# Only a pull request cancels its older run; a run on main finishes.
 concurrency:
   group: codeql-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:
