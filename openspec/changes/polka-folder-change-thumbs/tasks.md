@@ -8,5 +8,5 @@
 
 ## Manual test scenarios
 
-1. Change the photo folder of a book with photos: the new tiles show pictures within a few seconds; a broken JPEG is listed under `N not added`.
-2. Reload a book whose folder asks again, press `Allow access to Trip`: every tile shows its picture, none stands missing.
+1. Change the photo folder of a book with photos: the new tiles show pictures within a few seconds; a broken JPEG is listed under `N not added`. OK — `polka-import-hidden-files.spec.ts` "a change of photo folder paints every new photo" (pixel probe per tile), 20/20 at 4 workers.
+2. Reload a book whose folder asks again, press `Allow access to Trip`: every tile shows its picture, none stands missing. OK — `polka-import-regrant.spec.ts:64`, 20/20 at 1 and at 4 workers.
