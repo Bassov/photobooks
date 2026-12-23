@@ -1,4 +1,9 @@
-import { useEffect, useSyncExternalStore, type JSX } from 'react'
+import {
+  useDeferredValue,
+  useEffect,
+  useSyncExternalStore,
+  type JSX,
+} from 'react'
 import {
   getProjectSessionSnapshot,
   subscribeProjectSession,
@@ -35,11 +40,16 @@ export function PolkaApp() {
     exposeSettingsTestApi(window)
   }, [])
 
-  const Screen = SCREENS[project.surface]
+  // The session publishes through useSyncExternalStore, which renders in one
+  // task: a new surface (Start → the editor of a freshly made book) would mount
+  // the whole screen in one long frame. The deferred value renders it in a
+  // background pass React slices; the old screen stands until it commits.
+  const surface = useDeferredValue(project.surface)
+  const Screen = SCREENS[surface]
   // Settings is a layer over the standing screen, not a surface (rd-prod-w7 §2 R3)
   return (
-    <main className="po-root" data-surface={project.surface}>
-      <SettingsLayer surface={project.surface}>
+    <main className="po-root" data-surface={surface}>
+      <SettingsLayer surface={surface}>
         <Screen />
       </SettingsLayer>
     </main>

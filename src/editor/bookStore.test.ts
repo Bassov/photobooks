@@ -372,6 +372,32 @@ describe('bookStore', () => {
     vi.useRealTimers()
   })
 
+  it('a stale rAF left by a watchdog flush does not flush the next batch in the same frame', () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        rafCallbacks.push(cb)
+        return rafCallbacks.length
+      },
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    enqueueGalleryAssets([{ assetId: 'first' }])
+    // A long frame: the watchdog flushes before the first rAF comes.
+    vi.advanceTimersByTime(32)
+    expect(getBookStoreSnapshot().book.gallery).toEqual(['first'])
+
+    enqueueGalleryAssets([{ assetId: 'second' }])
+    expect(rafCallbacks).toHaveLength(2)
+    // The next frame runs both rAFs: only the second pair's one flushes.
+    rafCallbacks[0]?.(0)
+    expect(getBookStoreSnapshot().book.gallery).toEqual(['first'])
+    rafCallbacks[1]?.(0)
+    expect(getBookStoreSnapshot().book.gallery).toEqual(['first', 'second'])
+    vi.useRealTimers()
+  })
+
   it('keeps contentHash when hash finishes before gallery flush', () => {
     const callbacks: FrameRequestCallback[] = []
     vi.stubGlobal(
