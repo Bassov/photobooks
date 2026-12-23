@@ -1,9 +1,9 @@
 import { tryCacheKeyFromAsset } from '../assets/cacheKey'
 import { BARE_PLATE_RATIO, type Book } from '../core'
-
-type Asset = Book['assets'][string]
 import { coverCropMove, orientedAspect } from '../core/pdf/pdfGeometry'
 import type { BookSummary } from './types'
+
+type Asset = Book['assets'][string]
 
 /** Build a list summary from a parsed book document. */
 export function bookSummaryFromBook(
