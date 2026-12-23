@@ -10,5 +10,6 @@ export function Spread() {
   'use no memo'
   const { spreadId } = getView()
   if (spreadId === null) return null
-  return <SpreadPanel key={spreadId} spreadId={spreadId} />
+  // not keyed by the spread: a turn draws the same fields with the next spread's values (no mount of them again)
+  return <SpreadPanel spreadId={spreadId} />
 }

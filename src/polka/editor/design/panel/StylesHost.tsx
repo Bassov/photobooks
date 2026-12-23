@@ -18,6 +18,7 @@ import {
   type OwnStyle,
   type StyleLook,
 } from '../../../kitDesign'
+import { useSame } from '../../state/useSame'
 import { styleOf } from './frameValues'
 import { SaveStyleHost } from './SaveStyleHost'
 
@@ -48,6 +49,11 @@ function ownStylesOf(book: Book, frame: Frame): OwnStyle[] {
     }))
 }
 
+/** Two lists of the same styles under the same names and looks. */
+function sameStyles(a: readonly OwnStyle[], b: readonly OwnStyle[]): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
 /** The book's field of a kit number. */
 function fieldOf(key: keyof StyleLook): keyof FrameStyle {
   const field: Record<keyof StyleLook, keyof FrameStyle> = {
@@ -70,7 +76,8 @@ export function StylesHost(props: StylesHostProps) {
     () => getBookStoreSnapshot().book,
   )
   const [saving, setSaving] = useState<string | null>(null)
-  const own = ownStylesOf(book, frame)
+  // a book edit that leaves the book's styles as they were (a key typed) keeps the list, so the section stays
+  const own = useSame(ownStylesOf(book, frame), sameStyles)
   const styleId = frame.frameStyleId
   return (
     <>

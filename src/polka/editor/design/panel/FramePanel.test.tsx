@@ -99,6 +99,30 @@ describe('Frame slot', () => {
     expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull()
   })
 
+  it('draws a move and a lock made elsewhere in the same fields', () => {
+    render(<Frame />)
+    const x = field('X')
+    act(() => {
+      dispatchBookOp({
+        type: 'setFrameRect',
+        spreadId: 's1',
+        frameId: 'hero',
+        rect: { ...hero.rect, x: 310 },
+      })
+    })
+    expect(field('X').value).toBe('30')
+    act(() => {
+      dispatchBookOp({
+        type: 'setFrameLocked',
+        spreadId: 's1',
+        frameId: 'hero',
+        locked: true,
+      })
+    })
+    expect(field('X').disabled).toBe(true)
+    expect(field('X')).toBe(x)
+  })
+
   it('moves the frame by a typed X as one named step, and Undo returns it', () => {
     render(<Frame />)
     commit('X', '40')
