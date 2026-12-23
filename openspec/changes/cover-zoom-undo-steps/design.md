@@ -17,6 +17,9 @@
 | `src/polka/editor/spread/photoActions.ts`         | `zoomPhoto` key          |
 | `src/polka/editor/spread/photoActions.test.ts`    | unit: two keys two steps |
 | `e2e/polka-zoom-undo-steps.spec.ts`               | e2e: cover, endpaper     |
+| `e2e/polka-photo-bar.spec.ts`                     | A3: two keys, two Ctrl Z |
+| `src/polka/cover/CoverPhotoHost.test.tsx`         | unit: press ends step    |
+| `src/polka/cover/EndpaperScreen.test.tsx`         | unit: key a step         |
 
 - Reuse: `release()`; `dispatchBookOp`'s history key.
 - Tests: unit above; e2e fails with the hosts reverted to main.
