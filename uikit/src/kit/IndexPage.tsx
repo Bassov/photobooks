@@ -167,7 +167,7 @@ export function IndexPage() {
             )}
           </div>
           <p className="pk-idx-foot">
-            Feature names follow docs/roadmap.md. Typefaces: Schibsted Grotesk, Newsreader and Geist Mono, SIL Open Font
+            Typefaces: Schibsted Grotesk, Newsreader and Geist Mono, SIL Open Font
             License 1.1. Photographs from Wikimedia Commons, CC0 and CC BY. <Link href={href.credits}>Credits</Link>
             <br />
             Keys: <Kbd>/</Kbd> search, <Kbd>Esc</Kbd> clear, <Kbd>Alt</Kbd> <Kbd>←</Kbd> <Kbd>→</Kbd> previous and
