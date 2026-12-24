@@ -60,9 +60,11 @@ export interface CoverFront {
   design: CoverDesign
   /** The photo's place; `type` has none. */
   photo?: CoverBox
-  /** `band`'s white band; it runs across the back too (`backBand`). */
+  /**
+   * `band`'s white band, on the front only: the kit's back keeps an empty
+   * `.pk-cover-band` box, but the back is the cloth all over (`coverBack`).
+   */
   band?: CoverBox
-  backBand?: CoverBox
   title: CoverTitle
 }
 
@@ -303,7 +305,6 @@ export function coverFront(
         design,
         photo: { x: 0, y: 0, w: 1, h: 0.78 },
         band,
-        backBand: band,
         title: {
           box: { x: 0.085, y: 0.78 + (0.22 - h) / 2, w: 0.845, h },
           lines: runOf(title),
@@ -343,6 +344,64 @@ export function titleInk(
       return stampOn(cloth)
   }
 }
+
+/** A length on a board: `h` of its height plus `w` of its width. */
+interface BoardLength {
+  h: number
+  w: number
+}
+
+interface CoverBack {
+  /**
+   * The back's text (`.pk-cover-backtext`): set from `x` to `x + w` of the
+   * board's width, centred, its first line box `y` of the height down; its
+   * size in fractions of the width, its line height in units of the size;
+   * the book face's italic in the stamp.
+   */
+  text: { x: number; w: number; y: number; size: number; lineHeight: number }
+  /**
+   * The maker's dot (`.pk-cover-mark`, `.pk-cover-dot`): across the board's
+   * middle, its foot `bottom` up from the board's foot, `diameter` of the
+   * width; `band`'s is yellow, the others the stamp at 70 %.
+   */
+  dot: {
+    diameter: number
+    bottom: BoardLength
+    fill: 'yellow' | 'stamp'
+    opacity: number
+  }
+}
+
+/**
+ * The back of every design as the kit's face draws it: the cloth all over
+ * (`band`'s back keeps no white band), the dot and the back's text. Its text
+ * is the whole book's size (4.2 of 133 px); the Cover screen draws it at
+ * 16 px whatever the face's size.
+ */
+export function coverBack(design: CoverDesign): CoverBack {
+  const band = design === 'band'
+  return {
+    text: { x: 0.16, w: 0.68, y: 0.42, size: 4.2 / 133, lineHeight: 1.45 },
+    dot: {
+      diameter: 0.02,
+      bottom: band ? { h: 0.11, w: -0.01 } : { h: 0, w: 0.06 },
+      fill: band ? 'yellow' : 'stamp',
+      opacity: band ? 1 : 0.7,
+    },
+  }
+}
+
+/**
+ * The spine's text as the Cover screen sets it on every design
+ * (`.pk-coverset-spinetext`): capitals at weight 600, 0.12 em apart, line
+ * height 1, centred across the spine, reading down from `top` of its
+ * height under its top edge.
+ */
+export const COVER_SPINE_SET = {
+  top: 0.05,
+  weight: 600,
+  tracking: 0.12,
+} as const
 
 /** The spine type's floor, px. */
 export const SPINE_TYPE_MIN = 11

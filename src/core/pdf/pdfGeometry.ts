@@ -216,31 +216,45 @@ export function cropMarkSegments(trim: RectMm, bleedMm: number): Segment[] {
   ])
 }
 
-/** The cover sheet (mm, origin at its top-left) and its spine. */
+/** The cover sheet (mm, origin at its top-left), its spine and its wrap. */
 export interface CoverSheetSize {
   sheetW: number
   sheetH: number
   spine: number
+  wrap: number
   rects: { spine: { x: number } }
 }
 
 /**
- * The cover sheet's crop marks plus a fold mark above and below each spine
- * edge, as long and as far out as the crop marks (sheet mm).
+ * The cover sheet's crop marks plus fold marks, as long and as far out as
+ * the crop marks (sheet mm): above and below each spine edge and each board's
+ * outer edge, beside the boards' top and bottom edges. The folds of the wrap
+ * frame the closed cover (`coverW` × `trimH`); the crop marks the sheet.
  */
 export function coverSheetMarks(
   sheet: CoverSheetSize,
   bleedMm: number,
 ): Segment[] {
-  const { sheetW, sheetH } = sheet
+  const { sheetW, sheetH, wrap } = sheet
   const start = cropMarkOffsetMm(bleedMm)
   const end = start + CROP_MARK_LENGTH_MM
-  const folds = [sheet.rects.spine.x, sheet.rects.spine.x + sheet.spine]
+  // with no wrap the boards' edges are the sheet's: the crop marks show them
+  const boards = wrap > 0
+  const across = [
+    sheet.rects.spine.x,
+    sheet.rects.spine.x + sheet.spine,
+    ...(boards ? [wrap, sheetW - wrap] : []),
+  ]
+  const down = boards ? [wrap, sheetH - wrap] : []
   return [
     ...cropMarkSegments({ x: 0, y: 0, width: sheetW, height: sheetH }, bleedMm),
-    ...folds.flatMap((x) => [
+    ...across.flatMap((x) => [
       { from: { x, y: -start }, to: { x, y: -end } },
       { from: { x, y: sheetH + start }, to: { x, y: sheetH + end } },
+    ]),
+    ...down.flatMap((y) => [
+      { from: { x: -start, y }, to: { x: -end, y } },
+      { from: { x: sheetW + start, y }, to: { x: sheetW + end, y } },
     ]),
   ]
 }

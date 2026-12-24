@@ -126,10 +126,47 @@ describe('paintCoverPdf: the title in a person’s own font (P38b)', () => {
       source,
     )
     expect(result).not.toHaveProperty('titleFont')
-    const bases = pageFonts(doc, page).map(({ base }) => base)
+    const fonts = pageFonts(doc, page)
+    const bases = fonts.map(({ base }) => base)
     expect(bases.some((base) => base.startsWith('/Lato-Regular'))).toBe(true)
     expect(bases.some((base) => base.includes('Lora'))).toBe(false)
     expect(pageLines(doc, page).join(' ')).toContain('Lisbon')
+    // The design's back italic leaves Lora's slot to the file: the back is set in Inter, the title's lines and the
+    // spine in Lato.
+    const content = pageContent(doc, page)
+    const keyOf = (prefix: string) =>
+      fonts.find(({ base }) => base.startsWith(prefix))?.key ?? '?'
+    expect(runsIn(content, keyOf('/Inter'))).toBe(1)
+    expect(runsIn(content, keyOf('/Lato-Regular'))).toBeGreaterThanOrEqual(2)
+  })
+
+  it('reads no Lora file beside a file of its own: the file takes Lora’s slot', async () => {
+    const { source } = beside({ kind: 'read', bytes: LATO })
+    const read: string[] = []
+    await paintCoverPdf({
+      book: book({ titleFontFile: OWN, design: 'band' }),
+      profile: genericPrintProfile(),
+      photos: () => Promise.resolve(undefined),
+      fonts: (file) => {
+        read.push(file)
+        return bookFontFiles(file)
+      },
+      marks: false,
+      onChunk: pdfChunks().onChunk,
+      readBookFile: source,
+    })
+    expect(read.length).toBeGreaterThan(0)
+    expect(read.filter((file) => file.startsWith('lora'))).toEqual([])
+  })
+
+  it('sets a designed back in Lora italic with no file of its own, as the screen’s book face', async () => {
+    const { doc, page } = await paint(book({ design: 'band' }))
+    const bases = pageFonts(doc, page).map(({ base }) =>
+      base.replace(/^\/[A-Z]{6}\+/, '/'),
+    )
+    expect(bases.some((base) => base.includes('Inter'))).toBe(false)
+    expect(bases.some((base) => base.includes('Lora'))).toBe(true)
+    expect(pageLines(doc, page)).toContain('Printed in Riga')
   })
 
   it.each<[string, BookFileRead | Error | undefined, 'gone' | 'unread']>([
