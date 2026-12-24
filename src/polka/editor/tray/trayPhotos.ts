@@ -17,7 +17,6 @@ export interface TraySource {
   timeMs: (id: string) => number | null
   lowRes: (id: string) => boolean
   missing: (id: string) => boolean
-  thumb: (id: string) => string | undefined
 }
 
 /** The photos in a frame of a spread. The cover, its spine, the endpapers and the masters are not counted (plan
@@ -72,7 +71,8 @@ export function trayPhotos(
       placed: placed.has(id),
       lowRes: source.lowRes(id),
       taken: source.timeMs(id) ?? UNDATED,
-      src: source.thumb(id) ?? '',
+      // the tile reads its picture from the thumb cache itself (`TrayHost`'s `pictures`)
+      src: '',
       missing: source.missing(id),
     }
   })

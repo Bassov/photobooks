@@ -34,10 +34,8 @@ import {
 } from '../../../editor/session/bookFromFolder'
 import {
   ensureThumb,
-  getThumbPublishGeneration,
   getThumbUrl,
   subscribeThumb,
-  subscribeThumbPublishes,
 } from '../../../editor/thumbCache'
 import { regrantPhotoFolder } from '../../../editor/projectSession'
 import { displayBookTitle } from '../../../project/bookTitle'
@@ -78,6 +76,10 @@ import { sameItems, useSame } from '../state/useSame'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
+
+/** The tiles' pictures: each tile watches its own thumb, so a thumb that lands draws that tile, not the tray of
+ *  hundreds (thumb-background-warm, thumb-bulk-hydrate, thumb-warm-slice). */
+const TILE_PICTURES = { get: getThumbUrl, subscribe: subscribeThumb }
 
 /** A press becomes a carry once the pointer moves this far (a click stays a pick). */
 const CARRY_SLOP = 4
@@ -173,10 +175,6 @@ export function TrayHost() {
     getBookPrintProfiles,
   )
   const relink = useSyncExternalStore(subscribeRelink, getRelinkStatuses)
-  const thumbs = useSyncExternalStore(
-    subscribeThumbPublishes,
-    getThumbPublishGeneration,
-  )
   const photoRoot = useSyncExternalStore(
     subscribePhotoRootSession,
     getPhotoRootSessionSnapshot,
@@ -206,11 +204,10 @@ export function TrayHost() {
       timeMs: getAssetTimeMs,
       lowRes: isAssetLowRes,
       missing: (id) => relink.get(id) === 'missing',
-      thumb: getThumbUrl,
     }),
-    // a thumb that lands is a new generation; a size or print profile that lands recounts low-res
+    // a size or print profile that lands recounts low-res; a thumb that lands draws its tile alone (TILE_PICTURES)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [relink, thumbs, sizes, profiles],
+    [relink, sizes, profiles],
   )
   // each photo's thumb comes from the derived cache as a mounted filmstrip tile asks for it; the cache publishes
   // a landing (a new generation) only for a photo someone watches
@@ -295,6 +292,7 @@ export function TrayHost() {
       <span ref={marker} hidden />
       <Tray
         photos={removing.photos}
+        pictures={TILE_PICTURES}
         folder={name}
         bounds={bounds}
         cover={view.view === 'cover'}

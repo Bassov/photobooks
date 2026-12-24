@@ -22,7 +22,6 @@ const source = (over: Partial<TraySource> = {}): TraySource => ({
   timeMs: (id) => TIMES[id] ?? null,
   lowRes: (id) => id === 'c',
   missing: () => false,
-  thumb: (id) => (id === 'a' ? 'blob:a' : undefined),
   ...over,
 })
 
@@ -85,7 +84,7 @@ describe('trayPhotos', () => {
         placed: true,
         lowRes: false,
         taken: 30,
-        src: 'blob:a',
+        src: '',
         missing: false,
       },
       {

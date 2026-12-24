@@ -41,6 +41,7 @@ import { clearToasts, editorToasts } from '../state/toasts'
 import { resetMode, setMode } from '../state/mode'
 import { back, getView, open, openCover, resetView } from '../state/view'
 import { TRAY_KEY } from './trayPrefs'
+import { trayPhotos } from './trayPhotos'
 import { TrayHost } from './TrayHost'
 
 vi.mock('../../../editor/session/bookFromFolder', () => ({
@@ -55,6 +56,10 @@ vi.mock('../../../editor/thumbCache', async (load) => ({
   ensureThumb: vi.fn(),
   noteFilmstripScroll: vi.fn(),
 }))
+vi.mock('./trayPhotos', async (load) => {
+  const real = await load<typeof import('./trayPhotos')>()
+  return { ...real, trayPhotos: vi.fn(real.trayPhotos) }
+})
 const { offWarm } = vi.hoisted(() => ({ offWarm: vi.fn() }))
 vi.mock('../../../editor/thumbBackgroundWarm', () => ({
   installThumbBackgroundWarm: vi.fn(() => offWarm),
@@ -554,6 +559,19 @@ describe('TrayHost', () => {
       })
     })
     expect(vi.mocked(ensureThumb).mock.calls.at(-1)?.[0]).toBe('e')
+    // a thumb that lands draws its tile: the tray's photos are not made again, the other tiles keep their pictures
+    const lists = vi.mocked(trayPhotos).mock.calls.length
+    const other = tileOf('a').querySelector('img')
+    act(() => {
+      setThumbUrl('d', new ArrayBuffer(4), 'image/jpeg')
+    })
+    await vi.waitFor(() => {
+      expect(tileOf('d').querySelector('img')?.getAttribute('src')).toBe(
+        'blob:thumb-b',
+      )
+    })
+    expect(vi.mocked(trayPhotos).mock.calls.length).toBe(lists)
+    expect(tileOf('a').querySelector('img')).toBe(other)
     // gone, the tray no longer watches its photos
     unmount()
     const before = getThumbPublishGeneration()

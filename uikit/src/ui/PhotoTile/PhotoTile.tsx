@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react"
+import { useCallback, useSyncExternalStore, type CSSProperties } from "react"
 import {
   GridList,
   GridListItem,
@@ -38,9 +38,19 @@ export function PhotoTiles<T extends object>({
  *  `missing`: the file is gone (`--fill`, an `--edge` outline, the triangle). */
 export type PhotoTileStatus = "ready" | "arriving" | "missing"
 
+/** Where tiles read their pictures: each tile watches its own photo, so a picture that lands draws its tile alone,
+ *  not the row (a tray of hundreds of photos). `get` is the address now, none while it is on its way. */
+export interface TilePictures {
+  get: (id: string) => string | undefined
+  subscribe: (id: string, onChange: () => void) => () => void
+}
+
 export interface PhotoTileProps extends Omit<GridListItemProps, "children" | "className" | "style" | "textValue"> {
   /** The photo's address (ready tiles). */
   src?: string
+  /** The photo's address from a store instead of `src` (by the tile's `id`): the tile draws again alone when it
+   *  changes. */
+  pictures?: TilePictures | undefined
   /** The photo's width over its height: the tile's width is the row's height times this. */
   ratio: number
   /** What the photo shows; the tile's name for assistive tech and type-ahead. */
@@ -66,11 +76,37 @@ function PlacedMark() {
   )
 }
 
+/** The picture of a tile whose address comes from `pictures`: watched here, so the tile's row stays as it was. */
+function WatchedPicture({ id, pictures }: { id: string; pictures: TilePictures }) {
+  const subscribe = useCallback((onChange: () => void) => pictures.subscribe(id, onChange), [id, pictures])
+  const src = useSyncExternalStore(subscribe, () => pictures.get(id))
+  return <Picture src={src ?? ""} alt="" draggable={false} />
+}
+
+/** The tile's picture: its own `src`, or its photo's in `pictures`. */
+function TilePicture({ id, src, pictures }: { id: string; src: string | undefined; pictures: TilePictures | undefined }) {
+  return pictures ? (
+    <WatchedPicture id={id} pictures={pictures} />
+  ) : (
+    <Picture src={src ?? ""} alt="" draggable={false} />
+  )
+}
+
 /** One photo at a fixed height and its own width (Studio editor.css `.tile`, kit.css Foundation
  *  states): hover lifts it 3 px; selected is 2 px of ink 2 px away. While its picture is on its way the tile is
  *  its `tone` (Designer Spec rd-demo-book-1 3); the picture fades in over it (`Picture`, `data-pic`). */
-export function PhotoTile({ src, ratio, alt, tone, status = "ready", placed, className, ...props }: PhotoTileProps) {
-  const shown = status === "ready" && src !== undefined
+export function PhotoTile({
+  src,
+  pictures,
+  ratio,
+  alt,
+  tone,
+  status = "ready",
+  placed,
+  className,
+  ...props
+}: PhotoTileProps) {
+  const shown = status === "ready" && (src !== undefined || pictures !== undefined)
   return (
     <GridListItem
       {...props}
@@ -81,7 +117,7 @@ export function PhotoTile({ src, ratio, alt, tone, status = "ready", placed, cla
       data-placed={placed ? "" : undefined}
       data-tone={shown && tone !== undefined ? "" : undefined}
     >
-      {shown ? <Picture src={src} alt="" draggable={false} /> : null}
+      {shown ? <TilePicture id={String(props.id)} src={src} pictures={pictures} /> : null}
       {status === "missing" ? <Icon name="tri" className="pk-tile-tri" /> : null}
       {placed && status === "ready" ? <PlacedMark /> : null}
     </GridListItem>
