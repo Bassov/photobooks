@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { discardStep, dispatchBookOp } from '../../../../editor/bookStore'
 import {
+  holdEditorStatus,
   releaseEditorStatus,
   setEditorStatus,
 } from '../../../../editor/editorStatus'
@@ -146,7 +147,7 @@ export function startTurn(start: TurnStart): AbortController | null {
       CURSOR_VAR,
       cursorFor(turnImage(start.place.corner, last), true) ?? '',
     )
-    setEditorStatus(angleStatus(last))
+    holdEditorStatus(angleStatus(last))
   }
   /** `clear` the angle's sentence: at once when given back, with the kit's fade when let go (M345). */
   const finish = (clear: () => void) => {

@@ -4,6 +4,7 @@ import {
   getSpreadPaintSnapshot,
 } from '../../../../editor/bookStore'
 import {
+  holdEditorStatus,
   releaseEditorStatus,
   setEditorStatus,
 } from '../../../../editor/editorStatus'
@@ -119,7 +120,7 @@ export function startDraw(start: DrawStart): DrawSession {
         w: rect.width / resolved.spreadWidthMm,
         h: rect.height / resolved.spreadHeightMm,
       })
-      setEditorStatus(newFrameWords(rect))
+      holdEditorStatus(newFrameWords(rect))
       hold({ kind: 'draw', snap: null, carried: [] })
     },
     end: () => {

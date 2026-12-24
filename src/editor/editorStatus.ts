@@ -95,12 +95,24 @@ export function isStatusPillVisible(status: string): boolean {
 
 let flashTimer: ReturnType<typeof setTimeout> | undefined
 let flashed: string | null = null
+/** The sentence a gesture holds until {@link releaseEditorStatus} (M345: the turn's angle, the Frame tool's size). */
+let held: string | null = null
 
 /** A background save leaves the status of the user's last action standing: a
- *  pill status, or a flashed sentence before its time is up (it clears itself,
- *  with its fade). */
+ *  pill status, a flashed sentence before its time is up (it clears itself,
+ *  with its fade), a gesture's held sentence, or a line in its fade (M345: a
+ *  save that lands mid-gesture or mid-fade would cut it to nothing at once). */
 export function statusOutlastsSave(): boolean {
-  return isStatusPillVisible(text) || flashed === text
+  return (
+    isStatusPillVisible(text) || flashed === text || held === text || line.out
+  )
+}
+
+/** A gesture's sentence (M345): it stands while the gesture holds and outlasts a background save; the gesture's
+ *  {@link releaseEditorStatus} lets it go with the fade. */
+export function holdEditorStatus(next: string): void {
+  held = next
+  setEditorStatus(next)
 }
 
 /** How long a flashed sentence fades out (the kit's `--t-move`, `useLock`'s `OUT_MS`). */
@@ -158,6 +170,7 @@ export function releaseEditorStatus(): void {
   }
   clearTimeout(flashTimer)
   flashed = null
+  held = null
   fadeOut()
 }
 
@@ -229,6 +242,9 @@ export function getEditorStatusLine(): EditorStatusLine {
 /** Set the status; a sentence set while a flashed one fades replaces it at
  *  once under a new line id (no fade of the old one over it). */
 export function setEditorStatus(next: string): void {
+  if (next !== held) {
+    held = null
+  }
   if (text === next) {
     return
   }
