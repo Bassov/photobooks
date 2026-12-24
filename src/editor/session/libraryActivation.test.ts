@@ -1471,11 +1471,10 @@ describe('createLibraryActivation', () => {
     t.persisted = { libraryId: 'lib-restore', bookId: 'restored-book' }
     t.activeIds = { libraryId: 'lib-restore', bookId: 'restored-book' }
     t.emit.mockClear()
-    let emitCountWhenLoadStarted = 0
+    let surfaceWhenLoadStarted: string | undefined
     const originalLoad = lib.loadBook.bind(lib)
     lib.loadBook = async (id) => {
-      emitCountWhenLoadStarted = t.emit.mock.calls.length
-      expect(t.surface).toBe('editor')
+      surfaceWhenLoadStarted = t.surface
       return originalLoad(id)
     }
 
@@ -1490,8 +1489,10 @@ describe('createLibraryActivation', () => {
     expect(t.cancelAutosave).toHaveBeenCalled()
     expect(t.resetAutosave).toHaveBeenCalled()
     expect(t.emit).toHaveBeenCalled()
-    // Editor surface emit happens before loadBook so the shell can paint while loading.
-    expect(emitCountWhenLoadStarted).toBeGreaterThan(0)
+    // no editor surface while the book loads: it would draw the session's stand-in book (whole-book-page-shape)
+    expect(surfaceWhenLoadStarted).toBeDefined()
+    expect(surfaceWhenLoadStarted).not.toBe('editor')
+    expect(t.setSurface).toHaveBeenCalledTimes(1)
   })
 
   it('tryRestore with granted handle and no bookId goes to library', async () => {
@@ -1875,7 +1876,7 @@ describe('createLibraryActivation', () => {
       code: 'not-found',
       action: 'restore book',
     })
-    expect(t.setSurface).toHaveBeenCalledWith('editor')
+    expect(t.setSurface).not.toHaveBeenCalledWith('editor')
     expect(t.setSurface).toHaveBeenCalledWith('library')
     expect(t.surface).toBe('library')
     expect(t.storage).toBe(lib)

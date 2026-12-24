@@ -12,6 +12,7 @@ declare global {
   interface Window {
     __pickerCalls?: number
     __pickerAnswers?: string[]
+    __pairShapes?: number[]
   }
 }
 
@@ -147,7 +148,24 @@ test('a book made from a folder: the whole book draws A5 portrait cells, before 
 
   await page.keyboard.press('Control+s')
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  // every frame after the reload: the spread card's shape whenever one is drawn (the first drawn frame included)
+  await page.addInitScript((cell) => {
+    const shapes: number[] = []
+    window.__pairShapes = shapes
+    const look = () => {
+      const paper = document.querySelector(`.pk-fp-cell${cell} .pk-fp-paper`)
+      const box = paper?.getBoundingClientRect()
+      if (box !== undefined && box.height > 0)
+        shapes.push(box.width / box.height)
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  }, pairCell)
   await page.reload()
   await expect(plan(page)).toBeVisible({ timeout: 30_000 })
   await expectBookShape(page)
+  // the reopened book is never drawn in another shape first (the session's 300 × 300 mm stand-in is 2)
+  const shapes = await page.evaluate(() => window.__pairShapes ?? [])
+  expect(shapes.length).toBeGreaterThan(0)
+  expect(shapes.filter((shape) => Math.abs(shape - PAIR) > 0.05)).toEqual([])
 })
