@@ -838,8 +838,8 @@ export function createLibraryActivation(
           host.store.emit()
           return { ok: true as const, value: null }
         }
-        host.store.apply({ surface: 'editor' })
-        host.store.emit()
+        // the editor surface comes with the loaded book (`activateLoadedBook`), never before: a surface shown while
+        // the book loads draws the session's stand-in book, 300 × 300 mm (whole-book-page-shape)
         const loaded = await nextStorage.loadBook(persistedBookId)
         if (!loaded.ok) {
           await clearStaleRestoreState()
@@ -859,7 +859,12 @@ export function createLibraryActivation(
           })
           return loaded
         }
-        return await activateLoadedBook(loaded.value)
+        const activated = await activateLoadedBook(loaded.value)
+        if (!activated.ok) {
+          // the book is held elsewhere: its editor says so (`locked-elsewhere`), as a restore always has
+          host.store.apply({ surface: 'editor' })
+        }
+        return activated
       } finally {
         try {
           const active = await host.getActiveIds()
