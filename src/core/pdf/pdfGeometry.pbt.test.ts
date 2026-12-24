@@ -190,10 +190,11 @@ describe('pdfGeometry properties', () => {
             sheetW: 2 * trimW + spine + 2 * wrap,
             sheetH: trimH + 2 * wrap,
             spine,
+            wrap,
             rects: { spine: { x: wrap + trimW } },
           }
           const segments = coverSheetMarks(sheet, bleedMm)
-          expect(segments).toHaveLength(12)
+          expect(segments).toHaveLength(wrap > 0 ? 20 : 12)
           for (const { from, to } of segments) {
             for (const point of [from, to]) {
               const insideBleed =
@@ -204,12 +205,21 @@ describe('pdfGeometry properties', () => {
               expect(insideBleed).toBe(false)
             }
           }
-          const folds = segments.slice(8).map(({ from, to }) => {
-            expect(to.x).toBe(from.x)
-            return from.x
-          })
-          expect(new Set(folds)).toEqual(
-            new Set([sheet.rects.spine.x, sheet.rects.spine.x + spine]),
+          const folds = segments.slice(8)
+          const upright = folds.filter(({ from, to }) => to.x === from.x)
+          const level = folds.filter(({ from, to }) => to.y === from.y)
+          expect(upright.length + level.length).toBe(folds.length)
+          const boards = wrap > 0 ? [wrap, sheet.sheetW - wrap] : []
+          expect(new Set(upright.map(({ from }) => from.x))).toEqual(
+            new Set([
+              sheet.rects.spine.x,
+              sheet.rects.spine.x + spine,
+              ...boards,
+            ]),
+          )
+          // the level folds frame the closed cover's height
+          expect(new Set(level.map(({ from }) => from.y))).toEqual(
+            new Set(wrap > 0 ? [wrap, sheet.sheetH - wrap] : []),
           )
         },
       ),
