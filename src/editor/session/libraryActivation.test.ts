@@ -1700,6 +1700,39 @@ describe('createLibraryActivation', () => {
     expect(t.storage).toBe(libOld)
   })
 
+  it('a change of folder under the same id bumps recentsRevision: the shelf reads the books again', async () => {
+    const libA = createMemoryLibraryStorage()
+    const libB = createMemoryLibraryStorage()
+    await libA.updateLibrary({})
+    await libB.updateLibrary({})
+    t.storagesByHandle.set('A', libA)
+    t.storagesByHandle.set('B', libB)
+    t.resolveIdByHandle.set('A', 'lib-default')
+    t.resolveIdByHandle.set('B', 'lib-default')
+    const revision = () => t.host.store.get().recentsRevision
+    const answers = ['A', 'B', 'A']
+    t.pickDirectory = () =>
+      Promise.resolve(
+        createFakeBrowserDirectory({ name: answers.shift() ?? 'none' }),
+      )
+
+    expect((await controller.openLibrary()).ok).toBe(true)
+    const first = revision()
+    expect((await controller.openLibrary()).ok).toBe(true)
+    expect(t.libraryId).toBe('lib-default')
+    expect(revision()).toBe(first + 1)
+    expect((await controller.openLibrary()).ok).toBe(true)
+    expect(t.libraryId).toBe('lib-default')
+    expect(t.storage).toBe(libA)
+    expect(revision()).toBe(first + 2)
+  })
+
+  it('a cancelled change of folder keeps recentsRevision', async () => {
+    const before = t.host.store.get().recentsRevision
+    await controller.openLibrary()
+    expect(t.host.store.get().recentsRevision).toBe(before)
+  })
+
   it('openLibrary picker cancel keeps libraryMissing', async () => {
     t.libraryMissing = true
     await controller.openLibrary()

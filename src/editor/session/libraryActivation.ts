@@ -11,6 +11,7 @@ import { handleDisplayLabel, LOCK_BANNER_MESSAGE } from './bookLockController'
 import {
   accessCleared,
   permissionRequired,
+  recentsBumped,
   regrantPending,
   type ProjectSessionStatus,
 } from './sessionState'
@@ -399,7 +400,12 @@ export function createLibraryActivation(
     if (host.store.get().accessPhase === 'permission-required') {
       host.store.apply({ accessPhase: 'idle' })
     }
-    host.store.apply({ surface: mode === 'browse' ? 'library' : 'editor' })
+    // Folders share the default id, so the id alone does not change on a
+    // switch: the shelf's listing reads again on the revision.
+    host.store.apply({
+      ...recentsBumped(host.store.get().recentsRevision),
+      surface: mode === 'browse' ? 'library' : 'editor',
+    })
     host.store.emit()
     return { ok: true, value: undefined }
   }
