@@ -24,7 +24,7 @@
   -webkit-user-select: none;
   user-select: none;
   /* raster scale (book3d.ts _raster): the printed faces are laid out --rs times larger and scaled back by --irs = 1/--rs,
-     so their layers hold as many pixels as the screen shows. --rs is the spine's, --rsc the two covers' (0.5 while the
+     so their layers hold as many pixels as the screen shows. --rs is the spine's, --rsc the two covers' (0.25 while the
      book stands in the row: they are edge-on there; 1 in the pile), --rsl the leaves' and the pages' under them */
   --rs: 1;
   --irs: 1;
