@@ -15,8 +15,16 @@ export interface Entry {
 /** The tray strip: the scrollport the probes fling. */
 export const STRIP = '.pk-frame-tray > .pk-tray .pk-tray-strip'
 
-/** Banded RGB JPEG: camera-like decode cost, still a compact file (the old specs' `bandedJpeg` / `mediumJpeg`). */
-export function bandedJpeg(width: number, height: number, seed = 0): Buffer {
+/**
+ * Banded RGB JPEG: camera-like decode cost, still a compact file (the old specs' `bandedJpeg` / `mediumJpeg`).
+ * A lower `quality` keeps the pixels and the bands in fewer bytes (a folder of hundreds that fits a CI page's quota).
+ */
+export function bandedJpeg(
+  width: number,
+  height: number,
+  seed = 0,
+  quality = 80,
+): Buffer {
   const data = Buffer.alloc(width * height * 4)
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
@@ -27,7 +35,7 @@ export function bandedJpeg(width: number, height: number, seed = 0): Buffer {
       data[i + 3] = 255
     }
   }
-  return Buffer.from(jpeg.encode({ data, width, height }, 80).data)
+  return Buffer.from(jpeg.encode({ data, width, height }, quality).data)
 }
 
 /** `count` entries named `<prefix>-0000.<ext>` …, all of body 0. */

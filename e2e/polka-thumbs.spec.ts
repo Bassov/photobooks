@@ -126,7 +126,7 @@ test.beforeAll(() => {
   ensurePhotoFixtures({ includeLargeJpeg: false })
 })
 
-test('a folder at rest: every JPEG gets a stored thumb without the strip scrolling; the HEIC keeps its unpainted tile (thumb-background-warm)', async ({
+test('a folder at rest: every JPEG gets a stored thumb without the strip scrolling; the HEIC keeps its unpainted tile and is named not added (thumb-background-warm)', async ({
   page,
 }) => {
   test.setTimeout(300_000)
@@ -144,13 +144,21 @@ test('a folder at rest: every JPEG gets a stored thumb without the strip scrolli
     .poll(() => derivedThumbCount(page), { timeout: 120_000 })
     .toBe(COUNT)
   expect(await page.locator(STRIP).evaluate((el) => el.scrollLeft)).toBe(0)
-  // every JPEG tile paints; the HEIC (no decoder) is a tile without a picture, never a file not added
+  // every JPEG tile paints; the HEIC (no decoder) is a tile without a picture, and, as every unreadable file
+  // since #1456, it is named once under "not added" with its HEIC reason (polka-tray T2)
   await expect
     .poll(async () =>
       (await trayTiles(page)).filter((t) => !t.painted).map((t) => t.name),
     )
     .toEqual([heic.name])
-  await expect(leftOutLink(page)).toHaveCount(0)
+  const link = leftOutLink(page)
+  await expect(link).toHaveCount(1)
+  await expect(link).toHaveAccessibleName('1 not added')
+  await link.click()
+  const named = page.getByRole('dialog')
+  await expect(named).toContainText(heic.name)
+  await expect(named).toContainText('HEIC, which Chrome cannot open')
+  await page.keyboard.press('Escape')
   expect(await derivedThumbCount(page)).toBe(COUNT)
 })
 

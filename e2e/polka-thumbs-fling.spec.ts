@@ -133,30 +133,44 @@ const NONE_STUCK = { firstStop: [], secondStop: [], walk: [] }
 const IN_VIEW_FIRST_GAP =
   'the tray asks every thumb at once, not its view first'
 
+/** The two bodies' JPEG quality: the same 3000 × 2000 bands (every pixel decoded), coarser quantised. At 80 the
+ *  600 files outgrew a CI page's storage (QuotaExceededError in `writeFolder`, run 51565706367): Chromium caps an
+ *  off-the-record context near 300 MB, and the folder shares it with the thumb cache. */
+const QUALITY = 5
+/** The staged folder stays under this, so a setup that cannot fit fails here, by name, not inside `writeFolder`. */
+const STAGED_MAX_BYTES = 160 * 1024 * 1024
+
 /** The folder of `COUNT` JPEGs staged under CPU throttle; the book's making started. */
 async function startImport(page: Page) {
-  await stageBook(
-    page,
-    bodies,
-    Array.from({ length: COUNT }, (_, i) => ({
-      name: `frame-${String(i).padStart(4, '0')}.jpg`,
-      body: i % 2,
-    })),
+  const list = Array.from({ length: COUNT }, (_, i) => ({
+    name: `frame-${String(i).padStart(4, '0')}.jpg`,
+    body: i % 2,
+  }))
+  const staged = list.reduce((sum, e) => sum + (bodies[e.body]?.length ?? 0), 0)
+  expect(staged, 'staged folder bytes').toBeLessThan(STAGED_MAX_BYTES)
+  await stageBook(page, bodies, list)
+  const { usage, quota } = await page.evaluate(() =>
+    navigator.storage.estimate(),
   )
+  const description = `${String(staged)} B in ${String(COUNT)} files; storage ${String(usage)} of ${String(quota)} B`
+  test.info().annotations.push({ type: 'staged', description })
+  // the CI log carries the numbers too (the PR body's before/after)
+  console.log(`staged: ${description}`)
   await applyCpuThrottling(page)
   await chooseFolder(page)
 }
 
 test.beforeAll(() => {
-  bodies = [0, 1].map((seed) => bandedJpeg(3000, 2000, seed))
+  bodies = [0, 1].map((seed) => bandedJpeg(3000, 2000, seed, QUALITY))
 })
 
 test('fling back and forth during the import: every stopped tile gets its thumb', async ({
   page,
 }) => {
   test.setTimeout(360_000)
-  test.fail(true, IN_VIEW_FIRST_GAP)
   await startImport(page)
+  // marked once the folder is staged: a setup fault stays a real red, the expected failure is the stuck tiles
+  test.fail(true, IN_VIEW_FIRST_GAP)
   // the strip overflows while the folder is still read
   await expect
     .poll(
