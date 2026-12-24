@@ -17,6 +17,8 @@ export interface CaptionFieldProps {
   value: string
   /** The field closes: the text kept (Enter, a click elsewhere), or `null` (Esc: the old caption stays). */
   onDone: (text: string | null) => void
+  /** Each letter as typed (the field's text so far), before it closes. */
+  onDraft?: ((text: string) => void) | undefined
   /** The field does not fit under the photo on the paper. */
   onNoRoom: () => void
 }
@@ -25,7 +27,7 @@ export interface CaptionFieldProps {
  *  `.pb-caption.is-editing`, `03f`): 9 px under the photo, its first letter under the photo's left edge, 13 px in
  *  the interface face whatever the zoom. It grows with its text up to the photo's width + 16, then scrolls inside
  *  on one line (spec 4.5). Enter or a click elsewhere keeps it, Esc leaves the old one. Stands in the paper's box. */
-export function CaptionField({ frame, value, onDone, onNoRoom }: CaptionFieldProps) {
+export function CaptionField({ frame, value, onDone, onDraft, onNoRoom }: CaptionFieldProps) {
   const input = useRef<HTMLInputElement>(null)
   const twin = useRef<HTMLSpanElement>(null)
   const done = useRef(false)
@@ -86,7 +88,10 @@ export function CaptionField({ frame, value, onDone, onNoRoom }: CaptionFieldPro
         placeholder={PLACEHOLDER}
         defaultValue={value}
         spellCheck={false}
-        onInput={(e) => setText(e.currentTarget.value)}
+        onInput={(e) => {
+          setText(e.currentTarget.value)
+          onDraft?.(e.currentTarget.value)
+        }}
         onKeyDown={onKey}
         onBlur={(e) => finish(e.currentTarget.value)}
         style={{

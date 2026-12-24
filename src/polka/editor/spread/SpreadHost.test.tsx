@@ -9,6 +9,7 @@ import {
   undoBook,
 } from '../../../editor/bookStore'
 import { suspendEditorKeys } from '../../../editor/editorKeysGate'
+import { isTypingWaiting, TYPING_IDLE_MS } from '../../../editor/typingDraft'
 import { FROM_TRAY } from '../../cover/carryStatus'
 import { TableArea } from '../frame/TableArea'
 import { end as endCarry, start as startCarry } from '../state/carry'
@@ -639,6 +640,49 @@ describe('SpreadHost', () => {
       undoBook()
     })
     expect(frame()?.caption).toBeUndefined()
+  })
+
+  it('a caption typed without Enter reaches the book a moment after the last key, one step with Enter’s', async () => {
+    draw()
+    fireEvent.click(area(), { clientX: 100, clientY: 100, detail: 2 })
+    const field = screen.getByRole('textbox', { name: 'Caption' })
+    const caption = () =>
+      getBookStoreSnapshot().book.spreads[1]?.frames.find(
+        (f) => f.id === 'left',
+      )?.caption
+    fireEvent.input(field, { target: { value: 'Sunset ' } })
+    expect(caption()).toBeUndefined()
+    expect(isTypingWaiting()).toBe(true)
+    await act(() => new Promise((r) => setTimeout(r, TYPING_IDLE_MS + 20)))
+    expect(caption()).toBe('Sunset')
+    expect(isTypingWaiting()).toBe(false)
+    // the field keeps its own letters
+    expect(field).toHaveProperty('value', 'Sunset ')
+    fireEvent.input(field, { target: { value: 'Sunset at the lake' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(caption()).toBe('Sunset at the lake')
+    expect(isTypingWaiting()).toBe(false)
+    act(() => {
+      undoBook()
+    })
+    expect(caption()).toBeUndefined()
+    expect(getHistorySnapshot().canUndo).toBe(false)
+  })
+
+  it('Esc after the typed caption reached the book takes it back, nothing to redo', async () => {
+    draw()
+    fireEvent.click(area(), { clientX: 100, clientY: 100, detail: 2 })
+    const field = screen.getByRole('textbox', { name: 'Caption' })
+    fireEvent.input(field, { target: { value: 'gone' } })
+    await act(() => new Promise((r) => setTimeout(r, TYPING_IDLE_MS + 20)))
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(
+      getBookStoreSnapshot().book.spreads[1]?.frames.find(
+        (f) => f.id === 'left',
+      )?.caption,
+    ).toBeUndefined()
+    expect(getHistorySnapshot().undoLabel).toBeNull()
+    expect(getHistorySnapshot().redoLabel).toBeNull()
   })
 
   it('no room under the photo: the field does not open, the kit’s toast says so', () => {

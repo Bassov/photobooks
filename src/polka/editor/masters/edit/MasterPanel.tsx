@@ -16,7 +16,11 @@ import {
 import { usedOn } from '../../../kitMasters'
 import { sameOp, sameShown } from '../../design/grid/gridValues'
 import { masterName, usedPages } from '../mastersModel'
+import { takeBackTyping, useTypingDraft } from '../../../../editor/typingDraft'
 import { renameMaster } from '../rowActions'
+
+/** One typing of a master's name, one step: a fresh key per typing. */
+const nextNameKey = () => `master-name:${crypto.randomUUID()}`
 import { holdSameOff, isSameOff, unpick } from '../state/edit'
 import { gridOp, masterGrid } from './gridValues'
 import { typeGridNumber } from './typeGridNumber'
@@ -84,15 +88,19 @@ function NameField({
 }: {
   name: string
   picked: boolean
-  onRename: (name: string) => void
+  onRename: (name: string, key: string) => void
 }) {
   const [draft, setDraft] = useState(name)
   const [was, setWas] = useState(name)
+  // the typing's history key (its writes while typing and the kept name: one step); `null` while not typing
+  const [key, setKey] = useState<string | null>(null)
+  const typed = useTypingDraft()
   const wrap = useRef<HTMLDivElement>(null)
   const dropped = useRef(false)
   if (was !== name) {
     setWas(name)
-    setDraft(name)
+    // a name kept while typing is the field's own: the letters (a trailing space) stay
+    if (key === null) setDraft(name)
   }
   useEffect(() => {
     if (!picked) return
@@ -103,9 +111,23 @@ function NameField({
   const keep = () => {
     // Esc's own leaving: the old name is back already
     if (dropped.current) return
+    typed.drop()
+    setKey(null)
     const t = draft.trim()
-    if (t !== '' && t !== name) onRename(t)
+    if (t !== '' && t !== name) onRename(t, key ?? nextNameKey())
     else setDraft(name)
+  }
+  const type = (text: string) => {
+    setDraft(text)
+    const k = key ?? nextNameKey()
+    setKey(k)
+    const t = text.trim()
+    // an empty field keeps the old name
+    if (t === '') typed.drop()
+    else
+      typed.type(() => {
+        onRename(t, k)
+      })
   }
   return (
     <div
@@ -115,6 +137,8 @@ function NameField({
         if (e.key === 'Enter') keep()
         else if (e.key === 'Escape' && e.target instanceof HTMLElement) {
           e.preventDefault()
+          if (key !== null) takeBackTyping(typed, key)
+          setKey(null)
           setDraft(name)
           dropped.current = true
           e.target.blur()
@@ -125,7 +149,7 @@ function NameField({
       <TextField
         aria-label="Name"
         value={draft}
-        onChange={setDraft}
+        onChange={type}
         onBlur={keep}
       />
     </div>
@@ -187,8 +211,8 @@ export function MasterPanel({
           key={letter}
           name={name}
           picked={picked}
-          onRename={(next) => {
-            renameMaster(letter, next)
+          onRename={(next, key) => {
+            renameMaster(letter, next, key)
             unpick()
           }}
         />

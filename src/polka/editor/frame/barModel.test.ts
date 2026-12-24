@@ -21,6 +21,13 @@ describe('savingState', () => {
 
   it('follows the save phase, then dirty', () => {
     expect(savingState({ ...lib, savePhase: 'idle' })).toBe('saved')
+    // typed text not in the book yet is not saved
+    expect(savingState({ ...lib, savePhase: 'idle', typing: true })).toBe(
+      'unsaved',
+    )
+    expect(savingState({ ...lib, savePhase: 'idle', typing: false })).toBe(
+      'saved',
+    )
     expect(savingState({ ...lib, savePhase: 'saving', dirty: true })).toBe(
       'saving',
     )
