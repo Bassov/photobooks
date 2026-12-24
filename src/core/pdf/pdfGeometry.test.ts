@@ -196,11 +196,12 @@ describe('cropMarkSegments', () => {
 })
 
 describe('coverSheetMarks', () => {
-  it('adds a fold mark above and below each spine edge (A5 Generic: 163 and 175 mm)', () => {
+  it('adds fold marks at each spine edge and round the closed cover (A5 Generic: spine 163 and 175 mm, wrap 15)', () => {
     const sheet = {
       sheetW: 338,
       sheetH: 240,
       spine: 12,
+      wrap: 15,
       rects: { spine: { x: 163 } },
     }
     const segments = coverSheetMarks(sheet, 3)
@@ -212,7 +213,27 @@ describe('coverSheetMarks', () => {
       { from: { x: 163, y: 243 }, to: { x: 163, y: 248 } },
       { from: { x: 175, y: -3 }, to: { x: 175, y: -8 } },
       { from: { x: 175, y: 243 }, to: { x: 175, y: 248 } },
+      // the boards' outer edges and their top and bottom: the 308 × 210 mm closed cover
+      { from: { x: 15, y: -3 }, to: { x: 15, y: -8 } },
+      { from: { x: 15, y: 243 }, to: { x: 15, y: 248 } },
+      { from: { x: 323, y: -3 }, to: { x: 323, y: -8 } },
+      { from: { x: 323, y: 243 }, to: { x: 323, y: 248 } },
+      { from: { x: -3, y: 15 }, to: { x: -8, y: 15 } },
+      { from: { x: 341, y: 15 }, to: { x: 346, y: 15 } },
+      { from: { x: -3, y: 225 }, to: { x: -8, y: 225 } },
+      { from: { x: 341, y: 225 }, to: { x: 346, y: 225 } },
     ])
+  })
+
+  it('draws no board folds with no wrap: the sheet is the closed cover', () => {
+    const sheet = {
+      sheetW: 308,
+      sheetH: 210,
+      spine: 12,
+      wrap: 0,
+      rects: { spine: { x: 148 } },
+    }
+    expect(coverSheetMarks(sheet, 3)).toHaveLength(12)
   })
 
   it('starts the fold marks where the crop marks start', () => {
@@ -220,6 +241,7 @@ describe('coverSheetMarks', () => {
       sheetW: 100,
       sheetH: 50,
       spine: 4,
+      wrap: 5,
       rects: { spine: { x: 40 } },
     }
     const [, , , , , , , , top] = coverSheetMarks(sheet, 1)
