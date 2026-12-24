@@ -975,8 +975,13 @@ test.describe('Design copy, draw, lock, delete (rd-prod-w3 P23c) at 1440 × 900'
     await expect(status(page)).toHaveText('Angle 12°')
     await watchRelease(page)
     await page.mouse.up()
+    // the fade has painted a frame (the probe sampled it): `is-out` is set in the pointerup's own task, so a
+    // check of the class alone can let Ctrl C in before the release's first frame, and no frame of the fade is seen
     await page.waitForFunction(
-      () => document.querySelector('.pk-table-status.is-out') !== null,
+      () =>
+        (window as unknown as ReleaseWindow).__release?.samples.some(
+          (s) => s.out && s.text === 'Angle 12°',
+        ) === true,
       undefined,
       { timeout: 2000 },
     )
