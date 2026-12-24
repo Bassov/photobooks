@@ -1,10 +1,24 @@
 import { processAsset } from '../photo/assetPool'
 import { readJpegSofSize } from '../photo/jpegSof'
 import {
+  getBookStoreSnapshot,
   getLatestAssetSessionMeta,
   setAssetSessionMeta,
   type AssetSessionMeta,
 } from './bookStore'
+
+/**
+ * The name a restored aspect keeps: the session's, else the file name of the
+ * asset's path (a reloaded book has no session meta yet), the id only when it
+ * has neither. Writing the id as the name would show it as the photo's file
+ * name and change it under every tray tile, one photo at a time.
+ */
+function sessionNameOf(assetId: string): string {
+  const name = getLatestAssetSessionMeta(assetId)?.name
+  if (name !== undefined && name !== '') return name
+  const path = getBookStoreSnapshot().book.assets[assetId]?.relativePath ?? ''
+  return path.slice(path.lastIndexOf('/') + 1) || assetId
+}
 
 /**
  * Session dims rank thumb < manifest < decode: thumbnails and display tiers
@@ -31,7 +45,7 @@ export function restoreAspectFromDecode(
     return
   }
   const meta: AssetSessionMeta = {
-    name: getLatestAssetSessionMeta(assetId)?.name ?? assetId,
+    name: sessionNameOf(assetId),
     correctedWidth: width,
     correctedHeight: height,
     orientation: 1,
@@ -65,7 +79,7 @@ export function restoreAspectFromImage(
     return
   }
   setAssetSessionMeta(assetId, {
-    name: existing?.name ?? assetId,
+    name: sessionNameOf(assetId),
     correctedWidth: 1,
     correctedHeight: 1,
     orientation: existing?.orientation ?? 1,
@@ -104,7 +118,7 @@ export function restoreAspectFromPreview(
       return
     }
 
-    const name = getLatestAssetSessionMeta(assetId)?.name ?? assetId
+    const name = sessionNameOf(assetId)
     const file = new File([buffer], name, { type: mimeType })
     void processAsset({
       assetId: `${assetId}:aspect`,
