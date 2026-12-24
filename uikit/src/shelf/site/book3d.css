@@ -208,7 +208,7 @@
 .pk-site .ps-b3d:not(.is-ajar) .ps-b3d-leaves,
 .pk-site .ps-b3d:not(.is-ajar) .ps-b3d-front-in { visibility: hidden; }
 /* not drawn because it cannot be seen: the last page under a shut cover; the back board's inner face of a book
-   standing in the row (kit-shelf-perf; these two and --rsc 0.5 in the row are the kit's, not the Studio demo's) */
+   standing in the row (kit-shelf-perf; these two and --rsc 0.25 in the row are the kit's, not the Studio demo's) */
 .pk-site .ps-b3d:not(.is-ajar) .ps-b3d-block-face,
 .pk-site .ps-b3d.is-shelved .ps-b3d-back-in { visibility: hidden; }
 
