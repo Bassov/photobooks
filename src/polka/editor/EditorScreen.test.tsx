@@ -217,16 +217,35 @@ describe('EditorScreen test seam', () => {
     delete window.__polkaFrame
   })
 
-  it('a test build installs the frame test API when the module loads', async () => {
+  it('a test build sets the frame test API while the editor is mounted, not when its module loads', async () => {
     delete window.__polkaFrame
     vi.stubEnv('VITE_TEST_FIXTURES', '1')
     vi.resetModules()
 
-    await import('./EditorScreen')
+    const { EditorScreen: Screen } = await import('./EditorScreen')
+    // the seam's dynamic import would have settled by now
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(window.__polkaFrame).toBeUndefined()
 
+    const { unmount } = render(<Screen />)
     await vi.waitFor(() => {
       expect(window.__polkaFrame).toBeDefined()
     })
+    unmount()
+    expect(window.__polkaFrame).toBeUndefined()
+  })
+
+  it('an editor unmounted before the seam loads sets no frame test API', async () => {
+    delete window.__polkaFrame
+    vi.stubEnv('VITE_TEST_FIXTURES', '1')
+    vi.resetModules()
+
+    const { EditorScreen: Screen } = await import('./EditorScreen')
+    const { unmount } = render(<Screen />)
+    unmount()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    expect(window.__polkaFrame).toBeUndefined()
   })
 
   it('a deploy build carries no frame test API', async () => {
@@ -234,7 +253,8 @@ describe('EditorScreen test seam', () => {
     vi.stubEnv('VITE_TEST_FIXTURES', '')
     vi.resetModules()
 
-    await import('./EditorScreen')
+    const { EditorScreen: Screen } = await import('./EditorScreen')
+    render(<Screen />)
     // the seam's dynamic import would have settled by now
     await new Promise((resolve) => setTimeout(resolve, 100))
 

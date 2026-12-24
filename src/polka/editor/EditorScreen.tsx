@@ -44,9 +44,27 @@ const ON_TABLE: Record<EditorView, () => ReactNode> = {
   endpaper: Endpaper,
 }
 
-// TEST_FIXTURES_FLAG, the literal check so the deploy build carries no seam
-if (import.meta.env.VITE_TEST_FIXTURES === '1') {
-  void import('./frame/testing/frameTestApi')
+/**
+ * The frame's e2e seam, set while the editor is mounted. The surface renders deferred (`PolkaApp`), so the
+ * session says `editor` a while before this screen and its making show stand: a seam set at module load let a
+ * test open a spread that the show's start then reset.
+ */
+function useFrameTestApi(): void {
+  useEffect(() => {
+    // TEST_FIXTURES_FLAG, the literal check so the deploy build carries no seam
+    if (import.meta.env.VITE_TEST_FIXTURES !== '1') return
+    let gone = false
+    let uninstall: (() => void) | undefined
+    void import('./frame/testing/frameTestApi').then(
+      ({ installFrameTestApi }) => {
+        if (!gone) uninstall = installFrameTestApi()
+      },
+    )
+    return () => {
+      gone = true
+      uninstall?.()
+    }
+  }, [])
 }
 
 /** The editor's own state from the start: no carry or replace, no toasts, the whole book in Arrange. */
@@ -91,6 +109,7 @@ export function EditorScreen() {
     shown.current = bookId
   }, [bookId])
   useEffect(() => startAgain, [])
+  useFrameTestApi()
 
   const OnTable = ON_TABLE[view]
   // a master open (rd-prod-w4 §7 P32a) stands over the view it was opened from

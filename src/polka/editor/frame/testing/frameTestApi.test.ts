@@ -7,7 +7,7 @@ import {
 } from '../../../../editor/editorStatus'
 import { clearToasts, editorToasts } from '../../state/toasts'
 import { getView, resetView } from '../../state/view'
-import { frameTestApi } from './frameTestApi'
+import { frameTestApi, installFrameTestApi } from './frameTestApi'
 
 beforeEach(() => {
   resetBookStore({
@@ -28,8 +28,21 @@ afterEach(() => {
 })
 
 describe('frameTestApi', () => {
-  it('is the window’s seam', () => {
+  it('is the window’s seam once installed, and gone once taken off', () => {
+    delete window.__polkaFrame
+    const uninstall = installFrameTestApi()
     expect(window.__polkaFrame).toBe(frameTestApi)
+    uninstall()
+    expect(window.__polkaFrame).toBeUndefined()
+  })
+
+  it('taking it off leaves a seam that is not its own', () => {
+    const uninstall = installFrameTestApi()
+    const other = { ...frameTestApi }
+    window.__polkaFrame = other
+    uninstall()
+    expect(window.__polkaFrame).toBe(other)
+    delete window.__polkaFrame
   })
 
   it('opens the book’s spread by index, the first by default', () => {
