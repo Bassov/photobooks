@@ -236,11 +236,12 @@ describe('LibraryScreen', () => {
     // Another library: its own listing is pending, the old "1" must go.
     const attached = await attachMemoryLibraryForTests()
     expect(attached.ok).toBe(true)
+    // the new id and the bind's revision bump each read it
     await waitFor(() => {
-      expect(resolvers).toHaveLength(2)
+      expect(resolvers.length).toBeGreaterThanOrEqual(2)
     })
     expect(count()).toBe('—')
-    resolvers[1]?.({ ok: true, value: [] })
+    for (const resolve of resolvers.slice(1)) resolve({ ok: true, value: [] })
     await waitFor(() => {
       expect(count()).toBe('0')
     })
