@@ -28,6 +28,12 @@
   background: transparent;
 }
 
+/* `chrome="none"`: a frame with no picture (empty, missing, on its way) paints no ground; the kit's Slot lies under
+   its z-index (`.spread-view` is no stacking context), so a ground here would cover the empty frame. */
+.spread-frame[data-unpainted] {
+  background: transparent;
+}
+
 button.spread-frame {
   display: block;
   margin: 0;
