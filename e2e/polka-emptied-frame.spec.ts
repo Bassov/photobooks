@@ -103,20 +103,37 @@ async function openPages23(page: Page) {
   await expect(emptyFrames(page)).toHaveCount(0)
 }
 
-/** The kit's empty frame on the table (SpreadOnTable.css: #eef0ec), not the white page nor a photo. */
-const isEmptyGround = ([r = 0, g = 0, b = 0]: number[]) =>
-  Math.abs(r - 0xee) <= 6 && Math.abs(g - 0xf0) <= 6 && Math.abs(b - 0xec) <= 6
+const near = ([r = 0, g = 0, b = 0]: number[], hex: number, tol: number) =>
+  Math.abs(r - (hex >> 16)) <= tol &&
+  Math.abs(g - ((hex >> 8) & 0xff)) <= tol &&
+  Math.abs(b - (hex & 0xff)) <= tol
+
+/** The kit's empty frame on the table (SpreadOnTable.css: #eef0ec), not the page's paper (#f3f4f2) nor a photo. */
+const isEmptyGround = (px: number[]) =>
+  near(px, 0xeef0ec, 2) && !near(px, 0xf3f4f2, 2)
+
+const lum = ([r = 0, g = 0, b = 0]: number[]) => (r + g + b) / 3
 
 /** A stand-in photo's strong colour (red or green), not paper or an empty frame. */
 const isPhoto = ([r = 0, g = 0, b = 0]: number[]) =>
   Math.max(r, g, b) - Math.min(r, g, b) > 40
 
-/** Paint: a point of the empty frame above its words, read from the screen. */
+/**
+ * Paint, read from the screen: a point of the empty frame above its words shows the frame's ground, and the
+ * frame's 1px inset ring (SpreadOnTable.css: rgba(18,19,17,.18)) darkens its top edge against that ground.
+ */
 async function emptyFramePaint(page: Page) {
   const slot = emptyFrames(page).first()
   const b = await boxOf(slot)
-  const [px = []] = await pixelsAt(slot, [{ x: b.width / 2, y: b.height / 5 }])
-  return isEmptyGround(px)
+  const x = b.width / 2
+  const [ground = [], ...edge] = await pixelsAt(slot, [
+    { x, y: b.height / 5 },
+    { x, y: 0 },
+    { x, y: 1 },
+    { x, y: 2 },
+  ])
+  const ring = Math.min(...edge.map(lum))
+  return isEmptyGround(ground) && ring < lum(ground) - 15
 }
 
 test('Remove on the right page: the emptied frame is drawn where the photo was, on hover too', async ({
