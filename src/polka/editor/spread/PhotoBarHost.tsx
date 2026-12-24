@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import {
   getSpreadPaintSnapshot,
@@ -15,6 +15,7 @@ import {
 } from '../../kitFrame'
 import { cancelReplace, replaceIn, useReplace } from '../state/replace'
 import { pickFrame } from '../state/view'
+import { useStepPerPress } from '../frame/useStepPerPress'
 import { pickBoxes } from './arrange'
 import {
   photoZoom,
@@ -31,6 +32,11 @@ interface Place {
 }
 
 const rectOf = (el: Element) => el.getBoundingClientRect()
+
+/** A fresh history key for the bar's Zoom. */
+function nextKey(): string {
+  return `photo-bar:${crypto.randomUUID()}`
+}
 
 /** The product's paper in the kit's paper box on the table. */
 const PAPER = '.po-spread .pk-spread'
@@ -70,6 +76,7 @@ function PlacedBar({
   h,
   rotation,
   follow,
+  onPress,
   actions,
 }: {
   table: HTMLElement
@@ -79,9 +86,12 @@ function PlacedBar({
   h: number
   rotation: number
   follow: string
+  /** A press or a key on the bar (before the bar sees it). */
+  onPress: () => void
   actions: BarActions
 }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null)
+  useStepPerPress(el, onPress)
   const [pos, setPos] = useState<Place | null>(null)
   useLayoutEffect(() => {
     if (el === null) return
@@ -154,6 +164,11 @@ export function PhotoBarHost({
   const zoom = useSyncExternalStore(subscribeBookStore, () =>
     photoZoom({ spreadId, frameId }),
   )
+  // the Zoom's history key, new at each press or key on the bar: one drag, one key, one step
+  const step = useRef(nextKey())
+  const fresh = () => {
+    step.current = nextKey()
+  }
   const resolved = snapshot?.resolved
   const item = resolved?.items.find((i) => i.frameId === frameId)
   const box =
@@ -192,10 +207,11 @@ export function PhotoBarHost({
       h={box.h}
       rotation={item.rotation}
       follow={follow}
+      onPress={fresh}
       actions={{
         zoom,
         onZoomChange: (next) => {
-          zoomPhoto(target, next)
+          zoomPhoto(target, next, step.current)
         },
         on,
         onOnChange: turn,

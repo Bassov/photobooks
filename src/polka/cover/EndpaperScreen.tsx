@@ -9,6 +9,7 @@ import {
 import { Pager, Toolbar, ToolbarRule } from '../kit'
 import { BarSwitch, TableNote } from '../kitCover'
 import { PhotoBar } from '../kitFrame'
+import { useStepPerPress } from '../editor/frame/useStepPerPress'
 import { CarryLayer } from '../editor/spread/CarryLayer'
 import { OVER_ENDPAPER } from './carryStatus'
 import { CarryStatus } from './CarryStatus'
@@ -62,6 +63,9 @@ interface Drag {
 function SheetSelection({ photo }: { photo: EndpaperPhoto }) {
   const drag = useRef<Drag | null>(null)
   const [moving, setMoving] = useState(false)
+  const [bar, setBar] = useState<HTMLDivElement | null>(null)
+  // a press or a key on the bar: its Zoom starts a new step (one drag, one key, one step)
+  useStepPerPress(bar, photo.release)
   if (!photo.selected) return null
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
@@ -106,6 +110,7 @@ function SheetSelection({ photo }: { photo: EndpaperPhoto }) {
         onPointerCancel={up}
       />
       <PhotoBar
+        ref={setBar}
         zoom={photo.percent}
         onZoomChange={photo.zoomTo}
         on={photo.on}
