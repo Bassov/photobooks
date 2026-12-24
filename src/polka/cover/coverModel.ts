@@ -16,7 +16,7 @@ type PhotoCrop = NonNullable<Book['cover']['front']['crop']>
 import { faceName } from './faces'
 
 /** The book's design word and the kit's letter (rd-prod-w5 §11: the design is stored as a word). */
-const LETTER: Readonly<Record<BookDesign, CoverDesign>> = {
+export const LETTER: Readonly<Record<BookDesign, CoverDesign>> = {
   photo: 'A',
   'cloth-photo': 'B',
   type: 'C',

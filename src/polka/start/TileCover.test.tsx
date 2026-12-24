@@ -84,6 +84,44 @@ describe('TileCover', () => {
     expect(cover.keys).toContain('k2')
   })
 
+  it('draws the book’s picked design and the front’s typed title, not the book’s title', () => {
+    cover.url = 'blob:cover'
+    const { container } = render(
+      <TileCover
+        summary={{
+          id: 'b',
+          title: 'Trip',
+          coverCacheKey: 'k2',
+          coverBackFill: '#1f5a73',
+          coverDesign: 'cloth-photo',
+          coverTitle: 'Summer in the mountains',
+        }}
+      />,
+    )
+    const el = face(container)
+    expect(el.dataset.design).toBe('B')
+    expect(el.style.getPropertyValue('--cloth')).toBe('#1f5a73')
+    expect(el.querySelector('.pk-cover-title')?.textContent).toBe(
+      'Summer in the mountains',
+    )
+  })
+
+  it('keeps an emptied front title empty over the book’s title', () => {
+    const { container } = render(
+      <TileCover
+        summary={{
+          id: 'b',
+          title: 'Trip',
+          coverDesign: 'band',
+          coverTitle: '',
+        }}
+      />,
+    )
+    const el = face(container)
+    expect(el.dataset.design).toBe('D')
+    expect(el.querySelector('.pk-cover-title')?.textContent).toBe('')
+  })
+
   it('lays the picture about the middle with no crop', () => {
     cover.url = 'blob:cover'
     const { container } = render(
