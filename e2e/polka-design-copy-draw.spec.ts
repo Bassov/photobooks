@@ -72,6 +72,9 @@ interface ReleaseSample {
   opacity: number
   /** Laid out and shown (`checkVisibility`; the line takes no pointer, so no hit test reaches it). */
   shown: boolean
+  /** The line's running opacity transition, read on its own clock (the frame timeline, not `performance.now()`):
+   *  under load the frame clock runs a frame ahead of or behind the wall clock since the pointerup. */
+  fade?: { ms: number; duration: number; easing: string }
 }
 
 interface ReleaseProbe {
@@ -107,7 +110,24 @@ async function watchRelease(page: Page) {
           const t = performance.now() - t0
           const lines = document.querySelectorAll('.pk-table-status')
           const el = lines[0]
+          const tr = el
+            ?.getAnimations()
+            .find(
+              (a): a is CSSTransition =>
+                a instanceof CSSTransition &&
+                a.transitionProperty === 'opacity',
+            )
+          const timing = tr?.effect?.getComputedTiming()
           probe.samples.push({
+            ...(tr === undefined || timing === undefined
+              ? {}
+              : {
+                  fade: {
+                    ms: Number(tr.currentTime ?? 0),
+                    duration: Number(timing.duration),
+                    easing: timing.easing ?? '',
+                  },
+                }),
             t,
             lines: lines.length,
             text: el?.textContent ?? '',
@@ -153,10 +173,25 @@ function expectFade(probe: ReleaseProbe, sentence: RegExp, what: string) {
     expect(s.out, `${what}: is-out at ${String(s.t)} ms`).toBe(true)
     expect(s.text, what).toMatch(sentence)
   }
-  const mid = samples.filter((s) => s.t >= 50 && s.t <= 170 && s.lines > 0)
-  expect(mid.length, `${what}: a frame 50–170 ms on, ${seen}`).toBeGreaterThan(
-    0,
+  // the kit's fade (`--t-move` 240 ms linear), read on the transition's own clock: its frames are vsync steps,
+  // and under load they bunch against `performance.now()` since the pointerup (flaky at a wall-clock 168 ms)
+  const fading = samples.filter((s) => s.lines > 0 && s.fade !== undefined)
+  for (const s of fading) {
+    const fade = s.fade ?? { ms: NaN, duration: NaN, easing: '' }
+    expect(fade.duration, `${what}: fade duration`).toBe(240)
+    expect(fade.easing, `${what}: fade easing`).toBe('linear')
+    expect(
+      s.opacity,
+      `${what}: opacity at ${String(fade.ms)} ms of the fade ${seen}`,
+    ).toBeCloseTo(1 - Math.min(Math.max(fade.ms, 0), 240) / 240, 2)
+  }
+  const mid = fading.filter(
+    (s) => (s.fade?.ms ?? NaN) >= 50 && (s.fade?.ms ?? NaN) <= 160,
   )
+  expect(
+    mid.length,
+    `${what}: a frame 50–160 ms into the fade, ${seen}`,
+  ).toBeGreaterThan(0)
   for (const s of mid) {
     expect(s.shown, what).toBe(true)
     expect(
