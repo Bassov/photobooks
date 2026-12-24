@@ -1,6 +1,7 @@
 import { BARE_PLATE_RATIO, defaultCoverStyle, stampOn } from '../../core'
 import { useCachedCoverUrl } from '../../editor/useCachedCoverUrl'
 import type { BookSummary } from '../../project'
+import { LETTER } from '../cover/coverModel'
 import { faceName, FACES } from '../cover/faces'
 import { CoverFaceView, type Cover } from '../kitCover'
 
@@ -8,21 +9,26 @@ export interface TileCoverProps {
   summary: BookSummary
 }
 
-/** The design R4 reads for a book with no saved one: `Photo all over` with a front photo, `Type only` without
- *  (the core's `designOf`; a summary carries no picked design). */
+/** The book's design (`coverDesign`, the core's `designOf`); a summary without one reads R4: `Photo all over` with a
+ *  front photo, `Type only` without. */
 const designOfSummary = (summary: BookSummary): Cover['design'] =>
-  summary.coverCacheKey === undefined ? 'C' : 'A'
+  summary.coverDesign === undefined
+    ? summary.coverCacheKey === undefined
+      ? 'C'
+      : 'A'
+    : LETTER[summary.coverDesign]
 
-/** The summary as the kit's `Cover`, as the cover's `coverOf` reads the open book: the cloth `coverBackFill` with
- *  the kit's stamp, the title in the cover's font, the front photo laid about the middle with the Cover screen's
- *  crop (`coverCrop`, the one rule of `coverCropMove`). */
+/** The summary as the kit's `Cover`, as the cover's `coverOf` reads the open book: its design, the cloth
+ *  `coverBackFill` with the kit's stamp, the front's typed title (`coverTitle`; the book's title without one) in the
+ *  cover's font, the front photo laid about the middle with the Cover screen's crop (`coverCrop`, the one rule of
+ *  `coverCropMove`). */
 function coverOfSummary(summary: BookSummary, src: string | undefined): Cover {
   const colour = summary.coverBackFill ?? defaultCoverStyle().backFill
   return {
     design: designOfSummary(summary),
     colour,
     ink: stampOn(colour),
-    title: summary.title,
+    title: summary.coverTitle ?? summary.title,
     back: '',
     font: faceName(summary.coverTitleFont ?? defaultCoverStyle().titleFont),
     photo: {

@@ -1,5 +1,5 @@
 import { tryCacheKeyFromAsset } from '../assets/cacheKey'
-import { BARE_PLATE_RATIO, type Book } from '../core'
+import { BARE_PLATE_RATIO, designOf, type Book } from '../core'
 import {
   coverCropMove,
   type CoverCropMove,
@@ -22,6 +22,8 @@ export function bookSummaryFromBook(
     pageHeightMm: book.settings.trim.heightMm,
     coverBackFill: book.cover.style.backFill,
     coverTitleFont: book.cover.style.titleFont,
+    coverDesign: designOf(book),
+    coverTitle: book.cover.front.text,
   }
   if (options?.editedAtMs !== undefined) {
     summary.editedAtMs = options.editedAtMs

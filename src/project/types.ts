@@ -1,4 +1,10 @@
-import type { Book, CoverStyle, PrintProfile, SavedTemplate } from '../core'
+import type {
+  Book,
+  CoverDesign,
+  CoverStyle,
+  PrintProfile,
+  SavedTemplate,
+} from '../core'
 import type { CoverCropMove } from '../core/pdf/pdfGeometry'
 import type { PublishedRevision } from './publish'
 
@@ -55,6 +61,10 @@ export interface BookSummary {
   coverBackFill?: string
   /** `cover.style.titleFont`: the shelf card's title face. */
   coverTitleFont?: CoverStyle['titleFont']
+  /** `designOf` the book: the design the Cover screen draws (a picked one, else by R4), for the Start tile. */
+  coverDesign?: CoverDesign
+  /** `cover.front.text`: the title typed on the front (not the book's `title`), for the Start tile. */
+  coverTitle?: string
 }
 
 export type StorageFailureCode =
