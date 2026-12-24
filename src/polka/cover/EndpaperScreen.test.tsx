@@ -76,6 +76,13 @@ function seed(
 
 const book = () => getBookStoreSnapshot().book
 
+/** The scale the sheet paints its photo at: the zoom as the user sees it. */
+function paintedScale(): number {
+  const photo = need(document.querySelector<HTMLElement>('.pk-endphoto'))
+  const m = /scale\(([\d.]+)\)/.exec(photo.style.transform)
+  return Number(need(m)[1])
+}
+
 /** The front sheet's photo at 200 % about its middle (its turns kept): at 100 % a drag has no reach (M332). */
 function zoomFront(): void {
   const turns = book().endpapers.front.crop?.quarterTurns
@@ -270,11 +277,11 @@ describe('EndpaperScreen: the photo across the sheet (N2)', () => {
     fireEvent.keyUp(zoom, { key: 'ArrowRight' })
     fireEvent.keyDown(zoom, { key: 'ArrowRight' })
     fireEvent.keyUp(zoom, { key: 'ArrowRight' })
-    expect(book().endpapers.front.crop?.zoom).toBeCloseTo(1.1)
+    expect(paintedScale()).toBeCloseTo(1.1)
     act(() => {
       undoBook()
     })
-    expect(book().endpapers.front.crop?.zoom).toBeCloseTo(1.05)
+    expect(paintedScale()).toBeCloseTo(1.05)
   })
 
   it('Enter on the sheet selects too; a drag on the ring moves the photo', () => {
