@@ -164,6 +164,12 @@ export function resetPhotoRootSessionForTests(): void {
   emit()
 }
 
+/** The photo folder Chrome asks again for (`Allow access to …` stands), else null: its photos are not missing,
+ *  only not yet allowed, and their frames show the saved previews. */
+export function withheldPhotoRootId(): string | null {
+  return photoAccessPhase === 'permission-required' ? boundSourceRootId : null
+}
+
 /** Test-only: drive the Allow access photo-folder control. */
 export function setPhotoAccessPhaseForTests(
   phase: PhotoAccessPhase,
