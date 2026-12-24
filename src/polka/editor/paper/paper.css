@@ -24,4 +24,6 @@
   position: absolute;
   max-width: none;
   object-fit: cover;
+  /* As `.spread-frame-image`: no selection highlight over the photo. */
+  user-select: none;
 }
