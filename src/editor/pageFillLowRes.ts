@@ -41,12 +41,19 @@ function assetLowRes(
  * the current trim and print profile; unknown size → false.
  */
 export function isAssetLowRes(id: string): boolean {
+  return lowResRule()(id)
+}
+
+/**
+ * The Low-res chip predicate with the book's trim and print thresholds read
+ * once: a list of hundreds of photos asks it per photo, and the thresholds do
+ * not change between them (thumb-warm-slice).
+ */
+export function lowResRule(): (id: string) => boolean {
   const { book } = getBookStoreSnapshot()
-  return assetLowRes(
-    id,
-    book.settings.trim,
-    bookDpiThresholds(book, getBookPrintProfiles()),
-  )
+  const trim = book.settings.trim
+  const thresholds = bookDpiThresholds(book, getBookPrintProfiles())
+  return (id) => assetLowRes(id, trim, thresholds)
 }
 
 let countCache:

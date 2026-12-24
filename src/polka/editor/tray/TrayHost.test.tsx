@@ -261,6 +261,41 @@ describe('TrayHost', () => {
     expect(screen.getByText('2 low-res')).toBeTruthy()
   })
 
+  it('the grid follows a new list through its deferred render and keeps the tiles that stay', () => {
+    draw()
+    const kept = tileOf('a')
+    act(() => {
+      resetBookStore({
+        ...getBookStoreSnapshot(),
+        book: { ...book(), gallery: [...book().gallery, 'e'] },
+      })
+    })
+    expect(tileOf('e')).toBeTruthy()
+    expect(tileOf('a')).toBe(kept)
+  })
+
+  it('a publish of aspects alone does not make the tray again; a new name does', async () => {
+    draw()
+    const lists = vi.mocked(trayPhotos).mock.calls.length
+    await act(async () => {
+      setAssetSessionMeta('c', {
+        ...meta('b.jpg'),
+        orientation: 6,
+        aspect: 0.5,
+      })
+      await new Promise((done) => setTimeout(done, 80))
+    })
+    expect(vi.mocked(trayPhotos).mock.calls.length).toBe(lists)
+    await act(async () => {
+      setAssetSessionMeta('c', meta('renamed.jpg'))
+      await new Promise((done) => setTimeout(done, 80))
+    })
+    expect(vi.mocked(trayPhotos).mock.calls.length).toBeGreaterThan(lists)
+    const last = vi.mocked(trayPhotos).mock.results.at(-1)?.value as
+      ReturnType<typeof trayPhotos> | undefined
+    expect(last?.find((p) => p.id === 'c')?.file).toBe('renamed.jpg')
+  })
+
   it('a tick click opens the photo frame on its spread, the next one on the next click', () => {
     draw()
     fireEvent.pointerDown(tileOf('a'), { button: 0, pointerId: 1 })
