@@ -247,7 +247,7 @@
   },
   "e2e": {
     "burnInDefault": 10,
-    "flakySpecs": ["e2e/polka-design-copy-draw.spec.ts"]
+    "flakySpecs": []
   },
   "requiredCheckJobs": [
     "checks",
