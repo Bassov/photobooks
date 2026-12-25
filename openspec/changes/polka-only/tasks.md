@@ -11,3 +11,10 @@
 1. Fresh profile, `/`: Polka's Start.
 2. `/?ui=old`: the same Start.
 3. A profile with `localStorage['photobooks.ui.tree.v1'] = 'old'`, `/` and `/?ui=old`: Polka, and the key is gone.
+
+Results (production build, `pnpm build` + `vite preview`, headless Chromium 1440×900):
+
+- 1 OK: `/` paints Start in 831 ms. The window centre hits `main.po-root[data-surface=welcome]`, the key is null, there is no `data-ui`, there are no old nodes and no page errors.
+- 2 OK: `/?ui=old` paints the same Start in 725 ms, with the same checks.
+- 3 OK: with the key set to `old`, `/` paints Start and the key is null. The key is set to `old` again, and then `/?ui=old` paints Start and the key is null. No page errors.
+- Dev server only: problem, not this change. `pnpm agent manual-qa` and a dev-server probe fail at Start with `Invalid hook call` (two Reacts). `scripts/vite-uikit-middleware.mjs` sends the root app's `/uikit/src/*` imports to the kit's own server and its own React. This change leaves that path alone. See the PR Follow-ups.
