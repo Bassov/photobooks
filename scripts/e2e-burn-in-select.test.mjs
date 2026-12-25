@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   MIN_COUNT,
   changedLines,
+  functionalTargets,
+  listedFiles,
   main,
   p90,
   secondsPerSpec,
@@ -171,6 +173,43 @@ describe('selectBurnIn', () => {
   })
 })
 
+describe('listedFiles / functionalTargets', () => {
+  it('collects files with specs at any depth, skipping empty suites', () => {
+    expect(
+      listedFiles({
+        suites: [
+          { file: 'a.spec.ts', specs: [] },
+          { specs: [{}], suites: [{ file: 'b.spec.ts', specs: [{}] }] },
+          { file: 'c.spec.ts' },
+        ],
+      }),
+    ).toEqual(new Set(['b.spec.ts']))
+  })
+
+  it('names every error, even one without a message', () => {
+    expect(() =>
+      listedFiles({ errors: [{ message: 'one' }, {}, { message: 'two' }] }),
+    ).toThrow('playwright --list reported errors: one; ; two')
+  })
+
+  it('treats a report without suites as listing nothing', () => {
+    expect(listedFiles({})).toEqual(new Set())
+  })
+
+  it('splits kept, perf-only and missing paths', () => {
+    expect(
+      functionalTargets(
+        ['e2e/a.spec.ts', 'e2e/perf.spec.ts', 'e2e/gone.spec.ts'],
+        new Set(['a.spec.ts']),
+        (path) => path !== 'e2e/gone.spec.ts',
+      ),
+    ).toEqual({
+      kept: ['e2e/a.spec.ts', 'e2e/gone.spec.ts'],
+      perfOnly: ['e2e/perf.spec.ts'],
+    })
+  })
+})
+
 describe('main', () => {
   /** @type {string | undefined} */
   let dir
@@ -184,7 +223,7 @@ describe('main', () => {
    * @param {string[]} targets
    * @param {number} budget
    * @param {string} numstat
-   * @param {{ listed?: object, exists?: (path: string) => boolean }} [extra]
+   * @param {{ listed?: object, exists?: (path: string) => boolean, realFs?: boolean }} [extra]
    */
   function run(targets, budget, numstat, extra = {}) {
     dir = mkdtempSync(join(tmpdir(), 'burn-in-select-'))
@@ -217,7 +256,8 @@ describe('main', () => {
         out: (line) => log.push(line),
         output: (line) => output.push(line),
         durationsPath,
-        exists: extra.exists ?? (() => true),
+        exists:
+          extra.realFs === true ? undefined : (extra.exists ?? (() => true)),
       },
     )
     return { code, log, output }
@@ -316,6 +356,34 @@ describe('main', () => {
 
     expect(output[0]).toBe('targets=e2e/typo.spec.ts')
     expect(output[2]).toBe('has_targets=true')
+  })
+
+  it('checks the disk by default: a path that is not there stays', () => {
+    const missing = join(tmpdir(), 'burn-in-select-nowhere.spec.ts')
+    const { output, log } = run([missing], 1500, '', {
+      listed: LIST_REPORT,
+      realFs: true,
+    })
+
+    expect(output[0]).toBe(`targets=${missing}`)
+    expect(log.join('\n')).not.toContain('no functional tests')
+  })
+
+  it('drops a path that is on disk but lists no test', () => {
+    const present = join(
+      mkdtempSync(join(tmpdir(), 'burn-in-present-')),
+      'present.spec.ts',
+    )
+    writeFileSync(present, '')
+    const { output, log } = run([present], 1500, '', {
+      listed: LIST_REPORT,
+      realFs: true,
+    })
+
+    expect(output).toEqual(['targets=', 'count=10', 'has_targets=false'])
+    expect(log[0]).toBe(
+      `  no functional tests: ${present} (frame-budget gates run in perf)`,
+    )
   })
 
   it('rejects a list report with collection errors', () => {
