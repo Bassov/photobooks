@@ -124,7 +124,7 @@ const PHOTOS = ['#c0392b', '#2e86c1', '#28b463', '#d4ac0d'].map((ground, i) => [
 const placed = (s: BookSnapshot['spreads'][number]) =>
   s.frames.filter((f) => f.assetId !== undefined).length
 
-/** `?ui=polka`, a book of 120 pages from the OPFS folder `Trip` (as `polka-missing-files.spec.ts`), master B added,
+/** `/`, a book of 120 pages from the OPFS folder `Trip` (as `polka-missing-files.spec.ts`), master B added,
  *  in Design; a spread's two photos then moved out of the folder and the book opened again. The spread's id. */
 async function bookWithMissing(page: Page): Promise<string> {
   await stubPicker(page, ['Polka', 'Trip'])
@@ -132,7 +132,7 @@ async function bookWithMissing(page: Page): Promise<string> {
     'https://polka-demo-photos.photobooks-bassov.workers.dev/**',
     (route) => route.abort(),
   )
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await page.evaluate(async (files) => {
     const root = await navigator.storage.getDirectory()

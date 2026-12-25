@@ -39,14 +39,14 @@ async function dispatch(page: Page, op: Record<string, unknown>) {
   }, op)
 }
 
-/** `?ui=polka&testLibrary` at `size`: a 20-page book of 280 × 210 mm, e2e-a in the first frame of pages 2–3, that
+/** `/?testLibrary` at `size`: a 20-page book of 280 × 210 mm, e2e-a in the first frame of pages 2–3, that
  *  spread open in Design. Returns the photo frame's id. */
 async function openDesign(
   page: Page,
   size: { width: number; height: number },
 ): Promise<string> {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

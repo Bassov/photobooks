@@ -115,11 +115,11 @@ const placedFiles = (page: Page) =>
     )
   })
 
-/** `?ui=polka`, the library `Polka`, a book from the OPFS folder `Trip` holding `PHOTOS`. */
+/** `/`, the library `Polka`, a book from the OPFS folder `Trip` holding `PHOTOS`. */
 async function makeBook(page: Page) {
   await stubPicker(page, [LIBRARY, 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: `Books are kept in ${LIBRARY}` }),

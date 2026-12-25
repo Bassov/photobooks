@@ -170,7 +170,7 @@ const tiles = (page: Page) => making(page).locator('.pk-mk-tile')
 const status = (page: Page) => page.locator('.pk-table > .pk-table-status')
 const tray = (page: Page) => page.locator('.pk-frame-tray > .pk-tray')
 
-/** `?ui=polka`, the library `Polka`, the folder `Trip` holding `files` written; `before` runs on the editor's
+/** `/`, the library `Polka`, the folder `Trip` holding `files` written; `before` runs on the editor's
  *  seam, then the folder is chosen. */
 async function makeBook(
   page: Page,
@@ -179,7 +179,7 @@ async function makeBook(
 ) {
   await stubPicker(page, ['Polka', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

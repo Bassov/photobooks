@@ -16,7 +16,7 @@ import {
 /*
  * e2e-print-polka: `pdf-matches-screen` on Polka. The print PDF prints what the editor shows.
  *
- * M1, M2 (the old spec's two tests, hosted on `?ui=polka`): the PDF worker's painter (`paintBookPdf`, its default
+ * M1, M2 (the old spec's two tests, hosted on `/`): the PDF worker's painter (`paintBookPdf`, its default
  * OffscreenCanvas rasterizer) runs in the page from a test-only IIFE (never shipped) over a one-frame book: a red
  * JPEG at Saturation −100, or a blue WebP. The test decodes the photo the PDF draws and samples its pixels.
  *

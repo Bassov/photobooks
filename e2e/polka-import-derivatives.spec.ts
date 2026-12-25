@@ -127,7 +127,7 @@ test('fixture library derivatives are deterministic and served from the cache in
 }, testInfo) => {
   test.setTimeout(120_000)
   await serveLibrary(page)
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await expect(page.locator('main.po-root')).toBeVisible()
   await page.waitForFunction(() => window.__photobooksDerivatives !== undefined)
   const names = LIBRARY.map((path) => basename(path))

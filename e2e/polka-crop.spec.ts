@@ -122,7 +122,7 @@ async function openPages23(page: Page) {
 }
 
 /** The painter fixture's book: photos with pixels (the test library's stand-ins have none). */
-const PAINTER = '/?ui=polka&fixture=painter&spreads=13'
+const PAINTER = '/?fixture=painter&spreads=13'
 
 /** The book's gallery. */
 function gallery(page: Page): Promise<string[]> {
@@ -143,7 +143,7 @@ async function photoId(page: Page): Promise<string> {
   return first
 }
 
-/** `PAINTER` (`library`: `?ui=polka&testLibrary`, a saved book whose photo has no pixels) with pages 2–3 open,
+/** `PAINTER` (`library`: `/?testLibrary`, a saved book whose photo has no pixels) with pages 2–3 open,
  *  their frames gone: the first photo in a wide frame (`e2e-wide`, 200 × 80 mm) on page 2. */
 async function openSpread(
   page: Page,
@@ -152,7 +152,7 @@ async function openSpread(
 ) {
   await page.setViewportSize(size)
   if (library) {
-    await page.goto('/?ui=polka&testLibrary')
+    await page.goto('/?testLibrary')
     await ready(page)
     await dispatch(page, { type: 'setPageCount', pages: 20 })
     await dispatch(page, { type: 'addToGallery', assetIds: ['e2e-a'] })

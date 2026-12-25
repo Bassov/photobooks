@@ -47,10 +47,10 @@ const rows = (page: Page) => sheet(page).locator('.pk-finish-check li')
 const finishButton = (page: Page) =>
   page.locator('.pk-topbar').getByRole('button', { name: 'Finish' })
 
-/** `?ui=polka` opens the test library's book into the new editor, 20 pages. */
+/** `/?testLibrary` opens the test library's book into the new editor, 20 pages. */
 async function openProduct(page: Page, pages = PAGES) {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

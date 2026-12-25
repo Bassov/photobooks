@@ -112,7 +112,7 @@ const onTop = (inner: Locator) =>
 test('M293: Choose folder… after the website was not saved: the card says where it goes, the sheet open', async ({
   page,
 }) => {
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',
@@ -221,7 +221,7 @@ async function makeBook(page: Page, files: readonly FileSpec[]) {
     })
   })
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

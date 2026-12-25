@@ -179,10 +179,10 @@ const HOSTING = {
   status: null,
 }
 
-/** `?ui=polka` opens the test library's book into the new editor, titled; the hosting as the kit's FS01. */
+/** `/?testLibrary` opens the test library's book into the new editor, titled; the hosting as the kit's FS01. */
 async function openProduct(page: Page, size = W900, title = TITLE) {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

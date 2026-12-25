@@ -140,7 +140,7 @@ for (const scheme of SCHEMES) {
 
     test('Start: the first run and the books', async ({ page }) => {
       await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-      await page.goto('/?ui=polka')
+      await page.goto('/')
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expect(page.getByRole('region', { name: 'Start' })).toBeVisible()
       await expectClean(page, `Start, first run (${scheme})`)

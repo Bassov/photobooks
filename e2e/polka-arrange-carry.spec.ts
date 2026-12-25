@@ -61,11 +61,11 @@ async function dispatch(page: Page, op: Record<string, unknown>) {
 }
 
 /**
- * `?ui=polka&testLibrary`: 20 pages of 280 × 210 mm, three photos in the tray; pages 2–3 hold e2e-a and e2e-b in
+ * `/?testLibrary`: 20 pages of 280 × 210 mm, three photos in the tray; pages 2–3 hold e2e-a and e2e-b in
  * their first two frames. The whole book stands.
  */
 async function openBook(page: Page) {
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

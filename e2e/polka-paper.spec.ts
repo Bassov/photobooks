@@ -20,7 +20,7 @@ interface PaperWindow {
 const PAGE_COLOR = [0xfb, 0xf7, 0xef]
 
 async function showPaper(page: Page): Promise<void> {
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.waitForFunction(
     () => (window as unknown as PaperWindow).__polkaPaper !== undefined,
   )

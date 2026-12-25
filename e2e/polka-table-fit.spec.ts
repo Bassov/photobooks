@@ -41,14 +41,14 @@ async function dispatch(page: Page, op: Record<string, unknown>) {
   }, op)
 }
 
-/** `?ui=polka&testLibrary`: the test library's book in the new editor, 20 pages of `trim`. */
+/** `/?testLibrary`: the test library's book in the new editor, 20 pages of `trim`. */
 async function openProduct(
   page: Page,
   size: { width: number; height: number },
   trim: { widthMm: number; heightMm: number },
 ) {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

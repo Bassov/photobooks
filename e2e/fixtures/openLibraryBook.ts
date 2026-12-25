@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
 
 import { expectPolkaSurface, polkaBookReady, polkaUrl } from './polkaHost'
 import { waitForProjectApi } from './projectApi'
@@ -37,7 +37,7 @@ async function makeMemoryLibraryBook(
   )
 }
 
-/** Polka form: `?ui=polka`'s first run → in-memory library → new book with `trim` open in Polka's editor
+/** Polka's first run at `/` → in-memory library → new book with `trim` open in Polka's editor
  *  (saved). */
 export async function openPolkaLibraryBook(
   page: Page,
@@ -49,24 +49,4 @@ export async function openPolkaLibraryBook(
   await makeMemoryLibraryBook(page, title, trim)
   await expectPolkaSurface(page, 'editor')
   await polkaBookReady(page, { saved: true })
-}
-
-/** Old-tree form, kept until `polka-only` (Polka: `openPolkaLibraryBook`). Cold start → in-memory library →
- *  new book with `trim` open in the editor (saved). */
-export async function openLibraryBook(
-  page: Page,
-  title = 'Lake trip',
-  trim: TrimMm = LAKE_TRIP_TRIM,
-): Promise<void> {
-  await page.goto('/')
-  await expect(page.getByTestId('welcome-screen')).toBeVisible({
-    timeout: 15_000,
-  })
-  await makeMemoryLibraryBook(page, title, trim)
-  await expect(page.getByTestId('editor-shell')).toBeVisible({
-    timeout: 15_000,
-  })
-  await expect(page.getByTestId('book-size')).toContainText(/· saved$/, {
-    timeout: 15_000,
-  })
 }

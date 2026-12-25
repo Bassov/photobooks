@@ -17,7 +17,7 @@ import { gatePdfWorker, readExportBytes } from './fixtures/printJob'
 const KIT = '/uikit/'
 const SIZE = { width: 1440, height: 900 }
 /** The painter fixture with its photos' metadata (date, title, camera: `&captions=1`). */
-const PAINTER = '/?ui=polka&fixture=painter&spreads=13&captions=1'
+const PAINTER = '/?fixture=painter&spreads=13&captions=1'
 const LIBRARY = 'photobooks-e2e-library'
 /** A live part in the field's text (the kit's `partChar`, U+E000…). */
 const PART = /[-]/
@@ -810,7 +810,7 @@ test('`Spread` prints the spread’s pages in the PDF too', async ({ page }) => 
   test.setTimeout(240_000)
   await page.setViewportSize(SIZE)
   await gatePdfWorker(page)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

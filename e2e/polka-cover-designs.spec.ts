@@ -191,11 +191,11 @@ function coverOf(
   })
 }
 
-/** `?ui=polka&fixture=painter`: the fixture's book, 280 × 210, 110 pages, the sample's words, a photo on its front
+/** `/?fixture=painter`: the fixture's book, 280 × 210, 110 pages, the sample's words, a photo on its front
  *  when `photo`, on the Cover. */
 async function openCover(page: Page, sample: Sample, photo: boolean) {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&fixture=painter&spreads=13')
+  await page.goto('/?fixture=painter&spreads=13')
   await expect(page.locator('header.pk-topbar')).toBeVisible()
   const gallery = () =>
     page.evaluate(() => {
@@ -637,7 +637,7 @@ test('G4 a book with no design, its Cover opened and closed: the file’s bytes 
   page,
 }) => {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

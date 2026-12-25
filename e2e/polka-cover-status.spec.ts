@@ -87,7 +87,7 @@ async function boxOf(locator: Locator) {
 
 /** The painter fixture's book (280 × 210, *Photo all over*) on its Cover, one photo in no frame for the tray. */
 async function openCover(page: Page): Promise<string> {
-  await page.goto('/?ui=polka&fixture=painter&spreads=13')
+  await page.goto('/?fixture=painter&spreads=13')
   await expect(page.locator('header.pk-topbar')).toBeVisible()
   await expect
     .poll(async () => (await snapshot(page)).gallery.length)

@@ -749,7 +749,7 @@ test.describe('a master’s guides and grid on its spreads (rd-prod-w4 P32b E10)
 })
 
 /* The whole book's painted copies of a master text (`?fixture=painter&parent=a`: 40 spreads on Master A). */
-const PAINTER = '/?ui=polka&fixture=painter&parent=a'
+const PAINTER = '/?fixture=painter&parent=a'
 const PAINTER_A = 'painter-parent-a'
 const OVERRIDES = 10
 const NUDGES = 10

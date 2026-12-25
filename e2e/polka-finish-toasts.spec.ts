@@ -94,10 +94,10 @@ async function sessionReady(page: Page) {
     .toBe(true)
 }
 
-/** `?ui=polka&testLibrary`: the test library's book in the new editor, the page's clock installed. */
+/** `/?testLibrary`: the test library's book in the new editor, the page's clock installed. */
 async function openProduct(page: Page) {
   await page.clock.install()
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

@@ -102,7 +102,7 @@ const coverCell = (page: Page) =>
 async function openSample(page: Page) {
   await page.setViewportSize(SIZE)
   await hostStandIns(page)
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('link', { name: 'Try the sample trip' }).click()
   await expect
     .poll(() =>

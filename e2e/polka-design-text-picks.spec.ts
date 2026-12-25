@@ -83,10 +83,10 @@ const tool = (page: Page, name: string) =>
 const handle = (page: Page, id: string) =>
   page.locator(`.pk-handle-hit[data-hit="${id}"]`)
 
-/** `?ui=polka&testLibrary` at 1440 × 900: the 20-page book of 280 × 210 mm, pages 2–3 cleared, opened in Design. */
+/** `/?testLibrary` at 1440 × 900: the 20-page book of 280 × 210 mm, pages 2–3 cleared, opened in Design. */
 async function openDesign(page: Page): Promise<string> {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

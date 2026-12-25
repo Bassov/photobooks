@@ -298,11 +298,11 @@ const frameBox = (page: Page, id: string) =>
 const status = (page: Page) => page.locator('.pk-table-status')
 const toast = (page: Page) => page.locator('.pk-toast:not([data-exiting])')
 
-/** `?ui=polka&testLibrary` at 1440 × 900: 20 pages of 280 × 210 mm, a grid of 4 columns, pages 2–3 holding only
+/** `/?testLibrary` at 1440 × 900: 20 pages of 280 × 210 mm, a grid of 4 columns, pages 2–3 holding only
  *  A, B, C (with `photos`: e2e-a, e2e-b, e2e-c in them), opened in Design. */
 async function openDesign(page: Page, photos = false) {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

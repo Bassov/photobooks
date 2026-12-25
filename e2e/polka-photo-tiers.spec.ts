@@ -276,7 +276,7 @@ test.describe('reload', () => {
     await openSpread(page, index)
     await swapFirstTwo(page)
     // reopen: a fresh load of Polka opens the book again
-    await saveAndOpen(page, COUNT, '/?ui=polka')
+    await saveAndOpen(page, COUNT, '/')
     await openSpread(page, index)
     await swapFirstTwo(page)
     // every picture's fetch settled (painted or failed) before the read

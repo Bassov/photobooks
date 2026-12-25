@@ -15,7 +15,7 @@ test.use({ viewport: { width: 1440, height: 900 } })
 
 const KIT = '/uikit/'
 /** The painter fixture's book: photos with pixels. */
-const PAINTER = '/?ui=polka&fixture=painter&spreads=13'
+const PAINTER = '/?fixture=painter&spreads=13'
 /** Pages 2–3 at 280 × 210 mm a page. */
 const SPREAD_MM = { width: 560, height: 210 }
 /** Design's paper (the kit's `Layers`). */
@@ -793,7 +793,7 @@ test.describe('P6 a missing file, P7 the turn and the angle kept through a reloa
       ['Polka', 'Trip'],
     )
     await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-    await page.goto('/?ui=polka')
+    await page.goto('/')
     await page
       .getByRole('button', { name: 'Choose the library folder…' })
       .click()

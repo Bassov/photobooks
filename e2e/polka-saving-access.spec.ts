@@ -30,7 +30,7 @@ test.use({ viewport: { width: 1440, height: 900 } })
 test('an empty start has no Allow access and no lock toast', async ({
   page,
 }) => {
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(
     page.getByRole('button', { name: 'Choose the library folder…' }),
@@ -44,7 +44,7 @@ test('an empty start has no Allow access and no lock toast', async ({
 test('Allow access brings the saved book back', async ({ page }) => {
   // the session editor of the painter fixture, a memory library adopted: the book saved, then a restore that finds
   // the remembered folder needing Chrome's permission again
-  await page.goto('/?ui=polka&fixture=painter')
+  await page.goto('/?fixture=painter')
   await expect(topBar(page)).toBeVisible()
   const bookId = await page.evaluate(async () => {
     const api = window.__photobooksProject
@@ -132,7 +132,7 @@ test('a book open in another tab is not opened: Books say the lock sentence, not
   // the second tab on the same library: the remembered book is held by the first
   const two = await context.newPage()
   await two.setViewportSize({ width: 1440, height: 900 })
-  await two.goto('/?ui=polka')
+  await two.goto('/')
   await expect(
     two.getByRole('button', { name: `Open ${title}`, exact: true }),
   ).toBeVisible({ timeout: 20_000 })

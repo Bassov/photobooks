@@ -62,9 +62,9 @@ const startMore = (page: Page) =>
 const shortcutsRow = (page: Page) =>
   page.getByRole('menuitem', { name: /^Shortcuts/ })
 
-/** `?ui=polka` opens the test library's book into the new editor. */
+/** `/?testLibrary` opens the test library's book into the new editor. */
 async function openEditor(page: Page, query = '') {
-  await page.goto(`/?ui=polka&testLibrary${query}`)
+  await page.goto(`/?testLibrary${query}`)
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',
