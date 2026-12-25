@@ -177,9 +177,10 @@ jobs:
   # uikit/src hunks and to the components each changed product file
   # reaches through its importers, or all of them when it touches shared
   # ground, a file reaches too far, or no spec reaches a product file (the
-  # step log names which); the full suite on any other event. `shards` scales with the selection's recorded
-  # seconds (16 for the full suite, 1 for an empty selection: the e2e check
-  # exists on every head and runs green with nothing to run).
+  # step log names which); the full suite on any other event. `shards`
+  # scales with the selection's recorded seconds (16 for the full suite, 1
+  # for an empty selection: the e2e check exists on every head and runs
+  # green with nothing to run).
   e2e-scope:
     runs-on: ubuntu-latest
     permissions:
