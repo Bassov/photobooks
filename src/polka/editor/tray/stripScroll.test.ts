@@ -206,6 +206,21 @@ describe('watchStripView: the tray strip registers its view with both thumb queu
     off()
   })
 
+  it('a row reused for another photo and taken out in the same batch: the photo it drew leaves the view, the row is not watched', async () => {
+    const { tray, strip, part } = trayWith(['a', 'b'])
+    const off = watchStripView(tray)
+    last().cross(strip, { a: true, b: true })
+    await settle()
+    const row = tileIn(part, 'a')
+    row.setAttribute('data-photo', 'z')
+    row.remove()
+    await settle()
+    expect(published()).toEqual(['b'])
+    expect(provided()).toEqual(['b'])
+    expect(last().watched.has(row)).toBe(false)
+    off()
+  })
+
   it('a row whose photo mark is taken off is no tile any more: no longer watched', async () => {
     const { tray, strip, part } = trayWith(['a'])
     const off = watchStripView(tray)

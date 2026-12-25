@@ -51,9 +51,10 @@ function redrawn(
   inView: Set<string>,
 ): boolean {
   const tile = record.target
-  if (!(tile instanceof Element) || !tile.isConnected) return false
+  if (!(tile instanceof Element)) return false
   seen.unobserve(tile)
-  if (tile.matches(TILE)) seen.observe(tile)
+  // a row taken out in the same batch is not watched again; the photo it drew leaves all the same
+  if (tile.isConnected && tile.matches(TILE)) seen.observe(tile)
   return record.oldValue !== null && inView.delete(record.oldValue)
 }
 
