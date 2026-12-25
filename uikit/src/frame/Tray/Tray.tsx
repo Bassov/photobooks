@@ -6,6 +6,7 @@ import {
   type ReactNode,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react"
@@ -13,7 +14,6 @@ import { createPortal } from "react-dom"
 import {
   Button as AriaButton,
   DialogTrigger,
-  GridListSection,
   type Key,
   type Selection,
   ToggleButton,
@@ -28,7 +28,7 @@ import "../../ui/Link/Link.css"
 import { Menu, MenuItem, MenuTrigger } from "../../ui/Menu/Menu"
 import { TrayFolder } from "./TrayFolder"
 import { NumRange } from "../../ui/NumRange/NumRange"
-import { PhotoTile, PhotoTiles } from "../../ui/PhotoTile/PhotoTile"
+import type { TilePictures } from "../../ui/PhotoTile/PhotoTile"
 import { ProgressRow } from "../../ui/ProgressRow/ProgressRow"
 import { Switch } from "../../ui/Switch/Switch"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
@@ -54,6 +54,7 @@ import {
   type TraySort,
 } from "./trayModel"
 import "./Tray.css"
+import { TrayTiles } from "./TrayTiles"
 
 /** A tray's state when it opens (a scenario's start). */
 export interface TrayStart {
@@ -74,6 +75,10 @@ export type TileCrossComponent = ComponentType<{ onRemove: () => void; tipOpen?:
 
 export interface TrayProps extends TrayStart {
   photos: readonly TrayPhoto[]
+  /** The tiles' pictures from a store (the product's thumb cache): each tile watches its own, so a thumbnail that
+   *  lands draws one tile, not the tray; the photos' `src` is then not read. */
+  pictures?: TilePictures
+
   /** The book's photo folder: the folder button's word. */
   folder: string
   /** The box the tray's default height follows; without it the window (`#/demo`'s product window, or the
@@ -142,7 +147,6 @@ export interface TrayProps extends TrayStart {
 const CLICK_SLOP = 4
 
 const NO_FILES: readonly LeftOutFile[] = []
-const NONE: Selection = new Set<Key>()
 
 const TIP_DELAY = 300
 
@@ -154,6 +158,7 @@ const TIP_DELAY = 300
  *  handle for the tray's height. Goes into `EditorFrame`'s `tray` slot. */
 export function Tray({
   photos,
+  pictures,
   folder,
   bounds,
   cover,
@@ -190,18 +195,26 @@ export function Tray({
   const counts = trayCounts(photos)
   const missing = photos.filter((p) => p.missing).length
   // the first read: the photos read so far and the places still to come, in one part; else the parts at rest
-  const reading = run?.kind === "read" ? readingStrip(photos, run) : null
-  const strip = reading
-    ? { unplaced: reading.read, placed: [] }
-    : trayStrip(photos, { unplacedOnly, lowResOnly, sort })
-  const places = Array.from({ length: reading?.places ?? 0 }, (_, i) => `place-${String(i)}`)
+  // the strip and its selection stay the same objects while what they are made of does: the tiles draw again only
+  // for them (`TrayTiles`), not for each count or step of a run the head shows
+  const readDone = run?.kind === "read" ? run.done : null
+  const readAll = run?.kind === "read" ? run.all : 0
+  const reading = useMemo(
+    () => (readDone === null ? null : readingStrip(photos, { kind: "read", done: readDone, all: readAll, step: 0 })),
+    [photos, readDone, readAll],
+  )
+  const strip = useMemo(
+    () => (reading ? { unplaced: reading.read, placed: [] } : trayStrip(photos, { unplacedOnly, lowResOnly, sort })),
+    [reading, photos, unplacedOnly, lowResOnly, sort],
+  )
   // the photos there when the tray opened come in still; those read later pop in (spec 4.2)
   const [initial] = useState(() => new Set(strip.unplaced.map((p) => p.id)))
   // a photo that left the book is no longer picked; else the selection stays React Aria's own object, which keeps
   // the anchor of a Shift run
-  const inTray = (k: Key) => photos.some((p) => p.id === k)
-  const live: Selection =
-    picked === "all" || [...picked].every(inTray) ? picked : new Set([...picked].filter(inTray))
+  const live = useMemo<Selection>(() => {
+    const inTray = (k: Key) => photos.some((p) => p.id === k)
+    return picked === "all" || [...picked].every(inTray) ? picked : new Set([...picked].filter(inTray))
+  }, [picked, photos])
   const pickedN = live === "all" ? strip.unplaced.length + strip.placed.length : live.size
   const nothingLeft = !run && unplacedOnly && counts.unplaced === 0
   // the strip stands unless a line takes its place
@@ -403,67 +416,21 @@ export function Tray({
           <span>Switch Unplaced off to see all {counts.all}.</span>
         </p>
       ) : (
-        <PhotoTiles
-          aria-label="Photo strip"
-          className="pk-tray-strip"
-          // choosing is a selection that never stands: it is taken as the press starts, before the strip scrolls
-          // a tile half in view into view (an action, taken on release, would be lost to that scroll)
-          selectionMode={onChoose ? "single" : "multiple"}
-          selectionBehavior="replace"
-          selectedKeys={onChoose ? NONE : live}
-          onSelectionChange={(keys) => {
-            if (!onChoose) {
-              setPicked(keys)
-              return
-            }
-            const key = keys === "all" ? undefined : keys.values().next().value
-            if (key !== undefined) onChoose(String(key))
-          }}
-          disabledKeys={places}
-        >
-          {[strip.unplaced, strip.placed]
-            .filter((part) => part.length > 0 || (part === strip.unplaced && places.length > 0))
-            .map((part) => (
-              <GridListSection
-                key={part === strip.placed ? "placed" : "unplaced"}
-                id={part === strip.placed ? "placed" : "unplaced"}
-                aria-label={reading ? "Read" : part === strip.placed ? "Placed" : "Unplaced"}
-                className="pk-tray-sec"
-              >
-                {part.map((p) => (
-                  <PhotoTile
-                    key={p.id}
-                    id={p.id}
-                    src={p.src}
-                    ratio={p.ratio}
-                    alt={p.alt}
-                    {...(p.tone === undefined ? {} : { tone: p.tone })}
-                    status={
-                      p.missing ? "missing" : placing && !placing.unplacedIn && !p.placed ? "arriving" : "ready"
-                    }
-                    // a missing tile keeps its place among the placed: no tick, full opacity (Studio `31` row 6)
-                    placed={p.placed && !p.missing}
-                    data-photo={p.id}
-                    {...classOf(
-                      reading && !initial.has(p.id)
-                        ? "pk-tray-arrive"
-                        : sources?.includes(p.id)
-                          ? "pk-tray-source"
-                          : gone(p.id)
-                            ? "pk-tray-leave"
-                            : placing?.landed.includes(p.id)
-                              ? "pk-tray-landed"
-                              : undefined,
-                    )}
-                    {...(hover.forced && hover.id === p.id ? { "data-force": "hover" } : {})}
-                  />
-                ))}
-                {part === strip.unplaced
-                  ? places.map((id) => <PhotoTile key={id} id={id} ratio={1.5} alt="Still to come" status="arriving" />)
-                  : null}
-              </GridListSection>
-            ))}
-        </PhotoTiles>
+        <TrayTiles
+          unplaced={strip.unplaced}
+          placed={strip.placed}
+          places={reading?.places ?? 0}
+          pictures={pictures}
+          selected={live}
+          onPicked={setPicked}
+          onChoose={onChoose}
+          reading={reading !== null}
+          initial={initial}
+          placing={placing}
+          sources={sources}
+          leaving={leaving}
+          forcedHover={hover.forced ? hover.id : null}
+        />
       )}
       {withheld ? (
         withheld.action
@@ -673,10 +640,6 @@ function useHoverTile(
   return { id, forced, cell }
 }
 
-/** A tile's class as a prop, or none (the product's `exactOptionalPropertyTypes` takes no `undefined`). */
-function classOf(className: string | undefined): { className?: string } {
-  return className === undefined ? {} : { className }
-}
 
 /** The tray's top hairline as the handle for its height (spec 4.2): a 6 px strip on the line, `ns-resize`;
  *  drag, or ↑ ↓ by 8 px, inside 56–104 px of tile; a double click returns to the default. */

@@ -148,6 +148,8 @@ let bulkRepaint = false
 let assetSeq = 0
 let flushScheduled = false
 let flushWatchdogTimer: ReturnType<typeof setTimeout> | undefined
+/** Bumped per `scheduleFlush` pair; only the latest pair's callbacks flush. */
+let flushGeneration = 0
 /** Separate from rAF flush scheduling so scroll-quiet waits do not race it. */
 let quietFlushTimer: ReturnType<typeof setTimeout> | undefined
 let pendingGalleryIds: string[] = []
@@ -393,8 +395,13 @@ function scheduleFlush(): void {
     return
   }
   flushScheduled = true
+  flushGeneration += 1
+  const generation = flushGeneration
   const run = (): void => {
-    if (!flushScheduled) {
+    // A callback of an older pair is stale: without this check the rAF left
+    // behind by a watchdog flush runs the next pair's batch in the same frame
+    // as that pair's own rAF, and long frames pile several flushes into one.
+    if (!flushScheduled || generation !== flushGeneration) {
       return
     }
     flushScheduled = false
@@ -407,7 +414,8 @@ function scheduleFlush(): void {
   // Prefer rAF for LoAF pacing when the tab is visible. A short setTimeout
   // watchdog still fires if rAF is frozen after the page was backgrounded.
   // Clear the watchdog in `run` so a stale timer cannot flush a later batch
-  // early after rAF already ran and scheduleFlush armed a new pair.
+  // early after rAF already ran and scheduleFlush armed a new pair; the
+  // generation check does the same for a stale rAF after the watchdog ran.
   requestAnimationFrame(run)
   flushWatchdogTimer = setTimeout(run, FLUSH_RAF_WATCHDOG_MS)
 }

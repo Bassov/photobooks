@@ -1,0 +1,344 @@
+import { readFileSync } from 'node:fs'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures/coverage'
+import {
+  ensurePhotoFixtures,
+  photoFixturePaths,
+} from './fixtures/ensurePhotoFixtures'
+import { leftOutLink } from './fixtures/polkaImport'
+import {
+  bandedJpeg,
+  browserTrayFling,
+  chooseFolder,
+  derivedThumbCount,
+  entries,
+  folderWritten,
+  saveAndOpen,
+  settledWith,
+  stageBook,
+  STRIP,
+  stripIsTheScrollport,
+  thumbStats,
+  trayTiles,
+  type Entry,
+} from './fixtures/polkaPhotoPipeline'
+import { PERF_BUDGETS } from './perf/budgets'
+import { assertFlingLoafBudget } from './perf/flingLoafGate'
+import {
+  applyCpuThrottling,
+  browserAssertNoLoaf,
+  browserBeginLoafScenarioWindow,
+  waitFrames,
+} from './perf/perfFixture'
+
+// The thumb pipeline on Polka's tray (e2e-photos-perf-polka), twins of the old filmstrip's `thumb-background-warm`
+// (every photo's thumb stored with no scrolling; the strip scrolls with no LoAF while thumbs are made),
+// `thumb-bulk-hydrate` (a reload reads every stored thumb back in bulk; a fling during that read has no LoAF),
+// `thumb-hot-cache` (a fling over shown thumbs never paints a tile without its picture; no LoAF), `thumb-warm-slice`
+// (1000 photos reopened under CPU throttle, a fling while their thumbs come back) and `thumb-reload-cache-miss` (after
+// a reload the tail tiles, never shown before, paint upright). Polka has no idle warm lane: its tray asks every
+// gallery thumb at once (`TrayHost`), so the twins read the outcome (stored, cached, painted), not the lane's slices.
+
+test.use({ viewport: { width: 1440, height: 900 } })
+
+const FLING_STEP_PX = 240
+
+const png = () => readFileSync(photoFixturePaths.samplePng)
+
+/** 20-byte `ftyp heic` box: sniffs as HEIC, no decoder can open it. */
+function minimalHeic(): Buffer {
+  const bytes = Buffer.alloc(20)
+  bytes.writeUInt32BE(20, 0)
+  bytes.write('ftyp', 4)
+  bytes.write('heic', 8)
+  return bytes
+}
+
+/** Rewrite the IFD0 Orientation value of the orient-6 fixture (no IFD1 thumb). */
+function withOrientation(source: Buffer, orientation: 1 | 6): Buffer {
+  const copy = Buffer.from(source)
+  const tiff = copy.indexOf(Buffer.from('Exif\0\0', 'ascii')) + 6
+  const count = copy.readUInt16LE(tiff + 8)
+  for (let i = 0; i < count; i += 1) {
+    const entry = tiff + 10 + i * 12
+    if (copy.readUInt16LE(entry) === 0x0112) {
+      copy.writeUInt16LE(orientation, entry + 8)
+      return copy
+    }
+  }
+  throw new Error('Orientation tag not found in fixture')
+}
+
+/** A book made from `list`, settled, its folder written (a reload finds the photos). */
+async function book(
+  page: Page,
+  bodies: readonly Buffer[],
+  list: readonly Entry[],
+  query = '',
+) {
+  await stageBook(page, bodies, list, query)
+  await chooseFolder(page)
+  await settledWith(page, list.length, 240_000)
+  await folderWritten(page, list.length)
+}
+
+/** Every gallery thumb in the cache, none on its way. */
+async function allCached(page: Page, count: number) {
+  await expect
+    .poll(
+      async () => {
+        const s = await thumbStats(page)
+        return { entries: s.entries, pending: s.pending }
+      },
+      { timeout: 120_000 },
+    )
+    .toEqual({ entries: count, pending: 0 })
+}
+
+/** The tiles (file names) in the strip's view now. */
+const inView = (page: Page) =>
+  page.locator(STRIP).evaluate((port) => {
+    const view = port.getBoundingClientRect()
+    return [...port.querySelectorAll('[data-photo]')]
+      .filter((el) => {
+        const b = el.getBoundingClientRect()
+        return b.right > view.left && b.left < view.right
+      })
+      .map((el) => el.getAttribute('data-photo') ?? '')
+  })
+
+/** The strip flung end to end and back; no frame painted a tile in view without its picture. */
+async function flingShowsNoPlaceholder(page: Page) {
+  const probe = await page.evaluate(browserTrayFling, {
+    strip: STRIP,
+    step: FLING_STEP_PX,
+  })
+  expect(probe.frames).toBeGreaterThan(100)
+  expect(probe).toMatchObject({ placeholderFrames: 0, maxPlaceholders: 0 })
+}
+
+test.beforeAll(() => {
+  ensurePhotoFixtures({ includeLargeJpeg: false })
+})
+
+test('a folder at rest: every JPEG gets a stored thumb without the strip scrolling; the HEIC keeps its unpainted tile and is named not added (thumb-background-warm)', async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  const COUNT = 200
+  const list = entries(COUNT, 'photo', 'jpg')
+  const heic: Entry = { name: 'zz-phone.heic', body: 1 }
+  await book(
+    page,
+    [readFileSync(photoFixturePaths.sampleOrient1Landscape), minimalHeic()],
+    [...list, heic],
+  )
+  // most tiles stand out of the strip's view, and it never scrolls
+  expect((await inView(page)).length).toBeLessThan(COUNT / 2)
+  await expect
+    .poll(() => derivedThumbCount(page), { timeout: 120_000 })
+    .toBe(COUNT)
+  expect(await page.locator(STRIP).evaluate((el) => el.scrollLeft)).toBe(0)
+  // every JPEG tile paints; the HEIC (no decoder) is a tile without a picture, and, as every unreadable file
+  // since #1456, it is named once under "not added" with its HEIC reason (polka-tray T2)
+  await expect
+    .poll(async () =>
+      (await trayTiles(page)).filter((t) => !t.painted).map((t) => t.name),
+    )
+    .toEqual([heic.name])
+  const link = leftOutLink(page)
+  await expect(link).toHaveCount(1)
+  await expect(link).toHaveAccessibleName('1 not added')
+  await link.click()
+  const named = page.getByRole('dialog')
+  await expect(named).toContainText(heic.name)
+  await expect(named).toContainText('HEIC, which Chrome cannot open')
+  await page.keyboard.press('Escape')
+  expect(await derivedThumbCount(page)).toBe(COUNT)
+})
+
+test('a reload reads every stored thumb back in bulk; a fling shows no tile without its picture (thumb-bulk-hydrate)', async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  const COUNT = 400
+  await book(page, [png()], entries(COUNT, 'bulk', 'png'))
+  await allCached(page, COUNT)
+  await saveAndOpen(page, COUNT)
+  // no tile was scrolled into view, yet every thumb is back
+  await expect
+    .poll(() => thumbStats(page), { timeout: 60_000 })
+    .toEqual({ entries: COUNT, pending: 0, state: 'done', missed: 0 })
+  await flingShowsNoPlaceholder(page)
+  await stripIsTheScrollport(page)
+})
+
+test('a fling over shown thumbs never paints a tile without its picture (thumb-hot-cache)', async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  const COUNT = 400
+  await book(page, [png()], entries(COUNT, 'hot', 'png'))
+  await allCached(page, COUNT)
+  await flingShowsNoPlaceholder(page)
+  await stripIsTheScrollport(page)
+})
+
+test('after a reload the tail tiles, never in view before, paint upright thumbs on scroll (thumb-reload-cache-miss)', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const COUNT = 60
+  const base = readFileSync(photoFixturePaths.sampleOrient6)
+  // even: orientation 1 (40 × 20 landscape); odd: 6 (20 × 40 portrait)
+  const list = Array.from({ length: COUNT }, (_, i) => ({
+    name: `photo-${String(i).padStart(3, '0')}.jpg`,
+    body: i % 2,
+  }))
+  await book(page, [withOrientation(base, 1), withOrientation(base, 6)], list)
+  const first = new Set(await inView(page))
+  expect(first.size).toBeGreaterThan(0)
+  expect(first.size).toBeLessThan(COUNT / 2)
+  await saveAndOpen(page, COUNT)
+  await page.locator(STRIP).evaluate((el) => {
+    el.scrollLeft = el.scrollWidth
+  })
+  await expect
+    .poll(
+      async () => {
+        const seen = new Set(await inView(page))
+        const tail = (await trayTiles(page)).filter((t) => seen.has(t.id))
+        return {
+          inView: tail.length > 0,
+          shownBefore: tail.filter((t) => first.has(t.id)).length,
+          gray: tail.filter((t) => !t.painted).length,
+          notUpright: tail
+            .filter((t) => {
+              const odd = Number(/photo-(\d+)/.exec(t.name)?.[1] ?? 0) % 2 === 1
+              return odd ? !(t.height > t.width) : !(t.width > t.height)
+            })
+            .map((t) => t.name),
+        }
+      },
+      { timeout: 60_000 },
+    )
+    .toEqual({ inView: true, shownBefore: 0, gray: 0, notUpright: [] })
+})
+
+test.describe('frame-budget gates', () => {
+  test('polka: the tray strip scrolls with no LoAF while thumbs of 3000 × 2000 JPEGs are made (thumb-background-warm)', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000)
+    const COUNT = 200
+    await stageBook(
+      page,
+      [bandedJpeg(3000, 2000)],
+      entries(COUNT, 'shot', 'jpg'),
+      '&perf=1',
+    )
+    await page.waitForFunction(() => window.__photobooksPerf !== undefined)
+    await chooseFolder(page)
+    await settledWith(page, COUNT, 240_000)
+    await applyCpuThrottling(page)
+    // thumbs are being made when the window opens
+    await expect
+      .poll(async () => (await thumbStats(page)).entries, { timeout: 60_000 })
+      .toBeGreaterThan(0)
+    const before = (await thumbStats(page)).entries
+    expect(before).toBeLessThan(COUNT / 2)
+    await page.evaluate(browserBeginLoafScenarioWindow)
+    const strip = page.locator(STRIP)
+    for (let i = 0; i < 20; i += 1) {
+      await strip.evaluate((el) => {
+        el.scrollLeft += 160
+      })
+      await waitFrames(page, 2)
+    }
+    const moved = await strip.evaluate((el) => el.scrollLeft)
+    for (let i = 0; i < 20; i += 1) {
+      await strip.evaluate((el) => {
+        el.scrollLeft -= 160
+      })
+      await waitFrames(page, 2)
+    }
+    await page.evaluate(browserAssertNoLoaf, PERF_BUDGETS.loafEntriesMax)
+    expect(moved).toBeGreaterThan(0)
+    // thumbs kept coming during the window
+    expect((await thumbStats(page)).entries).toBeGreaterThan(before)
+  })
+
+  test('polka: a fling over shown thumbs stays in the fling LoAF budget (thumb-hot-cache)', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000)
+    const COUNT = 400
+    await book(page, [png()], entries(COUNT, 'hot', 'png'), '&perf=1')
+    await allCached(page, COUNT)
+    await page.evaluate(browserBeginLoafScenarioWindow)
+    await flingShowsNoPlaceholder(page)
+    await assertFlingLoafBudget(page)
+  })
+
+  test('polka: a fling right after a reload, while the stored thumbs are read back, stays in the fling LoAF budget (thumb-bulk-hydrate)', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000)
+    const COUNT = 400
+    await book(page, [png()], entries(COUNT, 'bulk', 'png'), '&perf=1')
+    await allCached(page, COUNT)
+    await applyCpuThrottling(page)
+    // the read-back held at boot until the strip stands
+    await saveAndOpen(page, COUNT, '/?ui=polka&perf=1&holdBulkHydrate=1')
+    await applyCpuThrottling(page)
+    expect((await thumbStats(page)).state).toBe('idle')
+    await page.evaluate(() => {
+      window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
+    })
+    await expect
+      .poll(async () => (await thumbStats(page)).state, {
+        intervals: [16],
+        timeout: 30_000,
+      })
+      .toBe('running')
+    await page.evaluate(browserBeginLoafScenarioWindow)
+    // held to a fling's worth of frames: under throttle each re-render of the tray is a long frame
+    const probe = await page.evaluate(browserTrayFling, {
+      strip: STRIP,
+      step: FLING_STEP_PX,
+      maxFrames: 240,
+    })
+    expect(probe.frames).toBeGreaterThan(10)
+    await assertFlingLoafBudget(page)
+    await expect
+      .poll(() => thumbStats(page), { timeout: 60_000 })
+      .toMatchObject({ entries: COUNT, state: 'done' })
+  })
+
+  test('polka: 1000 photos reopened under CPU throttle, a fling while their thumbs come back stays in the fling LoAF budget (thumb-warm-slice)', async ({
+    page,
+  }) => {
+    test.setTimeout(420_000)
+    const COUNT = 1000
+    await book(page, [png()], entries(COUNT, 'slice', 'png'), '&perf=1')
+    await allCached(page, COUNT)
+    await applyCpuThrottling(page)
+    await saveAndOpen(page, COUNT, '/?ui=polka&perf=1&holdBulkHydrate=1')
+    await applyCpuThrottling(page)
+    await page.evaluate(() => {
+      window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
+    })
+    await page.evaluate(browserBeginLoafScenarioWindow)
+    // the old in-file fling's 480 px per frame, held to its frames' worth of the strip
+    const probe = await page.evaluate(browserTrayFling, {
+      strip: STRIP,
+      step: 480,
+      maxFrames: 240,
+    })
+    expect(probe.frames).toBeGreaterThan(10)
+    await assertFlingLoafBudget(page)
+    await expect
+      .poll(() => thumbStats(page), { timeout: 240_000 })
+      .toMatchObject({ entries: COUNT, pending: 0, state: 'done' })
+  })
+})

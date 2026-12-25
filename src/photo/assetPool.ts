@@ -204,6 +204,10 @@ let visibleAssetIds = new Set<string>()
 let bookUsedAssetIds = new Set<string>()
 /** now = visible ∪ book-used (lane membership). */
 let nowAssetIds = new Set<string>()
+/** Polka's tray strip: the tiles in its view and just beside it (`setTrayViewAssetIds`). */
+let trayViewIds = new Set<string>()
+/** The ids whose queued decodes run on the now lane: now ∪ the tray's view. */
+let laneAssetIds = new Set<string>()
 const abortByAsset = new Map<string, AbortController>()
 /** Options to re-enqueue after leave-now cancel when the asset re-enters now. */
 const pendingRetryByAsset = new Map<string, ProcessAssetOptions>()
@@ -397,7 +401,13 @@ function applyNowSetTransition(previous: ReadonlySet<string>): void {
   for (const assetId of next) {
     runParkedRetry(assetId)
   }
-  relabelQueueLanes(queue, nowAssetIds)
+  rebuildLaneAssetIds()
+}
+
+/** Lane membership after a change of now or of the tray's view; queued jobs relabelled. */
+function rebuildLaneAssetIds(): void {
+  laneAssetIds = buildNowAssetIds(nowAssetIds, trayViewIds)
+  relabelQueueLanes(queue, laneAssetIds)
 }
 
 function runParkedRetry(assetId: string): void {
@@ -453,7 +463,7 @@ function enqueueDeferredLazy(
     assetId: deferred.options.assetId,
     file: deferred.options.file,
     priority,
-    lane: decodeLaneFor(priority, deferred.options.assetId, nowAssetIds),
+    lane: decodeLaneFor(priority, deferred.options.assetId, laneAssetIds),
     maxEdge: deferred.options.maxEdge ?? THUMB_MAX_EDGE,
     cover: deferred.options.cover === true,
     dualTiers: deferred.options.dualTiers === true,
@@ -493,12 +503,47 @@ export function askThumbDecode(assetId: string): void {
 }
 
 /**
+ * Polka's tray registers the tiles in its strip's view and just beside it: their decodes, queued or still
+ * deferred, run first (now lane), so a stopped strip paints its tiles before the folder's other hundreds. Unlike
+ * the old filmstrip's window (`setFilmstripVisibleAssetIds`), a tile that leaves the view is never aborted: its
+ * decode goes back to its own lane, still queued, and its owner (the import) still hears its result or failure.
+ * A tile in view asks its thumb as a mounted tile's cache miss does (`askThumbDecode`).
+ */
+export function setTrayViewAssetIds(assetIds: readonly string[]): void {
+  trayViewIds = new Set(assetIds)
+  rebuildLaneAssetIds()
+  for (const assetId of trayViewIds) {
+    askThumbDecode(assetId)
+  }
+  pumpNowThenBackground()
+}
+
+/**
+ * The deferred decode's owner wants it now: a tile asked its thumb (`askThumbDecode`), it is on screen, or a frame
+ * holds it. A failure the warm lane met then goes to the owner, since nobody would ask for the decode again.
+ */
+function ownerWantsDecodeNow(deferred: DeferredLazyItem): boolean {
+  const { assetId, priority } = deferred.options
+  return (
+    askedThumbIds.has(assetId) ||
+    lazyMayDecodeNow(assetId, priority ?? 'prefetch')
+  )
+}
+
+/**
  * Background warm lane: move an import-deferred JPEG/HEIC onto the
  * background lane. The original owner still receives the result; the
  * returned promise settles with it. Undefined when nothing is deferred.
+ * `keepOwnerOnFailure`: a failed decode (not an abort) of a photo nobody
+ * wants now goes back to waiting for now instead of rejecting the owner, so
+ * the owner hears of it only as it would have without the lane (Polka: the
+ * lane never makes an import drop an unplaced photo it could not read). When
+ * the owner wants it now (`ownerWantsDecodeNow`, also when asked while the
+ * lane was reading) the owner hears the failure, whoever read the file first.
  */
 export function promoteDeferredLazyToWarm(
   assetId: string,
+  keepOwnerOnFailure = false,
 ): Promise<AssetProcessResult> | undefined {
   const deferred = deferredLazyByAsset.get(assetId)
   if (deferred === undefined) {
@@ -514,7 +559,18 @@ export function promoteDeferredLazyToWarm(
           resolve(result)
         },
         reject: (error) => {
-          deferred.reject(error)
+          const aborted =
+            error instanceof DOMException && error.name === 'AbortError'
+          if (
+            keepOwnerOnFailure &&
+            !aborted &&
+            !deferredLazyByAsset.has(assetId) &&
+            !ownerWantsDecodeNow(deferred)
+          ) {
+            deferredLazyByAsset.set(assetId, deferred)
+          } else {
+            deferred.reject(error)
+          }
           reject(error)
         },
       },
@@ -611,7 +667,7 @@ function pump(options: { allowBackground?: boolean } = {}): void {
     let job = takeNextDecodeJob(
       queue,
       allowBackground,
-      nowAssetIds,
+      laneAssetIds,
       (aborted) => {
         pendingThumbJobs.delete(aborted)
         registerPoolRetry(aborted)
@@ -818,6 +874,8 @@ export function resetAssetPool(): void {
   visibleAssetIds = new Set()
   bookUsedAssetIds = new Set()
   nowAssetIds = new Set()
+  trayViewIds = new Set()
+  laneAssetIds = new Set()
   longTaskPressure = false
   memoryPressure = false
   decodeImportActive = false
@@ -995,7 +1053,7 @@ export function processAsset(
       assetId: options.assetId,
       file: options.file,
       priority,
-      lane: decodeLaneFor(priority, options.assetId, nowAssetIds),
+      lane: decodeLaneFor(priority, options.assetId, laneAssetIds),
       maxEdge: options.maxEdge ?? THUMB_MAX_EDGE,
       cover: options.cover === true,
       dualTiers,

@@ -116,6 +116,8 @@ interface WarmPass {
 }
 
 let installed = false
+/** Polka: a failed promoted import decode never rejects the import (it keeps the photo). */
+let keepImportOnFailure = false
 let passScheduled = false
 let pass: WarmPass | null = null
 let rerunRequested = false
@@ -159,7 +161,7 @@ async function encodeWarmThumb(
 ): Promise<boolean> {
   try {
     // The import owner publishes + stores a promoted result.
-    const promoted = promoteDeferredLazyToWarm(assetId)
+    const promoted = promoteDeferredLazyToWarm(assetId, keepImportOnFailure)
     const result = await (promoted ?? runOwnJob(assetId, cacheKey))
     if (result === 'stored') {
       return true
@@ -337,17 +339,30 @@ function runWarmSlice(): void {
   }
 }
 
+export interface ThumbBackgroundWarmOptions {
+  /**
+   * A failed decode the lane took over from an import leaves the import as it
+   * was (the photo stays, read again when it is shown) instead of failing it
+   * (which drops an unplaced photo and reports it not added).
+   */
+  keepImportOnFailure?: boolean
+}
+
 /**
  * Background thumb warm lane: in idle time, encode thumb320 into DerivedCache
  * for every identity-complete gallery asset that has none yet.
  */
-export function installThumbBackgroundWarm(): () => void {
+export function installThumbBackgroundWarm(
+  options: ThumbBackgroundWarmOptions = {},
+): () => void {
   installed = true
+  keepImportOnFailure = options.keepImportOnFailure === true
   const offGallery = subscribeGallery(requestWarmPass)
   const offWindow = subscribeFilmstripWindow(requestWarmPass)
   requestWarmPass()
   return () => {
     installed = false
+    keepImportOnFailure = false
     offGallery()
     offWindow()
   }
@@ -379,6 +394,7 @@ export function getBackgroundWarmStatsForTests(): BackgroundWarmStats {
 
 export function resetThumbBackgroundWarmForTests(): void {
   installed = false
+  keepImportOnFailure = false
   passScheduled = false
   pass = null
   rerunRequested = false

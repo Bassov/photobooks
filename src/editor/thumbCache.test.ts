@@ -307,6 +307,25 @@ describe('thumbCache', () => {
     expect(listener).toHaveBeenCalledTimes(1)
   })
 
+  it('a stale rAF left by a watchdog flush does not flush the next notify in the same frame', () => {
+    const rafQueue = queueRaf()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    mockObjectUrls('stale')
+    const first = listen('s1')
+    const second = listen('s2')
+    setThumbUrl('s1', bytes(1), 'image/jpeg')
+    // A long frame: the watchdog flushes before the first rAF comes.
+    vi.advanceTimersByTime(32)
+    expect(first).toHaveBeenCalledTimes(1)
+    setThumbUrl('s2', bytes(2), 'image/jpeg')
+    expect(rafQueue).toHaveLength(2)
+    // The next frame runs both rAFs: only the second pair's one flushes.
+    rafQueue.shift()?.(0)
+    expect(second).not.toHaveBeenCalled()
+    rafQueue.shift()?.(0)
+    expect(second).toHaveBeenCalledTimes(1)
+  })
+
   it('replacing a thumb revokes the old URL and notifies once', () => {
     const rafQueue = queueRaf()
     const revoke = mockObjectUrls('upd')

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import type { Book } from '../../../core'
 import {
   getBookStoreSnapshot,
   subscribeBookStore,
@@ -69,6 +70,34 @@ function photosNow(total: number) {
   }))
 }
 
+const NO_PHOTOS: ReturnType<typeof makingPhotos> = []
+const NO_GENERATION = () => 0
+const NO_SUBSCRIBE = () => () => undefined
+
+/** The making's photos as they land, for a show of `total` cells; none and no watching while `total` is null: a
+ *  thumb that lands with no making showing costs the host nothing (thumb-warm-slice: hundreds land while the tray
+ *  warms its thumbs). */
+function useLivePhotos(book: Book, total: number | null) {
+  const on = total !== null
+  const thumbs = useSyncExternalStore(
+    on ? subscribeThumbPublishes : NO_SUBSCRIBE,
+    on ? getThumbPublishGeneration : NO_GENERATION,
+    on ? getThumbPublishGeneration : NO_GENERATION,
+  )
+  return useMemo(
+    () =>
+      total === null
+        ? NO_PHOTOS
+        : makingPhotos(book.gallery, total, (id) => ({
+            src: getThumbUrl(id) ?? '',
+            ratio: photoRatio(book, id),
+          })),
+    // a thumb that lands is a new generation
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [book, total, thumbs],
+  )
+}
+
 /** The show in its next phase; the flight takes the filled book and the photos as they stand. */
 function enter(show: Show, phase: ShowPhase): Show {
   if (phase !== 'fly') {
@@ -98,11 +127,6 @@ export function MakingHost() {
   const show = useSyncExternalStore(subscribeShow, getShow, getShow)
   const held = useSyncExternalStore(subscribeShow, getHeld, getHeld)
   const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
-  const thumbs = useSyncExternalStore(
-    subscribeThumbPublishes,
-    getThumbPublishGeneration,
-    getThumbPublishGeneration,
-  )
   // when the last photo landed: the reading ends a landing after it. A photo lands as the making reads it (the
   // sample's photos are in the book from the start, read one by one)
   const lastLand = useRef(0)
@@ -199,16 +223,9 @@ export function MakingHost() {
     }
   }, [on])
 
-  const total = show?.total ?? 0
-  const live = useMemo(
-    () =>
-      makingPhotos(book.gallery, total, (id) => ({
-        src: getThumbUrl(id) ?? '',
-        ratio: photoRatio(book, id),
-      })),
-    // a thumb that lands is a new generation
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [book, total, thumbs],
+  const live = useLivePhotos(
+    book,
+    on && show.photos === null ? show.total : null,
   )
   const photos = show?.photos ?? live
   const phase = show?.phase ?? 'book'

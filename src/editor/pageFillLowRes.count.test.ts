@@ -5,7 +5,7 @@ import {
   getBookStoreSnapshot,
   resetBookStore,
 } from './bookStore'
-import { countLowResAssets } from './pageFillLowRes'
+import { countLowResAssets, isAssetLowRes, lowResRule } from './pageFillLowRes'
 
 // Every real count reads the print-profile thresholds once, so the spy
 // counts recounts and tells a cached answer from a fresh one.
@@ -92,5 +92,40 @@ describe('countLowResAssets (P11 header count)', () => {
       ]),
     })
     expect(countLowResAssets(ids)).toBe(0)
+  })
+})
+
+describe('lowResRule (the tray asks per photo)', () => {
+  afterEach(() => {
+    resetBookStore()
+    thresholds.mockClear()
+  })
+
+  it('reads the thresholds once for every photo it is asked about', () => {
+    const ids = seed({ a: 100, b: 2200, c: 100 })
+    thresholds.mockClear()
+    const lowRes = lowResRule()
+    expect(ids.map(lowRes)).toEqual([true, false, true])
+    expect(thresholds).toHaveBeenCalledTimes(1)
+    // the one-photo predicate says the same
+    expect(ids.map(isAssetLowRes)).toEqual([true, false, true])
+  })
+
+  it('keeps the trim it was made with; a new rule reads the new one', () => {
+    const ids = seed({ a: 2200 })
+    const before = lowResRule()
+    const snap = getBookStoreSnapshot()
+    resetBookStore({
+      ...snap,
+      book: {
+        ...snap.book,
+        settings: {
+          ...snap.book.settings,
+          trim: { widthMm: 400, heightMm: 400 },
+        },
+      },
+    })
+    expect(before(ids[0] ?? '')).toBe(false)
+    expect(lowResRule()(ids[0] ?? '')).toBe(true)
   })
 })

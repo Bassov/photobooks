@@ -25,9 +25,11 @@ import {
   replaceRelinkStatuses,
   resetRelinkStore,
 } from '../../../editor/relink/statusStore'
+import { installThumbBackgroundWarm } from '../../../editor/thumbBackgroundWarm'
 import {
   ensureThumb,
   getThumbPublishGeneration,
+  noteFilmstripScroll,
   resetThumbCache,
   setThumbUrl,
 } from '../../../editor/thumbCache'
@@ -39,6 +41,7 @@ import { clearToasts, editorToasts } from '../state/toasts'
 import { resetMode, setMode } from '../state/mode'
 import { back, getView, open, openCover, resetView } from '../state/view'
 import { TRAY_KEY } from './trayPrefs'
+import { trayPhotos } from './trayPhotos'
 import { TrayHost } from './TrayHost'
 
 vi.mock('../../../editor/session/bookFromFolder', () => ({
@@ -51,6 +54,15 @@ vi.mock('../../../editor/projectSession', () => ({
 vi.mock('../../../editor/thumbCache', async (load) => ({
   ...(await load<typeof import('../../../editor/thumbCache')>()),
   ensureThumb: vi.fn(),
+  noteFilmstripScroll: vi.fn(),
+}))
+vi.mock('./trayPhotos', async (load) => {
+  const real = await load<typeof import('./trayPhotos')>()
+  return { ...real, trayPhotos: vi.fn(real.trayPhotos) }
+})
+const { offWarm } = vi.hoisted(() => ({ offWarm: vi.fn() }))
+vi.mock('../../../editor/thumbBackgroundWarm', () => ({
+  installThumbBackgroundWarm: vi.fn(() => offWarm),
 }))
 
 const meta = (name: string, w = 3600, h = 2400): AssetSessionMeta => ({
@@ -149,6 +161,66 @@ function need<T>(value: T | null | undefined): T {
 }
 
 describe('TrayHost', () => {
+  it('runs the warm lane while the book has photos, and its strip scroll quiets the thumb pipeline, no other scroll', () => {
+    const gallery = book().gallery
+    const withGallery = (next: readonly string[]) => {
+      act(() => {
+        resetBookStore({
+          ...getBookStoreSnapshot(),
+          book: { ...book(), gallery: [...next] },
+        })
+      })
+    }
+    // a strip that stays in the document whatever the tray draws
+    const strip = document.createElement('div')
+    strip.className = 'pk-tray-strip'
+    document.body.append(strip)
+    const listen = vi.spyOn(document, 'addEventListener')
+    withGallery([])
+    const { unmount } = draw()
+    expect(installThumbBackgroundWarm).not.toHaveBeenCalled()
+    fireEvent.scroll(strip)
+    expect(noteFilmstripScroll).not.toHaveBeenCalled()
+
+    withGallery(gallery)
+    expect(installThumbBackgroundWarm).toHaveBeenCalledTimes(1)
+    // a photo the lane fails to decode stays in the tray as the import left it (gray tile, read again when shown;
+    // never dropped or reported not added by the lane)
+    expect(installThumbBackgroundWarm).toHaveBeenCalledWith({
+      keepImportOnFailure: true,
+    })
+    // passive: the listener never holds a fling back
+    expect(listen).toHaveBeenCalledWith('scroll', expect.any(Function), {
+      capture: true,
+      passive: true,
+    })
+    fireEvent.scroll(strip)
+    expect(noteFilmstripScroll).toHaveBeenCalledTimes(1)
+    // a scroll elsewhere (the page, the table) is not the strip's
+    fireEvent.scroll(document.body)
+    fireEvent.scroll(document)
+    expect(noteFilmstripScroll).toHaveBeenCalledTimes(1)
+    // another photo keeps the one lane
+    withGallery([...gallery, 'e'])
+    expect(installThumbBackgroundWarm).toHaveBeenCalledTimes(1)
+    expect(offWarm).not.toHaveBeenCalled()
+
+    const unlisten = vi.spyOn(document, 'removeEventListener')
+    withGallery([])
+    expect(offWarm).toHaveBeenCalledTimes(1)
+    // the capture listener goes as it came (a DOM matches a removal on its capture flag)
+    expect(unlisten).toHaveBeenCalledWith('scroll', expect.any(Function), {
+      capture: true,
+    })
+    unlisten.mockRestore()
+    fireEvent.scroll(strip)
+    expect(noteFilmstripScroll).toHaveBeenCalledTimes(1)
+    unmount()
+    expect(offWarm).toHaveBeenCalledTimes(1)
+    strip.remove()
+    listen.mockRestore()
+  })
+
   it('draws the gallery with spread-only ticks, the counts and one low-res counter', () => {
     draw()
     expect(order()).toEqual(['b', 'c', 'd', 'a'])
@@ -187,6 +259,41 @@ describe('TrayHost', () => {
     })
     expect(book()).toBe(before)
     expect(screen.getByText('2 low-res')).toBeTruthy()
+  })
+
+  it('the grid follows a new list through its deferred render and keeps the tiles that stay', () => {
+    draw()
+    const kept = tileOf('a')
+    act(() => {
+      resetBookStore({
+        ...getBookStoreSnapshot(),
+        book: { ...book(), gallery: [...book().gallery, 'e'] },
+      })
+    })
+    expect(tileOf('e')).toBeTruthy()
+    expect(tileOf('a')).toBe(kept)
+  })
+
+  it('a publish of aspects alone does not make the tray again; a new name does', async () => {
+    draw()
+    const lists = vi.mocked(trayPhotos).mock.calls.length
+    await act(async () => {
+      setAssetSessionMeta('c', {
+        ...meta('b.jpg'),
+        orientation: 6,
+        aspect: 0.5,
+      })
+      await new Promise((done) => setTimeout(done, 80))
+    })
+    expect(vi.mocked(trayPhotos).mock.calls.length).toBe(lists)
+    await act(async () => {
+      setAssetSessionMeta('c', meta('renamed.jpg'))
+      await new Promise((done) => setTimeout(done, 80))
+    })
+    expect(vi.mocked(trayPhotos).mock.calls.length).toBeGreaterThan(lists)
+    const last = vi.mocked(trayPhotos).mock.results.at(-1)?.value as
+      ReturnType<typeof trayPhotos> | undefined
+    expect(last?.find((p) => p.id === 'c')?.file).toBe('renamed.jpg')
   })
 
   it('a tick click opens the photo frame on its spread, the next one on the next click', () => {
@@ -487,6 +594,19 @@ describe('TrayHost', () => {
       })
     })
     expect(vi.mocked(ensureThumb).mock.calls.at(-1)?.[0]).toBe('e')
+    // a thumb that lands draws its tile: the tray's photos are not made again, the other tiles keep their pictures
+    const lists = vi.mocked(trayPhotos).mock.calls.length
+    const other = tileOf('a').querySelector('img')
+    act(() => {
+      setThumbUrl('d', new ArrayBuffer(4), 'image/jpeg')
+    })
+    await vi.waitFor(() => {
+      expect(tileOf('d').querySelector('img')?.getAttribute('src')).toBe(
+        'blob:thumb-b',
+      )
+    })
+    expect(vi.mocked(trayPhotos).mock.calls.length).toBe(lists)
+    expect(tileOf('a').querySelector('img')).toBe(other)
     // gone, the tray no longer watches its photos
     unmount()
     const before = getThumbPublishGeneration()

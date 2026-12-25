@@ -129,6 +129,25 @@ describe('restoreAspectFromImage', () => {
     })
   })
 
+  it('names a reloaded asset with no session meta by its file, never its id', () => {
+    resetBookStore({
+      book: makeBook({
+        assets: { a1: { relativePath: 'trip/slice-0005.png' } },
+        gallery: ['a1'],
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+
+    restoreAspectFromImage('a1', 1280, 853)
+    expect(meta()?.name).toBe('slice-0005.png')
+
+    resetBookStore()
+    restoreAspectFromDecode('a1', 200, 100)
+    expect(meta()?.name).toBe('a1')
+  })
+
   it('keeps real decoded dims', () => {
     restoreAspectFromDecode('a1', 200, 100)
 

@@ -1,4 +1,5 @@
 import {
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -18,7 +19,7 @@ import {
   subscribeBookStore,
 } from '../../../editor/bookStore'
 import { setImportProgress } from '../../../editor/importProgressStore'
-import { isAssetLowRes } from '../../../editor/pageFillLowRes'
+import { lowResRule } from '../../../editor/pageFillLowRes'
 import {
   getPhotoRootSessionSnapshot,
   subscribePhotoRootSession,
@@ -34,10 +35,8 @@ import {
 } from '../../../editor/session/bookFromFolder'
 import {
   ensureThumb,
-  getThumbPublishGeneration,
   getThumbUrl,
   subscribeThumb,
-  subscribeThumbPublishes,
 } from '../../../editor/thumbCache'
 import { regrantPhotoFolder } from '../../../editor/projectSession'
 import { displayBookTitle } from '../../../project/bookTitle'
@@ -52,6 +51,8 @@ import { choose, useReplace } from '../state/replace'
 import { say } from '../state/toasts'
 import { useMode } from '../state/mode'
 import { open, pickFrame, useView } from '../state/view'
+import { trayThumbLanes } from './stripScroll'
+import { trayMetaKey } from './trayMeta'
 import { tileTip } from './tileTip'
 import {
   fillOff,
@@ -77,6 +78,10 @@ import { sameItems, useSame } from '../state/useSame'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
+
+/** The tiles' pictures: each tile watches its own thumb, so a thumb that lands draws that tile, not the tray of
+ *  hundreds (thumb-background-warm, thumb-bulk-hydrate, thumb-warm-slice). */
+const TILE_PICTURES = { get: getThumbUrl, subscribe: subscribeThumb }
 
 /** A press becomes a carry once the pointer moves this far (a click stays a pick). */
 const CARRY_SLOP = 4
@@ -162,20 +167,17 @@ function useTrayHeight() {
 export function TrayHost() {
   const book = useSyncExternalStore(subscribeBookStore, readBook)
   // the low-res rule reads sizes and print profiles, which publish without a new book
-  // decoded sizes land as a meta-only publish: the book object stays the same
-  const sizes = useSyncExternalStore(
-    subscribeBookStore,
-    () => getBookStoreSnapshot().sessionMeta,
+  // decoded sizes land as a meta-only publish: the book object stays the same. Only a name or a size changes the
+  // key; a publish of aspects alone keeps it, so the tray is not made again for it (thumb-warm-slice)
+  const [metaKey] = useState(trayMetaKey)
+  const sizes = useSyncExternalStore(subscribeBookStore, () =>
+    metaKey(getBookStoreSnapshot().sessionMeta),
   )
   const profiles = useSyncExternalStore(
     subscribeBookStore,
     getBookPrintProfiles,
   )
   const relink = useSyncExternalStore(subscribeRelink, getRelinkStatuses)
-  const thumbs = useSyncExternalStore(
-    subscribeThumbPublishes,
-    getThumbPublishGeneration,
-  )
   const photoRoot = useSyncExternalStore(
     subscribePhotoRootSession,
     getPhotoRootSessionSnapshot,
@@ -203,13 +205,14 @@ export function TrayHost() {
           getLatestAssetSessionMeta(id)?.name,
         ),
       timeMs: getAssetTimeMs,
-      lowRes: isAssetLowRes,
+      // the trim and print thresholds read once per list, not per photo
+      lowRes: lowResRule(),
       missing: (id) => relink.get(id) === 'missing',
-      thumb: getThumbUrl,
     }),
-    // a thumb that lands is a new generation; a size or print profile that lands recounts low-res
+    // a size, a trim or a print profile that lands recounts low-res; a thumb that lands draws its tile alone
+    // (TILE_PICTURES)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [relink, thumbs, sizes, profiles],
+    [relink, sizes, profiles, book.settings.trim, book.printProfile],
   )
   // each photo's thumb comes from the derived cache as a mounted filmstrip tile asks for it; the cache publishes
   // a landing (a new generation) only for a photo someone watches
@@ -222,6 +225,16 @@ export function TrayHost() {
       for (const off of unwatch) off()
     }
   }, [book.gallery])
+  // while the book has photos: the old editor's warm lane, on Polka too (in idle time every gallery photo's thumb
+  // is encoded and stored, so a reload reads it back instead of decoding the photo again; thumb-background-warm,
+  // e2e-photos-perf-polka), the strip quiets the pipeline while it scrolls, as the old filmstrip does, and the
+  // tiles in its view get their thumbs first (filmstrip-stuck-thumbs)
+  const hasPhotos = book.gallery.length > 0
+  useEffect(
+    () =>
+      hasPhotos ? trayThumbLanes(trayParts(marker.current).tray) : undefined,
+    [hasPhotos, marker],
+  )
   const placed = useMemo(() => spreadPlacedIds(book), [book])
   // a book edit that leaves every tile as it was (a page-number switch, a grid number) keeps the list: the kit's
   // tray and its grid of tiles are not drawn again for it
@@ -241,6 +254,9 @@ export function TrayHost() {
   // the folder button's name: a book with no folder and no title reads as the bar does, never an empty button
   const name = folder ?? displayBookTitle(book.title)
   const removing = useRemove(photos, () => trayParts(marker.current).tray)
+  // the grid of tiles follows the list as a deferred render: hundreds of tiles drawn again are drawn in slices
+  // that a frame can interrupt, not in one long task (thumb-warm-slice)
+  const shown = useDeferredValue(removing.photos)
 
   const fill = () => {
     const now = readBook()
@@ -288,7 +304,8 @@ export function TrayHost() {
     <>
       <span ref={marker} hidden />
       <Tray
-        photos={removing.photos}
+        photos={shown}
+        pictures={TILE_PICTURES}
         folder={name}
         bounds={bounds}
         cover={view.view === 'cover'}

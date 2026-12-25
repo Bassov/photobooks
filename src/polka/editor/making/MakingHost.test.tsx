@@ -23,7 +23,18 @@ import {
 import { clearToasts, editorToasts } from '../state/toasts'
 import { getView, open, resetView } from '../state/view'
 import { MakingHost } from './MakingHost'
-import { getShow, holdShow, setShow } from './makingModel'
+import { getShow, holdShow, makingPhotos, setShow } from './makingModel'
+import {
+  getThumbPublishGeneration,
+  resetThumbCache,
+  setThumbUrl,
+  subscribeThumb,
+} from '../../../editor/thumbCache'
+
+vi.mock('./makingModel', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./makingModel')>()
+  return { ...real, makingPhotos: vi.fn(real.makingPhotos) }
+})
 
 // the kit's `Making` animates with the Web Animations API, which jsdom has not: its props are what is checked
 const seen = vi.hoisted(() => ({ props: null as MakingProps | null }))
@@ -155,6 +166,38 @@ describe('MakingHost', () => {
     })
     expect(getShow()).toBeNull()
     expect(toasts()).toEqual(['2 photos from Trip'])
+  })
+
+  it('with no making showing, a thumb that lands does no per-photo work; while one shows, it does', () => {
+    Object.assign(URL, {
+      createObjectURL: () => 'blob:thumb',
+      revokeObjectURL: () => undefined,
+    })
+    showBook(at(['a', 'b', 'c'], []))
+    // the tray watches its tiles' thumbs: the cache publishes their landings
+    const unwatch = ['a', 'b'].map((id) => subscribeThumb(id, () => undefined))
+    const land = (id: string) => {
+      act(() => {
+        setThumbUrl(id, new ArrayBuffer(4), 'image/jpeg')
+        vi.advanceTimersByTime(500)
+      })
+    }
+    render(<MakingHost />)
+    const lists = vi.mocked(makingPhotos).mock.calls.length
+    const generation = getThumbPublishGeneration()
+    land('a')
+    expect(getThumbPublishGeneration()).toBeGreaterThan(generation)
+    expect(vi.mocked(makingPhotos).mock.calls.length).toBe(lists)
+    act(() => {
+      beginMaking(3)
+    })
+    const showing = vi.mocked(makingPhotos).mock.calls.length
+    expect(showing).toBeGreaterThan(lists)
+    land('b')
+    expect(vi.mocked(makingPhotos).mock.calls.length).toBeGreaterThan(showing)
+    expect(seen.props?.photos.find((p) => p.id === 'b')?.src).toBe('blob:thumb')
+    for (const off of unwatch) off()
+    resetThumbCache()
   })
 
   it('draws nothing with no making, nor for one already done', () => {

@@ -31,5 +31,13 @@ declare global {
   }
 }
 
-// test builds import this module (`EditorScreen.tsx`) and the import sets it
-window.__polkaFrame = frameTestApi
+/**
+ * Sets `window.__polkaFrame` (test builds, `EditorScreen.tsx` once it is mounted); the returned function takes it
+ * off again. The seam stands only while the editor does: a test that waits for it drives a mounted editor.
+ */
+export function installFrameTestApi(): () => void {
+  window.__polkaFrame = frameTestApi
+  return () => {
+    if (window.__polkaFrame === frameTestApi) delete window.__polkaFrame
+  }
+}
