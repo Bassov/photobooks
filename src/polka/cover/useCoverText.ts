@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { lightOn, type CoverPanelName } from '../../core'
 import { dispatchBookOp } from '../../editor/bookStore'
+import { takeBackTyping, useTypingDraft } from '../../editor/typingDraft'
 import {
   oneLine,
   spineText,
@@ -45,6 +46,16 @@ export function lightText(cover: Cover, place: TypedPlace): boolean {
 interface Typing {
   place: TypedPlace
   draft: string
+  /** The session's history key: its writes while typing and the kept text are one step. */
+  key: string
+}
+
+/** A place's text into the book (an unchanged one is the same book: no step). */
+function write(place: TypedPlace, text: string, key: string): void {
+  dispatchBookOp(
+    { type: 'setCoverText', panel: PANEL[place], text: oneLine(text).trim() },
+    key,
+  )
 }
 
 /** One undo step per typing session: a fresh key, so two sessions on one place are two steps. */
@@ -67,36 +78,40 @@ export interface CoverText {
 /**
  * The Cover screen's text places (Designer Spec rd-prod-w5 §5 P34b; the kit's four states: at rest, under the
  * pointer, typed, empty). Typing draws a draft on the faces; leaving the place keeps it as one `setCoverText` step
- * (`Edit cover text`), from the first key to leaving it; Esc brings the old words back and records nothing.
+ * (`Edit cover text`), from the first key to leaving it; Esc brings the old words back and records nothing. The
+ * draft reaches the book a moment after the last key too, and when the screen or the tab is left
+ * (`useTypingDraft`), in the same step.
  */
 export function useCoverText(cover: Cover): CoverText {
   const [typing, setTyping] = useState<Typing | null>(null)
+  const typed = useTypingDraft()
   const shown = typing
     ? withText(cover, typing.place, oneLine(typing.draft))
     : cover
 
   const draft = (text: string) => {
     setTyping((t) => (t ? { ...t, draft: text } : t))
+    if (!typing) return
+    const { place, key } = typing
+    typed.type(() => {
+      write(place, text, key)
+    })
   }
   const keep = (text?: string) => {
     if (!typing) return
     setTyping(null)
-    const { place } = typing
-    const after = oneLine(text ?? typing.draft).trim()
-    // an unchanged text is the same book: no step (`setCoverText`)
-    dispatchBookOp(
-      { type: 'setCoverText', panel: PANEL[place], text: after },
-      sessionKey(),
-    )
+    typed.drop()
+    write(typing.place, text ?? typing.draft, typing.key)
   }
   const restore = () => {
+    if (typing) takeBackTyping(typed, typing.key)
     setTyping(null)
   }
   const stateOf = (place: TypedPlace): CoverTextState => ({
     typing: typing?.place === place,
     light: lightText(shown, place),
     onBegin: () => {
-      setTyping({ place, draft: textOf(cover, place) })
+      setTyping({ place, draft: textOf(cover, place), key: sessionKey() })
     },
     onDraft: draft,
   })

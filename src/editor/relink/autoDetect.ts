@@ -4,6 +4,10 @@ import {
 } from '../../photo/assetSources'
 import { getBookStoreSnapshot, subscribeBookStore } from '../bookStore'
 import {
+  subscribePhotoRootSession,
+  withheldPhotoRootId,
+} from '../photoRootSession'
+import {
   getProjectSessionSnapshot,
   subscribeProjectSession,
 } from '../projectSession'
@@ -19,8 +23,10 @@ export function relinkDetectKey(
   galleryKey: string,
   importRunning: boolean,
   sourcedCount: number,
+  withheldRootId: string | null = null,
 ): string {
-  return `${bookId ?? ''}:${galleryKey}:${importRunning ? '1' : '0'}:${String(sourcedCount)}`
+  const base = `${bookId ?? ''}:${galleryKey}:${importRunning ? '1' : '0'}:${String(sourcedCount)}`
+  return withheldRootId === null ? base : `${base}:withheld:${withheldRootId}`
 }
 
 /**
@@ -57,6 +63,7 @@ export function syncRelinkAutoDetect(): void {
     galleryKey,
     store.importRunning,
     sourcedCount,
+    withheldPhotoRootId(),
   )
   if (key === lastKey) {
     return
@@ -90,10 +97,15 @@ export function installRelinkAutoDetect(): () => void {
   const unsubSources = subscribeAssetSourceRetains(() => {
     syncRelinkAutoDetect()
   })
+  // Chrome's ask for the photo folder settles after the first detect: its photos are only not yet allowed
+  const unsubPhotoRoot = subscribePhotoRootSession(() => {
+    syncRelinkAutoDetect()
+  })
   return () => {
     unsubSession()
     unsubBook()
     unsubSources()
+    unsubPhotoRoot()
     installed = false
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultCover } from '../cover'
 import { type CoverDesign, coverFront, fitSpine } from '../coverDesign'
-import { INK, stampOn } from '../coverTone'
+import { INK, mixHex, stampOn } from '../coverTone'
 import { coverGeometry } from '../print/coverGeometry'
 import { genericPrintProfile } from '../print/genericProfile'
 import type { Cover } from '../schema'
@@ -10,6 +10,7 @@ import {
   balancedLines,
   COVER_KIT_PX,
   designedCover,
+  designedTextNeeds,
   designedTitleNeed,
   placeBox,
 } from './coverDesignPdf'
@@ -47,6 +48,7 @@ function a5(
     geometry: coverGeometry(genericPrintProfile(), book),
     metrics,
     face: FACE,
+    backFamily: 'Lora Variable' as const,
     photo: ratio === undefined ? undefined : { ratio, image: 'jpeg' },
   }
 }
@@ -105,11 +107,12 @@ describe('designedCover', () => {
     expect(bands).toEqual([])
   })
 
-  it('places the band on the front and the back, each grown on its outer side', () => {
+  it('places the band on the front only, grown on its outer side: the back is the cloth', () => {
     const { photo, bands } = designedCover(a5('band', {}, 1), 0)
     expect(photo?.clip.y).toBe(0)
     expect(photo?.clip.height).toBeCloseTo(15 + 0.78 * 210, 9)
-    const [front, back] = bands
+    expect(bands).toHaveLength(1)
+    const [front] = bands
     expect(front?.box.y).toBeCloseTo(15 + 0.78 * 210, 9)
     expect(front?.clip).toEqual({
       x: 175,
@@ -117,8 +120,73 @@ describe('designedCover', () => {
       width: 163,
       height: (front?.box.height ?? 0) + 15,
     })
-    expect(back?.clip.x).toBe(0)
-    expect(back?.clip.width).toBe(163)
+  })
+
+  it('puts the band’s yellow dot 11 % − 1 % of the width over the back’s foot, its middle across', () => {
+    const { back } = designedCover(a5('band', { back: { text: '' } }), 0)
+    // back board (15, 15) 148 × 210: 2.96 mm across, foot at 225 − (23.1 − 1.48)
+    expect(back.dot.x).toBeCloseTo(15 + 74, 9)
+    expect(back.dot.r).toBeCloseTo(1.48, 9)
+    expect(back.dot.y + back.dot.r).toBeCloseTo(225 - (0.11 * 210 - 1.48), 9)
+    expect(back.dot.color).toBe('#ffd400')
+    expect(back.text).toBeUndefined()
+  })
+
+  it('stamps the other designs’ dot at 70 % on the cloth, 6 % of the width up', () => {
+    const cloth = '#1d1d1f'
+    const { back } = designedCover(
+      a5('type', { style: { ...defaultCover('').style, backFill: cloth } }),
+      0,
+    )
+    expect(back.dot.y + back.dot.r).toBeCloseTo(225 - 0.06 * 148, 9)
+    expect(back.dot.color).toBe(mixHex(stampOn(cloth), cloth, 0.7))
+  })
+
+  it('sets the back text centred between 16 % and 84 %, its first line box 42 % down, in the stamp', () => {
+    const cloth = '#3e3c3b'
+    const { back } = designedCover(
+      a5('band', {
+        back: { text: 'Trip' },
+        style: { ...defaultCover('').style, backFill: cloth },
+      }),
+      0,
+    )
+    const size = (4.2 / 133) * 148
+    expect(back.text?.font).toEqual({
+      family: 'Lora Variable',
+      weight: 400,
+      sizeMm: size,
+    })
+    expect(back.text?.oblique).toBe(true)
+    expect(back.text?.color).toBe(stampOn(cloth))
+    const [line] = back.text?.lines ?? []
+    // 'Trip': 2 sizes wide, centred on the back's middle
+    expect(line?.text).toBe('Trip')
+    expect((line?.x ?? NaN) + size).toBeCloseTo(15 + 74, 9)
+    // line box 1.45 × size from 42 % down: the baseline after the half-leading and the ascent
+    const lineBox = 1.45 * size
+    expect(line?.baseline).toBeCloseTo(
+      15 + 0.42 * 210 + (lineBox - size) / 2 + 0.8 * size,
+      9,
+    )
+  })
+
+  it('breaks a long back text inside the 68 % and steps each line down a line box; a blank one sets nothing', () => {
+    // 0.68 × 148 = 100.64 mm: 43 glyphs of 2.34 mm a line at most
+    const text = 'Printed in Riga for the family and the friends'
+    const { back } = designedCover(a5('band', { back: { text } }), 0)
+    const size = (4.2 / 133) * 148
+    const lines = back.text?.lines ?? []
+    expect(lines.map((l) => l.text)).toEqual([
+      'Printed in Riga for the family and the',
+      'friends',
+    ])
+    expect(
+      (lines[1]?.baseline ?? NaN) - (lines[0]?.baseline ?? NaN),
+    ).toBeCloseTo(1.45 * size, 9)
+    expect(
+      designedCover(a5('band', { back: { text: '   ' } }), 0).back.text,
+    ).toBeUndefined()
   })
 
   it('puts a cloth plate and its title where coverFront puts them for the photo’s ratio and the title’s lines', () => {
@@ -211,7 +279,7 @@ describe('designedCover', () => {
     ).toBeUndefined()
   })
 
-  it('sets a long spine by fitSpine in the kit’s px, stamped on the cloth', () => {
+  it('sets a long spine by fitSpine in the kit’s px: capitals at 600, 0.12 em apart, stamped on the cloth', () => {
     const long = 'A very long spine title '.repeat(12).trim()
     const input = a5('band', {
       spine: { text: long },
@@ -219,22 +287,38 @@ describe('designedCover', () => {
     })
     const { spine } = designedCover(input, 0)
     const px = COVER_KIT_PX / 308
+    // the screen's run: half an em a glyph plus 0.12 em after each
+    const run = (text: string, size: number) =>
+      0.62 * size * Array.from(text).length
     const fit = fitSpine(
-      long,
+      long.toUpperCase(),
       { spine: 12 * px, face: 148 * px, height: 210 * px },
-      (text, size) => 0.5 * size * Array.from(text).length,
+      run,
     )
     expect(spine?.text).toBe(fit.text)
+    expect(spine?.text.startsWith('A VERY LONG SPINE')).toBe(true)
     expect(spine?.font.sizeMm).toBeCloseTo(fit.size / px, 9)
-    expect(spine?.font.weight).toBe(400)
+    expect(spine?.font.weight).toBe(600)
+    expect(spine?.tracking).toBeCloseTo(0.12 * (spine?.font.sizeMm ?? NaN), 9)
     expect(spine?.color).toBe(stampOn('#eee6df'))
     // The run held inside 90 % of the spine's length.
     expect(
-      0.5 * (spine?.font.sizeMm ?? NaN) * Array.from(spine?.text ?? '').length,
+      run(spine?.text ?? '', spine?.font.sizeMm ?? NaN),
     ).toBeLessThanOrEqual(0.9 * 210 + 1e-9)
     expect(
       designedCover(a5('band', { spine: { text: '' } }), 0).spine,
     ).toBeUndefined()
+  })
+
+  it('starts the spine 5 % under its top edge, centred across it, its line box 1 size high', () => {
+    const { spine } = designedCover(a5('band', { spine: { text: 'Trip' } }), 0)
+    const size = spine?.font.sizeMm ?? NaN
+    expect(spine?.text).toBe('TRIP')
+    // spine (163, 15) 12 × 210
+    expect(spine?.x).toBeCloseTo(163 + 6, 9)
+    expect(spine?.y).toBeCloseTo(15 + 0.05 * 210, 9)
+    // the baseline 0.8 size under the line box's over edge, half a size before the middle
+    expect(spine?.baseline).toBeCloseTo(0.8 * size - size / 2, 9)
   })
 
   it('sizes a short spine at 55 % of its width, capped by the front’s width rule', () => {
@@ -267,5 +351,26 @@ describe('designedTitleNeed', () => {
       weight: 800,
       text: 'Lake',
     })
+  })
+})
+
+describe('designedTextNeeds', () => {
+  it('embeds the spine’s capitals with the cut’s ellipsis at 600, the back’s text in its family', () => {
+    const lake = {
+      ...defaultCover('Lake'),
+      spine: { text: 'Lake' },
+      back: { text: 'Printed' },
+    }
+    expect(designedTextNeeds(lake, FACE, 'Inter Variable')).toEqual([
+      { font: { family: 'Lora Variable', weight: 600 }, text: 'LAKE…' },
+      { font: { family: 'Inter Variable', weight: 400 }, text: 'Printed' },
+    ])
+    // no spine text: nothing set on it, not even the ellipsis
+    const [spine] = designedTextNeeds(
+      { ...lake, spine: { text: '' } },
+      FACE,
+      'Lora Variable',
+    )
+    expect(spine?.text).toBe('')
   })
 })

@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { retainAssetSource, resetAssetSources } from '../../photo/assetSources'
 import { getBookStoreSnapshot, resetBookStore } from '../bookStore'
+import {
+  resetPhotoRootSessionForTests,
+  setPhotoAccessPhaseForTests,
+} from '../photoRootSession'
 import * as projectSession from '../projectSession'
 import {
   installRelinkAutoDetect,
@@ -28,6 +32,46 @@ describe('autoDetect', () => {
   it('relinkDetectKey joins book id, gallery, import, and sourced count', () => {
     expect(relinkDetectKey(null, 'a\0b', false, 0)).toBe(':a\0b:0:0')
     expect(relinkDetectKey('book-1', 'x', true, 2)).toBe('book-1:x:1:2')
+    expect(relinkDetectKey('book-1', 'x', false, 0, 'root-1')).toBe(
+      'book-1:x:0:0:withheld:root-1',
+    )
+  })
+
+  it('an installed detect takes the mark off when Chrome asks again for the photo folder, and puts it back after', () => {
+    resetBookStore({
+      book: {
+        ...getBookStoreSnapshot().book,
+        gallery: ['a1'],
+        assets: { a1: { sourceRootId: 'root-test', relativePath: 'a1.jpg' } },
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    vi.spyOn(projectSession, 'getProjectSessionSnapshot').mockReturnValue({
+      ...projectSession.getProjectSessionSnapshot(),
+      surface: 'editor',
+      bookId: 'book-1',
+      restorePending: false,
+      accessPhase: 'idle',
+    })
+    const off = installRelinkAutoDetect()
+    try {
+      // the first detect runs before the folder's ask settles
+      expect(getRelinkStatus('a1')).toBe('missing')
+      setPhotoAccessPhaseForTests('permission-required', 'Trip')
+      expect(getRelinkStatus('a1')).toBeUndefined()
+      resetPhotoRootSessionForTests()
+      expect(getRelinkStatus('a1')).toBe('missing')
+    } finally {
+      off()
+      resetPhotoRootSessionForTests()
+    }
+    // uninstalled: a photo-folder change no longer detects
+    const spy = vi.spyOn(detect, 'detectMissingAssets')
+    setPhotoAccessPhaseForTests('permission-required', 'Trip')
+    resetPhotoRootSessionForTests()
+    expect(spy).not.toHaveBeenCalled()
   })
 
   it('syncRelinkAutoDetect is a no-op on home', () => {

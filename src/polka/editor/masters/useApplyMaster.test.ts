@@ -120,15 +120,16 @@ describe('applyMaster', () => {
 
   it('still takes the spread’s toast away after another spread changed in between', () => {
     applyMaster('s3', 'B')
-    applyMaster('s2', 'B')
     expect(toasts()).toHaveLength(1)
+    // another step came after the toast's: its Undo would no longer take back what it tells of
+    applyMaster('s2', 'B')
+    expect(toasts()).toEqual([])
     applyMaster('s3', 'A')
     expect(toasts()).toEqual([])
   })
 
   it('leaves another spread’s toast and any other toast standing', () => {
     applyMaster('s3', 'B')
-    applyMaster('s2', 'B')
     expect(toasts()).toHaveLength(1)
     say({ key: 'other', text: 'Something else', undo: () => undefined })
     applyMaster('s3', 'A')

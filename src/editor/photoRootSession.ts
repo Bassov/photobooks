@@ -164,6 +164,12 @@ export function resetPhotoRootSessionForTests(): void {
   emit()
 }
 
+/** The photo folder Chrome asks again for (`Allow access to …` stands), else null: its photos are not missing,
+ *  only not yet allowed, and their frames show the saved previews. */
+export function withheldPhotoRootId(): string | null {
+  return photoAccessPhase === 'permission-required' ? boundSourceRootId : null
+}
+
 /** Test-only: drive the Allow access photo-folder control. */
 export function setPhotoAccessPhaseForTests(
   phase: PhotoAccessPhase,
@@ -315,10 +321,33 @@ export function registerBoundPhotoFolderSource(
   registerGrantedRoot(sourceRootId, directory)
 }
 
+/**
+ * Photos the book shows somewhere: spread frames and local copies, the cover,
+ * the endpapers, and master (parent) frames, which a remover must keep.
+ */
+function placedAnywhere(book: Book): Set<string> {
+  const placed = new Set(placementCountByAsset(book).keys())
+  for (const parent of book.parents ?? []) {
+    for (const frame of parent.frames) {
+      if (frame.assetId !== undefined) {
+        placed.add(frame.assetId)
+      }
+    }
+  }
+  return placed
+}
+
+/**
+ * The tray lets go of `rootId`'s unplaced photos. A photo on a page, the
+ * cover or an endpaper (master copies included) stays where it is: its file
+ * is missing once the folder is gone.
+ */
 function clearGalleryAssetsForRoot(rootId: string): void {
   const { book } = getBookStoreSnapshot()
+  const placed = placedAnywhere(book)
   const toRemove = book.gallery.filter(
-    (assetId) => book.assets[assetId]?.sourceRootId === rootId,
+    (assetId) =>
+      book.assets[assetId]?.sourceRootId === rootId && !placed.has(assetId),
   )
   removeFailedImportAssets(toRemove)
 }
@@ -511,6 +540,78 @@ async function restoreBySourceRootId(
   emit()
 }
 
+/**
+ * `sourceRootId` readable again through `handle`: its source registers and
+ * the re-scan runs (a read the reload cut short goes on).
+ */
+async function grantAndRescan(
+  sourceRootId: string,
+  handle: FileSystemDirectoryHandle,
+  binding: BookPhotoRoot | null,
+): Promise<void> {
+  registerGrantedRoot(sourceRootId, handle, photoFolderLabel ?? undefined)
+  const reading =
+    binding?.sourceRootId === sourceRootId ? binding.reading : undefined
+  await startFolderRescan({
+    sourceRootId,
+    directory: handle,
+    visibleSpreadId: getActiveSpreadId(),
+    loadOtherBookAssets: (isCancelled) =>
+      collectOtherBookAssets(sourceRootId, isCancelled),
+    runLazy: true,
+    ...(reading === undefined ? {} : { reading }),
+  })
+}
+
+/** `isSameEntry` says yes; false when it cannot tell (or throws). */
+async function isSameDirectory(
+  stored: FileSystemDirectoryHandle,
+  picked: FileSystemDirectoryHandle,
+): Promise<boolean> {
+  if (stored === picked) {
+    return true
+  }
+  const entry = stored as { isSameEntry?: unknown }
+  if (typeof entry.isSameEntry !== 'function') {
+    return false
+  }
+  try {
+    return await stored.isSameEntry(picked)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The folder picked again is the open book's own photo folder: the picked
+ * handle takes the stored one's place and the folder reads again under the
+ * same root (photos keep their ids and places; new files join the tray), as
+ * Allow access does. `false` (nothing done) for any other folder.
+ */
+export async function regrantSamePhotoFolder(
+  directory: FileSystemDirectoryHandle,
+): Promise<boolean> {
+  const binding = await getBookPhotoRoot(bookKey())
+  const resolvedId =
+    boundSourceRootId ?? (binding.ok ? binding.value.sourceRootId : null)
+  if (resolvedId === null) {
+    return false
+  }
+  const peeked = await peekSourceRootHandle(resolvedId)
+  if (
+    !peeked.ok ||
+    !(await isSameDirectory(
+      peeked.value as FileSystemDirectoryHandle,
+      directory,
+    ))
+  ) {
+    return false
+  }
+  await rememberSourceRootHandle(resolvedId, directory)
+  await grantAndRescan(resolvedId, directory, binding.ok ? binding.value : null)
+  return true
+}
+
 /** One-click re-grant: requestPermission(read) on the stored handle. */
 export async function regrantPhotoFolder(
   requestReadPermission: (
@@ -532,21 +633,7 @@ export async function regrantPhotoFolder(
   const handle = peeked.value as FileSystemDirectoryHandle
   const state = await requestReadPermission(handle)
   if (state === 'granted') {
-    registerGrantedRoot(resolvedId, handle, photoFolderLabel ?? undefined)
-    // a read the reload cut short goes on once access is allowed again
-    const reading =
-      binding.ok && binding.value.sourceRootId === resolvedId
-        ? binding.value.reading
-        : undefined
-    await startFolderRescan({
-      sourceRootId: resolvedId,
-      directory: handle,
-      visibleSpreadId: getActiveSpreadId(),
-      loadOtherBookAssets: (isCancelled) =>
-        collectOtherBookAssets(resolvedId, isCancelled),
-      runLazy: true,
-      ...(reading === undefined ? {} : { reading }),
-    })
+    await grantAndRescan(resolvedId, handle, binding.ok ? binding.value : null)
     return 'granted'
   }
   if (state === 'denied') {
@@ -1012,10 +1099,10 @@ export async function startFolderRescan(options: {
     // metadata (`._*`) or failed decode before (keep placed).
     {
       const { book } = getBookStoreSnapshot()
-      const placedCounts = placementCountByAsset(book)
+      const placed = placedAnywhere(book)
       const removedSet = new Set(indexDiff.removedPaths)
       const toRemove = book.gallery.filter((assetId) => {
-        if ((placedCounts.get(assetId) ?? 0) > 0) {
+        if (placed.has(assetId)) {
           return false
         }
         const path = book.assets[assetId]?.relativePath

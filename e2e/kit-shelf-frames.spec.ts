@@ -1,15 +1,18 @@
 // kit-shelf-unseen-faces (Designer spec kit-shelf-perf): the kit's long row stops drawing three faces per book that
 // nobody sees — `block-face` while the cover is shut, `back-in` while the book stands in the row (`is-shelved`), and
-// the covers laid out at half size in the row (`--rsc: 0.5`). P1 the wheel run's frames on the `100 books` page;
+// the covers laid out at a quarter size in the row (`--rsc: 0.25`, perf-shelf-wheel-frames). P1 the wheel run's frames on the `100 books` page;
 // P3 the look against the old drawing forced back; P5 the faces that are seen stay drawn.
 import type { Page } from '@playwright/test'
 import { restingAll } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
-import { measureFrames, wheelAlongRow } from './perf/frames'
+import { FRAME_GATE_TRACE, measureFrames, wheelAlongRow } from './perf/frames'
 
 // Checks motion (the wheel run, hover tips): run with motion on.
 test.use({ reducedMotion: 'no-preference' })
 test.use({ viewport: { width: 1440, height: 900 } })
+// P1's run is measured without the trace's screencast copying every frame (FRAME_GATE_TRACE; a trace option is
+// file-wide in Playwright)
+test.use({ trace: FRAME_GATE_TRACE })
 
 const HUNDRED = `/uikit/#/full/personal-site?scenario=${encodeURIComponent('100 books')}`
 const ROW_STILL = { frames: 12, quietMs: 600, capMs: 15000 }

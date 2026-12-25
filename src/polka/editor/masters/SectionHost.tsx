@@ -10,7 +10,6 @@ import {
   dispatchBookOp,
   getBookStoreSnapshot,
   subscribeBookStore,
-  undoBook,
 } from '../../../editor/bookStore'
 import { MasterSection, type MasterChoice } from '../../kitDesign'
 import { followSentence } from '../../kitMasters'
@@ -44,7 +43,7 @@ function resetSpread(book: Book, spread: Spread, letter: string): void {
       pageLabel(book.spreads.indexOf(spread), book.spreads.length),
       letter,
     ),
-    undo: undoBook,
+    undoStep: true,
   })
 }
 

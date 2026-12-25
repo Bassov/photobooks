@@ -433,6 +433,37 @@ test('HEIC enters gallery as a placeholder tile', async ({ page }) => {
   await assertDocumentFitsViewport(page)
 })
 
+test('a click survives the thumb arriving between press and release', async ({
+  page,
+}) => {
+  // flaky-filmstrip: the thumb <img> replaced the placeholder between
+  // mousedown and mouseup, Chromium sent no click and the row stayed
+  // focused but unselected.
+  await openSessionEditor(page)
+  await pickPhotoFolderStub(page, [
+    {
+      name: 'sample.heic',
+      mime: 'image/heic',
+      base64: minimalHeicFtypBuffer().toString('base64'),
+    },
+  ])
+  const row = page.getByTestId('filmstrip-item')
+  const placeholder = page.getByTestId('filmstrip-placeholder')
+  await expect(placeholder).toBeVisible({ timeout: 30_000 })
+  const box = await placeholder.boundingBox()
+  assert.ok(box)
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  // The swap React does when a thumb URL lands: the placeholder node leaves.
+  await placeholder.evaluate((node) => {
+    const img = document.createElement('img')
+    img.className = 'filmstrip-thumb'
+    node.replaceWith(img)
+  })
+  await page.mouse.up()
+  await expect(row).toHaveAttribute('aria-selected', 'true')
+})
+
 test('extension-less HEIC octet-stream enters gallery after sniff', async ({
   page,
 }) => {

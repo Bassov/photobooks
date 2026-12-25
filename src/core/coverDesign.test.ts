@@ -3,6 +3,7 @@ import { setCoverPhoto, setCoverStyle } from './cover'
 import {
   BARE_PLATE_RATIO,
   type CoverBox,
+  coverBack,
   coverFront,
   designOf,
   emWidth,
@@ -149,7 +150,6 @@ describe('coverFront: the kit numbers per design', () => {
     const front = coverFront('band', { title: TITLE, aspect: 4 / 3 })
     expectRect(front.photo, [0, 0, 400, 234])
     expectRect(front.band, [0, 234, 400, 66])
-    expect(front.backBand).toEqual(front.band)
     // 5.2 cqw = 20.8 px × 1.05; 8.5 cqw in from the left, 7 cqw from the right
     expectRect(front.title.box, [34, 234 + (66 - 21.84) / 2, 338, 21.84])
     expect(front.title).toMatchObject({ wrap: false, lines: [TITLE] })
@@ -470,5 +470,36 @@ describe('R4: a book without a design', () => {
     const raw = serializeBook(makeBook()) as { cover: { style: object } }
     raw.cover.style = { ...raw.cover.style, design: 'A' }
     expect(parseBook(raw)).toMatchObject({ ok: false, code: 'invalid-shape' })
+  })
+})
+
+describe('coverBack: the kit back of every design', () => {
+  it('keeps no band on the back of Photo with a title band: the cloth all over, a yellow dot above the band line', () => {
+    const back = coverBack('band')
+    expect(back).not.toHaveProperty('band')
+    // `.pk-cover-D.pk-face-back .pk-cover-mark { bottom: calc(11cqh - 1cqw) }`, the dot 2 cqw, `--yellow`, opaque
+    expect(back.dot).toEqual({
+      diameter: 0.02,
+      bottom: { h: 0.11, w: -0.01 },
+      fill: 'yellow',
+      opacity: 1,
+    })
+  })
+
+  it('sets the back text from 16 % to 84 %, 42 % down, 4.2 of 133 at 1.45, on every design; the stamp dot 6 cqw up', () => {
+    for (const design of ['photo', 'cloth-photo', 'type'] as const) {
+      const back = coverBack(design)
+      expect(back.dot).toEqual({
+        diameter: 0.02,
+        bottom: { h: 0, w: 0.06 },
+        fill: 'stamp',
+        opacity: 0.7,
+      })
+      expect(back.text).toEqual(coverBack('band').text)
+    }
+    const { text } = coverBack('band')
+    expect(text.x + text.w).toBeCloseTo(0.84, 9)
+    expect(text).toMatchObject({ x: 0.16, y: 0.42, lineHeight: 1.45 })
+    expect(text.size * 133).toBeCloseTo(4.2, 9)
   })
 })

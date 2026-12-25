@@ -1,13 +1,15 @@
-import { COVER_WHITE } from '../cover'
+import { COVER_WHITE, COVER_YELLOW } from '../cover'
 import {
   BARE_PLATE_RATIO,
+  COVER_SPINE_SET,
   type CoverBox,
   type CoverDesign,
+  coverBack,
   coverFront,
   fitSpine,
   titleInk,
 } from '../coverDesign'
-import { stampOn } from '../coverTone'
+import { mixHex, stampOn } from '../coverTone'
 import type { RectMm } from '../geometry/types'
 import type { CoverGeometry } from '../print/coverGeometry'
 import type { Cover } from '../schema'
@@ -65,7 +67,36 @@ interface DesignedSpine {
   font: TextFont
   oblique: boolean
   color: string
+  /** Letter spacing, mm (PDF `Tc`). */
+  tracking: number
+  /** The text as set: in capitals, whole or cut with `…`. */
   text: string
+  /** Where the run starts on the sheet: across the spine's middle, under its top edge; it reads down. */
+  x: number
+  y: number
+  /** The baseline across the run (mm from the spine's middle, toward the back): the line box is centred. */
+  baseline: number
+}
+
+/** The back's text: centred lines in the stamp, the book face's italic. */
+interface DesignedBackText {
+  font: TextFont
+  oblique: boolean
+  color: string
+  lines: DesignedLine[]
+}
+
+/** The maker's dot on the back: its middle and radius in sheet mm, its colour on the cloth. */
+interface DesignedDot {
+  x: number
+  y: number
+  r: number
+  color: string
+}
+
+interface DesignedBack {
+  text: DesignedBackText | undefined
+  dot: DesignedDot
 }
 
 /** The front photo as the painter has it: its oriented width over height and the image itself. */
@@ -81,6 +112,7 @@ export interface DesignedCover<P> {
   bands: PlacedBox[]
   title: DesignedTitle | undefined
   spine: DesignedSpine | undefined
+  back: DesignedBack
 }
 
 export interface DesignedCoverInput<P> {
@@ -88,8 +120,10 @@ export interface DesignedCoverInput<P> {
   cover: Cover
   geometry: CoverGeometry
   metrics: TextMetrics
-  /** The title's face (D9: the book's, never the design's). */
+  /** The title's face (D9: the book's, never the design's); the spine is set in it too. */
   face: { family: TextFont['family']; oblique: boolean }
+  /** The back text's family, set in italic (the screen's book face). */
+  backFamily: TextFont['family']
   /** The front photo when it is painted. */
   photo: DesignedPhoto<P> | undefined
 }
@@ -234,24 +268,124 @@ function designedSpine<P>(
   const px = COVER_KIT_PX / geometry.coverW
   const font = (size: number): TextFont => ({
     family: face.family,
-    weight: 400,
+    weight: COVER_SPINE_SET.weight,
     sizeMm: size / px,
   })
+  // The screen's run: the glyphs and the spacing after each, the last too.
+  const run = (text: string, size: number) =>
+    (metrics.width(text, font(size)) +
+      COVER_SPINE_SET.tracking * (size / px) * Array.from(text).length) *
+    px
   const set = fitSpine(
-    cover.spine.text,
+    spineCaps(cover.spine.text),
     {
       spine: geometry.spine * px,
       face: geometry.trimW * px,
       height: geometry.trimH * px,
     },
-    (text, size) => metrics.width(text, font(size)) * px,
+    run,
+  )
+  const spineFont = font(set.size)
+  const size = spineFont.sizeMm
+  const { spine } = geometry.rects
+  // line height 1: the line box is the size, centred across the spine
+  const over = baselineOffset(
+    size,
+    metrics.ascent(spineFont),
+    metrics.descent(spineFont),
   )
   return {
-    font: font(set.size),
+    font: spineFont,
     oblique: face.oblique,
     color: stampOn(cover.style.backFill),
+    tracking: COVER_SPINE_SET.tracking * size,
     text: set.text,
+    x: spine.x + spine.width / 2,
+    y: spine.y + COVER_SPINE_SET.top * spine.height,
+    baseline: over - size / 2,
   }
+}
+
+/** The spine's text in capitals (`text-transform: uppercase`). */
+function spineCaps(text: string): string {
+  return text.toUpperCase()
+}
+
+/** The back as the kit's face draws it (`coverBack`): the dot, and the back's text when there is one. */
+function designedBack<P>(input: DesignedCoverInput<P>): DesignedBack {
+  const { design, cover, geometry, metrics, backFamily } = input
+  const rule = coverBack(design)
+  const board = geometry.rects.back
+  const stamp = stampOn(cover.style.backFill)
+  const { dot } = rule
+  const r = (dot.diameter * board.width) / 2
+  const foot =
+    board.y +
+    board.height -
+    (dot.bottom.h * board.height + dot.bottom.w * board.width)
+  const ink = dot.fill === 'yellow' ? COVER_YELLOW : stamp
+  return {
+    dot: {
+      x: board.x + board.width / 2,
+      y: foot - r,
+      r,
+      // a flat cloth under it: the dot's opacity is its colour mixed into the cloth's
+      color: mixHex(ink, cover.style.backFill, dot.opacity),
+    },
+    text: backText(input, rule.text, board, stamp, metrics, backFamily),
+  }
+}
+
+function backText<P>(
+  input: DesignedCoverInput<P>,
+  rule: ReturnType<typeof coverBack>['text'],
+  board: RectMm,
+  color: string,
+  metrics: TextMetrics,
+  family: TextFont['family'],
+): DesignedBackText | undefined {
+  const text = input.cover.back.text
+  if (text.trim() === '') return undefined
+  const font: TextFont = {
+    family,
+    weight: 400,
+    sizeMm: rule.size * board.width,
+  }
+  const measure = (line: string) => metrics.width(line, font)
+  const left = board.x + rule.x * board.width
+  const width = rule.w * board.width
+  const lineHeight = rule.lineHeight * font.sizeMm
+  const top =
+    board.y +
+    rule.y * board.height +
+    baselineOffset(lineHeight, metrics.ascent(font), metrics.descent(font))
+  return {
+    font,
+    oblique: true,
+    color,
+    lines: breakTextLines(measure, text, width).map((line, index) => ({
+      text: line,
+      x: left + (width - measure(line)) / 2,
+      baseline: top + index * lineHeight,
+    })),
+  }
+}
+
+/** The faces and texts a designed cover sets beside its title (`designedTitleNeed`): the spine's capitals at the
+ *  spine's weight, the back's text in its family; what the PDF embeds for them. */
+export function designedTextNeeds(
+  cover: Cover,
+  face: { family: TextFont['family'] },
+  backFamily: TextFont['family'],
+): { font: Pick<TextFont, 'family' | 'weight'>; text: string }[] {
+  const spine = cover.spine.text === '' ? '' : `${spineCaps(cover.spine.text)}…`
+  return [
+    {
+      font: { family: face.family, weight: COVER_SPINE_SET.weight },
+      text: spine,
+    },
+    { font: { family: backFamily, weight: 400 }, text: cover.back.text },
+  ]
 }
 
 /** The weight and the text the designed title sets (neither hangs on the board): what the PDF embeds for it. */
@@ -278,9 +412,6 @@ export function designedCover<P>(
   if (front.band !== undefined) {
     bands.push(placeBox(rects.front, front.band, 'right', wrap, bleedMm))
   }
-  if (front.backBand !== undefined) {
-    bands.push(placeBox(rects.back, front.backBand, 'left', wrap, bleedMm))
-  }
   return {
     design,
     photo:
@@ -293,5 +424,6 @@ export function designedCover<P>(
     bands,
     title,
     spine: designedSpine(input),
+    back: designedBack(input),
   }
 }

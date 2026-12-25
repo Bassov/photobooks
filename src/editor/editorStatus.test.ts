@@ -9,6 +9,7 @@ import {
   getEditorStatusLine,
   guideStatus,
   isStatusPillVisible,
+  holdEditorStatus,
   releaseEditorStatus,
   STATUS_FRAME_DRAG,
   STATUS_OUT_MS,
@@ -273,9 +274,26 @@ describe('editorStatus', () => {
       flashEditorStatus('Guide locked', 100)
       expect(statusOutlastsSave()).toBe(true)
       vi.advanceTimersByTime(100)
+      // its time up, it fades: the fade outlasts a save too, then nothing does
+      expect(statusOutlastsSave()).toBe(true)
+      vi.advanceTimersByTime(STATUS_OUT_MS)
       expect(statusOutlastsSave()).toBe(false)
       flashEditorStatus('Guide locked', 100)
       setEditorStatus('Photo moved')
+      expect(statusOutlastsSave()).toBe(false)
+      // a gesture's held sentence (M345) stands through a save until it is let go or replaced
+      holdEditorStatus('Angle 6°')
+      expect(statusOutlastsSave()).toBe(true)
+      holdEditorStatus('Angle 7°')
+      expect(statusOutlastsSave()).toBe(true)
+      setEditorStatus('Photo moved')
+      expect(statusOutlastsSave()).toBe(false)
+      setEditorStatus('Angle 7°')
+      expect(statusOutlastsSave()).toBe(false)
+      holdEditorStatus('New frame 30 × 20 mm')
+      releaseEditorStatus()
+      vi.advanceTimersByTime(STATUS_OUT_MS)
+      setEditorStatus('New frame 30 × 20 mm')
       expect(statusOutlastsSave()).toBe(false)
     } finally {
       vi.useRealTimers()
@@ -294,10 +312,12 @@ describe('editorStatus', () => {
       releaseEditorStatus()
       expect(getEditorStatus()).toBe('')
       expect(getEditorStatusLine()).toEqual({ text: 'Angle 6°', out: true, id })
-      expect(statusOutlastsSave()).toBe(false)
+      // a background save landing in the fade leaves it to end (M345)
+      expect(statusOutlastsSave()).toBe(true)
       vi.advanceTimersByTime(STATUS_OUT_MS - 1)
       expect(getEditorStatusLine().out).toBe(true)
       vi.advanceTimersByTime(1)
+      expect(statusOutlastsSave()).toBe(false)
       expect(getEditorStatusLine()).toEqual({
         text: '',
         out: false,

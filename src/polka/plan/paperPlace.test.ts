@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { columnCount, createPlaceStore, drawsAt, gapPx } from './paperPlace'
+import {
+  columnCount,
+  createPlaceStore,
+  drawsAt,
+  gapPx,
+  shapeOf,
+} from './paperPlace'
 
 describe('createPlaceStore', () => {
   it('starts unmeasured: no width, no cells', () => {
@@ -77,5 +83,18 @@ describe('gapPx', () => {
   it('reads px, and normal as 0', () => {
     expect(gapPx('24px')).toBe(24)
     expect(gapPx('normal')).toBe(0)
+  })
+})
+
+describe('shapeOf', () => {
+  it("gives the kit's cell the book's trim: a spread twice a page wide, both at the page's height", () => {
+    expect(shapeOf({ widthMm: 148, heightMm: 210 })).toEqual({
+      '--pk-pair-aspect': '296 / 210',
+      '--pk-page-aspect': '148 / 210',
+    })
+    expect(shapeOf({ widthMm: 280, heightMm: 210 })).toEqual({
+      '--pk-pair-aspect': '560 / 210',
+      '--pk-page-aspect': '280 / 210',
+    })
   })
 })

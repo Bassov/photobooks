@@ -40,18 +40,21 @@ export function onMoreRow(action: MoreAction, from?: HTMLElement | null): void {
 
 /**
  * The saving word (today's `saveIndicatorLabel` rule): `Saving…`, `Not saved`,
- * `Unsaved changes` while pending or dirty, else `Saved`. With no library
- * (the sample trip) nothing is saved: no word.
+ * `Unsaved changes` while pending, dirty or typed text waits to reach the
+ * book, else `Saved`. With no library (the sample trip) nothing is saved: no
+ * word.
  */
 export function savingState(input: {
   libraryOpen: boolean
   savePhase: SavePhase
   dirty: boolean
+  typing?: boolean
 }): SavingState | null {
   if (!input.libraryOpen) return null
   if (input.savePhase === 'saving') return 'saving'
   if (input.savePhase === 'error') return 'failed'
-  if (input.savePhase === 'pending' || input.dirty) return 'unsaved'
+  if (input.savePhase === 'pending' || input.dirty || input.typing === true)
+    return 'unsaved'
   return 'saved'
 }
 

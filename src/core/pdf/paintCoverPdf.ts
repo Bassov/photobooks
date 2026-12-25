@@ -6,6 +6,7 @@ import {
   BAND_FILL,
   type DesignedCover,
   designedCover,
+  designedTextNeeds,
   designedTitleNeed,
 } from './coverDesignPdf'
 import {
@@ -109,6 +110,9 @@ const OWN_FACE: TitleFace = {
 
 const BACK_FACE = { family: 'Inter Variable', weight: 400 } as const
 
+/** A design's back text: the screen's `--font-book` italic, set in the book's serif (Newsreader is not embedded). */
+const DESIGN_BACK_FAMILY: TextFont['family'] = 'Lora Variable'
+
 /**
  * Paints the book's cover sheet (`coverGeometry` with `profile`) into a
  * one-page print PDF (Designer cover-pdf §2.5): the cloth over the bleed,
@@ -138,31 +142,7 @@ export async function paintCoverPdf(
     input,
   )
   const photo = embedded.get(assetId)
-  const ownFile = book.cover.style.titleFontFile
-  const own =
-    ownFile === undefined
-      ? undefined
-      : await loadBookFontFile(lib, doc, ownFile.file, input.readBookFile)
-  const ownFont = own !== undefined && 'font' in own ? own.font : undefined
-  const face =
-    ownFont === undefined ? titleFace(book.cover.style.titleFont) : OWN_FACE
-  const needs = fontNeeds(book.cover, face)
-  if (design !== undefined) {
-    const { weight, text } = designedTitleNeed(design, book.cover)
-    needs.push({ font: { family: face.family, weight }, text })
-  }
-  const builtIn = await loadPdfFonts(
-    lib,
-    doc,
-    ownFont === undefined
-      ? needs
-      : needs.filter(({ font }) => font.family !== OWN_FACE.family),
-    input.fonts,
-  )
-  const fonts =
-    ownFont === undefined
-      ? builtIn
-      : withOwnFont(builtIn, OWN_FACE.family, ownFont)
+  const { own, fonts, face, backFamily } = await coverFonts(lib, doc, input)
 
   const bleedMm = marks ? profile.coverBleedMm : 0
   const { sheetW, sheetH } = geometry
@@ -216,6 +196,7 @@ export async function paintCoverPdf(
         geometry,
         metrics: fonts,
         face,
+        backFamily,
         photo:
           photo === undefined
             ? undefined
@@ -233,13 +214,7 @@ export async function paintCoverPdf(
     ops.push(
       ...paintDesigned(lib, page, designed, book.cover, geometry.rects.front),
     )
-    for (const text of coverTexts(
-      book.cover,
-      geometry,
-      fonts,
-      face,
-      designed,
-    )) {
+    for (const text of designedTexts(designed)) {
       ops.push(...paintText(lib, page, fonts, text))
     }
   }
@@ -269,6 +244,56 @@ export async function paintCoverPdf(
 }
 
 /**
+ * The cover's fonts: the title's own file when it loads (in Lora's slot), else the book face; the faces and texts
+ * the page sets are what it embeds. A design's back italic is Lora, Inter beside an own font.
+ */
+async function coverFonts(
+  lib: PdfLib,
+  doc: Awaited<ReturnType<PdfLib['PDFDocument']['create']>>,
+  input: PaintCoverPdfInput,
+) {
+  const { cover } = input.book
+  const ownFile = cover.style.titleFontFile
+  const own =
+    ownFile === undefined
+      ? undefined
+      : await loadBookFontFile(lib, doc, ownFile.file, input.readBookFile)
+  const ownFont = own !== undefined && 'font' in own ? own.font : undefined
+  const face =
+    ownFont === undefined ? titleFace(cover.style.titleFont) : OWN_FACE
+  const backFamily =
+    ownFont === undefined ? DESIGN_BACK_FAMILY : BACK_FACE.family
+  const { design } = cover.style
+  const needs: FontNeed[] =
+    design === undefined
+      ? fontNeeds(cover, face)
+      : [
+          titleNeed(designedTitleNeed(design, cover), face),
+          ...designedTextNeeds(cover, face, backFamily),
+        ]
+  const builtIn = await loadPdfFonts(
+    lib,
+    doc,
+    ownFont === undefined
+      ? needs
+      : needs.filter(({ font }) => font.family !== OWN_FACE.family),
+    input.fonts,
+  )
+  const fonts =
+    ownFont === undefined
+      ? builtIn
+      : withOwnFont(builtIn, OWN_FACE.family, ownFont)
+  return { own, fonts, face, backFamily }
+}
+
+function titleNeed(
+  { weight, text }: { weight: number; text: string },
+  face: TitleFace,
+): FontNeed {
+  return { font: { family: face.family, weight }, text }
+}
+
+/**
  * The front photo box B grown by the bleed on its top, outer and bottom
  * edges (B'); the spine-side edge stays on the fold.
  */
@@ -294,7 +319,27 @@ function paintFront(
   return paintPhoto(lib, page, { box: front, clip, trim: front }, photo, cover)
 }
 
-/** A designed front: the photo in its box (grown to the open edges), then the white bands. */
+/** Bézier handle of a quarter circle, in radii. */
+const KAPPA = 0.5522847498
+
+/** A filled circle about (`x`, `y`). */
+function disc(
+  lib: PdfLib,
+  { x, y, r }: { x: number; y: number; r: number },
+): PDFOperator[] {
+  const k = KAPPA * r
+  return [
+    lib.moveTo(x + r, y),
+    lib.appendBezierCurve(x + r, y + k, x + k, y + r, x, y + r),
+    lib.appendBezierCurve(x - k, y + r, x - r, y + k, x - r, y),
+    lib.appendBezierCurve(x - r, y - k, x - k, y - r, x, y - r),
+    lib.appendBezierCurve(x + k, y - r, x + r, y - k, x + r, y),
+    lib.closePath(),
+    lib.fill(),
+  ]
+}
+
+/** A designed cover: the photo in its box (grown to the open edges), the front's white band, the back's dot. */
 function paintDesigned(
   lib: PdfLib,
   page: PDFPage,
@@ -314,6 +359,8 @@ function paintDesigned(
       lib.fill(),
     )
   }
+  const { dot } = designed.back
+  ops.push(lib.setFillingRgbColor(...rgb(dot.color)), ...disc(lib, dot))
   return ops
 }
 
@@ -393,13 +440,42 @@ function fontNeeds(cover: Cover, face: TitleFace): FontNeed[] {
   ]
 }
 
-/** Back, spine and front title as CoverView sets them; empty texts drop out. */
+/**
+ * A designed cover's back text, spine and title as the Cover screen sets them (`designedCover`): the spine reads
+ * down from under its top edge on every design, as the screen's does; empty texts drop out.
+ */
+function designedTexts(designed: DesignedCover<Embedded>): CoverText[] {
+  const { back, spine, title } = designed
+  const texts: CoverText[] = []
+  if (back.text !== undefined) texts.push(back.text)
+  if (spine !== undefined) {
+    texts.push({
+      font: spine.font,
+      color: spine.color,
+      oblique: spine.oblique,
+      tracking: spine.tracking,
+      matrix: compose(translate(spine.x, spine.y), rotate(90)),
+      lines: [{ text: spine.text, x: 0, baseline: spine.baseline }],
+    })
+  }
+  if (title !== undefined) {
+    texts.push({
+      font: title.font,
+      color: title.color,
+      oblique: title.oblique,
+      tracking: title.tracking,
+      lines: title.lines,
+    })
+  }
+  return texts
+}
+
+/** Back, spine and front title as CoverView sets them (a cover with no design, R4); empty texts drop out. */
 function coverTexts(
   cover: Cover,
   geometry: CoverGeometry,
   fonts: PdfFonts,
   face: TitleFace,
-  designed?: DesignedCover<Embedded>,
 ): CoverText[] {
   const { trimW, trimH, wrap, rects } = geometry
   const sizes = textSizes(geometry)
@@ -433,21 +509,18 @@ function coverTexts(
   }
 
   if (cover.spine.text !== '') {
-    // A design sets the spine by the core's rule (`fitSpine`).
-    const set = designed?.spine
-    const font = set?.font ?? {
+    const font = {
       family: face.family,
       weight: face.weight,
       sizeMm: sizes.spine,
     }
     const line = lineOf(font)
     const measure = (text: string) => fonts.width(text, font)
-    const text =
-      set?.text ?? ellipsize(measure, cover.spine.text, spineLength(geometry))
+    const text = ellipsize(measure, cover.spine.text, spineLength(geometry))
     const turn = cover.style.spineDirection === 'bottom-to-top' ? -90 : 90
     texts.push({
       font,
-      color: set?.color ?? INK_COLOR,
+      color: INK_COLOR,
       oblique: face.oblique,
       matrix: compose(
         translate(rects.spine.x + geometry.spine / 2, wrap + trimH / 2),
@@ -463,18 +536,7 @@ function coverTexts(
     })
   }
 
-  if (designed !== undefined) {
-    const { title } = designed
-    if (title !== undefined) {
-      texts.push({
-        font: title.font,
-        color: title.color,
-        oblique: title.oblique,
-        tracking: title.tracking,
-        lines: title.lines,
-      })
-    }
-  } else if (cover.front.text !== '') {
+  if (cover.front.text !== '') {
     const font = {
       family: face.family,
       weight: face.weight,

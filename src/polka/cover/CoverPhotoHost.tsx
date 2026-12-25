@@ -7,6 +7,7 @@ import {
 } from 'react'
 import { lightOn } from '../../core'
 import type { Cover } from '../kitCover'
+import { useStepPerPress } from '../editor/frame/useStepPerPress'
 import { PhotoBar } from '../kitFrame'
 import './coverPhoto.css'
 import type { CoverCrop, CoverPhoto } from './useCoverPhoto'
@@ -59,7 +60,10 @@ export function CoverPhotoHost({
   const [moving, setMoving] = useState(false)
   const light = lightRing(cover)
   const key = useRef<HTMLDivElement>(null)
+  const [bar, setBar] = useState<HTMLDivElement | null>(null)
   const { can, selected, select, removed } = photo
+  // a press or a key on the bar: its Zoom starts a new step (one drag, one key, one step)
+  useStepPerPress(bar, photo.release)
 
   // the bar's Remove is gone with the photo: the focus goes to the empty front, not the page (Y4)
   useEffect(() => {
@@ -159,6 +163,7 @@ export function CoverPhotoHost({
             onPointerCancel={up}
           />
           <PhotoBar
+            ref={setBar}
             zoom={photo.percent}
             onZoomChange={photo.zoomTo}
             on={photo.on}
