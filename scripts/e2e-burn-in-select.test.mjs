@@ -502,13 +502,15 @@ describe('main', () => {
     /**
      * @param {Record<string, { has?: string, outcome?: string, report?: object }>} legs
      * @param {number} shards
+     * @param {{ flat?: boolean }} [layout] flat: the lone leg's files sit
+     *   straight in `--in`, as `download-artifact` lays out one match
      */
-    function merge(legs, shards) {
+    function merge(legs, shards, layout = {}) {
       const root = tempDir()
       const inDir = join(root, 'legs')
       const outDir = join(root, 'out')
       for (const [name, leg] of Object.entries(legs)) {
-        const dir = join(inDir, name)
+        const dir = layout.flat === true ? inDir : join(inDir, name)
         mkdirSync(dir, { recursive: true })
         if (leg.has !== undefined) {
           writeFileSync(join(dir, 'has_targets.txt'), `${leg.has}\n`)
@@ -628,6 +630,50 @@ describe('main', () => {
       expect(read('has_targets.txt')).toBe('false\n')
       expect(read('outcome.txt')).toBe('skipped\n')
       expect(read('status.txt')).toBe('no targets\n')
+    })
+
+    it('counts a lone artifact unpacked straight into --in as one machine', () => {
+      const { read, log } = merge(
+        {
+          'burn-in-meta-1': {
+            has: 'true',
+            outcome: 'success',
+            report: report('a'),
+          },
+        },
+        1,
+        { flat: true },
+      )
+
+      expect(read('has_targets.txt')).toBe('true\n')
+      expect(read('outcome.txt')).toBe('success\n')
+      expect(JSON.parse(read('burn-in-results.json') ?? '{}').suites).toEqual([
+        { title: 'a' },
+      ])
+      expect(log).toEqual([
+        'Burn-in meta: 1/1 machines reported, 1 with targets, 0 not green → success',
+      ])
+    })
+
+    it('keeps a flat lone failure red', () => {
+      const { read } = merge(
+        { 'burn-in-meta-1': { has: 'true', outcome: 'failure' } },
+        1,
+        { flat: true },
+      )
+
+      expect(read('outcome.txt')).toBe('failure\n')
+    })
+
+    it('reads a flat lone empty machine as no targets', () => {
+      const { read } = merge(
+        { 'burn-in-meta-1': { has: 'false', outcome: 'skipped' } },
+        1,
+        { flat: true },
+      )
+
+      expect(read('has_targets.txt')).toBe('false\n')
+      expect(read('outcome.txt')).toBe('skipped\n')
     })
 
     it('is red with nothing downloaded', () => {

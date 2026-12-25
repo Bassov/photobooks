@@ -295,12 +295,17 @@ function mergeMeta(argv, io) {
   const shards = Number(option(rest, '--shards'))
   const read = (/** @type {string} */ path) =>
     existsSync(path) ? readFileSync(path, 'utf8').trim() : ''
-  const legs = existsSync(inDir)
-    ? readdirSync(inDir, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => join(inDir, entry.name))
-        .sort()
-    : []
+  // `download-artifact` with `pattern:` unpacks a lone match straight into
+  // `--in` (no per-artifact subfolder): that folder is then the one machine.
+  const flat = existsSync(join(inDir, 'has_targets.txt'))
+  const legs = flat
+    ? [inDir]
+    : existsSync(inDir)
+      ? readdirSync(inDir, { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => join(inDir, entry.name))
+          .sort()
+      : []
   const busy = legs.filter(
     (leg) => read(join(leg, 'has_targets.txt')) === 'true',
   )

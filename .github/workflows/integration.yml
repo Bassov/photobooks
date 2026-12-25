@@ -638,6 +638,18 @@ jobs:
           --in burn-in-legs --out burn-in-meta
           --count "$COUNT" --shards "${SHARDS:-1}"
 
+      # The merged meta under the old single-machine name, so
+      # `gh run download <run> -n burn-in-meta` works for any machine count.
+      - name: Upload merged burn-in meta
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: burn-in-meta
+          path: burn-in-meta/
+          if-no-files-found: ignore
+          retention-days: 1
+
       - name: Summarize and pack e2e section
         env:
           # Old single e2e job outcome = all shards and the report merge.
