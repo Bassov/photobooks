@@ -5,7 +5,7 @@ import {
   ensurePhotoFixtures,
   photoFixturePaths,
 } from './fixtures/ensurePhotoFixtures'
-import { leftOutLink } from './fixtures/polkaImport'
+import { bookOf, leftOutLink } from './fixtures/polkaImport'
 import {
   bandedJpeg,
   browserTrayFling,
@@ -22,6 +22,7 @@ import {
   trayTiles,
   type Entry,
 } from './fixtures/polkaPhotoPipeline'
+import { drawnTile } from './fixtures/trayStrip'
 import { PERF_BUDGETS } from './perf/budgets'
 import { assertFlingLoafBudget } from './perf/flingLoafGate'
 import {
@@ -139,6 +140,10 @@ test('a folder at rest: every JPEG gets a stored thumb without the strip scrolli
     .poll(() => derivedThumbCount(page), { timeout: 120_000 })
     .toBe(COUNT)
   expect(await page.locator(STRIP).evaluate((el) => el.scrollLeft)).toBe(0)
+  // the strip draws the tiles near its view (perf-thumb-warm-slice): read by the HEIC's tile
+  const { names } = await bookOf(page)
+  const heicId = Object.keys(names).find((id) => names[id] === heic.name)
+  await drawnTile(page.locator(STRIP), heicId ?? '')
   // every JPEG tile paints; the HEIC (no decoder) is a tile without a picture, and, as every unreadable file
   // since #1456, it is named once under "not added" with its HEIC reason (polka-tray T2)
   await expect

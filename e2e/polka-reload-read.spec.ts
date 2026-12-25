@@ -3,6 +3,7 @@ import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 import { editorOpen, snapshot, storedBooks } from './fixtures/polkaSaving'
 import { standInPng } from './fixtures/samplePhotos'
+import { drawnTile, expectStripCount } from './fixtures/trayStrip'
 
 /* polka-import-survives-reload: a reload while a new book's folder is read. The test holds the read before a
    batch (`window.__pbHoldRead`, no timing), reloads (a) right after the new book's first saved state, before any
@@ -135,7 +136,7 @@ const bookRead = (page: Page): Promise<BookRead> =>
   })
 
 const tray = (page: Page) => page.locator('.pk-frame-tray > .pk-tray')
-const tiles = (page: Page) => tray(page).locator('.pk-tray-strip [data-photo]')
+const strip = (page: Page) => tray(page).locator('.pk-tray-strip')
 
 const rgb = (hex: string) =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
@@ -177,7 +178,7 @@ async function readOnToAll(page: Page, n: number) {
     .toBe(n)
   const { gallery, names } = await bookRead(page)
   expect(new Set(gallery.map((id) => names[id])).size).toBe(n)
-  await expect(tiles(page)).toHaveCount(n, { timeout: 30_000 })
+  await expectStripCount(strip(page), n, 30_000)
   await expect(
     tray(page).getByRole('button', { name: /missing$/ }),
   ).toHaveCount(0)
@@ -192,8 +193,7 @@ async function readOnToAll(page: Page, n: number) {
   // the tiles at the start, middle and end of the strip paint their own photo (a missing one paints none)
   for (const at of [0, Math.floor(n / 2), n - 1]) {
     const id = gallery[at] ?? ''
-    const el = tray(page).locator(`.pk-tray-strip [data-photo="${id}"]`)
-    await el.scrollIntoViewIfNeeded()
+    const el = await drawnTile(strip(page), id)
     const i = Number(/p(\d+)/.exec(names[id] ?? '')?.[1]) - 1
     await expect
       .poll(
