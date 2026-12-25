@@ -5,8 +5,9 @@ export const STRIP_GAP = 8
 /** What a part after the first starts with: its 1 px divider, 4 px each side, then the gap before its first tile
  *  (Tray.css `.pk-tray-sec[data-after]::before`). */
 export const DIVIDER = 4 + 1 + 4 + STRIP_GAP
-/** How far a strip whose view is not measured yet is drawn from its start, px (a wide window's strip). */
-export const UNMEASURED_REACH = 4096
+
+/** How far a strip whose view is not measured yet is drawn from its start: the window's width, px. */
+export const unmeasuredReach = (): number => (typeof window === "undefined" ? 0 : window.innerWidth)
 
 /** One tile of a part: its key, its width over its height, and whether it is leaving (no width, no gap: the tiles
  *  after it close up). */
@@ -135,10 +136,11 @@ export class StripLayout extends Layout {
     // the tiles a fling comes to are drawn before it gets there (and the thumbs of those beside the view are
     // asked for first, `watchStripView`)
     const view = this.virtualizer?.visibleRect.width ?? 0
-    // a view not measured yet (the first render, a host without layout) draws the strip's start
-    const reach = view > 0 ? view : UNMEASURED_REACH
-    const from = rect.x - reach
-    const to = rect.x + rect.width + reach
+    // a view not measured yet (the first render, a host without layout) draws the strip's start one window wide:
+    // the strip spans the window under the canvas, so its measured view and the view's width after it reach at
+    // least that far, and no tile is drawn (its picture asked for) that the measured render drops
+    const from = view > 0 ? rect.x - view : 0
+    const to = view > 0 ? rect.x + rect.width + view : unmeasuredReach()
     // a tile kept drawn (the focused one, React Aria's persisted keys) stays drawn wherever it is
     const kept = [...(this.virtualizer?.persistedKeys ?? [])]
       .map((key) => this.boxes.get(key))

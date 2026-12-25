@@ -1,6 +1,10 @@
 import { Rect, type Key } from "react-aria-components"
-import { describe, expect, it } from "vitest"
-import { DIVIDER, STRIP_GAP, StripLayout, stripBoxes, UNMEASURED_REACH, type StripLayoutOptions } from "./stripLayout"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { DIVIDER, STRIP_GAP, StripLayout, stripBoxes, unmeasuredReach, type StripLayoutOptions } from "./stripLayout"
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 const tiles = (n: number, ratio = 1.5, leaving: readonly number[] = []) =>
   Array.from({ length: n }, (_, i) => ({ key: `t${String(i)}`, ratio, leaving: leaving.includes(i) }))
@@ -105,10 +109,19 @@ describe("StripLayout: the tray strip's layout for React Aria's Virtualizer", ()
     expect(keysIn(layout, 1000, 30)).not.toContain("unplaced")
   })
 
-  it("a view not measured yet draws the strip's start", () => {
-    const layout = layoutOf(1000, 0, 0)
-    const keys = keysIn(layout, 0, 0)
-    expect(keys).toHaveLength(1 + Math.floor(UNMEASURED_REACH / 18) + 1)
+  it("a view not measured yet draws the strip's start one window wide: no tile the measured view drops", () => {
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(360)
+    expect(unmeasuredReach()).toBe(360)
+    // one window: tiles 0–20 (the 21st starts at 360)
+    const first = keysIn(layoutOf(1000, 0, 0), 0, 0)
+    expect(first).toEqual(["unplaced", ...Array.from({ length: 21 }, (_, i) => `u${String(i)}`)])
+    // a strip at least half the window wide, measured, draws every one of them and the tiles after
+    for (const view of [180, 300, 360]) {
+      const measured = keysIn(layoutOf(1000, 0, view), 0, view)
+      expect(measured.slice(0, first.length)).toEqual(first)
+    }
+    // the kept tile is drawn wherever it is
+    expect(keysIn(layoutOf(1000, 0, 0, ["u500"]), 0, 0)).toContain("u500")
   })
 
   it("lays out again for a new tile height, new ratios or tiles leaving, not for the same options", () => {
