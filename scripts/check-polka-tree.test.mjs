@@ -303,6 +303,68 @@ describe('T3 one size', () => {
     expect(rules(sheet, '.po-a { height: 100%; }')).toEqual([])
     expect(rules(screen, 'const zoomed = false')).toEqual([])
   })
+
+  // Every interface spelling seen in the git history of the check (its regexes
+  // `zoom:`, `.zoom`, `'zoom'`, and its cases) stays red, once per place.
+  const hook = 'src/polka/screens/useSize.ts'
+  const script = 'src/polka/screens/size.mjs'
+  it.each([
+    [sheet, '.po-a { zoom: 1.5; }', 1],
+    [sheet, '.po-a { --ui-scale: 1; --app-dvh: 1px; --app-vw: 1px; }', 3],
+    [screen, "import { uiScale } from '../../ui/uiScale'", 2],
+    [screen, 'scaledOverlayRect()', 1],
+    [screen, 'const s = { zoom: 2 }', 1],
+    [screen, 'el.style.zoom = "1"', 1],
+    [
+      screen,
+      'const s = { zoom: 2 }; el.style.zoom = "1"; scaledOverlayRect()',
+      3,
+    ],
+    [screen, '<div style={{ zoom: 2 }} />', 1],
+    [screen, '<div style={{ ...(on ? { zoom } : {}) }} />', 1],
+    [screen, '<div labelStyle={{ zoom: 2 } as const} />', 1],
+    [screen, "<div style={{ 'zoom': 2, transition: 'zoom 0.2s' }} />", 2],
+    [screen, 'const style = { zoom: 2 }', 1],
+    [screen, 'const s: CSSProperties = { zoom: 2 }', 1],
+    [screen, 'const s = { zoom: 2 } satisfies React.CSSProperties', 1],
+    [screen, 'const props = { style: { zoom: 2 } }', 1],
+    [screen, "document.documentElement.style.zoom = '1.25'", 1],
+    [screen, 'el?.style?.zoom', 1],
+    [screen, "el.style['zoom'] = '2'", 1],
+    [screen, "el.style.setProperty('zoom', '2')", 1],
+    [screen, "el.style.cssText = 'zoom: 2'", 1],
+    [screen, 'const z = getComputedStyle(el).zoom', 1],
+    [screen, 'const s = el.style; s.zoom = "2"', 1],
+    [screen, 'const { zoom } = el.style', 1],
+    [screen, 'Object.assign(el.style, { zoom: 2 })', 1],
+    [screen, 'el.style = { zoom: 2 }', 1],
+    [screen, 'el.animate([{ zoom: 1 }, { zoom: 2 }], 200)', 2],
+    [hook, 'const css = `.po-a { zoom: ${z}; }`', 1],
+    [script, 'node.style.zoom = String(k)', 1],
+  ])('red: %s %s', (rel, text, n) => {
+    expect(rules(rel, text)).toEqual(Array(n).fill('T3 one size'))
+  })
+
+  // A photo's (crop's) zoom is book data, in product code and in tests.
+  const test = 'src/polka/cover/CoverPhotoHost.test.tsx'
+  it.each([
+    [screen, 'const k = crop.zoom / 100'],
+    [screen, 'const k = cover.crop?.zoom ?? 100'],
+    [screen, "crop['zoom'] = 2"],
+    [screen, 'const { x, y, zoom, turn } = crop'],
+    [screen, 'setCoverCrop(b, { zoom: 200, x: 0, y: 0, turn: 0 })'],
+    [screen, 'const next: Crop = { ...crop, zoom: 2 }'],
+    [screen, 'const CROP = { zoom: 2, center: { x: 0.4, y: 0.5 } }'],
+    [screen, 'const c = { zoom, center } satisfies Crop'],
+    [screen, 'return { zoom, center: { x: 0.4, y: 0.5 } }'],
+    [screen, '<ZoomItem zoom={photo.percent} onZoomChange={photo.zoomTo} />'],
+    [screen, "const mode = 'zoom'"],
+    [screen, '// el.style.zoom, zoom: 2'],
+    [test, 'expect(cover.crop?.zoom).toBe(200)'],
+    [test, "expect(screen.getByRole('slider', { name: 'Zoom' })).toBeTruthy()"],
+  ])('green: %s %s', (rel, text) => {
+    expect(rules(rel, text)).toEqual([])
+  })
 })
 
 describe('T4 tokens', () => {
@@ -339,7 +401,8 @@ describe('T5 book face', () => {
 })
 
 describe('checkPolkaTree', () => {
-  it('passes the real tree', () => {
+  // walks the real tree twice and parses its `zoom` files: slow under load
+  it('passes the real tree', { timeout: 30_000 }, () => {
     expect(checkPolkaTree(ROOT)).toEqual([])
     expect(main(ROOT)).toBe(0)
   })

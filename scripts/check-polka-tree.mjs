@@ -12,8 +12,9 @@
  * only its sheets; `src/shelf/` imports no `src/polka/`, `src/ui/`, `src/editor/`.
  * T2 no Tailwind: no Tailwind packages or directives; every class starts with
  * `pk-`, `po-` or `is-` (`src/shelf/`: `ps-`, `pk-` or `is-`). T3 one size (D8):
- * no interface size machinery. T4 tokens: CSS `var(--x)` reads a kit token,
- * `--pk-win-h` or a property of its own file. T5 book face (D9): no
+ * no interface size machinery (a photo's crop zoom is book data, not a size).
+ * T4 tokens: CSS `var(--x)` reads a kit token, `--pk-win-h` or a property of
+ * its own file. T5 book face (D9): no
  * `--font-book`, `pk-book`, `Newsreader`. T6 closed door: the import closure of
  * every line of a door with an `allow` (type imports too) stays where `allow`
  * says below `uikit/src/`, never a `demo/` or `scenarios/` file. T3–T5 are the
@@ -23,6 +24,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { DOOR_LISTS } from './polka-tree.doors.mjs'
+import { interfaceZooms } from './polka-tree-zoom.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** The door lists, repo-relative. */
@@ -66,8 +68,9 @@ const SPECIFIER_RE =
   /(?:\bfrom\s*|\bimport\s*\(?\s*|@import\s+(?:url\(\s*)?)(['"])([^'"\n]+)\1/g
 const TW_DIRECTIVE_RE = /@(apply|tailwind|utility|theme)\b/g
 const SIZE_CSS_RE = /--ui-scale\b|--app-(?:dvh|svh|vh|vw)\b|\bzoom\b/g
+/** In TS/JS `zoom` is decided on the syntax tree (`interfaceZooms`): a crop's zoom is book data. */
 const SIZE_TS_RE =
-  /--ui-scale\b|--app-(?:dvh|svh|vh|vw)\b|\buiScale\b|\bscaledOverlay\w*|\bzoom\s*:|\.zoom\b|['"`]zoom['"`]/g
+  /--ui-scale\b|--app-(?:dvh|svh|vh|vw)\b|\buiScale\b|\bscaledOverlay\w*/g
 const BOOK_FACE_RE = /--font-book\b|pk-book\b|Newsreader/g
 const VAR_RE = /var\(\s*(--[\w-]+)/g
 const DECL_RE = /(--[\w-]+)\s*:/g
@@ -467,12 +470,15 @@ export function checkPolkaFile(rel, text, ctx) {
   // T3–T5 are the polka tree's (Designer Spec rd-prod-w8 §3)
   if (shelf) return out
 
-  // T3 one size
+  // T3 one size: the size names, and in TS/JS a `zoom` that sits on a style
   const sizeRe = isCss ? SIZE_CSS_RE : SIZE_TS_RE
+  const sizes = isCss ? [] : interfaceZooms(rel, src)
   for (let m = sizeRe.exec(src); m; m = sizeRe.exec(src)) {
-    at('T3 one size')(m.index, m[0])
+    sizes.push({ index: m.index, detail: m[0] })
   }
   sizeRe.lastIndex = 0
+  sizes.sort((a, b) => a.index - b.index)
+  for (const s of sizes) at('T3 one size')(s.index, s.detail)
 
   // T4 tokens
   if (isCss) {
