@@ -10,3 +10,5 @@
 
 1. Kit `#/demo` tray with 91 photos: scroll the strip end to end; every tile in view is painted; hover and press a tile right after the scroll.
 2. Product (Polka) with a big folder: fling the tray; pick, Shift-pick across the view, Home/End, Del a tile (the next ones close up), carry a tile to a spread.
+
+manual-qa: blocked at the welcome screen (header intercepts `start-session`); both scenarios OK by e2e: `kit-next-frame-tray` (end painted, hover after scroll, Shift run over undrawn tiles, keys), `polka-design-photos` M320, `polka-tray-remove`, `polka-arrange-carry`, `polka-thumbs`.
