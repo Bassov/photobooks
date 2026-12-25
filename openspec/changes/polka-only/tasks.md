@@ -1,10 +1,10 @@
 ## Implementation
 
-- [x] 1. `src/main.tsx` mounts Polka; `src/treeChunk.ts`, `src/forgetUiChoice.ts`; the old root chain and the slice preload go; unit tests.
-- [x] 2. knip / depcruise / vite config follow; `docs/design.md` paragraph.
+- [x] 1. `src/main.tsx` mounts Polka; `src/treeChunk.ts`, `src/forgetUiChoice.ts`; the old root chain and the slice preload go; unit tests `src/main.test.ts`, `src/treeChunk.test.ts`, `src/forgetUiChoice.test.ts` (4818e3cf).
+- [x] 2. knip / depcruise / vite config follow; `docs/design.md` paragraph (4818e3cf; `pnpm check:fast` knip + deps green).
 - [x] 3. Old-only e2e specs and `polka-ui-switch` deleted; new `e2e/polka-root.spec.ts` (R1–R3 + the moved Polka tests).
-- [x] 4. Fixtures lose their old forms; `ui=polka` leaves every spec, helper and script.
-- [x] 5. `pnpm perf` on the Polka twins.
+- [x] 4. Fixtures lose their old forms; `ui=polka` leaves every spec, helper and script; `e2e/polka-hosts.spec.ts` runs on the plain fixtures (4818e3cf).
+- [x] 5. `pnpm perf` on the Polka twins: `e2e/polka-thumbs.spec.ts`, `e2e/polka-table-perf.spec.ts`, `e2e/polka-photos-perf.spec.ts`, `e2e/polka-frames-perf.spec.ts`, `e2e/polka-import-derivatives.spec.ts` (4818e3cf).
 
 ## Manual test scenarios
 
