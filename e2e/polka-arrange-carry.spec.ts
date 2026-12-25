@@ -202,7 +202,9 @@ test.describe('design-r101-arrange-carry', () => {
     page,
   }) => {
     await openBook(page)
-    const toast = page.locator('.pk-toast', { hasText: 'deleted' })
+    const toast = page.locator('.pk-toast:not([data-exiting])', {
+      hasText: 'deleted',
+    })
     // the "…" menu of pages 2–3
     const cell = spreadCells(page).nth(1)
     await cell.locator('.pk-fp-paper').hover()
