@@ -183,6 +183,9 @@ export function TrayHost() {
     getPhotoRootSessionSnapshot,
   )
   const folder = photoRoot.photoFolderLabel
+  // Chrome asks again for the folder; a refused ask says so and can ask again (its files are still there)
+  const withheld = photoRoot.photoAccessPhase === 'permission-required'
+  const why = photoRoot.photoAccessRefused ? 'refused' : 'ask'
   const view = useView()
   // the full tray stands in Design only on a spread with its photos shown (EditorScreen's `design`)
   const design = useMode() === 'design' && view.view === 'spread'
@@ -270,6 +273,11 @@ export function TrayHost() {
   }
   const check = () => {
     if (checking.current) return
+    // a withheld folder is not read: the check asks Chrome again (granted, the folder is read and checked then)
+    if (withheld) {
+      void regrantPhotoFolder()
+      return
+    }
     checking.current = true
     void checkForNewPhotos()
       .then((fresh) => {
@@ -333,13 +341,13 @@ export function TrayHost() {
         leaving={removing.leaving}
         fill={{ off, onFill: fill }}
         // Chrome asks again before the folder is read (rd-book hand-off 4.10): one press re-grants it
-        {...(photoRoot.photoAccessPhase === 'permission-required'
+        {...(withheld
           ? {
               withheld: {
-                notice: <TrayNotice why="ask" folder={name} />,
+                notice: <TrayNotice why={why} folder={name} />,
                 action: (
                   <TrayNoticeButton
-                    why="ask"
+                    why={why}
                     folder={name}
                     onPress={() => {
                       void regrantPhotoFolder()

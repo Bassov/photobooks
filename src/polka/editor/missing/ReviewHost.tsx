@@ -10,6 +10,7 @@ import {
   rescanPhotoFolderNow,
   subscribePhotoRootSession,
 } from '../../../editor/photoRootSession'
+import { regrantPhotoFolder } from '../../../editor/projectSession'
 import { installRelinkAutoDetect } from '../../../editor/relink/autoDetect'
 import { detectMissingAssets } from '../../../editor/relink/detect'
 import {
@@ -80,6 +81,17 @@ export function ReviewHost() {
 
   const check = async () => {
     const mine = ++run.current
+    // a folder Chrome withholds is asked for again, not read: refused, its files are not called missing
+    if (
+      getPhotoRootSessionSnapshot().photoAccessPhase === 'permission-required'
+    ) {
+      setLooking(null)
+      if ((await regrantPhotoFolder()) !== 'granted') return
+      if (mine !== run.current) return
+      detectMissingAssets({ openDialog: false })
+      closeWhenDone()
+      return
+    }
     setLooking(folder)
     await rescanPhotoFolderNow()
     if (mine !== run.current) return
