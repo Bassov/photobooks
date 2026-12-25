@@ -550,13 +550,24 @@ export function patchAssetRecord(assetId: string, patch: Partial<Asset>): void {
   }
 }
 
-/** Filmstrip label: session file name when present, otherwise the asset id. */
+/** The file name on disk of an asset's path (`trip/IMG_1001.jpg` → `IMG_1001.jpg`); `''` without a path. */
+export function assetPathFileName(asset: Asset | undefined): string {
+  const path = asset?.relativePath ?? ''
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
+/**
+ * A photo's label: the session's file name; before it is known (a reloaded
+ * book has no session meta until the folder is read again, a missing file
+ * never gets one) the file name of the asset's path; the asset id only when
+ * it has neither. The id (`asset-1-IMG_1001.jpg`) is never a file name.
+ */
 export function getAssetDisplayName(assetId: string): string {
   const name = state.sessionMeta.get(assetId)?.name
-  if (name === undefined || name.length === 0) {
-    return assetId
+  if (name !== undefined && name.length > 0) {
+    return name
   }
-  return name
+  return assetPathFileName(state.book.assets[assetId]) || assetId
 }
 
 let placementCountsFor: Book | null = null
@@ -851,7 +862,7 @@ export function enqueueGalleryAssets(
       pendingMeta.set(entry.assetId, entry.meta)
     } else {
       pendingMeta.set(entry.assetId, {
-        name: entry.assetId,
+        name: assetPathFileName(entry.asset) || entry.assetId,
         correctedWidth: 1,
         correctedHeight: 1,
         orientation: 1,
