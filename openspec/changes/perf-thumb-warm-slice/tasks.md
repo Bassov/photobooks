@@ -1,8 +1,8 @@
 ## Implementation
 
 - [x] 1. `StripLayout`: one row of parts and tiles for RAC's `Virtualizer`, the view and one view each side drawn (`stripLayout.test.ts`).
-- [x] 2. `TrayTiles` virtualized: tile height measured, ratios and leaving tiles as layout options; CSS for the block strip, parts, divider, close-up, pointer.
-- [x] 3. `Tray` finds rows by key (Del, carry, go, tooltip, cross).
+- [x] 2. `TrayTiles` virtualized: tile height measured, ratios and leaving tiles as layout options; CSS for the block strip, parts, divider, close-up, pointer (`8e1b6404`; `e2e/kit-next-frame-tray.spec.ts`).
+- [x] 3. `Tray` finds rows by key (Del, carry, go, tooltip, cross) (`8e1b6404`; `e2e/kit-next-book-tray-remove.spec.ts`).
 - [x] 4. `watchStripView` follows a reused row; the tile's picture keyed by its photo (`stripScroll.test.ts`).
 - [x] 5. Specs that counted every tile count `aria-rowcount`; e2e for the drawn window, focus, paint and keys (`kit-next-frame-tray.spec.ts`).
 
