@@ -113,25 +113,33 @@ async function stuckAfterStop(page: Page, walk = false): Promise<string[]> {
   )
 }
 
+/** The strip's state at `point` (the fling's start, each stop): tiles in it, whether the import runs, ms since the
+ *  folder was chosen. In the CI log, so a run shows the fling really ran during the import. */
+async function logPoint(page: Page, point: string, chosenAt: number) {
+  const tiles = await page.locator(`${STRIP} [data-photo]`).count()
+  const { importRunning } = await bookOf(page)
+  const description = `${point}: ${String(tiles)} tiles, importRunning ${String(importRunning)}, ${String(Date.now() - chosenAt)} ms after the folder was chosen`
+  test.info().annotations.push({ type: 'fling', description })
+  console.log(`fling ${description}`)
+  return importRunning
+}
+
 /** Two flings, each followed by a stop; the import over, a walk over the whole strip. */
-async function flingAndCountStuck(page: Page) {
+async function flingAndCountStuck(page: Page, chosenAt: number) {
+  await logPoint(page, 'start', chosenAt)
   await fling(page)
   const firstStop = await stuckAfterStop(page)
+  await logPoint(page, 'first stop', chosenAt)
   await fling(page)
   const secondStop = await stuckAfterStop(page)
+  await logPoint(page, 'second stop', chosenAt)
   await settledWith(page, COUNT, 240_000)
   const walk = await stuckAfterStop(page, true)
+  await logPoint(page, 'walk', chosenAt)
   return { firstStop, secondStop, walk }
 }
 
 const NONE_STUCK = { firstStop: [], secondStop: [], walk: [] }
-
-/** Gap (PR body, e2e-photos-perf-polka): Polka's tray asks every gallery photo's thumb at once (`TrayHost`'s
- *  `ensureThumb` over the whole gallery), so the tiles a stopped strip shows wait in line behind the folder's other
- *  hundreds; the old filmstrip asked only for its mounted tiles. Marked to fail until the tray asks for its tiles in
- *  view first; then drop the mark. */
-const IN_VIEW_FIRST_GAP =
-  'the tray asks every thumb at once, not its view first'
 
 /** The two bodies' JPEG quality: 3000 × 2000 (every pixel decoded), smooth gradients, coarsely quantised. Banded
  *  bodies outgrew a CI page's storage: at 80 a QuotaExceededError in `writeFolder` (run 51565706367; Chromium caps an
@@ -141,7 +149,8 @@ const QUALITY = 5
 /** The staged folder stays under this, so a setup that cannot fit fails here, by name, not inside `writeFolder`. */
 const STAGED_MAX_BYTES = 160 * 1024 * 1024
 
-/** The folder of `COUNT` JPEGs staged under CPU throttle; the book's making started. */
+/** The folder of `COUNT` JPEGs staged under CPU throttle; the book's making started. Resolves with the time
+ *  (`Date.now()`) the folder was chosen. */
 async function startImport(page: Page) {
   const list = Array.from({ length: COUNT }, (_, i) => ({
     name: `frame-${String(i).padStart(4, '0')}.jpg`,
@@ -158,7 +167,9 @@ async function startImport(page: Page) {
   // the CI log carries the numbers too (the PR body's before/after)
   console.log(`staged: ${description}`)
   await applyCpuThrottling(page)
+  const chosenAt = Date.now()
   await chooseFolder(page)
+  return chosenAt
 }
 
 test.beforeAll(() => {
@@ -169,22 +180,25 @@ test('fling back and forth during the import: every stopped tile gets its thumb'
   page,
 }) => {
   test.setTimeout(360_000)
-  await startImport(page)
-  // marked once the folder is staged: a setup fault stays a real red, the expected failure is the stuck tiles
-  test.fail(true, IN_VIEW_FIRST_GAP)
-  // the strip overflows while the folder is still read
+  const chosenAt = await startImport(page)
+  // as the old spec: the fling starts once the import shows and the first tile is in the strip
+  await expect(page.locator('.pk-making')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator(`${STRIP} [data-photo]`).first()).toBeVisible({
+    timeout: 60_000,
+  })
+  // a fling needs a strip that scrolls at all; the folder's whole list is in the tray from the read's start
   await expect
     .poll(
       () =>
         page
           .locator(STRIP)
-          .evaluate((el) => el.scrollWidth > el.clientWidth * 2)
+          .evaluate((el) => el.scrollWidth > el.clientWidth)
           .catch(() => false),
-      { timeout: 120_000 },
+      { timeout: 60_000 },
     )
     .toBe(true)
   expect((await bookOf(page)).importRunning).toBe(true)
-  expect(await flingAndCountStuck(page)).toEqual(NONE_STUCK)
+  expect(await flingAndCountStuck(page, chosenAt)).toEqual(NONE_STUCK)
 })
 
 test('fling back and forth after the import: every stopped tile gets its thumb', async ({
@@ -192,8 +206,8 @@ test('fling back and forth after the import: every stopped tile gets its thumb',
 }) => {
   test.setTimeout(360_000)
   // Green since the first import stopped piling gallery flushes into one frame (RESUME 7): once the import is
-  // done, the tiles in view get their thumbs; the twin during the import still waits behind the queue.
-  await startImport(page)
+  // done, the tiles in view get their thumbs.
+  const chosenAt = await startImport(page)
   await settledWith(page, COUNT, 240_000)
-  expect(await flingAndCountStuck(page)).toEqual(NONE_STUCK)
+  expect(await flingAndCountStuck(page, chosenAt)).toEqual(NONE_STUCK)
 })
