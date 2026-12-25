@@ -14,11 +14,20 @@
  *   `dropped:`. At least one spec stays: when the top spec alone is over the
  *   budget, the repeat count drops to what fits (never below 2).
  *
+ * - `--listed <file>` (the `playwright test --list --reporter=json` report of
+ *   the targets in the burn-in's `functional` lane): a target that exists but
+ *   lists no test holds only `frame-budget gates` describes, which perf.yml
+ *   repeats on its own; it is logged as `no functional tests:` and left out
+ *   before the budget. A target that is not on disk stays, so Playwright
+ *   still fails it with "No tests found" (a typo or a stale path is not
+ *   silently green).
+ *
  * Usage: `node scripts/e2e-burn-in-select.mjs --count <n> --budget <s>
- * --numstat <git diff --numstat file> [--output <GITHUB_OUTPUT>] <target>...`
+ * --numstat <git diff --numstat file> [--listed <json>]
+ * [--output <GITHUB_OUTPUT>] <target>...`
  * writes `targets`, `count` and `has_targets` as `key=value` lines.
  */
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -70,6 +79,58 @@ export function changedLines(numstat) {
     lines.set(path, (lines.get(path) ?? 0) + n)
   }
   return lines
+}
+
+/**
+ * @typedef {{ file?: string, specs?: unknown[], suites?: ListSuite[] }} ListSuite
+ * @typedef {{ suites?: ListSuite[], errors?: { message?: string }[] }} ListReport
+ */
+
+/**
+ * Spec files (testDir-relative) with at least one listed test.
+ * @param {ListReport} report a `playwright test --list --reporter=json` report
+ * @returns {Set<string>}
+ */
+export function listedFiles(report) {
+  const errors = report.errors ?? []
+  if (errors.length > 0) {
+    throw new Error(
+      `playwright --list reported errors: ${errors.map((e) => e.message ?? '').join('; ')}`,
+    )
+  }
+  /** @type {Set<string>} */
+  const files = new Set()
+  /** @param {ListSuite[]} suites */
+  const walk = (suites) => {
+    for (const suite of suites) {
+      if (suite.file !== undefined && (suite.specs ?? []).length > 0) {
+        files.add(suite.file)
+      }
+      walk(suite.suites ?? [])
+    }
+  }
+  walk(report.suites ?? [])
+  return files
+}
+
+/**
+ * Splits targets into those the functional lane runs and existing specs
+ * that list no test there (frame-budget gates only). A path missing on disk
+ * is kept, so the burn-in still fails on it.
+ * @param {string[]} targets
+ * @param {Set<string>} listed testDir-relative files with listed tests
+ * @param {(path: string) => boolean} exists
+ */
+export function functionalTargets(targets, listed, exists) {
+  /** @type {string[]} */
+  const kept = []
+  /** @type {string[]} */
+  const perfOnly = []
+  for (const path of targets) {
+    if (listed.has(path.replace(/^e2e\//, '')) || !exists(path)) kept.push(path)
+    else perfOnly.push(path)
+  }
+  return { kept, perfOnly }
 }
 
 /**
@@ -166,6 +227,7 @@ function option(argv, name) {
  *   out: (line: string) => void,
  *   output: (line: string) => void,
  *   durationsPath?: string,
+ *   exists?: (path: string) => boolean,
  * }} io
  * @returns {number} exit code
  */
@@ -174,7 +236,21 @@ export function main(argv, io) {
   const count = Number(option(rest, '--count'))
   const budget = Number(option(rest, '--budget'))
   const numstat = readFileSync(option(rest, '--numstat'), 'utf8')
-  const targets = rest.filter((arg) => arg.length > 0)
+  const listedPath = rest.includes('--listed')
+    ? option(rest, '--listed')
+    : undefined
+  let targets = rest.filter((arg) => arg.length > 0)
+  if (listedPath !== undefined) {
+    const split = functionalTargets(
+      targets,
+      listedFiles(JSON.parse(readFileSync(listedPath, 'utf8'))),
+      io.exists ?? existsSync,
+    )
+    for (const path of split.perfOnly) {
+      io.out(`  no functional tests: ${path} (frame-budget gates run in perf)`)
+    }
+    targets = split.kept
+  }
   const durations = JSON.parse(
     readFileSync(io.durationsPath ?? DURATIONS_PATH, 'utf8'),
   )

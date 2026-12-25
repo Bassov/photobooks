@@ -58,6 +58,17 @@ jobs:
           read -r -a TARGETS <<< "$(pnpm exec ts-rig-gate e2e-burn-in-targets | tr '\n' ' ')"
           BASE_SHA="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
           git diff --numstat --no-renames "$BASE_SHA" HEAD -- "${TARGETS[@]}" > "$RUNNER_TEMP/burn-in-numstat.txt"
+          # The burn-in runs the functional lane: list what it collects, so a
+          # spec holding only frame-budget gates (perf.yml repeats those) is
+          # left out instead of failing "No tests found". No targets: no list
+          # (a bare --list would collect the whole suite).
+          LISTED=()
+          if [ "${#TARGETS[@]}" -gt 0 ]; then
+            E2E_LANE=functional pnpm exec playwright test --project=chromium \
+              --list --pass-with-no-tests --reporter=json "${TARGETS[@]}" \
+              > "$RUNNER_TEMP/burn-in-listed.json"
+            LISTED=(--listed "$RUNNER_TEMP/burn-in-listed.json")
+          fi
           # Time budget: keep specs (most changed lines first) while
           # sum(spec seconds from .github/e2e-shard-durations.json) x count
           # stays <= BURN_IN_BUDGET_S; the top spec alone over budget lowers
@@ -68,6 +79,7 @@ jobs:
             --count "${{ steps.burn-in-count.outputs.count }}" \
             --budget "$BURN_IN_BUDGET_S" \
             --numstat "$RUNNER_TEMP/burn-in-numstat.txt" \
+            "${LISTED[@]}" \
             --output "$GITHUB_OUTPUT" \
             "${TARGETS[@]}"
 
