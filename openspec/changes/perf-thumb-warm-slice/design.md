@@ -11,6 +11,6 @@
 - `uikit/src/frame/Tray/`: `stripLayout.ts` (+test), `TrayTiles.tsx`, `Tray.tsx`, `Tray.css`; `uikit/src/ui/PhotoTile/PhotoTile.tsx` (ref, keyed picture).
 - `src/polka/editor/tray/stripScroll.ts` (+test): reused rows.
 - `EditorScreen`, `EditorScreenDesign`, `MasterEditHost` tests: their `ResizeObserver` stub gets `unobserve` (RAC's virtualizer calls it).
-- e2e: `kit-next-frame-tray`, `kit-next-frame-tray-reading`, `kit-next-cover-r74-missing-file`, `kit-next-rd-frame-tray-demo`, `polka-saving-reopen`, `polka-reload-read` (counts by `aria-rowcount`); `kit-next-design-photos`, `polka-thumbs` (a far tile scrolled to); `fixtures/trayStrip.ts` (both helpers).
+- e2e: `kit-next-frame-tray`, `kit-next-frame-tray-reading`, `kit-next-cover-r74-missing-file`, `kit-next-rd-frame-tray-demo`, `polka-saving-reopen`, `polka-reload-read` (counts by `aria-rowcount`); `kit-next-design-photos`, `kit-next-book-carry`, `kit-next-book-replace-caption`, `kit-next-r89-book-counts`, `kit-next-demo-book-demo`, `polka-thumbs` (a far tile scrolled to); `fixtures/trayStrip.ts` (both helpers).
 - Reuse: RAC `Virtualizer`, `Layout`; existing tokens, no new ones.
 - Tests: unit (layout, reused rows); e2e kit tray (scroll, keys, paint at the end, no page scroll); perf: the existing `thumb-warm-slice` gate.
