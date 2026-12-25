@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
@@ -581,6 +582,8 @@ test('the strip draws the tiles near its view (perf-thumb-warm-slice): the focus
   await expect(tileAt(page, 90)).toBeAttached()
   await expect(tileAt(page, 0)).toHaveCount(0)
   await expect(tileAt(page, 1)).toBeFocused()
+  // only the strip scrolled: the page has no scroll of its own
+  await assertDocumentFitsViewport(page)
   const s = await box(strip(page))
   const last = await box(tileAt(page, 90))
   expect(last.x + last.width).toBeLessThanOrEqual(s.x + s.width + 0.5)
