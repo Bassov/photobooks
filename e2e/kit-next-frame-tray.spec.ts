@@ -580,6 +580,9 @@ test('the strip draws the tiles near its view (perf-thumb-warm-slice): the focus
     el.scrollLeft = el.scrollWidth
   })
   await expect(tileAt(page, 90)).toBeAttached()
+  // hovered at once, inside the virtualizer's 300 ms after a scroll (its pointer-events: none is undone)
+  await tileAt(page, 90).hover()
+  await expect(tileAt(page, 90)).toHaveAttribute('data-hovered', 'true')
   await expect(tileAt(page, 0)).toHaveCount(0)
   await expect(tileAt(page, 1)).toBeFocused()
   // only the strip scrolled: the page has no scroll of its own
@@ -605,4 +608,18 @@ test('the strip draws the tiles near its view (perf-thumb-warm-slice): the focus
       return t.x >= s.x - 0.5 && t.x + t.width <= s.x + s.width + 0.5
     })
     .toBe(true)
+})
+
+test('a Shift run over tiles the strip does not draw picks every photo between (perf-thumb-warm-slice)', async ({
+  page,
+}) => {
+  await open(page, 'Photos placed')
+  await tileAt(page, 0).click()
+  await strip(page).evaluate((el) => {
+    el.scrollLeft = el.scrollWidth
+  })
+  await tileAt(page, 90).click({ modifiers: ['Shift'] })
+  await expect(tray(page).locator('.pk-tray-picked')).toHaveText('91 selected')
+  // the drawn ones say so too: none of them is left out
+  await expect(picked(page)).toHaveCount(await tiles(page).count())
 })
