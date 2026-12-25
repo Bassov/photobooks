@@ -12,10 +12,15 @@ import {
   extractSrcNames,
   formatSelection,
   hunkLinesByFile,
+  importersOf,
+  indexSpecs,
+  isProduct,
   main,
+  MAX_REACH,
   MAX_SHARDS,
   matchedIds,
   parseMax,
+  reachOf,
   resolveImports,
   scopeSpecs,
   selectRelated,
@@ -23,6 +28,7 @@ import {
   sharedGround,
   specInArea,
 } from './e2e-related.mjs'
+import { unitFilter } from './e2e-shard.mjs'
 
 /** @param {string} path @param {string[]} body */
 function fileDiff(path, body) {
@@ -951,6 +957,9 @@ describe('scopeSpecs', () => {
     expect(result).toEqual({
       full: true,
       shared: ['playwright.config.ts'],
+      wide: [],
+      unreached: [],
+      idle: [],
       specs: ['e2e/a.spec.ts', 'e2e/b.spec.ts', 'e2e/c.spec.ts'],
       selected: [],
     })
@@ -1071,6 +1080,9 @@ describe('main --scope', () => {
     'e2e/burn-in-fixtures/x.spec.ts': "getByTestId('panel-new')",
     'e2e/fixtures/f.ts': '',
     'e2e/notes.md': '',
+    'src/editor/Lonely.tsx':
+      'export const L = () => <i className="pk-lonely" />',
+    'src/editor/types.ts': 'export type T = 1',
     '.github/e2e-shard-durations.json': JSON.stringify({
       'panel.spec.ts:3': 10,
       'other.spec.ts:3': 10,
@@ -1096,6 +1108,13 @@ describe('main --scope', () => {
           return [
             Object.keys(files)
               .filter((p) => p.startsWith('e2e/'))
+              .join('\n'),
+          ]
+        }
+        if (args.join(' ') === 'ls-files -- src uikit/src') {
+          return [
+            Object.keys(files)
+              .filter((p) => p.startsWith('src/'))
               .join('\n'),
           ]
         }
@@ -1206,5 +1225,417 @@ describe('main --scope', () => {
     expect(text).toBe(
       'e2e-scope: full suite, 2 specs in 16 shards (full run)\n',
     )
+  })
+
+  it('product code no spec reaches runs the full suite and says why', () => {
+    const { outputs, text } = run(
+      ['--scope', '--output', 'gh-out'],
+      ['src/editor/Lonely.tsx'],
+    )
+
+    expect(text).toBe(
+      'e2e-scope: full suite, 2 specs in 16 shards (no spec reaches src/editor/Lonely.tsx)\n',
+    )
+    expect(outputs[0][1]).toContain('full=true\ncount=2\n')
+  })
+
+  it('names a file with no runtime importer instead of running it', () => {
+    const { outputs, text } = run(
+      ['--scope', '--output', 'gh-out'],
+      ['src/editor/types.ts'],
+    )
+
+    expect(text).toBe(
+      'e2e-scope: 0 of 2 specs in 1 shard(s)\ne2e-scope: no runtime importer, no spec to run: src/editor/types.ts\n',
+    )
+    expect(outputs[0][1]).toContain('full=false\ncount=0\n')
+  })
+})
+
+describe('isProduct', () => {
+  it('is app code under src/ or uikit/src/, not tests, helpers or types', () => {
+    expect(isProduct('src/editor/isTypingTarget.ts')).toBe(true)
+    expect(isProduct('src/polka/Tray.tsx')).toBe(true)
+    expect(isProduct('uikit/src/ui/Field/Field.css')).toBe(true)
+    expect(isProduct('src/editor/isTypingTarget.test.ts')).toBe(false)
+    expect(isProduct('src/core/testing/fixtures.ts')).toBe(false)
+    expect(isProduct('src/project/fsa/dir.test-helpers.ts')).toBe(false)
+    expect(isProduct('src/vite-env.d.ts')).toBe(false)
+    expect(isProduct('scripts/e2e-related.mjs')).toBe(false)
+    expect(isProduct('e2e/polka-tray.spec.ts')).toBe(false)
+  })
+})
+
+describe('importersOf', () => {
+  it('follows value, CSS, dynamic, worker and @import edges, not type-only ones', () => {
+    const importers = importersOf(
+      new Map([
+        ['src/a/key.ts', 'export const k = 1'],
+        [
+          'src/a/Panel.tsx',
+          [
+            "import { k } from './key'",
+            "import './Panel.css'",
+            "import type { T } from './types'",
+            "import W from './work.ts?worker'",
+          ].join('\n'),
+        ],
+        ['src/a/Panel.css', "@import './base.css';\n.pk-panel {}"],
+        ['src/a/base.css', ''],
+        ['src/a/types.ts', 'export type T = 1'],
+        [
+          'src/a/lazy.tsx',
+          [
+            "const P = lazy(() => import('./Panel'))",
+            "const w = new Worker(new URL('./work.ts', import.meta.url))",
+          ].join('\n'),
+        ],
+        ['src/a/work.ts', "import { k } from './key.js'"],
+        ['src/b/index.ts', ''],
+        ['src/b/user.ts', "export * from '../b'"],
+      ]),
+    )
+
+    expect(Object.fromEntries(importers)).toEqual({
+      'src/a/key.ts': ['src/a/Panel.tsx', 'src/a/work.ts'],
+      'src/a/Panel.css': ['src/a/Panel.tsx'],
+      'src/a/work.ts': ['src/a/Panel.tsx', 'src/a/lazy.tsx'],
+      'src/a/base.css': ['src/a/Panel.css'],
+      'src/a/Panel.tsx': ['src/a/lazy.tsx'],
+      'src/b/index.ts': ['src/b/user.ts'],
+    })
+  })
+})
+
+describe('reachOf', () => {
+  const importers = new Map([
+    ['key.ts', ['A.tsx', 'hook.ts']],
+    ['hook.ts', ['B.tsx']],
+    ['B.tsx', ['App.tsx']],
+    ['x.ts', ['y.ts']],
+    ['y.ts', ['x.ts']],
+  ])
+
+  it('walks importers up to the files that render', () => {
+    const renders = (/** @type {string} */ path) =>
+      path === 'A.tsx' || path === 'B.tsx'
+
+    expect([...reachOf('key.ts', importers, renders)]).toEqual([
+      'key.ts',
+      'A.tsx',
+      'hook.ts',
+      'B.tsx',
+    ])
+    expect([...reachOf('B.tsx', importers, renders)]).toEqual(['B.tsx'])
+  })
+
+  it('ends on an import cycle', () => {
+    expect([...reachOf('x.ts', importers, () => false)]).toEqual([
+      'x.ts',
+      'y.ts',
+    ])
+  })
+})
+
+describe('indexSpecs', () => {
+  it('joins what a spec and its support files look up', () => {
+    const [spec] = indexSpecs(
+      new Map([
+        [
+          'e2e/a.spec.ts',
+          "import { open } from './fixtures/open'\ngetByTestId('a')",
+        ],
+        [
+          'e2e/fixtures/open.ts',
+          "page.locator('.pk-open').getByRole('button', { name: 'Open book' })",
+        ],
+      ]),
+    )
+
+    expect(spec).toEqual({
+      path: 'e2e/a.spec.ts',
+      reached: new Set(['e2e/a.spec.ts', 'e2e/fixtures/open.ts']),
+      refs: new Set(['a']),
+      names: new Set(['Open book']),
+      classes: new Set(['pk-open']),
+    })
+  })
+})
+
+describe('scopeSpecs reach', () => {
+  const sources = new Map([
+    ['src/a/key.ts', 'export const isKey = () => true'],
+    ['src/a/useKeys.ts', "import { isKey } from './key'"],
+    [
+      'src/a/Inner.tsx',
+      'import { useKeys } from \'./useKeys\'\nreturn <b className="pk-inner" />',
+    ],
+    [
+      'src/a/Panel.tsx',
+      'import { Inner } from \'./Inner\'\nreturn <div className="pk-panel" />',
+    ],
+    ['src/a/Lonely.tsx', 'export const L = () => <i className="pk-lonely" />'],
+    ['src/a/types.ts', 'export type T = 1'],
+    ['uikit/src/ui/Chip.tsx', 'return <span className="pk-chip" />'],
+    [
+      'src/a/Shelf.tsx',
+      'import { Chip } from \'../../uikit/src/ui/Chip\'\nreturn <ul aria-label="Shelf" />',
+    ],
+  ])
+
+  /**
+   * @param {string[]} changed
+   * @param {Record<string, string>} specs
+   * @param {{ flaky?: string[], maxReach?: number }} [extra]
+   */
+  function scope(changed, specs, extra = {}) {
+    return scopeSpecs({
+      changed,
+      signals: diffSignals(new Map()),
+      e2eFiles: new Map(Object.entries(specs)),
+      flaky: new Set(extra.flaky ?? []),
+      sources,
+      maxReach: extra.maxReach,
+    })
+  }
+
+  const SPECS = {
+    'e2e/panel.spec.ts': "page.locator('.pk-panel')",
+    'e2e/other.spec.ts': "getByTestId('other')",
+    'e2e/kit-panel.spec.ts': "page.locator('.pk-panel')",
+  }
+
+  it('finds the spec of the component a changed module shows through', () => {
+    const result = scope(['src/a/key.ts'], SPECS)
+
+    expect(result.full).toBe(false)
+    expect(result.selected).toEqual([
+      { path: 'e2e/panel.spec.ts', ids: ['reach:src/a/key.ts'] },
+    ])
+  })
+
+  it('a kit spec sees only what the reach finds under uikit/', () => {
+    const result = scope(['uikit/src/ui/Chip.tsx'], {
+      'e2e/kit-chip.spec.ts': "page.locator('.pk-chip')",
+      'e2e/shelf.spec.ts': "getByLabel('Shelf')",
+      'e2e/kit-shelf.spec.ts': "getByLabel('Shelf')",
+    })
+
+    expect(result.selected.map((s) => s.path)).toEqual(['e2e/kit-chip.spec.ts'])
+    const viaShelf = scope(['src/a/Shelf.tsx'], {
+      'e2e/shelf.spec.ts': "getByLabel('Shelf')",
+      'e2e/kit-shelf.spec.ts': "getByLabel('Shelf')",
+    })
+    expect(viaShelf.selected.map((s) => s.path)).toEqual(['e2e/shelf.spec.ts'])
+  })
+
+  it('a class many specs look up still selects them through the reach', () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 7 }, (_, i) => [
+        `e2e/p${String(i)}.spec.ts`,
+        "page.locator('.pk-panel')",
+      ]),
+    )
+
+    expect(scope(['src/a/key.ts'], many).selected).toHaveLength(7)
+  })
+
+  it('a name many specs share does not select through the reach', () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 7 }, (_, i) => [
+        `e2e/s${String(i)}.spec.ts`,
+        "getByLabel('Shelf')",
+      ]),
+    )
+
+    const result = scope(['src/a/Shelf.tsx'], many)
+
+    expect(result.selected).toEqual([])
+    expect(result).toMatchObject({ full: true, unreached: ['src/a/Shelf.tsx'] })
+  })
+
+  it('walks past a component no spec looks into', () => {
+    const result = scope(['src/a/Inner.tsx'], SPECS)
+
+    expect(result.selected.map((s) => s.path)).toEqual(['e2e/panel.spec.ts'])
+  })
+
+  it('runs the full suite for a file that reaches too far, naming it', () => {
+    const result = scope(['src/a/key.ts'], SPECS, { maxReach: 3 })
+
+    expect(result).toMatchObject({
+      full: true,
+      wide: [{ path: 'src/a/key.ts', reached: 4 }],
+      selected: [],
+    })
+    expect(MAX_REACH).toBe(200)
+  })
+
+  it('runs the full suite for a product file no spec reaches', () => {
+    const result = scope(['src/a/Lonely.tsx', 'src/a/key.ts'], SPECS)
+
+    expect(result).toMatchObject({
+      full: true,
+      unreached: ['src/a/Lonely.tsx'],
+    })
+    expect(result.specs).toEqual([
+      'e2e/kit-panel.spec.ts',
+      'e2e/other.spec.ts',
+      'e2e/panel.spec.ts',
+    ])
+  })
+
+  it('names a module no product file imports at runtime without running it', () => {
+    const result = scope(['src/a/types.ts'], SPECS)
+
+    expect(result).toMatchObject({
+      full: false,
+      idle: ['src/a/types.ts'],
+      selected: [],
+    })
+  })
+
+  it('counts a file only a flaky spec reaches as reached', () => {
+    const result = scope(['src/a/key.ts'], SPECS, {
+      flaky: ['e2e/panel.spec.ts'],
+    })
+
+    expect(result).toMatchObject({ full: false, unreached: [], selected: [] })
+  })
+
+  it('does not walk a deleted file or a unit test', () => {
+    const result = scope(['src/a/gone.ts', 'src/a/key.test.ts'], SPECS)
+
+    expect(result).toMatchObject({ full: false, unreached: [], selected: [] })
+  })
+})
+
+describe('main --scope replays of PRs that broke main', () => {
+  const ROOT = join(import.meta.dirname, '..')
+
+  /**
+   * `main --scope` over a past PR's file list, against the repo's own
+   * sources and specs (the hunks add nothing the reach needs).
+   * @param {string[]} changed
+   */
+  function replay(changed) {
+    const out = []
+    /** @type {string[]} */
+    const outputs = []
+    const code = main(
+      ['--scope', '--range', 'base..head', '--output', 'gh-out'],
+      {},
+      {
+        git: (args) => {
+          if (args[1] === '--name-only') return [changed.join('\n')]
+          if (args[1] === '-U3') return ['']
+          const result = spawnSync('git', args, {
+            cwd: ROOT,
+            encoding: 'utf8',
+            maxBuffer: 64 * 1024 * 1024,
+          })
+          return [result.stdout]
+        },
+        loadFlaky: () => [],
+        write: (text) => out.push(text),
+        appendOutput: (_path, text) => outputs.push(text),
+      },
+    )
+    expect(code).toBe(0)
+    const fields = Object.fromEntries(
+      outputs
+        .join('')
+        .trim()
+        .split('\n')
+        .map((line) => [
+          line.slice(0, line.indexOf('=')),
+          line.slice(line.indexOf('=') + 1),
+        ]),
+    )
+    return { text: out.join(''), fields }
+  }
+
+  /**
+   * Whether the scope runs a spec: the full suite, or its exact filter.
+   * @param {Record<string, string>} fields
+   * @param {string} spec
+   */
+  const runs = (fields, spec) =>
+    fields.full === 'true' ||
+    fields.specs.split(' ').includes(unitFilter(spec.slice('e2e/'.length)))
+
+  it('#1450 (kit-a11y-findings): polka-master-section.spec.ts, through isTypingTarget.ts', () => {
+    const { text, fields } = replay([
+      'e2e/kit-next-fields.spec.ts',
+      'e2e/kit-next-frame-topbar.spec.ts',
+      'e2e/kit-next-rd-foundation-field-labels.spec.ts',
+      'e2e/kit-next-settings-setup.spec.ts',
+      'e2e/polka-a11y.spec.ts',
+      'e2e/polka-select-keys.spec.ts',
+      'src/editor/isTypingTarget.test.ts',
+      'src/editor/isTypingTarget.ts',
+      'uikit/src/cover/CoverText/CoverText.tsx',
+      'uikit/src/frame/SavingWord/SavingWord.css',
+      'uikit/src/settings/SetupSteps/SetupSteps.css',
+      'uikit/src/ui/Field/Field.css',
+      'uikit/src/ui/NumberField/NumberField.tsx',
+      'uikit/src/ui/ViewToggle/ViewToggle.tsx',
+    ])
+
+    expect(runs(fields, 'e2e/polka-master-section.spec.ts')).toBe(true)
+    expect(text).toMatch(
+      /\n {2}e2e\/polka-master-section\.spec\.ts \([^)]*reach:src\/editor\/isTypingTarget\.ts/,
+    )
+  })
+
+  it('#1452 (polka-folder-change-thumbs): polka-tray.spec.ts, the full suite for assetPool.ts', () => {
+    const changed = [
+      'e2e/polka-import-hidden-files.spec.ts',
+      'src/editor/importPhotos.test.ts',
+      'src/editor/importPhotos.ts',
+      'src/editor/relink/autoDetect.test.ts',
+      'src/editor/relink/autoDetect.ts',
+      'src/editor/thumbCache.ts',
+      'src/editor/thumbMissDecode.test.ts',
+      'src/editor/thumbMissDecode.ts',
+      'src/photo/assetPool.ts',
+      'src/photo/assetSources.test.ts',
+      'src/photo/assetSources.ts',
+    ]
+    const { text, fields } = replay(changed)
+
+    expect(fields.full).toBe('true')
+    expect(runs(fields, 'e2e/polka-tray.spec.ts')).toBe(true)
+    expect(text).toMatch(
+      /src\/photo\/assetPool\.ts reaches \d+ files \(over 200\)/,
+    )
+
+    // Under the cap, the reach of importPhotos.ts alone finds the spec.
+    const sources = new Map()
+    const e2eFiles = new Map()
+    const ls = (/** @type {string[]} */ dirs) =>
+      spawnSync('git', ['ls-files', '--', ...dirs], {
+        cwd: ROOT,
+        encoding: 'utf8',
+      })
+        .stdout.split('\n')
+        .filter(Boolean)
+    for (const path of ls(['src', 'uikit/src']).filter(isProduct)) {
+      sources.set(path, readFileSync(join(ROOT, path), 'utf8'))
+    }
+    for (const path of ls(['e2e']).filter((p) => /\.(?:ts|mjs)$/.test(p))) {
+      e2eFiles.set(path, readFileSync(join(ROOT, path), 'utf8'))
+    }
+    const narrow = scopeSpecs({
+      changed: ['src/editor/importPhotos.ts'],
+      signals: diffSignals(new Map()),
+      e2eFiles,
+      flaky: new Set(),
+      sources,
+    })
+    expect(narrow.full).toBe(false)
+    expect(
+      narrow.selected.find((s) => s.path === 'e2e/polka-tray.spec.ts')?.ids,
+    ).toEqual(['reach:src/editor/importPhotos.ts'])
   })
 })
