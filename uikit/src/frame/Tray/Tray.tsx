@@ -148,6 +148,20 @@ const CLICK_SLOP = 4
 
 const NO_FILES: readonly LeftOutFile[] = []
 
+const ROW = '.pk-tray-strip [role="row"]'
+
+/** The photo a row of the strip draws, by the row's key: the strip is virtualized (`TrayTiles`), so its drawn rows
+ *  are some of its photos, in no fixed order in the DOM while it scrolls. */
+function photoOfRow(shown: readonly TrayPhoto[], row: Element | null): TrayPhoto | undefined {
+  const key = row?.getAttribute("data-key")
+  return key === null || key === undefined ? undefined : shown.find((p) => p.id === key)
+}
+
+/** The row drawn for photo `id` inside `root`, if it is drawn. */
+function rowOf(root: ParentNode | null | undefined, id: string): Element | null {
+  return root?.querySelector(`${ROW}[data-key="${CSS.escape(id)}"]`) ?? null
+}
+
 const TIP_DELAY = 300
 
 /** The photo tray at rest (Studio editor.css `.tray`, `.tray-head`, `.tray-strip`, `.tile`, `.tray-gap`; kit.css
@@ -231,7 +245,8 @@ export function Tray({
     if (files.length > 0) return
     // the last file is off, or the list cleared: the list and its link leave; focus goes to the strip
     onLeftOutOpen?.(false)
-    root.current?.querySelector<HTMLElement>('.pk-tray-strip [role="row"]')?.focus()
+    // (the first row drawn: the strip puts its drawn rows in its order once a scroll ends)
+    root.current?.querySelector<HTMLElement>(ROW)?.focus()
   }
   // React Aria gives focus back to what had it when the list first rendered: a list opened without its link
   // (the toast's Show, a scenario's start) would give it back to nothing. So the link takes focus first, and
@@ -249,24 +264,23 @@ export function Tray({
   const gone = (id: string) => leaving?.includes(id) ?? false
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!removing || (e.key !== "Delete" && e.key !== "Backspace") || !(e.target instanceof Element)) return
-    const row = e.target.closest('.pk-tray-strip [role="row"]')
-    const p = row ? shown[[...(root.current?.querySelectorAll('.pk-tray-strip [role="row"]') ?? [])].indexOf(row)] : null
+    const p = photoOfRow(shown, e.target.closest(ROW))
     if (!p || gone(p.id)) return
     e.preventDefault()
     const isPicked = (id: string) => live === "all" || live.has(id)
     removing(isPicked(p.id) ? shown.filter((x) => isPicked(x.id) && !gone(x.id)).map((x) => x.id) : [p.id])
   }
   const onPress = (e: PointerEvent<HTMLDivElement>) => {
-    const row = e.target instanceof Element ? e.target.closest<HTMLElement>('.pk-tray-strip [role="row"]') : null
+    const row = e.target instanceof Element ? e.target.closest<HTMLElement>(ROW) : null
     // the cross's press is its own (it sits inside the tile)
     if (e.target instanceof Element && e.target.closest(".pk-tilex")) return
     // Design: the tile a plain press starts on (the click may land on the strip: the tile scrolls into view)
     goFrom.current =
       onGo && !onChoose && row && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey
-        ? (shown[[...(root.current?.querySelectorAll('.pk-tray-strip [role="row"]') ?? [])].indexOf(row)] ?? null)
+        ? (photoOfRow(shown, row) ?? null)
         : null
     if (!onCarry || onChoose || reading || !row || e.button !== 0) return
-    const p = shown[[...(root.current?.querySelectorAll('.pk-tray-strip [role="row"]') ?? [])].indexOf(row)]
+    const p = photoOfRow(shown, row)
     if (!p || p.missing) return
     const all = live === "all" ? new Set<Key>(shown.map((x) => x.id)) : live
     const several = all.has(p.id) && all.size >= 2 && !e.shiftKey && !e.ctrlKey && !e.metaKey
@@ -512,8 +526,8 @@ function useFade(root: React.RefObject<HTMLDivElement | null>, contentKey: strin
 }
 
 /** The tile's tooltip, the file name (or `tipOf`'s words): 300 ms after the pointer comes onto a tile, gone when
- *  it leaves. `initial` shows one from the start until the pointer comes onto the strip. The strip's rows stand in
- *  the order of `shown`. */
+ *  it leaves. `initial` shows one from the start until the pointer comes onto the strip. A row is its photo by
+ *  its key. */
 function useTileTip(
   root: React.RefObject<HTMLDivElement | null>,
   shown: readonly TrayPhoto[],
@@ -535,9 +549,8 @@ function useTileTip(
   useLayoutEffect(() => {
     const el = root.current?.querySelector<HTMLElement>(".pk-tray-strip")
     if (!el || pending.current === undefined) return
-    const i = files.current.findIndex((p) => p.id === pending.current)
-    const row = el.querySelectorAll('[role="row"]')[i]
-    const p = files.current[i]
+    const p = files.current.find((x) => x.id === pending.current)
+    const row = p ? rowOf(el, p.id) : null
     if (!row || !p) {
       // the rows are not drawn yet: look again next frame
       const f = requestAnimationFrame(() => {
@@ -564,7 +577,7 @@ function useTileTip(
       window.clearTimeout(timer)
       setOpen(null)
       if (!row) return
-      const p = files.current[[...el.querySelectorAll('[role="row"]')].indexOf(row)]
+      const p = photoOfRow(files.current, row)
       if (p === undefined) return
       const label = labelOf(p)
       timer = window.setTimeout(() => {
@@ -596,8 +609,7 @@ function useTileTip(
 }
 
 /** The tile under the pointer and its cell, where the cross stands (rd-book hand-off 4.9). `initial` draws one
- *  there from the start (`forced`) until the pointer comes onto the strip. The strip's rows stand in the order of
- *  `shown`. */
+ *  there from the start (`forced`) until the pointer comes onto the strip. A row is its photo by its key. */
 function useHoverTile(
   root: React.RefObject<HTMLDivElement | null>,
   shown: readonly TrayPhoto[],
@@ -614,9 +626,7 @@ function useHoverTile(
   // React Aria's rows stand one render after the list's, so the cell is looked up after every render (a cell
   // that did not change leaves the state as it was)
   useLayoutEffect(() => {
-    const rows = root.current?.querySelectorAll('.pk-tray-strip [role="row"]')
-    const i = id === null ? -1 : ids.current.findIndex((p) => p.id === id)
-    setCell(rows?.[i]?.querySelector('[role="gridcell"]') ?? null)
+    setCell(id === null ? null : (rowOf(root.current, id)?.querySelector('[role="gridcell"]') ?? null))
   })
   useEffect(() => {
     const el = root.current?.querySelector<HTMLElement>(".pk-tray-strip")
@@ -624,7 +634,7 @@ function useHoverTile(
     const onOver = (e: Event) => {
       const row = e.target instanceof Element ? e.target.closest('[role="row"]') : null
       setForced(false)
-      setId(row ? (ids.current[[...el.querySelectorAll('[role="row"]')].indexOf(row)]?.id ?? null) : null)
+      setId(photoOfRow(ids.current, row)?.id ?? null)
     }
     const onLeave = () => {
       setForced(false)

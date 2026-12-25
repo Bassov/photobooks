@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { photoOf, photoSrc } from '../uikit/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
+import { drawnTile } from './fixtures/trayStrip'
 
 // The new kit's Replace through the tray and the caption (redesign stage rd-book, item B9): Designer spec `rd-book`
 // 3 (`CaptionField`: 13 / 1.35, padding 4 8, radius 4, 1 px ink + the object's shadow, 9 px under the photo, the
@@ -166,7 +167,10 @@ test.describe('drag-place-replace', () => {
     await expect(status(page)).toHaveCount(0)
     // the photo stays selected; the one it replaced goes back to the tray
     await expectBox(ring(page), HERO)
+    // the strip draws the tiles near its view (perf-thumb-warm-slice): each tile scrolled to
+    await drawnTile(page.locator('.pk-tray-strip'), '90')
     await expect(tile(page, '90')).toHaveAttribute('data-placed', '')
+    await drawnTile(page.locator('.pk-tray-strip'), '05')
     await expect(tile(page, '05')).not.toHaveAttribute('data-placed', '')
     await expect(page.locator('.pk-tray-l1')).toContainText('90 of 91 placed')
 
@@ -185,6 +189,7 @@ test.describe('drag-place-replace', () => {
       'aria-pressed',
       'true',
     )
+    await drawnTile(page.locator('.pk-tray-strip'), '89')
     await tile(page, '89').click()
     await expectPhoto(page, 0, '89')
     await expectPhoto(page, 2, '05')
@@ -270,10 +275,14 @@ test.describe('pasteboard-workspace', () => {
     // a long caption: the field stops at the photo's width + 16 and scrolls inside on one line
     await toggle(page, 'Caption').click()
     await page.keyboard.type(', the north shore in the late afternoon light')
-    await expectBox(field(page), {
-      width: TALL.width + 16,
-      height: FIELD.height,
-    })
+    // the field takes its text's width on the render step after a key (its twin's ResizeObserver), so the width
+    // is waited for: right after the last keys it can still be the width of a letter or two before
+    await expect
+      .poll(async () =>
+        Math.abs((await box(field(page))).width - (TALL.width + 16)),
+      )
+      .toBeLessThanOrEqual(0.5)
+    await expectBox(field(page), { height: FIELD.height })
     expect(
       await field(page).evaluate((el) => el.scrollWidth > el.clientWidth),
     ).toBe(true)

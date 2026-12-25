@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
@@ -59,6 +60,10 @@ const css = (loc: Locator, prop: string, pseudo?: string) =>
 const tray = (page: Page) => page.getByRole('region', { name: 'Photos' })
 const strip = (page: Page) => page.getByRole('grid', { name: 'Photo strip' })
 const tiles = (page: Page) => strip(page).getByRole('row')
+/** The strip is virtualized: it draws the tiles near its view, and counts all of them in `aria-rowcount`. Tile `i`
+ *  of the strip (from 0) by its row index, wherever it stands in the DOM. */
+const tileAt = (page: Page, i: number) =>
+  strip(page).locator(`[role="row"][aria-rowindex="${String(i + 1)}"]`)
 const picked = (page: Page) =>
   strip(page).locator('[role="row"][aria-selected="true"]')
 const head = (page: Page) => tray(page).locator('.pk-tray-head')
@@ -135,7 +140,7 @@ test('B01 Photos placed: the tray at rest, numbers of spec 3 and the Studio', as
   })
   // the strip: 76 tall, tiles 63.89 (7.1vh), 8 apart; unplaced first, the divider, the placed faded
   await expectBox(strip(page), { x: 241, y: 812.5, width: 849, height: 76 })
-  await expect(tiles(page)).toHaveCount(91)
+  await expect(strip(page)).toHaveAttribute('aria-rowcount', '91')
   await expectBox(tiles(page).first(), {
     x: 243,
     y: 818.55,
@@ -232,7 +237,7 @@ test('B04 Unplaced: the three unplaced photos, no divider, the count unchanged; 
   expect(await css(strip(page), 'mask-image')).toBe('none')
   await expect(fill(page)).toBeEnabled()
   await unplacedLabel(page).click()
-  await expect(tiles(page)).toHaveCount(91)
+  await expect(strip(page)).toHaveAttribute('aria-rowcount', '91')
 })
 
 test('B05 Every photo placed: one line in the strip’s place, Fill off', async ({
@@ -259,7 +264,7 @@ test('B05 Every photo placed: one line in the strip’s place, Fill off', async 
   await expectBox(fill(page), { x: 1106, width: 143 })
   // off: all 91, each faded as placed
   await unplacedLabel(page).click()
-  await expect(tiles(page)).toHaveCount(91)
+  await expect(strip(page)).toHaveAttribute('aria-rowcount', '91')
 })
 
 test('B06 Three picked: the outline, `3 selected` in the link’s place', async ({
@@ -323,7 +328,7 @@ test('picking by keys: one Tab stop, ← → Home End move, Shift extends, Ctrl 
   await open(page, 'Photos placed')
   await tiles(page).first().click()
   const isPicked = (i: number) =>
-    expect(tiles(page).nth(i)).toHaveAttribute('aria-selected', 'true')
+    expect(tileAt(page, i)).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('ArrowRight')
   await isPicked(1)
   await expect(picked(page)).toHaveCount(1)
@@ -366,7 +371,7 @@ test('B09 Low-res: the link pressed holds the one (87); with Unplaced the two na
   // the pointer off it: under the pointer a link goes to ink
   await page.mouse.move(700, 300)
   await expect.poll(() => css(lowRes(page), 'color')).toBe(INK_2)
-  await expect(tiles(page)).toHaveCount(91)
+  await expect(strip(page)).toHaveAttribute('aria-rowcount', '91')
 })
 
 test('B10 Sort menu: Added order ticked; Date taken and File name reorder each part', async ({
@@ -556,4 +561,65 @@ test('the registry: Photo tray built with its seven scenarios, in their order', 
     'Sort menu',
     'On the cover',
   ])
+})
+
+test('the strip draws the tiles near its view (perf-thumb-warm-slice): the focused tile stays as it scrolls away, the end is painted, the keys bring a tile back', async ({
+  page,
+}) => {
+  await open(page, 'Photos placed')
+  // assistive tech hears all 91; some of them are drawn
+  await expect(strip(page)).toHaveAttribute('aria-rowcount', '91')
+  const drawn = await tiles(page).count()
+  expect(drawn).toBeGreaterThan(10)
+  expect(drawn).toBeLessThan(91)
+  await tileAt(page, 0).click()
+  await page.keyboard.press('ArrowRight')
+  await expect(tileAt(page, 1)).toBeFocused()
+  // scrolled to the end by hand: the tiles there are drawn and painted, the focused one is still drawn
+  await strip(page).evaluate((el) => {
+    el.scrollLeft = el.scrollWidth
+  })
+  await expect(tileAt(page, 90)).toBeAttached()
+  // hovered at once, inside the virtualizer's 300 ms after a scroll (its pointer-events: none is undone)
+  await tileAt(page, 90).hover()
+  await expect(tileAt(page, 90)).toHaveAttribute('data-hovered', 'true')
+  await expect(tileAt(page, 0)).toHaveCount(0)
+  await expect(tileAt(page, 1)).toBeFocused()
+  // only the strip scrolled: the page has no scroll of its own
+  await assertDocumentFitsViewport(page)
+  const s = await box(strip(page))
+  const last = await box(tileAt(page, 90))
+  expect(last.x + last.width).toBeLessThanOrEqual(s.x + s.width + 0.5)
+  await expect(tileAt(page, 90).locator('img')).toHaveAttribute(
+    'data-pic',
+    'there',
+  )
+  const [end] = await pixelsAt(strip(page), [
+    { x: last.x - s.x + last.width / 2, y: s.height / 2 },
+  ])
+  expect(end?.slice(0, 3)).not.toEqual([250, 251, 248])
+  expect(end?.slice(0, 3)).not.toEqual([232, 234, 230])
+  // → from the focused tile: its neighbour takes focus and the strip scrolls back to it
+  await page.keyboard.press('ArrowRight')
+  await expect(tileAt(page, 2)).toBeFocused()
+  await expect
+    .poll(async () => {
+      const t = await box(tileAt(page, 2))
+      return t.x >= s.x - 0.5 && t.x + t.width <= s.x + s.width + 0.5
+    })
+    .toBe(true)
+})
+
+test('a Shift run over tiles the strip does not draw picks every photo between (perf-thumb-warm-slice)', async ({
+  page,
+}) => {
+  await open(page, 'Photos placed')
+  await tileAt(page, 0).click()
+  await strip(page).evaluate((el) => {
+    el.scrollLeft = el.scrollWidth
+  })
+  await tileAt(page, 90).click({ modifiers: ['Shift'] })
+  await expect(tray(page).locator('.pk-tray-picked')).toHaveText('91 selected')
+  // the drawn ones say so too: none of them is left out
+  await expect(picked(page)).toHaveCount(await tiles(page).count())
 })

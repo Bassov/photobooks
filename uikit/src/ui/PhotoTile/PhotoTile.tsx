@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore, type CSSProperties } from "react"
+import { useCallback, useSyncExternalStore, type CSSProperties, type Ref } from "react"
 import {
   GridList,
   GridListItem,
@@ -13,6 +13,8 @@ export interface PhotoTilesProps<T extends object> extends Omit<GridListProps<T>
   /** The tiles' one height in px (the tray's 64 by default); each tile is as wide as its photo. */
   height?: number
   className?: string
+  /** The grid list's element (the tray measures its tiles' height on it). */
+  ref?: Ref<HTMLDivElement>
 }
 
 /** A row of photo tiles (Studio kit.css `.k-thumbs`), a React Aria grid list laid out as a grid:
@@ -117,7 +119,9 @@ export function PhotoTile({
       data-placed={placed ? "" : undefined}
       data-tone={shown && tone !== undefined ? "" : undefined}
     >
-      {shown ? <TilePicture id={String(props.id)} src={src} pictures={pictures} /> : null}
+      {/* keyed by its photo: a virtualized strip draws another photo in a row it reuses, and the picture's state
+          (waiting, there, faded in) is that photo's, not the last one's */}
+      {shown ? <TilePicture key={String(props.id)} id={String(props.id)} src={src} pictures={pictures} /> : null}
       {status === "missing" ? <Icon name="tri" className="pk-tile-tri" /> : null}
       {placed && status === "ready" ? <PlacedMark /> : null}
     </GridListItem>
