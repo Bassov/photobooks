@@ -187,6 +187,38 @@ describe('watchStripView: the tray strip registers its view with both thumb queu
     off()
   })
 
+  it('a row the virtualized strip reuses for another photo: the photo it drew leaves the view, the row is watched afresh', async () => {
+    const { tray, strip, part } = trayWith(['a', 'b'])
+    const off = watchStripView(tray)
+    last().cross(strip, { a: true, b: true })
+    await settle()
+    expect(published()).toEqual(['a', 'b'])
+    const row = tileIn(part, 'a')
+    const observe = vi.spyOn(last(), 'observe')
+    row.setAttribute('data-photo', 'z')
+    await settle()
+    expect(published()).toEqual(['b'])
+    expect(observe).toHaveBeenCalledWith(row)
+    // its first entry names the photo it draws now
+    last().cross(strip, { z: true })
+    await settle()
+    expect(published()).toEqual(['b', 'z'])
+    off()
+  })
+
+  it('a row whose photo mark is taken off is no tile any more: no longer watched', async () => {
+    const { tray, strip, part } = trayWith(['a'])
+    const off = watchStripView(tray)
+    last().cross(strip, { a: true })
+    await settle()
+    const row = tileIn(part, 'a')
+    row.removeAttribute('data-photo')
+    await settle()
+    expect(last().watched.has(row)).toBe(false)
+    expect(published()).toEqual([])
+    off()
+  })
+
   it('a strip drawn again is watched afresh', async () => {
     const { tray, strip } = trayWith(['a'])
     const off = watchStripView(tray)

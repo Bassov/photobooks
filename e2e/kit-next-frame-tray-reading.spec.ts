@@ -69,6 +69,17 @@ const css = (loc: Locator, prop: string, pseudo?: string) =>
 const tray = (page: Page) => page.getByRole('region', { name: 'Photos' })
 const strip = (page: Page) => page.getByRole('grid', { name: 'Photo strip' })
 const tiles = (page: Page) => strip(page).getByRole('row')
+/** The strip is virtualized: it draws the tiles near its view and counts all of them in `aria-rowcount`. */
+const tileCount = (page: Page, n: number) =>
+  expect(strip(page)).toHaveAttribute('aria-rowcount', String(n))
+/** Tile `i` of the strip (from 0) by its row index, wherever it stands in the DOM. */
+const tileAt = (page: Page, i: number) =>
+  strip(page).locator(`[role="row"][aria-rowindex="${String(i + 1)}"]`)
+/** The strip scrolled to its end, where the places still to come stand: drawn there. */
+const toEnd = (page: Page) =>
+  strip(page).evaluate((el) => {
+    el.scrollLeft = el.scrollWidth
+  })
 const places = (page: Page) =>
   strip(page).locator('[role="row"][data-status="arriving"]')
 const prog = (page: Page) => tray(page).locator('.pk-prog')
@@ -135,7 +146,8 @@ test('B02 Reading photos: the progress row of `31` row 1 in line 2, places waiti
     width: 63.89 * 0.667,
     height: 63.89,
   })
-  await expect(tiles(page)).toHaveCount(82)
+  await tileCount(page, 82)
+  await toEnd(page)
   await expect(places(page)).toHaveCount(6)
   expect(await css(places(page).first(), 'background-color')).toBe(TABLE)
   expect(await css(places(page).first(), 'box-shadow')).toBe('none')
@@ -152,17 +164,19 @@ test('B02 Reading photos: tiles arrive with the pop, the row leaves, the two-lin
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Reading photos', { clock: true })
-  await expect(tiles(page)).toHaveCount(82)
+  await tileCount(page, 82)
   // one more photo read: it takes the first place, with the 320 ms pop
   await page.clock.runFor(READ_STEP)
   await expect(prog(page).locator('.pk-prog-count')).toHaveText('77 of 91')
-  await expect(tiles(page)).toHaveCount(83)
-  const arrived = tiles(page).nth(76)
+  await tileCount(page, 83)
+  // those there from the start came in still
+  expect(await css(tileAt(page, 0), 'animation-name')).toBe('none')
+  await toEnd(page)
+  // the 77th photo of the folder (React Aria numbers a row read later after those there before, so by its key)
+  const arrived = strip(page).locator('[role="row"][data-key="77"]')
   await expect(arrived).toHaveAttribute('data-status', 'ready')
   expect(await css(arrived, 'animation-name')).toBe('pk-tray-pop')
   expect(await css(arrived, 'animation-duration')).toBe('0.32s')
-  // those there from the start came in still
-  expect(await css(tiles(page).first(), 'animation-name')).toBe('none')
   // the end: the row leaves, the filter and the sort return, one toast
   await page.clock.runFor(READ_STEP * 14)
   await expect(prog(page)).toHaveCount(0)
@@ -455,7 +469,7 @@ test('the folder menu’s Check for new photos: Checking photos for 2 s, then `N
   await expect(
     tray(page).locator('.pk-tray-l1 .pk-tray-mono').first(),
   ).toHaveText('88 of 91 placed')
-  await expect(tiles(page)).toHaveCount(91)
+  await tileCount(page, 91)
   await page.clock.runFor(2000)
   await expect(prog(page)).toHaveCount(0)
   await expect(fill(page)).toBeEnabled()

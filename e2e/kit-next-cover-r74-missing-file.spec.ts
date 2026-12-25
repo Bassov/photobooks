@@ -42,7 +42,11 @@ const anyLink = (page: Page) =>
 const review = (page: Page) =>
   page.getByRole('dialog', { name: 'Missing files' })
 const rows = (page: Page) => review(page).locator('.pk-missrow')
-const tiles = (page: Page) => page.locator('.pk-tray .pk-tile')
+/** The tray's strip: virtualized, it draws the tiles near its view and counts all of them in `aria-rowcount`. */
+const strip = (page: Page) =>
+  page.locator('.pk-tray').getByRole('grid', { name: 'Photo strip' })
+const tileCount = (page: Page, n: number) =>
+  expect(strip(page)).toHaveAttribute('aria-rowcount', String(n))
 const book = (page: Page) => page.getByRole('region', { name: 'Whole book' })
 const cell = (page: Page, name: string | RegExp) =>
   book(page)
@@ -123,7 +127,7 @@ async function removeByCross(page: Page, file: string) {
   const ask = page.getByRole('alertdialog')
   await expect(ask).toContainText(ASK)
   await expect(ask).toContainText(WHY)
-  await expect(tiles(page)).toHaveCount(ALL)
+  await tileCount(page, ALL)
   await ask.getByRole('button', { name: 'Remove photo' }).click()
   await expect(ask).toHaveCount(0)
   await expect(
@@ -131,7 +135,7 @@ async function removeByCross(page: Page, file: string) {
       .getByRole('status')
       .filter({ hasText: '1 photo removed from the book' }),
   ).toBeVisible()
-  await expect(tiles(page)).toHaveCount(ALL - 1)
+  await tileCount(page, ALL - 1)
   await expect(review(page)).toHaveCount(0)
   await expect(anyLink(page)).toHaveCount(0)
 }
@@ -162,7 +166,7 @@ async function frameEmptied(page: Page) {
   await expect(missingSlot(book(page))).toHaveCount(0)
   await expect(c.locator('.pk-fp-label')).toContainText('1 empty')
   await expect(anyLink(page)).toHaveCount(0)
-  await expect(tiles(page)).toHaveCount(ALL - 1)
+  await tileCount(page, ALL - 1)
 }
 
 for (const scenario of WHOLE) {
@@ -171,7 +175,7 @@ for (const scenario of WHOLE) {
   }) => {
     await open(page, scenario)
     await frameMissing(page)
-    await expect(tiles(page)).toHaveCount(ALL)
+    await tileCount(page, ALL)
     const file = await oneCoverRow(page)
     await removeByCross(page, file)
     // the frame is empty, the cover bare
@@ -186,7 +190,7 @@ for (const scenario of WHOLE) {
     // the cover every screen shares carries the removal: the Cover screen is bare, its tray 90 tiles (M237)
     await coverCell(page).click()
     await expect(front(page)).toHaveAttribute('data-photo', 'none')
-    await expect(tiles(page)).toHaveCount(ALL - 1)
+    await tileCount(page, ALL - 1)
     await expect(anyLink(page)).toHaveCount(0)
   })
 
@@ -213,7 +217,7 @@ test('M237: `File missing` (Cover screen) — one `cover` row; the cross asks; R
   page,
 }) => {
   await open(page, COVER_SCREEN)
-  await expect(tiles(page)).toHaveCount(ALL)
+  await tileCount(page, ALL)
   const file = await oneCoverRow(page)
   await removeByCross(page, file)
   await expect(front(page)).toHaveAttribute('data-photo', 'none')
@@ -245,7 +249,7 @@ test('M237: `File missing` (Cover screen) — the whole book shows the 7–8 fra
   await expect(c).toBeVisible()
   await expect(missingSlot(book(page))).toHaveCount(0)
   await expect(anyLink(page)).toHaveCount(0)
-  await expect(tiles(page)).toHaveCount(ALL)
+  await tileCount(page, ALL)
   await paintsPhoto(
     c.locator('.pk-slot').filter({ has: page.locator('img[src*="/06-"]') }),
   )
