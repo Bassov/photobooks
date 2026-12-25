@@ -10,6 +10,17 @@ import {
 } from './fixtures/polkaPhotoPipeline'
 import { applyCpuThrottling } from './perf/perfFixture'
 
+declare global {
+  interface Window {
+    /** `src/editor/readHold.ts`: the folder read waits before `batch` for what this returns. */
+    __pbHoldRead?: (batch: number) => Promise<void> | undefined
+    /** The batch the read is held at (set by this spec's hold). */
+    __pbFlingHeldAt?: number
+    /** Lets the held read go on; the fling calls it once it has begun. */
+    __pbFlingRelease?: () => void
+  }
+}
+
 // filmstrip-stuck-thumbs on Polka (e2e-photos-perf-polka): 600 camera-sized JPEGs under CPU throttle; the tray strip
 // flung back and forth (during the import, and after it), then stopped: within 5 s every tile in the strip's view
 // paints its thumb, at both stops and at every stop of a walk over the whole strip.
@@ -24,6 +35,8 @@ const FLING_LEGS = [0.6, 0.1, 0.55, 0.2, 0.5, 0.3, 0.45, 0.4] as const
 const FLING_STEP_PX = 240
 /** A leg that has not reached its target after this many frames fails. */
 const FLING_LEG_MAX_FRAMES = 1_500
+/** The read is held before this batch (16 files a batch, `IMPORT_BODY_READ_CAP`): the middle of the folder. */
+const HOLD_AT_BATCH = Math.floor(COUNT / 16 / 2)
 
 let bodies: Buffer[] = []
 
@@ -53,6 +66,10 @@ async function fling(page: Page) {
             target > left
               ? Math.min(target, left + step)
               : Math.max(target, left - step)
+          // a read held for the fling goes on once the fling has begun (its first step), under the fling and the stops
+          const release = window.__pbFlingRelease
+          delete window.__pbFlingRelease
+          release?.()
         }
         await new Promise((resolve) => setTimeout(resolve, 120))
       }
@@ -149,9 +166,23 @@ const QUALITY = 5
 /** The staged folder stays under this, so a setup that cannot fit fails here, by name, not inside `writeFolder`. */
 const STAGED_MAX_BYTES = 160 * 1024 * 1024
 
-/** The folder of `COUNT` JPEGs staged under CPU throttle; the book's making started. Resolves with the time
- *  (`Date.now()`) the folder was chosen. */
-async function startImport(page: Page) {
+/** Holds the folder read before batch `at`, once, until `window.__pbFlingRelease` is called. */
+async function holdReadAt(page: Page, at: number) {
+  await page.evaluate((batch) => {
+    window.__pbHoldRead = (b) => {
+      if (b !== batch) return undefined
+      delete window.__pbHoldRead
+      window.__pbFlingHeldAt = b
+      return new Promise<void>((resolve) => {
+        window.__pbFlingRelease = resolve
+      })
+    }
+  }, at)
+}
+
+/** The folder of `COUNT` JPEGs staged under CPU throttle; the book's making started (with `holdAt`, its read held
+ *  before that batch). Resolves with the time (`Date.now()`) the folder was chosen. */
+async function startImport(page: Page, holdAt?: number) {
   const list = Array.from({ length: COUNT }, (_, i) => ({
     name: `frame-${String(i).padStart(4, '0')}.jpg`,
     body: i % 2,
@@ -166,6 +197,7 @@ async function startImport(page: Page) {
   test.info().annotations.push({ type: 'staged', description })
   // the CI log carries the numbers too (the PR body's before/after)
   console.log(`staged: ${description}`)
+  if (holdAt !== undefined) await holdReadAt(page, holdAt)
   await applyCpuThrottling(page)
   const chosenAt = Date.now()
   await chooseFolder(page)
@@ -180,7 +212,14 @@ test('fling back and forth during the import: every stopped tile gets its thumb'
   page,
 }) => {
   test.setTimeout(360_000)
-  const chosenAt = await startImport(page)
+  // The read raced the fling: in CI the whole folder was read before the strip's first tile showed (ea3bd941). The
+  // read is held in the middle of the folder (no timing) until the strip shows and the fling has begun.
+  const chosenAt = await startImport(page, HOLD_AT_BATCH)
+  await expect
+    .poll(() => page.evaluate(() => window.__pbFlingHeldAt), {
+      timeout: 60_000,
+    })
+    .toBe(HOLD_AT_BATCH)
   // as the old spec: the fling starts once the import shows and the first tile is in the strip
   await expect(page.locator('.pk-making')).toBeVisible({ timeout: 60_000 })
   await expect(page.locator(`${STRIP} [data-photo]`).first()).toBeVisible({
