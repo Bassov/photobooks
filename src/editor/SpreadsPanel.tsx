@@ -28,8 +28,9 @@ import {
   getSpreadIdsSnapshot,
   getSpreadPaintSnapshot,
   subscribeBookStore,
+  newestStep,
   subscribeSpread,
-  undoBook,
+  undoStepIfNewest,
 } from './bookStore'
 import { getActiveSpreadId, subscribeActiveSpreadId } from './photoRootSession'
 import {
@@ -111,11 +112,18 @@ function run(
       return
     }
     dispatchBookOp({ type: 'removeSpread', spreadId: id })
+    // Undo takes back this deletion only, not a later or an earlier step
+    const step = newestStep()
     toastQueue?.add(
       {
         title: 'Spread deleted',
         testId: 'spread-deleted-toast',
-        action: { label: 'Undo', onAction: undoBook },
+        action: {
+          label: 'Undo',
+          onAction: () => {
+            if (step !== null) undoStepIfNewest(step)
+          },
+        },
       },
       { timeout: 6000 },
     )

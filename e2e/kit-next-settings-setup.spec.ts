@@ -10,7 +10,6 @@ import { expect, test } from './fixtures/coverage'
 const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
-const INK_3 = 'rgb(142, 146, 139)'
 const YELLOW = 'rgb(255, 212, 0)'
 const OFF_WORDS = 'rgba(18, 19, 17, 0.42)'
 const WRONG = 'rgb(18, 19, 17) 0px 0px 0px 1.5px inset'
@@ -98,7 +97,7 @@ test('HS01 Not connected: three steps, the first open, Continue off; its parts a
   for (const i of [1, 2])
     await expect(steps(page).nth(i)).not.toHaveAttribute('aria-current')
 
-  // the number 13.5 / 600 ink, the title 14 / 600 / 20; steps to come in --ink-3, 500
+  // the number 13.5 / 600 ink, the title 14 / 600 / 20; steps to come in --ink-2, 500 (kit-a11y-findings: 4.5:1)
   const n = steps(page).locator('.pk-set-step-n')
   const t = steps(page).locator('.pk-set-step-t')
   await expectBox(n.nth(0), { x: COL, y: 196.13, width: 22, height: 20 })
@@ -111,8 +110,8 @@ test('HS01 Not connected: three steps, the first open, Continue off; its parts a
   expect(await css(t.nth(0), 'font-weight')).toBe('600')
   expect(await css(t.nth(0), 'color')).toBe(INK)
   for (const i of [1, 2]) {
-    expect(await css(n.nth(i), 'color')).toBe(INK_3)
-    expect(await css(t.nth(i), 'color')).toBe(INK_3)
+    expect(await css(n.nth(i), 'color')).toBe(INK_2)
+    expect(await css(t.nth(i), 'color')).toBe(INK_2)
     expect(await css(t.nth(i), 'font-weight')).toBe('500')
   }
 

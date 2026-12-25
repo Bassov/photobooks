@@ -165,6 +165,19 @@ describe('runPdfPaint', () => {
     expect(page.getMediaBox().width).toBeGreaterThan(page.getBleedBox().width)
   })
 
+  it('prints a photo whose file is gone since it was handed over as a missing one', async () => {
+    const posts = await run({
+      book: structuredClone(photoBook()),
+      photos: { a: new GoneBlob() },
+      marks: false,
+    })
+
+    expect(doneOf(posts.at(-1)?.message).skipped).toEqual([
+      { assetId: 'a', reason: 'missing' },
+      { assetId: 'gone', reason: 'missing' },
+    ])
+  })
+
   it('prints at trim size without marks, whatever the profile asks', async () => {
     const custom = { ...genericPrintProfile(), id: 'shop', cropMarks: true }
     const posts = await run({
@@ -458,6 +471,17 @@ class HeadOnlyBlob extends Blob {
   }
 }
 
+/** A photo file deleted from disk after its `File` was taken: every read throws. */
+class GoneBlob extends Blob {
+  override slice(): Blob {
+    return new GoneBlob()
+  }
+
+  override arrayBuffer(): Promise<ArrayBuffer> {
+    return Promise.reject(new DOMException('gone', 'NotFoundError'))
+  }
+}
+
 function colorBook() {
   return makeBook({
     assets: { adobe: {}, plain: {}, absent: {} },
@@ -531,6 +555,23 @@ describe('runPdfCheck', () => {
       [0, 8],
       [0, COLOR_READ_BYTES],
     ])
+  })
+
+  it('a photo whose file is gone since it was handed over: an asset-missing row, every other row kept', async () => {
+    const plain = new HeadOnlyBlob([new Uint8Array(colorJpeg('plain'))])
+
+    const posts = await check({
+      book: colorBook(),
+      photos: { adobe: new GoneBlob(), plain },
+      layout: '2up',
+    })
+
+    const rows = rowsOf(posts[0]?.message)
+    expect(rows.map(({ id }) => id)).toEqual([
+      'page-count-below-min',
+      'asset-missing',
+    ])
+    expect(rows[1]).toMatchObject({ count: 1 })
   })
 
   it("checks against the book's custom profile from the library", async () => {

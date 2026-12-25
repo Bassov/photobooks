@@ -62,21 +62,30 @@ describe('photoZoom / zoomPhoto', () => {
   it('reads 100 with no crop and the crop zoom in whole percent', () => {
     expect(photoZoom(PHOTO)).toBe(100)
     expect(photoZoom({ spreadId: 's1', frameId: 'gone' })).toBe(100)
-    zoomPhoto(PHOTO, 163.4)
+    zoomPhoto(PHOTO, 163.4, 'a')
     expect(photoZoom(PHOTO)).toBe(163)
-    zoomPhoto(PHOTO, 163.6)
+    zoomPhoto(PHOTO, 163.6, 'a')
     expect(photoZoom(PHOTO)).toBe(164)
     expect(getHistorySnapshot().undoLabel).toBe('Crop')
   })
 
   it('a drag of the slider is one step; an empty frame takes no zoom', () => {
-    zoomPhoto(PHOTO, 150)
-    zoomPhoto(PHOTO, 200)
-    zoomPhoto(BARE, 200)
+    zoomPhoto(PHOTO, 150, 'a')
+    zoomPhoto(PHOTO, 200, 'a')
+    zoomPhoto(BARE, 200, 'a')
     expect(frame('bare')?.crop).toBeUndefined()
     undoBook()
     expect(frame('photo')?.crop).toBeUndefined()
     expect(getHistorySnapshot().undoLabel).toBeNull()
+  })
+
+  it('two drags (two keys) are two steps: Undo takes back the second only', () => {
+    zoomPhoto(PHOTO, 150, 'a')
+    zoomPhoto(PHOTO, 200, 'b')
+    undoBook()
+    expect(photoZoom(PHOTO)).toBe(150)
+    undoBook()
+    expect(frame('photo')?.crop).toBeUndefined()
   })
 })
 
@@ -92,14 +101,14 @@ describe('rotatePhoto', () => {
   })
 
   it('a turn after a zoom is a step of its own; an empty frame is not turned', () => {
-    zoomPhoto(PHOTO, 200)
+    zoomPhoto(PHOTO, 200, 'a')
     rotatePhoto(PHOTO)
     rotatePhoto(BARE)
     expect(frame('bare')?.crop).toBeUndefined()
     // a frame no longer there: nothing
     expect(() => {
       rotatePhoto({ spreadId: 's1', frameId: 'gone' })
-      zoomPhoto({ spreadId: 's1', frameId: 'gone' }, 200)
+      zoomPhoto({ spreadId: 's1', frameId: 'gone' }, 200, 'a')
     }).not.toThrow()
     undoBook()
     expect(photoZoom(PHOTO)).toBe(200)

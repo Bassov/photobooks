@@ -1,10 +1,6 @@
 import { nextParentId, nextParentLetter } from '../../../core'
 import { bookPageNumberPosition } from '../../../core/pageNumbers'
-import {
-  dispatchBookOp,
-  getBookStoreSnapshot,
-  undoBook,
-} from '../../../editor/bookStore'
+import { dispatchBookOp, getBookStoreSnapshot } from '../../../editor/bookStore'
 import { deletedSentence } from '../../kitMasters'
 import { say } from '../state/toasts'
 import {
@@ -49,12 +45,19 @@ export function newMaster(): string {
 
 /** Rename: trimmed; an empty name or the one it reads (`Untitled` for the engine's own) keeps the master's. The
  *  engine trims and keeps a blank or stored name itself. */
-export function renameMaster(letter: string, name: string): void {
+export function renameMaster(
+  letter: string,
+  name: string,
+  historyKey?: string,
+): void {
   const parent = parentOfLetter(readBook(), letter)
   if (parent === undefined || name.trim() === masterName(parent)) {
     return
   }
-  dispatchBookOp({ type: 'renameParent', parentId: parent.id, name })
+  dispatchBookOp(
+    { type: 'renameParent', parentId: parent.id, name },
+    historyKey,
+  )
 }
 
 /** `Default for new spreads`; true when the default moved (the row then says so). */
@@ -82,7 +85,7 @@ export function deleteMaster(letter: string): void {
   say({
     key: MASTER_DELETED,
     text: deletedSentence(letter, pages, def),
-    undo: undoBook,
+    undoStep: true,
   })
 }
 

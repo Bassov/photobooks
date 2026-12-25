@@ -1,5 +1,12 @@
 import { saveBeforePageLeave, saveBookNow } from './projectSession'
 import { flushTextEdit } from './textEditStore'
+import { flushTyping } from './typingDraft'
+
+/** Every typed text not in the book yet: the open text box and each field's waiting draft. */
+function flushDrafts(): void {
+  flushTextEdit()
+  flushTyping()
+}
 
 /**
  * Ctrl/Cmd+S → save when a library is open. Capture phase: the text box
@@ -14,7 +21,7 @@ export function installEditorSaveShortcut(libraryOpen: boolean): () => void {
       return
     }
     event.preventDefault()
-    flushTextEdit()
+    flushDrafts()
     saveBookNow()
   }
   window.addEventListener('keydown', onKeyDown, true)
@@ -29,13 +36,13 @@ export function installEditorSaveShortcut(libraryOpen: boolean): () => void {
  */
 export function installEditorLeaveSave(): () => void {
   const onBeforeUnload = (event: BeforeUnloadEvent): void => {
-    flushTextEdit()
+    flushDrafts()
     if (saveBeforePageLeave()) {
       event.preventDefault()
     }
   }
   const onHide = (): void => {
-    flushTextEdit()
+    flushDrafts()
     saveBeforePageLeave()
   }
   const onVisibility = (): void => {

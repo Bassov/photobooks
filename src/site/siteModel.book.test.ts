@@ -43,6 +43,51 @@ function spreadsBook(frames: Frame[][]): Book {
   })
 }
 
+describe('siteBookFacts: the front photo’s crop (published-cover-crop)', () => {
+  const asset = {
+    sourceRootId: 'root-1',
+    relativePath: 'a/fog.jpg',
+    byteSize: 10,
+    mtimeMs: 20,
+    widthPx: 3000,
+    heightPx: 2000,
+  }
+  const cropped = (
+    crop: NonNullable<Book['cover']['front']['crop']> | undefined,
+    assetId = 'a1',
+  ) => {
+    const book = bookWith({})
+    return {
+      ...book,
+      assets: { a1: asset },
+      cover: {
+        ...book.cover,
+        front: {
+          ...book.cover.front,
+          assetId,
+          ...(crop === undefined ? {} : { crop }),
+        },
+      },
+    }
+  }
+
+  it('carries the Cover screen’s crop (coverCropMove on the trim) with its quarter turns', () => {
+    const facts = siteBookFacts(
+      cropped({ zoom: 2, center: { x: 0.5, y: 0.5 }, quarterTurns: 1 }),
+      0,
+    )
+    expect(facts.coverCrop).toEqual({ zoom: 200, x: 0, y: 0, turn: 1 })
+  })
+
+  it('writes none for a photo as placed, with no crop, or with no photo', () => {
+    const placed = cropped({ zoom: 1, center: { x: 0.5, y: 0.5 } })
+    expect('coverCrop' in siteBookFacts(placed, 0)).toBe(false)
+    expect('coverCrop' in siteBookFacts(cropped(undefined), 0)).toBe(false)
+    const bare = cropped({ zoom: 2, center: { x: 0.5, y: 0.5 } }, 'gone')
+    expect('coverCrop' in siteBookFacts(bare, 0)).toBe(false)
+  })
+})
+
 describe('siteBookFacts (D38)', () => {
   it('maps trim, UTC year, 2(n − 1) pages, spine, paper and endpaper', () => {
     // 2024-12-31 23:30 UTC is already 2025 east of UTC: the year is UTC's.

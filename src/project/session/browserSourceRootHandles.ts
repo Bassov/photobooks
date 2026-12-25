@@ -7,9 +7,14 @@ import {
 } from './idb'
 import type { SessionDirectoryHandle } from './types'
 
+/** A read of the folder that has not finished: a new book's making, or a folder chosen for the book. */
+export type UnfinishedRead = 'making' | 'folder'
+
 export interface BookPhotoRoot {
   sourceRootId: string
   label?: string
+  /** Set while the folder's first read runs; a reload finds it and reads on. Absent: the read is over. */
+  reading?: UnfinishedRead
 }
 
 export interface BrowserSourceRootHandlesOptions {
@@ -57,6 +62,9 @@ function parseBookPhotoRoot(value: unknown): BookPhotoRoot | null {
   const binding: BookPhotoRoot = { sourceRootId: record.sourceRootId }
   if (typeof record.label === 'string') {
     binding.label = record.label
+  }
+  if (record.reading === 'making' || record.reading === 'folder') {
+    binding.reading = record.reading
   }
   return binding
 }
@@ -217,6 +225,9 @@ export async function setBookPhotoRoot(
     const value: BookPhotoRoot = { sourceRootId: binding.sourceRootId }
     if (binding.label !== undefined) {
       value.label = binding.label
+    }
+    if (binding.reading !== undefined) {
+      value.reading = binding.reading
     }
     await resolveBookPhotoRootIdb(options).set(bookId, value)
     return success(undefined)

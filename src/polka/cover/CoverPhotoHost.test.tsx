@@ -124,6 +124,18 @@ describe('CoverPhotoHost', () => {
     expect(bar?.style.top).toBe('12px')
   })
 
+  it('a press or a key on the bar ends the step: the next Zoom is a step of its own', () => {
+    const photo = photoOf({ selected: true })
+    mount(photo)
+    const zoom = screen.getByRole('slider', { name: 'Zoom' })
+    fireEvent.pointerDown(zoom)
+    fireEvent.keyDown(zoom, { key: 'ArrowRight' })
+    expect(photo.release).toHaveBeenCalledTimes(2)
+    // a press off the bar is not its
+    fireEvent.pointerDown(screen.getByTestId('title'))
+    expect(photo.release).toHaveBeenCalledTimes(2)
+  })
+
   it('a missing file: the ring says so and takes no drag', () => {
     const photo = photoOf({ selected: true, missing: true })
     const { container } = mount(photo)

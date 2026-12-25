@@ -117,6 +117,28 @@ declare global {
   }
 }
 
+/** no long task for this long: the editor's boot is over */
+const QUIET_MS = 400
+
+/** In the page: resolves once `quietMs` pass with no long task ending in them (boot ones buffered). */
+function mainThreadQuiet(quietMs: number): Promise<void> {
+  return new Promise((resolve) => {
+    let lastEnd = performance.now()
+    const observer = new PerformanceObserver((list) => {
+      for (const t of list.getEntries())
+        lastEnd = Math.max(lastEnd, t.startTime + t.duration)
+    })
+    observer.observe({ type: 'longtask', buffered: true })
+    const check = () => {
+      if (performance.now() - lastEnd >= quietMs) {
+        observer.disconnect()
+        resolve()
+      } else setTimeout(check, 50)
+    }
+    setTimeout(check, quietMs)
+  })
+}
+
 const chunksOf = (result: Awaited<ReturnType<typeof build>>) =>
   (Array.isArray(result) ? result : [result]).flatMap((out) =>
     'output' in out ? out.output : [],
@@ -156,6 +178,13 @@ test.describe('GL book faces', () => {
     page,
   }) => {
     await page.goto('/')
+    // `/` boots the editor: its tree's slices and `oldTreeMount` evaluate in
+    // tasks of their own (60+ ms on CI). The window opens once the editor has
+    // mounted and the main thread has gone quiet, so only the faces are in it.
+    await expect(page.getByTestId('welcome-screen')).toBeVisible({
+      timeout: 15_000,
+    })
+    await page.evaluate(mainThreadQuiet, QUIET_MS)
     await page.addScriptTag({ content: bundle })
 
     const run = await page.evaluate((px) => window.__glFaces.run(px), PAGE_PX)

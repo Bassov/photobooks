@@ -207,6 +207,8 @@ let nowAssetIds = new Set<string>()
 const abortByAsset = new Map<string, AbortController>()
 /** Options to re-enqueue after leave-now cancel when the asset re-enters now. */
 const pendingRetryByAsset = new Map<string, ProcessAssetOptions>()
+/** Ids a tile asked a thumb for (`askThumbDecode`): their JPEG/HEIC decodes no longer defer. */
+const askedThumbIds = new Set<string>()
 let longTaskPressure = false
 let memoryPressure = false
 let backgroundPumpScheduled = false
@@ -473,6 +475,21 @@ function enqueueDeferredLazy(
 /** True while an import-deferred JPEG/HEIC decode waits for now. */
 export function hasDeferredLazyDecode(assetId: string): boolean {
   return deferredLazyByAsset.has(assetId)
+}
+
+/**
+ * A tile asks for this thumb, and the ask stands: a deferred JPEG/HEIC decode runs now (prefetch lane) and no
+ * later one defers. Its owner (the import) keeps the result and hears a failure, so a file that cannot be read
+ * is listed as not added however the tile and the import race.
+ */
+export function askThumbDecode(assetId: string): void {
+  askedThumbIds.add(assetId)
+  const deferred = deferredLazyByAsset.get(assetId)
+  if (deferred === undefined) {
+    return
+  }
+  deferredLazyByAsset.delete(assetId)
+  enqueueDeferredLazy(deferred, 'prefetch', false)
 }
 
 /**
@@ -795,6 +812,7 @@ export function resetAssetPool(): void {
   }
   deferredLazyByAsset.clear()
   pendingRetryByAsset.clear()
+  askedThumbIds.clear()
   filmstripVisibleIds = new Set()
   spreadVisibleById.clear()
   visibleAssetIds = new Set()
@@ -960,6 +978,7 @@ export function processAsset(
     const backgroundWarm = options.backgroundWarm === true
     if (
       !backgroundWarm &&
+      !askedThumbIds.has(options.assetId) &&
       shouldDeferLazyDecode(options.assetId, options.file, priority)
     ) {
       deferredLazyByAsset.set(options.assetId, {
@@ -1065,14 +1084,13 @@ export async function runImportBatch(
       assetId: processOptions.assetId,
     })
     errors.push(importError)
-    // Keep HEIC placeholder tiles (do not call onError discard).
-    if (!heic) {
-      notifyImportDecodeError(
-        options.onError,
-        processOptions.assetId,
-        importError,
-      )
-    }
+    // HEIC too: a deferred decode fails after the batch returned, and only
+    // onError reaches the list (the caller keeps the HEIC placeholder tile).
+    notifyImportDecodeError(
+      options.onError,
+      processOptions.assetId,
+      importError,
+    )
   }
   for (let offset = 0; offset < items.length; offset += START_CHUNK) {
     const slice = items.slice(offset, offset + START_CHUNK)

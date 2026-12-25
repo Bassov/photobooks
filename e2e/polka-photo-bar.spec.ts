@@ -322,6 +322,11 @@ for (const size of SIZES) {
       .toBe(1.5)
     await expectPlaced(page, first)
     expect(await undoName(page)).toMatch(/^Undo Crop/)
+    // a key is a step of its own (cover-zoom-undo-steps): the first Ctrl Z takes back the second Shift →
+    await page.keyboard.press('Control+z')
+    await expect
+      .poll(async () => (await frameOf(page, first)).crop?.zoom ?? 1)
+      .toBe(1.25)
     await page.keyboard.press('Control+z')
     await expect
       .poll(async () => (await frameOf(page, first)).crop?.zoom ?? 1)

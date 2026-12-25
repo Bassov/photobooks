@@ -66,6 +66,7 @@ vi.mock('./jpegHeadPass', () => ({
 import * as folderManifestWrite from './folderManifestWrite'
 import { importPhotoFiles } from './importPhotos'
 import { awaitPendingHashes } from './pendingHashes'
+import { beginMaking, clearMaking, finishMaking } from './session/makingStore'
 
 describe('importPhotoFiles', () => {
   afterEach(async () => {
@@ -633,6 +634,55 @@ describe('importPhotoFiles', () => {
     )
   })
 
+  it('onError keeps a bad-data photo while a making that places it runs, and drops it once it is done', async () => {
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        cb(0)
+        return 1
+      },
+    )
+    runImportBatch.mockImplementation(
+      (
+        items: { assetId: string; file: File }[],
+        options?: {
+          onError?: (assetId: string, error: ImportFileError) => void
+        },
+      ) => {
+        const item = items[0]
+        if (!item) {
+          return Promise.resolve({ results: [], errors: [] })
+        }
+        const error: ImportFileError = {
+          id: `err-${item.assetId}`,
+          name: item.file.name,
+          message: 'decode failed',
+          reason: 'decode-failed',
+          assetId: item.assetId,
+        }
+        options?.onError?.(item.assetId, error)
+        return Promise.resolve({ results: [], errors: [error] })
+      },
+    )
+    const bad = (name: string) =>
+      new File([new Uint8Array([1])], name, { type: 'image/jpeg' })
+    try {
+      beginMaking(1)
+      const read = await importPhotoFiles([bad('read.jpg')])
+      const kept = read.errors[0]?.assetId ?? ''
+      // its tile's thumb ask may fail it before the making places it: it stays, as placed ones do
+      expect(getGalleryIdsSnapshot()).toEqual([kept])
+      expect(getAssetSource(kept)).toBeDefined()
+
+      finishMaking()
+      const late = await importPhotoFiles([bad('late.jpg')])
+      expect(late.errors).toHaveLength(1)
+      expect(getGalleryIdsSnapshot()).toEqual([kept])
+    } finally {
+      clearMaking()
+    }
+  })
+
   it('onError keeps a placed bad-data photo in its frame, gallery and undo', async () => {
     const callbacks: FrameRequestCallback[] = []
     vi.stubGlobal(
@@ -837,9 +887,14 @@ describe('importPhotoFiles', () => {
     const heic = new File([new Uint8Array([1])], 'phone.heic', {
       type: 'image/heic',
     })
-    const result = await importPhotoFiles([heic])
+    const onDecodeError = vi.fn()
+    const result = await importPhotoFiles([heic], { onDecodeError })
     expect(result.errors).toEqual([])
     expect(getGalleryIdsSnapshot()).toHaveLength(1)
+    // the placeholder stays, and the failure is still listed (`not added`)
+    expect(onDecodeError).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'heic-err', reason: 'heic' }),
+    )
   })
 
   it('marks signature-sniffed HEIC files for lazy decode', async () => {

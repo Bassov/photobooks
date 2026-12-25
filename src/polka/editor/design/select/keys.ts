@@ -2,7 +2,6 @@ import type { Frame, ZMove } from '../../../../core'
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
-  undoBook,
 } from '../../../../editor/bookStore'
 import {
   EDITOR_SHORTCUT,
@@ -94,7 +93,7 @@ export function deleteKey(): boolean {
   )
   choose(spreadId, [])
   const text = deletedWords(gone)
-  if (text !== null) say({ key: 'design-delete', text, undo: undoBook })
+  if (text !== null) say({ key: 'design-delete', text, undoStep: true })
   return true
 }
 

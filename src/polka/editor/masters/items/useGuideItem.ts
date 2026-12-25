@@ -9,7 +9,6 @@ import {
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
-  undoBook,
 } from '../../../../editor/bookStore'
 import { setEditorStatus } from '../../../../editor/editorStatus'
 import { createFlagStore } from '../../../../editor/flagStore'
@@ -95,7 +94,7 @@ export function hideGuide(guide: MasterGuide): void {
   say({
     key: 'master-guide-hidden',
     text: guideHiddenSentence(guide.pages),
-    undo: undoBook,
+    undoStep: true,
   })
 }
 

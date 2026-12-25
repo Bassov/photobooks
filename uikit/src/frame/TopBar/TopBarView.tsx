@@ -26,6 +26,8 @@ export interface TopBarViewProps {
   onBack?: (() => void) | undefined
   title: string
   onRename?: ((title: string) => void) | undefined
+  /** Each letter typed in the title (`BookTitle`'s `onDraft`). */
+  onTitleDraft?: ((title: string | null) => void) | undefined
   /** The title opens as the field, its text selected. */
   renaming?: boolean | undefined
   /** The page size ("28 × 21 cm"). */
@@ -73,6 +75,7 @@ export function TopBarView({
   onBack,
   title,
   onRename,
+  onTitleDraft,
   renaming,
   size,
   pagesText,
@@ -118,7 +121,7 @@ export function TopBarView({
     <header className="pk-topbar" ref={ref}>
       <div className="pk-topbar-l">
         <BackButton to={view === "book" ? "books" : "book"} onPress={onBack} short={narrow.under900} />
-        <BookTitle value={title} onRename={onRename} defaultEditing={renaming} />
+        <BookTitle value={title} onRename={onRename} onDraft={onTitleDraft} defaultEditing={renaming} />
         <SizeButton
           size={size}
           pages={pagesText}

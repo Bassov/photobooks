@@ -34,6 +34,7 @@ import {
   drawsAt,
   gapPx,
   type PlaceStore,
+  shapeOf,
 } from './paperPlace'
 import { createKitCells } from './planCells'
 import { planWindow } from './planWindow'
@@ -58,7 +59,10 @@ function CellPaper({
   if (!drawsAt(place, at)) {
     return null
   }
-  return <Paper spreadId={spreadId} width={place.width} parts={PARTS} thumb />
+  // a single page's cell paper is its own page only: drawn alone, at the pair's px per mm (a pair is the same)
+  return (
+    <Paper spreadId={spreadId} width={place.width} parts={PARTS} thumb alone />
+  )
 }
 
 /** An endpaper's photo across its cell under its sheet's crop: the cell is the sheet drawn small, so the picture's
@@ -226,7 +230,10 @@ export function PlanHost() {
   const hand = carry.hand
   const handId = hand === null ? undefined : ids[hand.index]
   return (
-    <div ref={host} style={{ display: 'contents' }}>
+    <div
+      ref={host}
+      style={{ display: 'contents', ...shapeOf(book.settings.trim) }}
+    >
       <TakeProvider>
         <Plan
           cells={cells}

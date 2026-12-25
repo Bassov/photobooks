@@ -49,6 +49,8 @@ export interface Cover {
   onPhoto: 'white' | 'ink'
   onSpine: 'white' | 'ink'
   wash: string
+  /** The front photo's crop (zoom in %, move in fractions of its place, quarter turns); none: as placed. */
+  crop?: { zoom: number; x: number; y: number; turn: number }
 }
 
 interface BookPhoto {

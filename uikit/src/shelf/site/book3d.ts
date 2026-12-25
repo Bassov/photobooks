@@ -226,8 +226,11 @@ export const POSES: Record<PoseName, { ry: number; rx: number; rz: number; cover
   ajar: { ry: -10, rx: 0, rz: 0, cover: 158, flat: 0, fan: 1.5 },
   flat: { ry: 0, rx: 0, rz: 0, cover: 180, flat: 1, fan: 0 },
 }
-// the covers' raster scale while the book stands in the row: seen at 2° or less, half the layer loses nothing (kit-shelf-perf)
-const ROW_COVER = 0.5
+// the covers' raster scale while the book stands in the row: seen at 2° or less, a quarter of the layer loses nothing
+// (kit-shelf-perf). On a software compositor (CI) the time to draw a row's frame follows the size of these edge-on
+// layers, not the sliver they show: at 0.5 the covers were ~19 of 43 ms of draw per frame of 100 books on the wheel
+// (perf-shelf-wheel-frames)
+const ROW_COVER = 0.25
 // a face's shade (the opacity of its black overlay) is written in steps of 1/256: less than one level on screen
 const SHADE_STEPS = 256
 
@@ -574,7 +577,7 @@ export class Book3D {
       st.setProperty("--irs", (1 / rs).toFixed(6))
     }
     // the covers of a book standing in the row or lying in the pile are seen edge-on: they stay small; in the row,
-    // seen at 2° or less, half size (kit-shelf-perf); the pile's top cover is seen from above and stays at 1
+    // seen at 2° or less, a quarter size (ROW_COVER); the pile's top cover is seen from above and stays at 1
     this._covers(out ? rs : this.pose === "spine" ? ROW_COVER : 1)
     if (rsl !== this.rsl) {
       this.rsl = rsl

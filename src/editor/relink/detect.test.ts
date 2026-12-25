@@ -6,6 +6,10 @@ import {
   patchAssetRecord,
   resetBookStore,
 } from '../bookStore'
+import {
+  resetPhotoRootSessionForTests,
+  setPhotoAccessPhaseForTests,
+} from '../photoRootSession'
 import { detectMissingAssets } from './detect'
 import {
   getRelinkStatus,
@@ -111,6 +115,26 @@ describe('detectMissingAssets', () => {
   it('skips assets missing from the assets map', () => {
     seedBook(['ghost'], {})
     expect(detectMissingAssets({ openDialog: false }).missing).toBe(0)
+  })
+
+  it('does not mark the photos of a folder Chrome asks again for: they wait for Allow access', () => {
+    seedBook(['withheld', 'other', 'no-root'], {
+      withheld: { sourceRootId: 'root-test', relativePath: 'a.jpg' },
+      other: { sourceRootId: 'root-other', relativePath: 'b.jpg' },
+      'no-root': { relativePath: 'c.jpg' },
+    })
+    setPhotoAccessPhaseForTests('permission-required', 'Trip')
+    try {
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(2)
+      expect(getRelinkStatus('withheld')).toBeUndefined()
+      expect(getRelinkStatus('other')).toBe('missing')
+      expect(getRelinkStatus('no-root')).toBe('missing')
+    } finally {
+      resetPhotoRootSessionForTests()
+    }
+    // allowed again but its files still absent: missing then
+    expect(detectMissingAssets({ openDialog: false }).missing).toBe(3)
+    expect(getRelinkStatus('withheld')).toBe('missing')
   })
 
   it('does not mark missing while import is running', () => {

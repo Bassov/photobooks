@@ -1,5 +1,5 @@
 /* SavingWord: Studio kit.css .k-saved (24), .k-notsaved (rd-frame block). */
-.pk-saved { margin-left: 8px; font: 400 12px/1 var(--font-mono); letter-spacing: 0; color: var(--ink-3); white-space: nowrap; }
+.pk-saved { margin-left: 8px; font: 400 12px/1 var(--font-mono); letter-spacing: 0; color: var(--ink-2); white-space: nowrap; }
 .pk-notsaved {
   margin-left: 4px; height: 26px; padding: 0 8px 0 6px; border-radius: var(--r-sm);
   display: inline-flex; align-items: center; gap: 6px; flex: none;

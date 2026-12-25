@@ -7,6 +7,9 @@ export interface BookTitleProps {
   value: string
   /** A new title (never empty, never the same as `value`). */
   onRename?: ((title: string) => void) | undefined
+  /** Each letter typed in the field (the host may keep it before Enter); `null`: Esc took the typing back (and a
+   *  title kept meanwhile goes back to the opening one through `onRename`). */
+  onDraft?: ((title: string | null) => void) | undefined
   /** Open as the field with the text selected (scenario A08). */
   defaultEditing?: boolean | undefined
 }
@@ -15,7 +18,7 @@ export interface BookTitleProps {
  *  a button that gives way first (ellipsis, never under 56 px; the whole title in its tooltip when cut). A click,
  *  Enter or F2 turns it into a field in place (spec 4.3): Enter and leaving the field keep, Esc and an empty
  *  field leave the old title; focus comes back to the title. */
-export function BookTitle({ value, onRename, defaultEditing = false }: BookTitleProps) {
+export function BookTitle({ value, onRename, onDraft, defaultEditing = false }: BookTitleProps) {
   const [editing, setEditing] = useState(defaultEditing)
   const [cut, setCut] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
@@ -36,6 +39,7 @@ export function BookTitle({ value, onRename, defaultEditing = false }: BookTitle
     return (
       <TitleField
         value={value}
+        onDraft={onDraft}
         onDone={(next, back) => {
           const title = next?.trim() ?? ""
           if (title !== "" && title !== value) onRename?.(title)
@@ -65,9 +69,19 @@ export function BookTitle({ value, onRename, defaultEditing = false }: BookTitle
 }
 
 /** The field: `null` is Esc; `back` puts focus on the title again (not when the field was left). */
-function TitleField({ value, onDone }: { value: string; onDone: (next: string | null, back: boolean) => void }) {
+function TitleField({
+  value,
+  onDraft,
+  onDone,
+}: {
+  value: string
+  onDraft?: ((title: string | null) => void) | undefined
+  onDone: (next: string | null, back: boolean) => void
+}) {
   const input = useRef<HTMLInputElement>(null)
   const done = useRef(false)
+  // the title as the field opened: Esc brings it back when the host kept a draft meanwhile
+  const [from] = useState(value)
   const finish = (next: string | null, back: boolean) => {
     if (done.current) return
     done.current = true
@@ -86,7 +100,8 @@ function TitleField({ value, onDone }: { value: string; onDone: (next: string | 
     } else if (e.key === "Escape") {
       e.preventDefault()
       e.stopPropagation()
-      finish(null, true)
+      onDraft?.(null)
+      finish(from === value ? null : from, true)
     }
   }
 
@@ -98,6 +113,7 @@ function TitleField({ value, onDone }: { value: string; onDone: (next: string | 
       defaultValue={value}
       spellCheck={false}
       onKeyDown={onKeyDown}
+      onInput={(e) => onDraft?.(e.currentTarget.value)}
       onBlur={(e) => finish(e.currentTarget.value, false)}
     />
   )

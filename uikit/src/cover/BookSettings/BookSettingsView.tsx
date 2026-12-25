@@ -1,3 +1,4 @@
+import { memo, useLayoutEffect, useRef, useState } from "react"
 import { Dialog as AriaDialog } from "react-aria-components"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 import type { BookSettingsValue } from "../settings"
@@ -5,11 +6,17 @@ import type { Shop } from "../shop"
 import { NumbersGroup } from "./NumbersGroup"
 import { PagesGroup, type PagesRange } from "./PagesGroup"
 import { PrintGroup } from "./PrintGroup"
+import { sameButNumbers } from "./sameButNumbers"
 import { SizeGroup, type WrongSides } from "./SizeGroup"
 import "./BookSettings.css"
 
 /** The popover stands this far under the size button (Studio `12`: the button's bottom + 8). */
 const GAP = 8
+
+// a page-number change draws Page numbers alone
+const Size = memo(SizeGroup, sameButNumbers)
+const Pages = memo(PagesGroup, sameButNumbers)
+const Print = memo(PrintGroup, sameButNumbers)
 
 export interface BookSettingsViewProps {
   value: BookSettingsValue
@@ -51,6 +58,15 @@ export function BookSettingsView({
   wrong,
   again,
 }: BookSettingsViewProps) {
+  const latest = useRef({ v, onChange })
+  useLayoutEffect(() => {
+    latest.current = { v, onChange }
+  })
+  // Size, Pages and Print never write the page numbers: a change of theirs keeps the book's latest ones (theirs may
+  // be from a render they were left out of, the numbers being all that changed since)
+  const [change] = useState(() => (next: BookSettingsValue) => {
+    latest.current.onChange({ ...next, numbers: latest.current.v.numbers })
+  })
   return (
     <FloatingPopover
       className={again ? "pk-pop pk-bs pk-bs-again" : "pk-pop pk-bs"}
@@ -58,19 +74,12 @@ export function BookSettingsView({
       offset={GAP}
     >
       <AriaDialog className="pk-pop-dialog pk-bs-dialog" aria-label="Book settings">
-        <SizeGroup value={v} onChange={onChange} listOpen={sizeListOpen} wrong={wrong} focusFirst={!again} />
+        <Size value={v} onChange={change} listOpen={sizeListOpen} wrong={wrong} focusFirst={!again} />
         {/* the Pages field is the only control that draws the book again (the stepper's buttons give React Aria's
             focus to it): it takes the focus back */}
-        <PagesGroup
-          value={v}
-          onChange={onChange}
-          shops={shops}
-          pages={pages}
-          pagesTaken={pagesTaken}
-          autoFocus={again}
-        />
+        <Pages value={v} onChange={change} shops={shops} pages={pages} pagesTaken={pagesTaken} autoFocus={again} />
         <NumbersGroup value={v} onChange={onChange} />
-        <PrintGroup value={v} onChange={onChange} shops={shops} listOpen={shopListOpen} />
+        <Print value={v} onChange={change} shops={shops} listOpen={shopListOpen} />
       </AriaDialog>
     </FloatingPopover>
   )

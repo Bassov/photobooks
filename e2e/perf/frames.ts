@@ -22,6 +22,19 @@ export const SCRIPT_LONG_MS = 16.7
 export const LONG_FRAME_MS = 50
 
 /**
+ * The trace a frame gate keeps on failure: actions and DOM snapshots, no screencast (`test.use({ trace: … })` in the
+ * gate's describe). The screencast copies every drawn frame out of the compositor and encodes it while the run is
+ * measured: on the kit's 100-book shelf it was ~2 copies a frame, 26 → 20 ms of the software compositor's draw per
+ * frame and a 33 → 17 ms median locally; on a 4-core CI runner it put P1 and S4 at a 50 ms median
+ * (perf-shelf-wheel-frames). A user's browser has no screencast.
+ */
+export const FRAME_GATE_TRACE = {
+  mode: 'retain-on-failure',
+  screenshots: false,
+  snapshots: true,
+} as const
+
+/**
  * `raw`: the worst line reads every frame. `ours`: only the frames our scripts made long (`SCRIPT_LONG_MS`). The
  * median always reads every frame.
  */

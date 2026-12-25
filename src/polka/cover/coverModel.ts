@@ -9,13 +9,14 @@ import {
   type CoverDesign as BookDesign,
   type RectMm,
 } from '../../core'
+import { coverCropMove } from '../../core/pdf/pdfGeometry'
 import type { Cover, CoverCrop, CoverDesign, CoverSafe } from '../kitCover'
 
 type PhotoCrop = NonNullable<Book['cover']['front']['crop']>
 import { faceName } from './faces'
 
 /** The book's design word and the kit's letter (rd-prod-w5 §11: the design is stored as a word). */
-const LETTER: Readonly<Record<BookDesign, CoverDesign>> = {
+export const LETTER: Readonly<Record<BookDesign, CoverDesign>> = {
   photo: 'A',
   'cloth-photo': 'B',
   type: 'C',
@@ -93,23 +94,17 @@ export function trimOf(book: Book): RectMm {
 }
 
 /**
- * The book's crop as the kit's (P34d): the engine's window on the trim (`shownCropRect`, in the turned photo) as a
- * zoom in %, the move of the photo's middle in fractions of the place, its quarter turns; none as placed.
+ * The book's crop as the kit's (P34d): `coverCropMove`, the one rule the print and the Start tile follow too (the
+ * engine's window on the trim as a zoom in %, the move of the photo's middle in fractions of the place, its quarter
+ * turns); none as placed.
  */
 export function kitCrop(
   trim: RectMm,
   source: PhotoCrop,
   ratio: number,
 ): { crop?: CoverCrop } {
-  const turn = source.quarterTurns ?? 0
-  const win = shownCropRect(trim, source, ratio)
-  const zoom = zoomOf(source) * 100
-  // an old crop out of the kit's range draws at its edge (M332)
-  const reach = (zoom - 100) / 200
-  const x = within((0.5 - (win.x + win.width / 2)) / win.width, reach)
-  const y = within((0.5 - (win.y + win.height / 2)) / win.height, reach)
-  if (zoom <= 100 && turn === 0 && x === 0 && y === 0) return {}
-  return { crop: { zoom, x, y, turn } }
+  const crop = coverCropMove(trim, source, ratio)
+  return crop === undefined ? {} : { crop }
 }
 
 /** `value` held to ±`reach` (a zero reach gives +0, never -0). */

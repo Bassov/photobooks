@@ -71,6 +71,26 @@ describe('tools', () => {
     expect(getEditorTool()).toBe('select')
   })
 
+  it('installDesignKeys: V F T on a select’s trigger or in its open list pick no tool', () => {
+    const off = installDesignKeys()
+    const trigger = document.body.appendChild(document.createElement('button'))
+    trigger.setAttribute('aria-haspopup', 'listbox')
+    const list = document.body.appendChild(document.createElement('div'))
+    list.setAttribute('role', 'listbox')
+    const option = list.appendChild(document.createElement('div'))
+    for (const target of [trigger, option]) {
+      expect(press('f', {}, target)).toBe(false)
+      expect(press('t', {}, target)).toBe(false)
+    }
+    expect(getEditorTool()).toBe('select')
+    // a plain button is no select: the key picks the tool
+    const plain = document.body.appendChild(document.createElement('button'))
+    expect(press('f', {}, plain)).toBe(true)
+    expect(getEditorTool()).toBe('frame')
+    for (const el of [trigger, list, plain]) el.remove()
+    off()
+  })
+
   it("installDesignKeys: today's chords flip the views while installed", () => {
     const off = installDesignKeys()
     press("'", { ctrlKey: true })

@@ -46,7 +46,6 @@ import {
   thumbPaperBox,
   thumbSlots,
 } from './layoutThumb'
-import { applyMarkedSpreadTemplate } from './applyMarkedSpreadTemplate'
 import { getLayoutBookSnapshot, subscribeBookStore } from './bookStore'
 import {
   addSavedTemplate,
@@ -563,7 +562,7 @@ function LayoutPicker({
             className="ml-auto!"
             data-testid="layout-contact-apply"
             onPress={() => {
-              applyMarkedSpreadTemplate(spreadId, contactSheetId(cols, rows))
+              applyLayout(spreadId, contactSheetId(cols, rows))
             }}
           >
             Contact sheet

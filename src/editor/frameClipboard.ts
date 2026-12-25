@@ -236,9 +236,10 @@ export function duplicateFramesBy(
 }
 
 /** The canvas owns the event: no field / panel focus and no Site preview. */
-function canvasTarget(target: EventTarget | null): boolean {
+function canvasTarget(event: Event): boolean {
+  const target = event.target
   if (
-    isTypingTarget(target) ||
+    isTypingTarget(target, event) ||
     (target instanceof Element && target.closest(OWN_KEYS) !== null)
   ) {
     return false
@@ -247,7 +248,7 @@ function canvasTarget(target: EventTarget | null): boolean {
 }
 
 function onCopyOrCut(event: ClipboardEvent): void {
-  if (!canvasTarget(event.target) || selectedFrames() === null) {
+  if (!canvasTarget(event) || selectedFrames() === null) {
     return
   }
   event.preventDefault()
@@ -261,7 +262,7 @@ function onCopyOrCut(event: ClipboardEvent): void {
 function onPaste(event: ClipboardEvent): void {
   const inPlace = inPlaceNext
   inPlaceNext = false
-  if (!canvasTarget(event.target)) {
+  if (!canvasTarget(event)) {
     return
   }
   // D1: the event's payload only, so text copied elsewhere since pastes no
@@ -292,7 +293,7 @@ function onKeyDown(event: KeyboardEvent): void {
   if (
     key === 'd' &&
     !event.shiftKey &&
-    canvasTarget(event.target) &&
+    canvasTarget(event) &&
     selectedFrames() !== null
   ) {
     event.preventDefault()

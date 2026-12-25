@@ -32,7 +32,7 @@ export function trayRunOf(progress: ImportProgress | null): TrayRun | null {
 }
 
 /** The folder checked as the book opens (or access is allowed again): `Checking photos`, `completed` of `total`.
- *  Nothing when no check runs. */
+ *  A check that reads on a read a reload cut short is that read: `Reading photos`. Nothing when no check runs. */
 export function trayCheckOf(
   progress: FolderRescanProgress | null,
 ): TrayRun | null {
@@ -40,7 +40,7 @@ export function trayCheckOf(
     return null
   }
   return {
-    kind: 'check',
+    kind: progress.read === true ? 'read' : 'check',
     done: Math.min(progress.completed, progress.total),
     all: progress.total,
     step: 0,
@@ -58,9 +58,11 @@ export function leftOutOf(
     heic: 'heic',
     'decode-failed': 'unread',
   }
+  // a file that keeps its tile names it: the tray's "The other N" leaves it out (it was not read)
   return errors.map((error) => ({
     file: error.name,
     reason: reason[error.reason],
+    ...(error.assetId === undefined ? {} : { photo: error.assetId }),
   }))
 }
 

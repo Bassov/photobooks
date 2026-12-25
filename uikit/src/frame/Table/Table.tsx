@@ -35,14 +35,17 @@ export interface TableProps {
   statusTop?: number
   /** A drag over the table without the hand: `move` while a button is held, `end` when it is let go. */
   onDrag?: (phase: "move" | "end") => void
+  /** What stands on the table (a spread's id): a new one brings the camera back to fit and lets go of the hand, as a
+   *  table mounted anew, without mounting the table and its bars again. */
+  turn?: unknown
 }
 
 /** The table (Studio editor.css `.table`; spec rd-frame 3, 4.1, 4.8): the content under the camera, the bars over
  *  it, the status line at the top centre. A drag with the hand pans; the cursor is the open hand, then the closed. */
-export function Table({ children, insets, camera = true, bars, status, statusTop = 12, onDrag }: TableProps) {
+export function Table({ children, insets, camera = true, bars, status, statusTop = 12, onDrag, turn }: TableProps) {
   const table = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  const cam = useCamera(table, content, insets, camera)
+  const cam = useCamera(table, content, insets, camera, turn)
   const pressed = useRef(false)
   const down = (e: PointerEvent<HTMLDivElement>) => {
     cam.onPointerDown(e)

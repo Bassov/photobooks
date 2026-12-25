@@ -8,7 +8,7 @@ import { preflightRows, type PreflightRow } from '../print/preflightText'
 import type { PrintProfile } from '../print/profileSchema'
 import { bookPrintProfile } from '../printProfile'
 import type { Book } from '../schema'
-import { colorWarnings } from './colorPreflight'
+import { colorWarnings, type SourceColorEntry } from './colorPreflight'
 import type { ImpositionLayout } from '../print/imposition'
 import { readSourceColor } from './iccProfile'
 import { imposePdf } from './imposePdf'
@@ -118,11 +118,14 @@ function paintInput(request: PdfPaintRequest) {
   return {
     book: request.book,
     profile: bookPrintProfile(request.book, request.printProfiles),
+    // A file gone from disk since it was handed over is a missing photo: its frame prints empty.
     photos: async (assetId: string) => {
       const blob = request.photos[assetId]
-      return blob === undefined
-        ? undefined
-        : new Uint8Array(await blob.arrayBuffer())
+      if (blob === undefined) return undefined
+      return blob.arrayBuffer().then(
+        (bytes) => new Uint8Array(bytes),
+        () => undefined,
+      )
     },
     fonts: fetchBookFont,
     marks: request.marks,
@@ -230,9 +233,11 @@ async function assetStatus(
   // One at a time: a decoded bitmap of a large photo is big.
   for (const assetId of ids) {
     const blob = request.photos[assetId]
-    if (blob !== undefined && !(await decodesForPrint(blob))) {
-      status.set(assetId, 'unreadable')
-    }
+    if (blob === undefined) continue
+    // A file gone from disk since it was handed over throws on its first read.
+    const prints = await decodesForPrint(blob).catch(() => null)
+    if (prints === null) status.set(assetId, 'missing')
+    else if (!prints) status.set(assetId, 'unreadable')
   }
   return status
 }
@@ -300,10 +305,18 @@ async function spineFonts(
   return loadPdfFonts(lib, doc, [need], source)
 }
 
-async function sourceColor(assetId: string, blob: Blob) {
-  const head = await blob.slice(0, COLOR_READ_BYTES).arrayBuffer()
-  const { family } = await readSourceColor(new Uint8Array(head))
-  return { assetId, family }
+/** A file that no longer reads is `other`: no colour row (its missing row says it). */
+function sourceColor(assetId: string, blob: Blob): Promise<SourceColorEntry> {
+  return blob
+    .slice(0, COLOR_READ_BYTES)
+    .arrayBuffer()
+    .then(
+      async (head) => ({
+        assetId,
+        family: (await readSourceColor(new Uint8Array(head))).family,
+      }),
+      () => ({ assetId, family: 'other' as const }),
+    )
 }
 
 type PdfWorkerMessage =

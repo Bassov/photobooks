@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyBookOp, type Book } from '../../core'
 import { makeBook } from '../../core/testing/fixtures'
 import {
@@ -8,6 +8,7 @@ import {
   resetBookStore,
   undoBook,
 } from '../../editor/bookStore'
+import { isTypingWaiting, TYPING_IDLE_MS } from '../../editor/typingDraft'
 import type { Cover } from '../kitCover'
 import { coverOf } from './coverModel'
 import { lightText, textOf, useCoverText, withText } from './useCoverText'
@@ -92,6 +93,71 @@ describe('useCoverText', () => {
     })
     expect(texts().front).toBe('Islands')
     expect(getHistorySnapshot().canUndo).toBe(false)
+  })
+
+  it('a draft reaches the book a moment after the last key, in the step the keep closes; Esc after it takes it back', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const { result, rerender } = mount()
+      act(() => {
+        result.current.stateOf('title').onBegin()
+      })
+      act(() => {
+        result.current.stateOf('title').onDraft('Sea ')
+      })
+      expect(texts().front).toBe('Islands')
+      expect(isTypingWaiting()).toBe(true)
+      act(() => {
+        vi.advanceTimersByTime(TYPING_IDLE_MS)
+      })
+      expect(texts().front).toBe('Sea')
+      expect(isTypingWaiting()).toBe(false)
+      // the drawn draft keeps its letters
+      expect(result.current.shown.title).toBe('Sea ')
+      act(() => {
+        result.current.stateOf('title').onDraft('Sea days')
+      })
+      act(() => {
+        result.current.keep()
+      })
+      rerender()
+      expect(texts().front).toBe('Sea days')
+      act(() => {
+        undoBook()
+      })
+      expect(texts().front).toBe('Islands')
+      expect(getHistorySnapshot().canUndo).toBe(false)
+
+      act(() => {
+        result.current.stateOf('back').onBegin()
+      })
+      act(() => {
+        result.current.stateOf('back').onDraft('Gone')
+      })
+      act(() => {
+        vi.advanceTimersByTime(TYPING_IDLE_MS)
+      })
+      expect(texts().back).toBe('Gone')
+      act(() => {
+        result.current.restore()
+      })
+      expect(texts().back).toBe('Ten days')
+      expect(getHistorySnapshot().redoLabel).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaving the screen while typing keeps the draft', () => {
+    const { result, unmount } = mount()
+    act(() => {
+      result.current.stateOf('back').onBegin()
+    })
+    act(() => {
+      result.current.stateOf('back').onDraft('Kept on leave')
+    })
+    unmount()
+    expect(texts().back).toBe('Kept on leave')
   })
 
   it('two sessions on one place are two steps', () => {

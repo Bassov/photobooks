@@ -139,6 +139,10 @@
 .pk-site .ps-pb-cover, .pk-site .ps-pb-cover * { box-sizing: border-box; }
 .pk-site .ps-pb-cover img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; user-select: none; }
 .pk-site .ps-pb-cover-photo { position: absolute; inset: 0; }
+/* the front photo's crop (CoverFace.css `.pk-cover-crop`): zoomed and moved as one box, a size container for a
+   quarter turn; the place it stands in clips it */
+.pk-site .ps-pb-cover-crop { display: block; position: absolute; inset: 0; container-type: size; }
+.pk-site .ps-pb-cover-plate:has(> .ps-pb-cover-crop), .pk-site .ps-pb-cover-top:has(> .ps-pb-cover-crop) { overflow: hidden; }
 .pk-site .ps-pb-cloth {
   position: absolute; inset: 0; pointer-events: none;
   background-image:
