@@ -2,9 +2,9 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { bookOf } from './fixtures/polkaImport'
 import {
-  bandedJpeg,
   chooseFolder,
   settledWith,
+  smoothJpeg,
   stageBook,
   STRIP,
 } from './fixtures/polkaPhotoPipeline'
@@ -133,9 +133,10 @@ const NONE_STUCK = { firstStop: [], secondStop: [], walk: [] }
 const IN_VIEW_FIRST_GAP =
   'the tray asks every thumb at once, not its view first'
 
-/** The two bodies' JPEG quality: the same 3000 × 2000 bands (every pixel decoded), coarser quantised. At 80 the
- *  600 files outgrew a CI page's storage (QuotaExceededError in `writeFolder`, run 51565706367): Chromium caps an
- *  off-the-record context near 300 MB, and the folder shares it with the thumb cache. */
+/** The two bodies' JPEG quality: 3000 × 2000 (every pixel decoded), smooth gradients, coarsely quantised. Banded
+ *  bodies outgrew a CI page's storage: at 80 a QuotaExceededError in `writeFolder` (run 51565706367; Chromium caps an
+ *  off-the-record context near 300 MB, shared with the thumb cache), at 5 still 211.5 MB staged (run 51581687121):
+ *  the bands' wrap every ~37 px carries the bytes, so the bodies are smooth now. */
 const QUALITY = 5
 /** The staged folder stays under this, so a setup that cannot fit fails here, by name, not inside `writeFolder`. */
 const STAGED_MAX_BYTES = 160 * 1024 * 1024
@@ -161,7 +162,7 @@ async function startImport(page: Page) {
 }
 
 test.beforeAll(() => {
-  bodies = [0, 1].map((seed) => bandedJpeg(3000, 2000, seed, QUALITY))
+  bodies = [0, 1].map((seed) => smoothJpeg(3000, 2000, seed, QUALITY))
 })
 
 test('fling back and forth during the import: every stopped tile gets its thumb', async ({

@@ -43,11 +43,6 @@ test.use({ viewport: { width: 1440, height: 900 } })
 
 const FLING_STEP_PX = 240
 
-/** Gap (PR body, e2e-photos-perf-polka): every thumb or size publish re-renders the whole tray (`TrayHost`'s
- *  `source` is keyed on the publish generation, so each of the strip's tiles renders again): about 200 ms a frame for
- *  400 tiles under CPU throttle, while thumbs are made or read back. Marked to fail until the tray renders only the
- *  tiles whose picture changed; then drop the mark. */
-const TRAY_RENDER_GAP = 'a thumb publish re-renders every tray tile'
 const png = () => readFileSync(photoFixturePaths.samplePng)
 
 /** 20-byte `ftyp heic` box: sniffs as HEIC, no decoder can open it. */
@@ -235,7 +230,6 @@ test.describe('frame-budget gates', () => {
     page,
   }) => {
     test.setTimeout(300_000)
-    test.fail(true, TRAY_RENDER_GAP)
     const COUNT = 200
     await stageBook(
       page,
@@ -290,7 +284,6 @@ test.describe('frame-budget gates', () => {
     page,
   }) => {
     test.setTimeout(300_000)
-    test.fail(true, TRAY_RENDER_GAP)
     const COUNT = 400
     await book(page, [png()], entries(COUNT, 'bulk', 'png'), '&perf=1')
     await allCached(page, COUNT)
@@ -326,7 +319,6 @@ test.describe('frame-budget gates', () => {
     page,
   }) => {
     test.setTimeout(420_000)
-    test.fail(true, TRAY_RENDER_GAP)
     const COUNT = 1000
     await book(page, [png()], entries(COUNT, 'slice', 'png'), '&perf=1')
     await allCached(page, COUNT)

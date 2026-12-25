@@ -38,6 +38,30 @@ export function bandedJpeg(
   return Buffer.from(jpeg.encode({ data, width, height }, quality).data)
 }
 
+/**
+ * Smooth RGB JPEG: every pixel decoded as in `bandedJpeg`, but its gradients span the whole picture (no wrap, so no
+ * hard edges): nearly every 8 × 8 block is flat, its AC terms quantise to zero, and the body is a small fraction of
+ * a banded one of the same size (a folder of hundreds of camera-sized files that fits a CI page's storage).
+ */
+export function smoothJpeg(
+  width: number,
+  height: number,
+  seed = 0,
+  quality = 80,
+): Buffer {
+  const data = Buffer.alloc(width * height * 4)
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 4
+      data[i] = Math.round((x / width) * 200) + seed * 40
+      data[i + 1] = Math.round((y / height) * 255)
+      data[i + 2] = Math.round(((x + y) / (width + height)) * 255)
+      data[i + 3] = 255
+    }
+  }
+  return Buffer.from(jpeg.encode({ data, width, height }, quality).data)
+}
+
 /** `count` entries named `<prefix>-0000.<ext>` …, all of body 0. */
 export const entries = (count: number, prefix: string, ext: string) =>
   Array.from({ length: count }, (_, i) => ({
