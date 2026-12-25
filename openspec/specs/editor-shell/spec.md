@@ -324,15 +324,6 @@ While a photo-folder first import or post-reload prioritized re-scan is running,
 - **WHEN** a post-reload photo-root re-scan is running
 - **THEN** a progress indicator with a stable test id is visible until prioritized work finishes (lazy remainder MAY keep a quieter status or the same indicator)
 
-### Requirement: Kit v0.9 hard-no chrome parity
-
-Editor chrome SHALL enforce kit v0.9.x hard-nos: grayscale chrome; filmstrip / template / spreads-list selection tone `#CACACA` only; black outline reserved for canvas frame selection + handles (and primary Create); Space = pan only while held (panel hotkeys ignored; `data-panning` suppresses canvas focus ring); no Replace button or photo-picker modal; folder/filmstrip progress messages on the quiet status line (import-error Show-files toast MAY remain for failure panel entry); wheel zooms the pasteboard; quiet Preview/Print/Publish unchanged. No page-level H/V scroll.
-
-#### Scenario: Hard-nos hold on live editor
-
-- **WHEN** the editor surface is active with a library-backed book
-- **THEN** chrome selection is tone-only, Space pans without toggling panels, no Replace control is offered, and folder messages appear on the status line
-
 ### Requirement: Undo / redo of layout edits
 
 The editor SHALL keep an in-memory snapshot history of spreads and title: each book op is one step (consecutive title edits coalesce), up to 100 steps with the oldest evicted, a new edit drops redo steps, and gallery / assets / import state are never rolled back. Undo/redo SHALL be available as top-bar buttons (`data-testid` `undo` / `redo`, disabled when empty) and as Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z, Ctrl+Y outside text fields. Loading another book clears history. On an interior spread in Pages mode, outside text fields, text edit, the spreads list, the filmstrip dock and Site preview, Ctrl/Cmd+C / X / V / Shift+V / D SHALL copy ("Copied frame" / "Copied N frames", 2 s), cut (unlocked frames), paste (+5 mm steps while taken; Shift: in place) and duplicate (repeating the last moved duplicate's offset) the frame selection as one undo step each ("Cut / Paste / Duplicate frame" / "… N frames"), select the new frames and scroll them into view without a zoom change. With the Select tool, a press with Alt held on a frame (cursor `copy`) SHALL duplicate it, or the selection it belongs to, past a 3 px slop: ringed clones at opacity .85 follow the pointer, the release is one duplicate step at the snapped delta that Ctrl/Cmd+D repeats, and Esc adds nothing; Alt pressed after the press only bypasses snapping.
@@ -400,14 +391,9 @@ The editor SHALL draw the effective layout grid (content box, columns, rows per 
 
 ### Requirement: The root opens Polka
 
-`/` SHALL mount the Polka interface on every load. A `ui` parameter in the address SHALL be ignored, and a remembered interface choice (`localStorage['photobooks.ui.tree.v1']`) SHALL be removed at start and never read.
+`/` SHALL mount Polka on every load, ignore a `ui` parameter, and remove a remembered `localStorage['photobooks.ui.tree.v1']` at start without reading it.
 
-#### Scenario: A clean profile
+#### Scenario: A clean profile, an old bookmark or a remembered old choice
 
-- **WHEN** `/` is opened in a profile with nothing stored
-- **THEN** Polka's Start is shown
-
-#### Scenario: A profile that remembered the old interface
-
-- **WHEN** `/` or `/?ui=old` is opened in a profile whose `photobooks.ui.tree.v1` reads `old`
-- **THEN** Polka is shown and `photobooks.ui.tree.v1` is no longer stored
+- **WHEN** `/` or `/?ui=old` is opened, with nothing stored or with `photobooks.ui.tree.v1` reading `old`
+- **THEN** Polka's Start is shown and `photobooks.ui.tree.v1` is not stored
