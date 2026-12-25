@@ -118,6 +118,8 @@ export function resetActiveSpreadIdForTests(): void {
 
 export interface PhotoRootSessionSnapshot {
   photoAccessPhase: PhotoAccessPhase
+  /** Chrome's last ask for the withheld folder was refused (the files are still there; it can ask again). */
+  photoAccessRefused: boolean
   photoFolderLabel: string | null
   hasPhotoFolder: boolean
 }
@@ -125,6 +127,7 @@ export interface PhotoRootSessionSnapshot {
 type Listener = () => void
 
 let photoAccessPhase: PhotoAccessPhase = 'idle'
+let photoAccessRefused = false
 let photoFolderLabel: string | null = null
 let boundSourceRootId: string | null = null
 const listeners = new Set<Listener>()
@@ -132,6 +135,7 @@ const listeners = new Set<Listener>()
 function buildPhotoRootSessionSnapshot(): PhotoRootSessionSnapshot {
   return {
     photoAccessPhase,
+    photoAccessRefused,
     photoFolderLabel,
     hasPhotoFolder: boundSourceRootId !== null || photoFolderLabel !== null,
   }
@@ -140,6 +144,8 @@ function buildPhotoRootSessionSnapshot(): PhotoRootSessionSnapshot {
 let snapshot: PhotoRootSessionSnapshot = buildPhotoRootSessionSnapshot()
 
 function emit(): void {
+  // a refusal belongs to the ask: it ends when the folder is no longer withheld
+  if (photoAccessPhase !== 'permission-required') photoAccessRefused = false
   snapshot = buildPhotoRootSessionSnapshot()
   for (const listener of listeners) {
     listener()
@@ -174,8 +180,10 @@ export function withheldPhotoRootId(): string | null {
 export function setPhotoAccessPhaseForTests(
   phase: PhotoAccessPhase,
   label: string | null = 'Photos',
+  refused = false,
 ): void {
   photoAccessPhase = phase
+  photoAccessRefused = refused
   photoFolderLabel = label
   if (phase === 'permission-required') {
     boundSourceRootId = boundSourceRootId ?? 'root-test'
@@ -533,6 +541,7 @@ async function restoreBySourceRootId(
         label ?? (peeked.value as FileSystemDirectoryHandle).name
     }
     photoAccessPhase = 'permission-required'
+    photoAccessRefused = false
     emit()
     return
   }
@@ -637,7 +646,8 @@ export async function regrantPhotoFolder(
     return 'granted'
   }
   if (state === 'denied') {
-    photoAccessPhase = 'idle'
+    // refused, not gone: the folder stays withheld (its photos are not missing) and Allow access can ask again
+    photoAccessRefused = true
     emit()
     return 'denied'
   }
