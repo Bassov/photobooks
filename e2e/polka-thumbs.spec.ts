@@ -29,6 +29,8 @@ import {
   applyCpuThrottling,
   browserAssertNoLoaf,
   browserBeginLoafScenarioWindow,
+  browserStartLoafScripts,
+  browserTakeLoafScripts,
   waitFrames,
 } from './perf/perfFixture'
 
@@ -116,6 +118,64 @@ async function flingShowsNoPlaceholder(page: Page) {
   })
   expect(probe.frames).toBeGreaterThan(100)
   expect(probe).toMatchObject({ placeholderFrames: 0, maxPlaceholders: 0 })
+}
+
+/**
+ * Opens the gate's LoAF window with script attribution beside it (perf-thumb-warm-slice: the gate's long frame is
+ * learnt from CI's own output). Returns the window's start on the page clock and the JS heap in use then.
+ */
+async function beginAttributedWindow(
+  page: Page,
+): Promise<{ start: number; heapMb: number }> {
+  await page.evaluate(browserStartLoafScripts)
+  await page.evaluate(browserBeginLoafScenarioWindow)
+  const start = await page.evaluate(() => performance.now())
+  return { start, heapMb: await heapMb(page) }
+}
+
+/** The page's JS heap in use, MB (a drop across the window = a full GC in it). */
+async function heapMb(page: Page): Promise<number> {
+  const client = await page.context().newCDPSession(page)
+  const { usedSize } = await client.send('Runtime.getHeapUsage')
+  await client.detach()
+  return Math.round(usedSize / 1e5) / 10
+}
+
+/**
+ * Prints each LoAF over 5 ms blocking since `beginAttributedWindow`, red or green, before the gate judges: its start
+ * (ms from the window's start; below 0 = before it), blocking, the render phase (rAF, observers) and style/layout
+ * times, its scripts' time (forced layout within) and its scripts; and the JS heap at the window's start and end.
+ */
+async function logLongFrames(
+  page: Page,
+  label: string,
+  opened: { start: number; heapMb: number },
+) {
+  const windowStart = opened.start
+  const heapEnd = await heapMb(page)
+  const rows = await page.evaluate(browserTakeLoafScripts)
+  const long = rows
+    .filter((row) => row.blocking > 5)
+    .map(({ timing: t, blocking, scripts }) => {
+      const end = t.start + t.duration
+      return {
+        start: Math.round(t.start - windowStart),
+        blocking,
+        duration: Math.round(t.duration),
+        render:
+          t.renderStart > 0
+            ? Math.round(t.styleAndLayoutStart - t.renderStart)
+            : 0,
+        styleLayout:
+          t.renderStart > 0 ? Math.round(end - t.styleAndLayoutStart) : 0,
+        scriptMs: Math.round(t.scripts),
+        forcedMs: Math.round(t.forced),
+        scripts,
+      }
+    })
+  console.log(
+    `${label} loaf: ${String(rows.length)} entries, ${String(long.length)} over 5 ms, heap ${String(opened.heapMb)} → ${String(heapEnd)} MB ${JSON.stringify(long)}`,
+  )
 }
 
 test.beforeAll(() => {
@@ -235,7 +295,9 @@ test.describe('frame-budget gates', () => {
     page,
   }) => {
     test.setTimeout(300_000)
-    const COUNT = 200
+    // 400, not 200: the drawn-window tray makes 120 of 200 thumbs before the window opens (CI, perf-thumb-warm-slice);
+    // with 400 thumbs are still being made in it
+    const COUNT = 400
     await stageBook(
       page,
       [bandedJpeg(3000, 2000)],
@@ -251,6 +313,9 @@ test.describe('frame-budget gates', () => {
       .poll(async () => (await thumbStats(page)).entries, { timeout: 60_000 })
       .toBeGreaterThan(0)
     const before = (await thumbStats(page)).entries
+    console.log(
+      `polka thumb-background-warm: ${String(before)} of ${String(COUNT)} thumbs made when the window opens`,
+    )
     expect(before).toBeLessThan(COUNT / 2)
     await page.evaluate(browserBeginLoafScenarioWindow)
     const strip = page.locator(STRIP)
@@ -306,13 +371,14 @@ test.describe('frame-budget gates', () => {
         timeout: 30_000,
       })
       .toBe('running')
-    await page.evaluate(browserBeginLoafScenarioWindow)
+    const windowStart = await beginAttributedWindow(page)
     // held to a fling's worth of frames: under throttle each re-render of the tray is a long frame
     const probe = await page.evaluate(browserTrayFling, {
       strip: STRIP,
       step: FLING_STEP_PX,
       maxFrames: 240,
     })
+    await logLongFrames(page, 'polka thumb-bulk-hydrate', windowStart)
     expect(probe.frames).toBeGreaterThan(10)
     await assertFlingLoafBudget(page)
     await expect
@@ -333,13 +399,14 @@ test.describe('frame-budget gates', () => {
     await page.evaluate(() => {
       window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
     })
-    await page.evaluate(browserBeginLoafScenarioWindow)
+    const windowStart = await beginAttributedWindow(page)
     // the old in-file fling's 480 px per frame, held to its frames' worth of the strip
     const probe = await page.evaluate(browserTrayFling, {
       strip: STRIP,
       step: 480,
       maxFrames: 240,
     })
+    await logLongFrames(page, 'polka thumb-warm-slice', windowStart)
     expect(probe.frames).toBeGreaterThan(10)
     await assertFlingLoafBudget(page)
     await expect
