@@ -155,6 +155,23 @@ describe('watchStripView: the tray strip registers its view with both thumb queu
     off()
   })
 
+  it('a text node that mounts or unmounts in the tray is no tile: nothing watched, the view kept', async () => {
+    const { tray, strip, part } = trayWith(['a'])
+    const off = watchStripView(tray)
+    last().cross(strip, { a: true })
+    await settle()
+    const caption = document.createTextNode('3 photos')
+    part.append(caption)
+    await settle()
+    caption.remove()
+    await settle()
+    expect(
+      [...last().watched].map((t) => t.getAttribute('data-photo')),
+    ).toEqual(['a'])
+    expect(published()).toEqual(['a'])
+    off()
+  })
+
   it('a tile moved to the strip’s other part stays watched and in view', async () => {
     const { tray, strip, part } = trayWith(['a', 'b'])
     const other = document.createElement('section')
