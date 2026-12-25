@@ -113,3 +113,5 @@ test('sixteen photos, two TIFFs and a corrupt WebP: the list names each under it
   expect(text).toContain(`${UNSUPPORTED} scan-a.tiff scan-b.tiff`)
   expect(text).toContain(`${UNREADABLE} sample-corrupt.webp`)
 })
+
+// burn-in run for #1445, never merged

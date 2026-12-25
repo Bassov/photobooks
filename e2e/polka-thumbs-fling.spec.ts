@@ -197,3 +197,5 @@ test('fling back and forth after the import: every stopped tile gets its thumb',
   await settledWith(page, COUNT, 240_000)
   expect(await flingAndCountStuck(page)).toEqual(NONE_STUCK)
 })
+
+// burn-in run for #1445, never merged
