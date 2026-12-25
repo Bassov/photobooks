@@ -125,3 +125,5 @@ test.describe('frame-budget gates', () => {
     expect(noise.length).toBeLessThanOrEqual(PERF_BUDGETS.loafNoiseEntriesMax)
   })
 })
+
+// burn-in run for #1445, never merged
