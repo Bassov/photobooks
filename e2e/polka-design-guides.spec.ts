@@ -82,11 +82,11 @@ function need<T>(value: T | undefined): T {
   return value
 }
 
-/** `?ui=polka&testLibrary`: 280 × 210 mm, 20 pages; pages 2–3 hold A, B, C only and follow a master; open in
+/** `/?testLibrary`: 280 × 210 mm, 20 pages; pages 2–3 hold A, B, C only and follow a master; open in
  *  Design. Returns the spread's id and the master's. */
 async function openDesign(page: Page) {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

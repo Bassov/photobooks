@@ -115,13 +115,13 @@ const tile = (page: Page, id: string) =>
 const dialog = (page: Page) => page.getByRole('alertdialog')
 const toast = (page: Page) => page.locator('.pk-toast:not([data-exiting])')
 
-/** `?ui=polka`, the library `Polka`, then a book made from the OPFS folder `Trip` holding eight photos. */
+/** `/`, the library `Polka`, then a book made from the OPFS folder `Trip` holding eight photos. */
 async function makeBook(page: Page) {
   await stubPicker(page, ['Polka', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
   // the page's clock runs as the real one until a test holds it
   await page.clock.install()
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

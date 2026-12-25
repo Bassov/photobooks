@@ -21,7 +21,7 @@ const settings = (page: Page) => page.locator('.po-settings')
 async function twoTabs(context: BrowserContext): Promise<[Page, Page]> {
   const one = await context.newPage()
   await one.setViewportSize({ width: 1440, height: 900 })
-  await one.goto('/?ui=polka&testLibrary')
+  await one.goto('/?testLibrary')
   await editorOpen(one)
   await expectSaved(one)
   const title = (await topBar(one).locator('.pk-title').textContent()) ?? ''
@@ -31,7 +31,7 @@ async function twoTabs(context: BrowserContext): Promise<[Page, Page]> {
   await two.addInitScript(() => {
     window.localStorage.removeItem('photobooks.activeBookId')
   })
-  await two.goto('/?ui=polka')
+  await two.goto('/')
   const grid = two.getByRole('list', { name: 'Your books' })
   const tile = (name: string) =>
     grid.getByRole('listitem').filter({

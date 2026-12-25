@@ -15,7 +15,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 test.use({ viewport: { width: 1440, height: 900 } })
 
 /** The painter fixture's book: photos with pixels. */
-const PAINTER = '/?ui=polka&fixture=painter&spreads=13'
+const PAINTER = '/?fixture=painter&spreads=13'
 const MOVING = 'The photo moves inside its frame. Drag a corner to size it'
 const PLACING = 'Click a photo in the tray for this frame. Esc leaves it empty'
 

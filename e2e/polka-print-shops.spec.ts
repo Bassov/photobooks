@@ -21,7 +21,7 @@ const SAMPLE_HOST = 'https://polka-demo-photos.photobooks-bassov.workers.dev/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-/** `?ui=polka` on Start with the library folder `Polka` (OPFS) chosen and one book made. */
+/** `/` on Start with the library folder `Polka` (OPFS) chosen and one book made. */
 async function library(page: Page) {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'showDirectoryPicker', {
@@ -33,7 +33,7 @@ async function library(page: Page) {
     })
   })
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

@@ -5,7 +5,7 @@ import { openPolkaLibraryBook } from './fixtures/openLibraryBook'
 import { openPolkaSessionEditor } from './fixtures/openSessionEditor'
 import { polkaRoot, polkaTopBar } from './fixtures/polkaHost'
 
-// e2e-hosts-polka: the shared entries open Polka (`?ui=polka`), not the old tree. Each lands in Polka's editor on
+// e2e-hosts-polka: the shared entries open Polka (`/`), not the old tree. Each lands in Polka's editor on
 // a saved book of the in-memory library, and the session says so.
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -43,7 +43,6 @@ test('openPolkaSessionEditor: Polka’s editor on an untitled library book, no o
   page,
 }) => {
   await openPolkaSessionEditor(page)
-  await expect(page.locator('html')).toHaveAttribute('data-ui', 'polka')
   await expect(polkaRoot(page)).toHaveAttribute('data-surface', 'editor')
   await expect(polkaTopBar(page)).toBeVisible()
   await expect(page.locator('.editor-shell')).toHaveCount(0)

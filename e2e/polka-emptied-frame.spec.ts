@@ -83,7 +83,7 @@ async function boxOf(loc: Locator) {
 async function openPages23(page: Page) {
   await stubPicker(page, ['My books', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await folder(page, 'Trip', PHOTOS)
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()

@@ -67,11 +67,11 @@ async function frameOf(page: Page, id: string): Promise<Frame> {
   return f
 }
 
-/** `?ui=polka&testLibrary` with pages 2–3 open: e2e-a and e2e-b in the layout's first two frames, e2e-c in a small
+/** `/?testLibrary` with pages 2–3 open: e2e-a and e2e-b in the layout's first two frames, e2e-c in a small
  *  frame high on page 2 (`e2e-small`, 100 × 70 mm: narrower than the bar). Returns the first frame's id. */
 async function openSpread(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

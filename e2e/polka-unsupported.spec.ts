@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { UNSUPPORTED_SHARE_URL } from '../src/editor/browserSupport'
 import { expect, test } from './fixtures/coverage'
 
-// Designer rd-prod-w1 §7 (item polka-unsupported, P06): `?ui=polka` on a browser that cannot run Polka
+// Designer rd-prod-w1 §7 (item polka-unsupported, P06): `/` on a browser that cannot run Polka
 // shows the kit's UnsupportedScreen as it is. Each case is held against its kit scenario
 // (`/uikit/#/full/unsupported-browser?scenario=<name>&still=1`, C01–C07) in the same test: boxes
 // relative to the Start root within 0.5 px, words, links. D8: one interface size.
@@ -61,7 +61,7 @@ async function settle(page: Page) {
 }
 
 async function openProduct(page: Page, reason: string) {
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'unsupported',

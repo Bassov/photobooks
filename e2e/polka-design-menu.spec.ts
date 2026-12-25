@@ -139,11 +139,11 @@ async function toDesign(page: Page) {
   await expect(designTable(page)).toBeVisible()
 }
 
-/** `?ui=polka&testLibrary` at 1440 × 900: 20 pages of 280 × 210 mm, pages 2–3 holding the photo frames A, B, C (with
+/** `/?testLibrary` at 1440 × 900: 20 pages of 280 × 210 mm, pages 2–3 holding the photo frames A, B, C (with
  *  e2e-a, e2e-b, e2e-c), L (e2e-a), the empty E and the text frame T, opened in Design. */
 async function openDesign(page: Page) {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

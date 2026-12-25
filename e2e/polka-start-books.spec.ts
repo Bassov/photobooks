@@ -98,7 +98,7 @@ async function settled(page: Page) {
   await page.evaluate(() => document.fonts.ready)
 }
 
-/** `?ui=polka`, the library folder `Polka` chosen (A02), then `books` made in
+/** `/`, the library folder `Polka` chosen (A02), then `books` made in
  *  it, oldest first, and back to Start. */
 async function libraryWith(
   page: Page,
@@ -107,7 +107,7 @@ async function libraryWith(
 ) {
   await stubPicker(page, answers)
   await noRemote(page)
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
@@ -375,7 +375,7 @@ test('L4 Rename: the field over the title, trimmed on Enter, Esc and empty keep;
     { field: kit.field ?? [] },
     { field: ['text'] },
   )
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await settled(page)
 
   let field = await rename('Tyrol, March')
@@ -438,7 +438,7 @@ test('L6 Remove: the question, Cancel first; the toast; the next cover takes the
   const kit = await measureKit(page, 'Remove')
   expectParity({ dialog: product.dialog ?? [] }, { dialog: kit.dialog ?? [] })
 
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await settled(page)
   // Cancel: back to the "…" that asked.
   await more(page, 'Tyrol, March').click()
@@ -749,7 +749,7 @@ test('L7 Search: in, norway (NoMatch with the count), Esc clears', async ({
     { titles: kitIn.titles ?? [], covers: kitIn.covers ?? [] },
   )
 
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await settled(page)
   await search.fill('norway')
   await expect(page.locator('.pk-nomatch')).toBeVisible()
@@ -761,7 +761,7 @@ test('L7 Search: in, norway (NoMatch with the count), Esc clears', async ({
     { nomatch: kitNone.nomatch ?? [], grid: kitNone.grid ?? [] },
   )
 
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await settled(page)
   await search.fill('norway')
   await search.press('Escape')
@@ -784,7 +784,7 @@ test('L8 Sort: three rows with a tick; Title puts Book 2 before Book 10', async 
     { menu: kit.menu ?? [], rows: kit.rows ?? [] },
   )
 
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await settled(page)
   await page.getByRole('button', { name: 'Sort: Last edited' }).click()
   await page.getByRole('menuitemradio', { name: 'Created' }).click()
@@ -880,7 +880,7 @@ test('L11 widths 1280 … 390: the kit form, breaks at 1000/999 and 760/759, no 
   await libraryWith(page, NINE)
   const forms: Record<number, string> = {}
   for (const width of [1280, 1024, 1000, 999, 760, 759, 600, 390]) {
-    await page.goto('/?ui=polka')
+    await page.goto('/')
     await page.setViewportSize({ width, height: 900 })
     await settled(page)
     expect(await noSidewaysScroll(page), `${String(width)} sideways`).toBe(true)
@@ -1063,7 +1063,7 @@ test.describe('L13 covers', () => {
       await window.__photobooksProject?.leaveEditorForLibrary()
     })
 
-    await page.goto('/?ui=polka')
+    await page.goto('/')
     await expect(cover(page, 'Lake')).toBeVisible()
     // A picture that cannot be made (no file cached for its photo).
     await photoBook(page, 'Hill', photoFixturePaths.metaHill)
@@ -1092,7 +1092,7 @@ test.describe('L13 covers', () => {
         { intervals: [500], timeout: 30_000 },
       )
       .toBeGreaterThanOrEqual(4)
-    await page.goto('/?ui=polka')
+    await page.goto('/')
     await settled(page)
 
     // The tile is the cover's kit face (P35c): Photo all over with a photo.

@@ -82,10 +82,10 @@ async function fill(page: Page, assets: readonly string[]) {
   }
 }
 
-/** `?ui=polka&testLibrary`, 20 pages of 280 × 210 mm, four photos in the tray; pages 2–3 hold e2e-a and e2e-b. */
+/** `/?testLibrary`, 20 pages of 280 × 210 mm, four photos in the tray; pages 2–3 hold e2e-a and e2e-b. */
 async function openSpread(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

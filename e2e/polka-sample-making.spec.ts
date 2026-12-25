@@ -61,10 +61,10 @@ const paintsOnTop = (locator: Locator) =>
     return r.width > 0 && r.height > 0 && top !== null && el.contains(top)
   })
 
-/** `?ui=polka`, `Try the sample trip`: the making paints on the table within a second of the click. */
+/** `/`, `Try the sample trip`: the making paints on the table within a second of the click. */
 async function trySample(page: Page, slow = 0) {
   await hostStandIns(page, slow)
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('link', { name: 'Try the sample trip' }).click()
   await expect(making(page)).toBeVisible({ timeout: 1_000 })
   expect(await paintsOnTop(making(page))).toBe(true)

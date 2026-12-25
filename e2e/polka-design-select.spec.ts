@@ -85,11 +85,11 @@ const frameBox = (page: Page, id: string) =>
   page.locator(`.pk-design-frame[data-frame="${id}"]`)
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' })
 
-/** `?ui=polka&testLibrary` at 1440 × 900: the 20-page book of 280 × 210 mm, a grid of 4 columns (margins 20 mm,
+/** `/?testLibrary` at 1440 × 900: the 20-page book of 280 × 210 mm, a grid of 4 columns (margins 20 mm,
  *  gutter 10 mm), pages 2–3 holding only A, B, C, opened in Design. */
 async function openDesign(page: Page) {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

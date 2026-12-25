@@ -109,10 +109,10 @@ async function dispatch(page: Page, op: Record<string, unknown>) {
   }, op)
 }
 
-/** `?ui=polka` opens the test library's book into the new editor; it takes the kit's book words and is saved. */
+/** `/?testLibrary` opens the test library's book into the new editor; it takes the kit's book words and is saved. */
 async function openProduct(page: Page, size = { width: 1440, height: 900 }) {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

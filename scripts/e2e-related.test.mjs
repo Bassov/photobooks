@@ -94,7 +94,7 @@ describe('hunkLinesByFile', () => {
         '+const id = "data-testid=\\"qa-only\\""',
       ]),
     ].join('\n')
-    const spec = 'e2e/print-dialog.spec.ts'
+    const spec = 'e2e/kit-pdf-export.spec.ts'
     const e2eFiles = new Map([
       [spec, readFileSync(join(import.meta.dirname, '..', spec), 'utf8')],
     ])
@@ -881,8 +881,14 @@ describe('main --range replays', () => {
       ]),
     )
 
-    expect(text).toContain('  e2e/csp-connect.spec.ts (1: area:site/export)')
-    expect(text).toContain('  e2e/in-app-publish.spec.ts (1: area:site/export)')
+    // The old csp-connect / in-app-publish specs went with the old interface
+    // (polka-only); their Polka twins reach the same export fixture.
+    expect(text).toMatch(
+      /\n {2}e2e\/polka-csp-connect\.spec\.ts \(\d+: [^)]*area:site\/export/,
+    )
+    expect(text).toMatch(
+      /\n {2}e2e\/polka-site-export\.spec\.ts \(\d+: [^)]*area:site\/export/,
+    )
   })
 })
 

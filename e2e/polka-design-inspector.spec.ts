@@ -70,10 +70,10 @@ interface Frames {
   small: string
 }
 
-/** `?ui=polka&testLibrary`: a 20-page book of 280 × 210 mm, pages 2–3 open in Design. */
+/** `/?testLibrary`: a 20-page book of 280 × 210 mm, pages 2–3 open in Design. */
 async function openDesign(page: Page): Promise<Frames> {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

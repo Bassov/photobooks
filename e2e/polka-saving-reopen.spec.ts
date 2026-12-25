@@ -124,7 +124,7 @@ const tiles = (page: Page) => tray(page).locator('.pk-tray-strip [data-photo]')
 async function makeBook(page: Page, n: number) {
   await stubPicker(page, ['Polka', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
@@ -247,7 +247,7 @@ test('a fresh browser session opens the saved library, then the book with its ph
       }
     })
   })
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await expect(
     page.getByRole('button', { name: 'Choose the library folder…' }),
   ).toBeVisible()
@@ -283,7 +283,7 @@ test('a session book adopted into a library is written, and the next visit opens
   page,
 }) => {
   const libraryFolder = `photobooks-e2e-adopt-${String(Date.now())}`
-  await page.goto('/?ui=polka&fixture=painter')
+  await page.goto('/?fixture=painter')
   await expect(topBar(page)).toBeVisible()
   // no library: nothing is saved, the bar has no saving word
   await expect(savingWord(page)).toHaveCount(0)
@@ -300,7 +300,7 @@ test('a session book adopted into a library is written, and the next visit opens
     .poll(async () => (await storedBooks(page, libraryFolder)).length)
     .toBe(1)
 
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await editorOpen(page)
   expect((await snapshot(page)).bookId).toBe(bookId)
   const after = await bookRead(page)
@@ -317,7 +317,7 @@ test('a reload while the folder is read keeps what was read; Polka reads the res
   const n = 60
   await stubPicker(page, ['Polka', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

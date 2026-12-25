@@ -40,7 +40,7 @@ const BUCKET = 'pb-photos-example-com'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-/** `?ui=polka` on Start with the library folder `Polka` (OPFS) chosen, Cloudflare and R2 faked. */
+/** `/` on Start with the library folder `Polka` (OPFS) chosen, Cloudflare and R2 faked. */
 async function library(page: Page, query = ''): Promise<Cf> {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'showDirectoryPicker', {
@@ -57,7 +57,7 @@ async function library(page: Page, query = ''): Promise<Cf> {
     { id: 'z1', name: 'example.com', status: 'active' },
     { id: 'z2', name: 'mybooks.org', status: 'active' },
   ]
-  await page.goto(`/?ui=polka${query}`)
+  await page.goto(`/${query.replace(/^&/, '?')}`)
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

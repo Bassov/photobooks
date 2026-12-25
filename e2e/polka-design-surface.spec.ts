@@ -58,11 +58,11 @@ function frames(page: Page): Promise<Frame[]> {
   )
 }
 
-/** `?ui=polka&testLibrary` on the whole book: a 20-page book of 280 × 210 mm, e2e-a in the first frame of pages
+/** `/?testLibrary` on the whole book: a 20-page book of 280 × 210 mm, e2e-a in the first frame of pages
  *  2–3. Returns that frame's id. */
 async function openBook(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

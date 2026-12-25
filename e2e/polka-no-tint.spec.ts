@@ -81,7 +81,7 @@ test('the right-hand photo of Pages 4–5, opened with a double click, paints it
 }) => {
   await page.setViewportSize(SIZE)
   await hostStandIns(page)
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('link', { name: 'Try the sample trip' }).click()
   await expect
     .poll(() =>

@@ -96,7 +96,7 @@ export async function writeFolder(
   )
 }
 
-/** `?ui=polka<query>`, the library `Polka`, the folder `Trip` holding `list` (the import is not started). */
+/** `/<query>`, the library `Polka`, the folder `Trip` holding `list` (the import is not started). */
 export async function stageBook(
   page: Page,
   bodies: readonly Buffer[],

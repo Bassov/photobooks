@@ -145,10 +145,10 @@ function spreadIds(page: Page): Promise<string[]> {
   })
 }
 
-/** `?ui=polka` opens the test library's book into the new editor, a 280 × 210 book of `pages` pages. */
+/** `/?testLibrary` opens the test library's book into the new editor, a 280 × 210 book of `pages` pages. */
 async function openProduct(page: Page, pages: number, width = 1440) {
   await page.setViewportSize({ width, height: 900 })
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

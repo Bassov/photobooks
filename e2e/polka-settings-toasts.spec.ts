@@ -123,7 +123,7 @@ async function backToBook(page: Page) {
 test('M341: the whole book’s Delete toast leaves when Settings opens; its Undo is not reachable, it does not come back', async ({
   page,
 }) => {
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -173,7 +173,7 @@ test('M341: the making’s closing toast leaves when Settings opens and does not
       body: png ?? '',
     })
   })
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('link', { name: 'Try the sample trip' }).click()
   await expect(page.locator('.pk-table > .pk-making')).toBeVisible()
   // a key skips the show: the book is made and the closing toast comes

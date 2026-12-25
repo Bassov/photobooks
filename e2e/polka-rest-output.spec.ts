@@ -131,7 +131,7 @@ test('a photo carried from the tray and dropped in a narrow frame is clipped to 
   page,
 }) => {
   // the painter fixture: photos with pixels
-  await page.goto('/?ui=polka&fixture=painter&spreads=13')
+  await page.goto('/?fixture=painter&spreads=13')
   await expect(page.locator('header.pk-topbar')).toBeVisible()
   await expect
     .poll(async () => (await readBook(page)).gallery.length)
@@ -282,7 +282,7 @@ test('the sample trip’s PDF: every photo frame painted over 90 % of its box, n
       body: png ?? '',
     })
   })
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('link', { name: 'Try the sample trip' }).click()
   await expect(page.locator('.pk-table > .pk-making')).toBeVisible()
   await page.keyboard.press('Escape')

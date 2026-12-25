@@ -289,7 +289,7 @@ test.describe('frame-budget gates', () => {
     await allCached(page, COUNT)
     await applyCpuThrottling(page)
     // the read-back held at boot until the strip stands
-    await saveAndOpen(page, COUNT, '/?ui=polka&perf=1&holdBulkHydrate=1')
+    await saveAndOpen(page, COUNT, '/?perf=1&holdBulkHydrate=1')
     await applyCpuThrottling(page)
     expect((await thumbStats(page)).state).toBe('idle')
     await page.evaluate(() => {
@@ -323,7 +323,7 @@ test.describe('frame-budget gates', () => {
     await book(page, [png()], entries(COUNT, 'slice', 'png'), '&perf=1')
     await allCached(page, COUNT)
     await applyCpuThrottling(page)
-    await saveAndOpen(page, COUNT, '/?ui=polka&perf=1&holdBulkHydrate=1')
+    await saveAndOpen(page, COUNT, '/?perf=1&holdBulkHydrate=1')
     await applyCpuThrottling(page)
     await page.evaluate(() => {
       window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
