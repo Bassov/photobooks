@@ -7,7 +7,6 @@ import {
   dispatchBookOp,
   getBookStoreSnapshot,
   getSpreadIdsSnapshot,
-  undoBook,
 } from '../../editor/bookStore'
 import { say } from '../editor/state/toasts'
 import type { SpreadActions } from '../kitBook'
@@ -78,7 +77,7 @@ function deleteAt(index: number): void {
   }
   dispatchBookOp({ type: 'removeSpread', spreadId })
   const text = deletedWords(before, getBookStoreSnapshot().book, index)
-  say({ key: SPREAD_DELETED, text, undo: undoBook })
+  say({ key: SPREAD_DELETED, text, undoStep: true })
 }
 
 /**

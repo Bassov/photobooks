@@ -29,11 +29,15 @@ export function photoCaption(target: PhotoTarget): string {
     : (frame.caption ?? '')
 }
 
-/** A caption kept: the trimmed text, an empty one removes it; one step `Edit caption`. */
-export function captionPhoto(target: PhotoTarget, text: string): void {
+/** A caption kept: the trimmed text, an empty one removes it; one step `Edit caption` (per `key`: one typing). */
+export function captionPhoto(
+  target: PhotoTarget,
+  text: string,
+  key = nextKey('caption'),
+): void {
   dispatchBookOp(
     { type: 'setFrameCaption', ...target, caption: text.trim() },
-    nextKey('caption'),
+    key,
   )
 }
 
@@ -44,22 +48,30 @@ export function photoZoom(target: PhotoTarget): number {
   return Math.round(zoom * 100)
 }
 
-/** The bar's Zoom (100–400 %) as the photo's crop zoom, about the same centre; a drag is one step `Crop`. */
-export function zoomPhoto(target: PhotoTarget, percent: number): void {
+/** The bar's Zoom (100–400 %) as the photo's crop zoom, about the same centre; the moves under one history `key`
+ *  (the bar's press, `useStepPerPress`) are one step `Crop`. */
+export function zoomPhoto(
+  target: PhotoTarget,
+  percent: number,
+  key: string,
+): void {
   const frame = frameOf(target)
   if (frame?.assetId === undefined) return
   const crop = frame.crop ?? COVER_CROP
   const zoom = percent / 100
-  dispatchBookOp({
-    type: 'setCrop',
-    ...target,
-    crop: clampCrop(
-      frame.rect,
-      { ...crop, zoom },
-      getAssetAspectSnapshot(frame.assetId),
-      frame.fit,
-    ),
-  })
+  dispatchBookOp(
+    {
+      type: 'setCrop',
+      ...target,
+      crop: clampCrop(
+        frame.rect,
+        { ...crop, zoom },
+        getAssetAspectSnapshot(frame.assetId),
+        frame.fit,
+      ),
+    },
+    key,
+  )
 }
 
 /** The bar's Rotate: the photo a quarter turn clockwise in its frame (`photoRotate.ts`); one step `Rotate photo`. */

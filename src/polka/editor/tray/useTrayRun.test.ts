@@ -30,6 +30,7 @@ import {
   trayRunOf,
   useTrayRun,
 } from './useTrayRun'
+import { leftOutHelp, readCount, type TrayPhoto } from '../../kitFrame'
 
 const error = (name: string, reason: ImportFileError['reason']) =>
   createImportFileError({ name, message: 'x', reason })
@@ -71,6 +72,18 @@ describe('trayCheckOf', () => {
     ).toEqual({ kind: 'check', done: 3, all: 3, step: 0 })
   })
 
+  it('reads a check that reads on a cut-short read as that read: Reading photos', () => {
+    expect(
+      trayCheckOf({
+        total: 8,
+        completed: 2,
+        running: true,
+        phase: 'priority',
+        read: true,
+      }),
+    ).toEqual({ kind: 'read', done: 2, all: 8, step: 0 })
+  })
+
   it('has no run at rest or with nothing to check', () => {
     expect(trayCheckOf(null)).toBeNull()
     expect(
@@ -90,11 +103,93 @@ describe('leftOutOf', () => {
         error('phone.heic', 'heic'),
         error('broken.jpg', 'decode-failed'),
       ]),
-    ).toEqual([
+      // strict: a file with no tile names none (no `photo` key)
+    ).toStrictEqual([
       { file: 'scan.tiff', reason: 'format' },
       { file: 'phone.heic', reason: 'heic' },
       { file: 'broken.jpg', reason: 'unread' },
     ])
+  })
+
+  it('names the tile a file keeps', () => {
+    expect(
+      leftOutOf([
+        createImportFileError({
+          name: 'phone.heic',
+          message: 'x',
+          reason: 'heic',
+          assetId: 'h',
+        }),
+      ]),
+    ).toEqual([{ file: 'phone.heic', reason: 'heic', photo: 'h' }])
+  })
+})
+
+describe("the list's count: the photos that were read", () => {
+  const photo = (id: string): TrayPhoto => ({
+    id,
+    file: `${id}.jpg`,
+    ratio: 1.5,
+    placed: false,
+    lowRes: false,
+    taken: 0,
+    alt: id,
+    src: '',
+  })
+  const good = Array.from({ length: 16 }, (_, i) => photo(`g${String(i)}`))
+  const failed = (
+    name: string,
+    reason: ImportFileError['reason'],
+    assetId?: string,
+  ) =>
+    createImportFileError({
+      name,
+      message: 'x',
+      reason,
+      ...(assetId === undefined ? {} : { assetId }),
+    })
+  const help = (
+    photos: readonly TrayPhoto[],
+    errors: readonly ImportFileError[],
+  ) => {
+    const files = leftOutOf(errors)
+    return leftOutHelp(files, readCount(photos, files))
+  }
+
+  it('the first making: a corrupt file placed while the making runs keeps its tile, not its count', () => {
+    // 16 good photos, two TIFFs, a corrupt WebP (`polka-import-errors.spec.ts:93`)
+    const errors = [
+      failed('a.tiff', 'unsupported-type'),
+      failed('b.tiff', 'unsupported-type'),
+      failed('bad.webp', 'decode-failed', 'w'),
+    ]
+    expect(help([...good, photo('w')], errors)).toBe(
+      'The other 16 are in the tray.',
+    )
+  })
+
+  it('a change of folder: a HEIC placeholder tile is not a photo read', () => {
+    const errors = [
+      failed('scan.tiff', 'unsupported-type'),
+      failed('phone.heic', 'heic', 'h'),
+      failed('broken.jpg', 'decode-failed', 'b'),
+    ]
+    // the broken JPEG, unplaced, lost its tile; the HEIC keeps its placeholder
+    expect(help([...good.slice(0, 9), photo('h')], errors)).toBe(
+      'The other 9 are in the tray. Saved as JPEG, the HEIC photos come in with Check for new photos.',
+    )
+  })
+
+  it('access given back and a check for new photos: a placed known failure keeps its tile, not its count', () => {
+    // the folder check lists a failure the manifest remembers, with the photo it still is in the book
+    const errors = [failed('broken.jpg', 'decode-failed', 'p')]
+    expect(help([...good.slice(0, 4), photo('p')], errors)).toBe(
+      'The other 4 are in the tray.',
+    )
+    // a file with no tile is simply not in the strip
+    expect(help(good.slice(0, 4), [failed('x.psd', 'unsupported-type')])).toBe(
+      'The other 4 are in the tray.',
+    )
   })
 })
 

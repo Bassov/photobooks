@@ -7,11 +7,7 @@ import {
   useState,
 } from 'react'
 import { pageLabel } from '../../core/pages'
-import {
-  dispatchBookOp,
-  getSpreadIdsSnapshot,
-  undoBook,
-} from '../../editor/bookStore'
+import { dispatchBookOp, getSpreadIdsSnapshot } from '../../editor/bookStore'
 import { say } from '../editor/state/toasts'
 import { pagesWords } from './planKeys'
 import type { CarriedBox, PlanViewProps } from '../kitBook'
@@ -87,7 +83,7 @@ export function dropSpread(index: number, at: number): boolean {
     spreadId,
     toIndex: toIndex(index, at),
   })
-  say({ key: SPREAD_MOVED, text: movedWords(index, at, count), undo: undoBook })
+  say({ key: SPREAD_MOVED, text: movedWords(index, at, count), undoStep: true })
   return true
 }
 

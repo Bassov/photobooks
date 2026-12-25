@@ -18,6 +18,7 @@ import {
   addSavedTemplate,
   resetSavedTemplatesForTests,
 } from '../../../editor/savedTemplates'
+import { forgetPutAside } from '../../../editor/layoutPutAside'
 import {
   getActiveSpreadId,
   resetActiveSpreadIdForTests,
@@ -103,6 +104,7 @@ afterEach(() => {
   resetBookStore()
   resetSavedTemplatesForTests()
   resetActiveSpreadIdForTests()
+  forgetPutAside()
 })
 
 function Host({ spreadId }: { spreadId: string | null }) {
@@ -566,6 +568,105 @@ describe('takeLayout', () => {
     expect(editorToasts.visible.map((t) => t.text)).toEqual([
       '1 photo left in the tray',
     ])
+  })
+
+  it('back to two frames, the photo a layout put aside comes back in the same step (emptied-frame-is-drawn)', () => {
+    load(
+      makeBook({
+        assets: { a: {}, b: {} },
+        gallery: ['a', 'b'],
+        spreads: [
+          makeSpread({ id: 's0', frames: [] }),
+          makeSpread({
+            id: 'back',
+            frames: [photo('fa', 'a', 0), photo('fb', 'b', 100)],
+          }),
+          makeSpread({ id: 's2', frames: [] }),
+        ],
+      }),
+    )
+    const placed = () =>
+      getBookStoreSnapshot().book.spreads[1]?.frames.flatMap(
+        (f) => f.assetId ?? [],
+      )
+    takeLayout('back', 'full-bleed')
+    expect(placed()).toEqual(['a'])
+    clearToasts()
+    takeLayout('back', 'offset-pair')
+    expect(placed()).toEqual(['a', 'b'])
+    // nothing is left in the tray, so no toast; the change and the photo's return are one step
+    expect(editorToasts.visible).toHaveLength(0)
+    expect(getHistorySnapshot().undoLabel).toBe('Apply layout')
+    undoBook()
+    expect(placed()).toEqual(['a'])
+    undoBook()
+    expect(placed()).toEqual(['a', 'b'])
+  })
+
+  it('a put-aside photo placed elsewhere since stays there; the new frame stands empty', () => {
+    load(
+      makeBook({
+        assets: { a: {}, b: {} },
+        gallery: ['a', 'b'],
+        spreads: [
+          makeSpread({ id: 's0', frames: [] }),
+          makeSpread({
+            id: 'kept',
+            frames: [photo('fa', 'a', 0), photo('fb', 'b', 100)],
+          }),
+          makeSpread({ id: 's2', frames: [makeFrame({ id: 'e' })] }),
+        ],
+      }),
+    )
+    takeLayout('kept', 'full-bleed')
+    act(() => {
+      loadAsIs({
+        ...getBookStoreSnapshot().book,
+        spreads: getBookStoreSnapshot().book.spreads.map((s) =>
+          s.id !== 's2'
+            ? s
+            : { ...s, frames: [makeFrame({ id: 'e', assetId: 'b' })] },
+        ),
+      })
+    })
+    takeLayout('kept', 'offset-pair')
+    const frames = getBookStoreSnapshot().book.spreads[1]?.frames ?? []
+    expect(frames.map((f) => f.assetId)).toEqual(['a', undefined])
+  })
+
+  it('a layout that changes nothing puts no photo back', () => {
+    load(
+      makeBook({
+        assets: { a: {}, b: {} },
+        gallery: ['a', 'b'],
+        spreads: [
+          makeSpread({ id: 's0', frames: [] }),
+          makeSpread({
+            id: 'same',
+            frames: [photo('fa', 'a', 0), photo('fb', 'b', 100)],
+          }),
+          makeSpread({ id: 's2', frames: [] }),
+        ],
+      }),
+    )
+    takeLayout('same', 'full-bleed')
+    // an empty frame on the spread since; a saved layout that is not there changes nothing
+    act(() => {
+      loadAsIs({
+        ...getBookStoreSnapshot().book,
+        spreads: getBookStoreSnapshot().book.spreads.map((s) =>
+          s.id !== 'same'
+            ? s
+            : {
+                ...s,
+                frames: [...s.frames, makeFrame({ id: 'e' })],
+              },
+        ),
+      })
+    })
+    takeLayout('same', 'no-such-layout')
+    const frames = getBookStoreSnapshot().book.spreads[1]?.frames ?? []
+    expect(frames.map((f) => f.assetId)).toEqual(['a', undefined])
   })
 
   it('an unknown spread changes nothing', () => {

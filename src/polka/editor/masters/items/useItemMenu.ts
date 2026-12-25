@@ -2,7 +2,6 @@ import { useSyncExternalStore } from 'react'
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
-  undoBook,
 } from '../../../../editor/bookStore'
 import { createFlagStore } from '../../../../editor/flagStore'
 import {
@@ -152,7 +151,7 @@ function hideItem(spreadId: string, item: ItemBox): void {
   say({
     key: 'master-item-hidden',
     text: hiddenSentence({ kind: item.thing }, items.pages),
-    undo: undoBook,
+    undoStep: true,
   })
 }
 

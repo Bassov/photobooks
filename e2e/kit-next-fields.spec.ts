@@ -220,7 +220,7 @@ test('the box at rest: 28 (text, number with a unit, select) and the 34 search (
     await empty.evaluate((el) => getComputedStyle(el, '::placeholder').color),
   ).toBe(v.ink3)
 
-  // number: figures 12 / 400, the unit --ink-3 at the right end; "Mixed" in the text's words
+  // number: figures 12 / 400, the unit --ink-2 at the right end; "Mixed" in the text's words
   const num = fld(page, 'Number with a unit', 'With a value')
   await expect(num.locator('input')).toHaveValue('18')
   expect(await css(num.locator('input'), ['font-size', 'font-weight'])).toEqual(
@@ -228,7 +228,7 @@ test('the box at rest: 28 (text, number with a unit, select) and the 34 search (
   )
   const unit = num.locator('.pk-fld-unit')
   await expect(unit).toHaveText('mm')
-  expect(await css(unit, ['color'])).toEqual({ color: v.ink3 })
+  expect(await css(unit, ['color'])).toEqual({ color: v.ink2 })
   const nb = await box(num)
   const ub = await box(unit)
   expect(nb.x + nb.width - 8 - (ub.x + ub.width)).toBeLessThanOrEqual(0.5)

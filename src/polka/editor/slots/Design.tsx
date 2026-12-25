@@ -12,7 +12,7 @@ export function Design({ over }: { over?: ReactNode }) {
   if (mode !== 'design' || spreadId === null) return null
   return (
     <DesignHost
-      key={spreadId}
+      turnKey={spreadId}
       spreadId={spreadId}
       over={over}
       headerOf={changedHeaderOf}

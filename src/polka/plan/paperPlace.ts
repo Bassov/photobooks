@@ -39,6 +39,18 @@ export function createPlaceStore(): PlaceStore {
   }
 }
 
+/** The kit cell's shape from the book's trim (mm): a spread's and a page's width to height, as the kit's
+ *  `--pk-pair-aspect` / `--pk-page-aspect` (`FlatplanCell.css`), so every cell is drawn in the book's shape. */
+export function shapeOf(trim: {
+  widthMm: number
+  heightMm: number
+}): Record<'--pk-pair-aspect' | '--pk-page-aspect', string> {
+  return {
+    '--pk-pair-aspect': `${String(2 * trim.widthMm)} / ${String(trim.heightMm)}`,
+    '--pk-page-aspect': `${String(trim.widthMm)} / ${String(trim.heightMm)}`,
+  }
+}
+
 /** Whether grid cell `at` draws its paper: measured, and in the window. */
 export const drawsAt = (place: PaperPlace, at: number): boolean =>
   place.width > 0 && at >= place.start && at < place.end

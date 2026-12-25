@@ -649,8 +649,8 @@ describe('PlanHost measure', () => {
   it.each([
     // page 1's half paper (133) comes first; the pair's cell sets the width
     [['a', 'b', 'c'], 3, '266px'],
-    // only single pages: the half paper twice
-    [['a', 'b'], 2, '266px'],
+    // only single pages: the half paper twice (266), a page drawn alone at its half of it
+    [['a', 'b'], 2, '133px'],
   ])(
     'measures a pair on a pair cell, not on a single page (%j)',
     (spreads, at, width) => {
@@ -691,6 +691,25 @@ describe('PlanHost measure', () => {
       ).toBe(width)
     },
   )
+
+  it("gives the kit's cells the book's shape, an A5 portrait one too", () => {
+    resetBookStore({
+      book: makeBook({
+        settings: {
+          ...makeBook().settings,
+          trim: { widthMm: 148, heightMm: 210 },
+        },
+        spreads: [makeSpread({ id: 'a', frames: [] })],
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    const { container } = render(<PlanHost />)
+    const host = container.firstElementChild as HTMLElement
+    expect(host.style.getPropertyValue('--pk-pair-aspect')).toBe('296 / 210')
+    expect(host.style.getPropertyValue('--pk-page-aspect')).toBe('148 / 210')
+  })
 
   it('a burst of scrolls measures once, in a frame; the listener is passive', () => {
     const listen = vi.spyOn(HTMLElement.prototype, 'addEventListener')

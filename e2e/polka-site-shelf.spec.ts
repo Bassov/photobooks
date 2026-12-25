@@ -5,10 +5,18 @@ import { pixelsAt } from './fixtures/paintProbe'
 import { restingAll, restingIn, type Box } from './fixtures/restingBoxes'
 import { near, nearAll } from './fixtures/shelfMeasure'
 import { expect, test } from './fixtures/coverage'
-import { type FrameCount, measureFrames, wheelAlongRow } from './perf/frames'
+import {
+  FRAME_GATE_TRACE,
+  type FrameCount,
+  measureFrames,
+  wheelAlongRow,
+} from './perf/frames'
 
 // Checks motion end states (hover / press / fade / flight): run with motion on.
 test.use({ reducedMotion: 'no-preference' })
+// S4's runs are measured without the trace's screencast copying every frame (FRAME_GATE_TRACE; a trace option is
+// file-wide in Playwright)
+test.use({ trace: FRAME_GATE_TRACE })
 
 // rd-prod-w8 §5 P46c polka-site-mount: `site.html`, the site's own bundle mounting the kit's shelf. M1 the shelf of
 // `?books=8` stands where the kit's `8 books` (SH01) stands, rects and computed type within 0.5 px; M2 the bundle holds

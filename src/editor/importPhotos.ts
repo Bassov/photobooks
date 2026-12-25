@@ -10,11 +10,7 @@ import {
   releaseAssetSource,
   retainAssetSource,
 } from '../photo/assetSources'
-import {
-  isKnownHeicFile,
-  markHeicFile,
-  upgradeRejectedWithHeicSniff,
-} from '../photo/heic'
+import { markHeicFile, upgradeRejectedWithHeicSniff } from '../photo/heic'
 import { isJpegLikeFile } from '../photo/mime'
 import { partitionImportFiles } from '../photo/pickPhotos'
 import type { ExifOrientation } from '../photo/types'
@@ -49,6 +45,7 @@ import {
   seedAndHashEntry,
 } from './seedLibraryImport'
 import { trackHashJob } from './pendingHashes'
+import { getMakingSnapshot } from './session/makingStore'
 import { setThumbUrl } from './thumbCache'
 
 /** `performance.measure` label for the sync import kickoff (handler p95 gate). */
@@ -59,7 +56,7 @@ export type ImportProgress = ImportBatchState
 export interface ImportPhotoOptions {
   onProgress?: (state: ImportProgress) => void
   /**
-   * Fired when a non-HEIC decode fails (including deferred lazy JPEG after the
+   * Fired when a decode fails (including deferred lazy JPEG/HEIC after the
    * batch return). Callers that surface import-errors MUST listen here — the
    * batch result alone can miss late failures.
    */
@@ -222,8 +219,14 @@ function discardFailedImport(assetId: string): void {
   tryMarkManifestDecodeFailed(getBookStoreSnapshot().book.assets[assetId])
   // Placed before its first decode (Fill book, a strip drag): keep it, like
   // the rescan's "keep placed" sweep. Removing would unplace it in every
-  // frame and wipe undo; the frame shows it as it can.
-  if (getPlacedAssetIdsSnapshot().has(assetId)) {
+  // frame and wipe undo; the frame shows it as it can. A making still under
+  // way places every photo it read: the same, whether its tile's thumb ask or
+  // the placing comes first.
+  const making = getMakingSnapshot()
+  if (
+    getPlacedAssetIdsSnapshot().has(assetId) ||
+    (making !== null && making.phase !== 'done')
+  ) {
     return
   }
   const clearSelection = getSelectedAssetId() === assetId
@@ -236,7 +239,6 @@ function discardFailedImport(assetId: string): void {
 
 function importDecodeBatchOptions(
   report: (state: ImportBatchState) => void,
-  heicAssetIds: ReadonlySet<string>,
   onDecodeError: ((error: ImportFileError) => void) | undefined,
 ): {
   onProgress: (state: ImportBatchState) => void
@@ -249,11 +251,12 @@ function importDecodeBatchOptions(
     priority: 'prefetch',
     onResult: applyImportResult,
     onError: (assetId, error) => {
-      // HEIC placeholders stay in the gallery when decode is unsupported.
-      if (heicAssetIds.has(assetId)) {
-        return
+      // HEIC placeholders stay in the gallery when decode is unsupported (the
+      // pool names a known HEIC file's failure `heic`); the failure is still
+      // listed (a deferred one arrives after the batch).
+      if (error.reason !== 'heic') {
+        discardFailedImport(assetId)
       }
-      discardFailedImport(assetId)
       onDecodeError?.(error)
     },
   }
@@ -413,12 +416,6 @@ async function importPhotoFilesInner(
       return { imported: 0, errors: earlyErrors, skipped: skippedCount }
     }
 
-    const heicAssetIds = new Set(
-      immediate
-        .filter((entry) => isKnownHeicFile(entry.file))
-        .map((entry) => entry.assetId),
-    )
-
     // Load jpegHeadPass (exifr) only when the batch has JPEGs — PNG/WebP
     // re-import must not pull EXIF parsing into the editor main chunk.
     if (immediate.some((entry) => isJpegLikeFile(entry.file))) {
@@ -438,7 +435,7 @@ async function importPhotoFilesInner(
         assetId: entry.assetId,
         file: entry.file,
       })),
-      importDecodeBatchOptions(report, heicAssetIds, options.onDecodeError),
+      importDecodeBatchOptions(report, options.onDecodeError),
     )
 
     return {

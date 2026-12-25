@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react'
 import { pageLabel, parentLetter, type Book, type Spread } from '../../../core'
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
   subscribeBookStore,
-  undoBook,
 } from '../../../editor/bookStore'
 import { MasterSection, type MasterChoice } from '../../kitDesign'
 import { followSentence } from '../../kitMasters'
@@ -12,6 +17,7 @@ import { say } from '../state/toasts'
 import { masterName, masterOf } from './mastersModel'
 import { editMaster } from './edit/open'
 import { showChange, spreadChanges } from './items/changes'
+import { sameItems, useSame } from '../state/useSame'
 import './section.css'
 import { applyMaster } from './useApplyMaster'
 
@@ -37,7 +43,7 @@ function resetSpread(book: Book, spread: Spread, letter: string): void {
       pageLabel(book.spreads.indexOf(spread), book.spreads.length),
       letter,
     ),
-    undo: undoBook,
+    undoStep: true,
   })
 }
 
@@ -67,21 +73,51 @@ export function SectionHost({ spreadId }: { spreadId: string }) {
   const spread = book.spreads.find((s) => s.id === spreadId)
   if (spread === undefined) return null
   return (
+    <Section book={book} spread={spread} spreadId={spreadId} onShow={onShow} />
+  )
+}
+
+function Section({
+  book,
+  spread,
+  spreadId,
+  onShow,
+}: {
+  book: Book
+  spread: Spread
+  spreadId: string
+  onShow: (id: string | null) => void
+}) {
+  // a book edit that leaves the masters and the spread's changes as they were (a guide of its own, a frame moved)
+  // keeps the lists, and the presses read the book of the last render: the section is not drawn again
+  const masters = useSame(choicesOf(book), sameItems)
+  const changes = useSame(spreadChanges(book, spreadId), sameItems)
+  const latest = useRef({ book, spread })
+  useLayoutEffect(() => {
+    latest.current = { book, spread }
+  })
+  return (
     <MasterSection
-      masters={choicesOf(book)}
+      masters={masters}
       master={masterOf(book, spread)}
       onMaster={(letter) => {
         applyMaster(spreadId, letter)
       }}
       onEdit={() => {
-        editMaster(masterOf(book, spread))
+        const now = latest.current
+        editMaster(masterOf(now.book, now.spread))
       }}
-      changes={spreadChanges(book, spreadId)}
+      changes={changes}
       onReset={(id) => {
         dispatchBookOp({ type: 'resetParentItem', spreadId, parentItemId: id })
       }}
       onResetAll={() => {
-        resetSpread(book, spread, String(masterOf(book, spread)))
+        const now = latest.current
+        resetSpread(
+          now.book,
+          now.spread,
+          String(masterOf(now.book, now.spread)),
+        )
       }}
       onShow={onShow}
     />

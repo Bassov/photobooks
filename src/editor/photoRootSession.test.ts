@@ -9,23 +9,37 @@ import {
   clearRegisteredAssetSources,
   getRegisteredAssetSource,
 } from './assetSourceRegistry'
+import type { Spread } from '../core'
+import { makeFrame, makeSpread } from '../core/testing/fixtures'
 import { getBookStoreSnapshot, resetBookStore } from './bookStore'
+import { placeResumedMaking } from './session/bookFromFolder'
 import {
   allowAccessPhotoFolderLabel,
+  awaitFolderRescanForTests,
   bindPhotoFolder,
+  cancelFolderRescan,
   clearBoundPhotoFolderForReplace,
+  endUnfinishedRead,
+  subscribeFolderRescanProgress,
+  type FolderRescanProgress,
   getFolderRescanProgress,
   getPhotoRootSessionSnapshot,
   persistBoundPhotoFolder,
   photoFolderActionLabel,
   registerBoundPhotoFolderSource,
   regrantPhotoFolder,
+  regrantSamePhotoFolder,
   rescanPhotoFolderNow,
   resetPhotoRootSessionForTests,
   restorePhotoFolderForActiveBook,
   setFolderRescanProgressForTests,
   setPhotoAccessPhaseForTests,
 } from './photoRootSession'
+
+// the making's placing is bookFromFolder's (its own tests); here only whether the re-scan asks for it
+vi.mock('./session/bookFromFolder', () => ({
+  placeResumedMaking: vi.fn(() => Promise.resolve()),
+}))
 
 function createMemoryIdb(): SessionIdb {
   const map = new Map<string, unknown>()
@@ -315,6 +329,187 @@ describe('photoRootSession bind/restore', () => {
     expect(getPhotoRootSessionSnapshot().hasPhotoFolder).toBe(false)
   })
 
+  it('Change folder keeps the old folder’s photos on a page, the cover, an endpaper and a master', async () => {
+    const first = createFakeBrowserDirectory({ name: 'First' })
+    const { sourceRootId: root } = await bindPhotoFolder({ directory: first })
+    const asset = (name: string) => ({
+      sourceRootId: root,
+      relativePath: `${name}.jpg`,
+    })
+    const ids = ['page', 'copy', 'front', 'endpaper', 'master', 'loose']
+    const book = getBookStoreSnapshot().book
+    resetBookStore({
+      book: {
+        ...book,
+        gallery: ids,
+        assets: Object.fromEntries(ids.map((id) => [id, asset(id)])),
+        spreads: [
+          makeSpread({
+            frames: [makeFrame({ assetId: 'page' })],
+            parentOverrides: {
+              frames: [makeFrame({ id: 'c', assetId: 'copy' })],
+            },
+          } as Partial<Spread>),
+        ],
+        cover: {
+          ...book.cover,
+          front: { ...book.cover.front, assetId: 'front' },
+        },
+        endpapers: {
+          ...book.endpapers,
+          back: { ...book.endpapers.back, assetId: 'endpaper' },
+        },
+        parents: [
+          {
+            id: 'A',
+            name: 'Master',
+            frames: [
+              makeFrame({ assetId: 'master' }),
+              makeFrame({ id: 'empty' }),
+            ],
+            guides: [],
+          },
+        ],
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+
+    await clearBoundPhotoFolderForReplace()
+
+    const after = getBookStoreSnapshot().book
+    expect(after.gallery).toEqual(ids.slice(0, -1))
+    expect(after.spreads[0]?.frames[0]?.assetId).toBe('page')
+    expect(after.cover.front.assetId).toBe('front')
+    expect(after.endpapers.back.assetId).toBe('endpaper')
+    expect(after.parents?.[0]?.frames[0]?.assetId).toBe('master')
+    expect(Object.keys(after.assets).sort()).toEqual(ids.slice(0, -1).sort())
+  })
+
+  it('the re-scan keeps a photo only a master shows when its tile would leave', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    const book = getBookStoreSnapshot().book
+    resetBookStore({
+      book: {
+        ...book,
+        gallery: ['master', 'loose'],
+        assets: {
+          master: { sourceRootId, relativePath: '._master.jpg' },
+          loose: { sourceRootId, relativePath: '._loose.jpg' },
+        },
+        parents: [
+          {
+            id: 'A',
+            name: 'Master',
+            frames: [makeFrame({ assetId: 'master' })],
+            guides: [],
+          },
+        ],
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+
+    await expect(rescanPhotoFolderNow()).resolves.toBe(true)
+
+    expect(getBookStoreSnapshot().book.gallery).toEqual(['master'])
+  })
+
+  it('the book’s own folder picked again reads again under its root', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    openBookWithAssets({ placed: { sourceRootId, relativePath: 'shot.jpg' } })
+    setPhotoAccessPhaseForTests('permission-required', 'Trip')
+    clearRegisteredAssetSources()
+    const picked = Object.assign(Object.create(directory) as object, {
+      isSameEntry: (other: unknown) => Promise.resolve(other === directory),
+    }) as FileSystemDirectoryHandle
+    // the stored handle answers isSameEntry for the picked one (another object)
+    Object.assign(directory, {
+      isSameEntry: (other: unknown) => Promise.resolve(other === picked),
+    })
+
+    await expect(regrantSamePhotoFolder(picked)).resolves.toBe(true)
+    await awaitFolderRescanForTests()
+
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      photoAccessPhase: 'idle',
+      photoFolderLabel: 'Trip',
+    })
+    expect(getRegisteredAssetSource(sourceRootId)).toBeDefined()
+    expect(getBookStoreSnapshot().book.gallery).toContain('placed')
+    const recalled = await sourceRootHandles.peekSourceRootHandle(sourceRootId)
+    expect(recalled.ok && recalled.value).toBe(picked)
+  })
+
+  it('another folder, or none bound, is not the same folder', async () => {
+    const other = createFakeBrowserDirectory({ name: 'Other' })
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    await bindPhotoFolder({ directory })
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+    const throwing = Object.assign(directory, {
+      isSameEntry: () => Promise.reject(new Error('gone')),
+    })
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+    await expect(regrantSamePhotoFolder(throwing)).resolves.toBe(true)
+    await awaitFolderRescanForTests()
+  })
+
+  it('a stored folder that cannot compare entries is not the picked one', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    await bindPhotoFolder({ directory })
+    Object.assign(directory, {
+      isSameEntry: () => Promise.reject(new Error('gone')),
+    })
+    const other = createFakeBrowserDirectory({ name: 'Other' })
+
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+  })
+
+  it('no book binding and no bound root: nothing to pick again', async () => {
+    await sourceRootHandles.clearBookPhotoRoot(getBookStoreSnapshot().book.id)
+    const other = createFakeBrowserDirectory({ name: 'Other' })
+
+    await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
+    expect(sourceRootHandles.peekSourceRootHandle).not.toHaveBeenCalled()
+  })
+
+  it('a root whose handle is gone is not the same folder', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    await sourceRootHandles.clearSourceRootHandle(sourceRootId)
+
+    await expect(regrantSamePhotoFolder(directory)).resolves.toBe(false)
+  })
+
+  it('after a reload the book’s binding names the root, and a cut-short read goes on', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
+    const { sourceRootId } = await bindPhotoFolder({
+      directory,
+      persist: false,
+    })
+    await persistBoundPhotoFolder(sourceRootId, directory, 'folder')
+    // a reload: the session forgot the root and its label
+    resetPhotoRootSessionForTests()
+    clearRegisteredAssetSources()
+
+    await expect(regrantSamePhotoFolder(directory)).resolves.toBe(true)
+    await awaitFolderRescanForTests()
+
+    expect(getRegisteredAssetSource(sourceRootId)).toBeDefined()
+    const binding = await sourceRootHandles.getBookPhotoRoot(
+      getBookStoreSnapshot().book.id,
+    )
+    expect(binding.ok && binding.value.sourceRootId).toBe(sourceRootId)
+  })
+
   it('restore with prompt then regrant rehydrates session files', async () => {
     const directory = createFakeBrowserDirectory({
       name: 'Trip',
@@ -362,5 +557,177 @@ describe('photoRootSession bind/restore', () => {
     expect(result).toBe('granted')
     expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe('idle')
     expect(getAssetSource('asset-1')?.name).toBe('shot.jpg')
+  })
+
+  describe('a read a reload cut short', () => {
+    const binding = () =>
+      sourceRootHandles.getBookPhotoRoot(getBookStoreSnapshot().book.id)
+
+    /** The folder `Trip` with `shot.jpg`, bound and marked as an unfinished `reading`; then a reload. */
+    async function cutShort(
+      reading: 'making' | 'folder',
+      permission: 'granted' | 'prompt' = 'granted',
+    ) {
+      const directory = createFakeBrowserDirectory({ name: 'Trip' })
+      directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
+      const { sourceRootId } = await bindPhotoFolder({
+        directory,
+        persist: false,
+      })
+      await persistBoundPhotoFolder(sourceRootId, directory, reading)
+      directory.setPermission(permission)
+      clearRegisteredAssetSources()
+      resetPhotoRootSessionForTests()
+      return { directory, sourceRootId }
+    }
+
+    /** Every progress the re-scan puts out until it settles. */
+    function seenProgress() {
+      const seen: (FolderRescanProgress | null)[] = []
+      const stop = subscribeFolderRescanProgress((next) => seen.push(next))
+      return { seen, stop }
+    }
+
+    const grant = async (handle: FileSystemDirectoryHandle) => {
+      const state = await handle.requestPermission?.({ mode: 'read' })
+      return state === 'granted' ? ('granted' as const) : ('denied' as const)
+    }
+
+    it('the binding keeps the mark until the read ends; other roots and unmarked bindings stay as they are', async () => {
+      const { sourceRootId } = await cutShort('making')
+      expect(await binding()).toEqual({
+        ok: true,
+        value: { sourceRootId, label: 'Trip', reading: 'making' },
+      })
+      const bookId = getBookStoreSnapshot().book.id
+
+      await endUnfinishedRead(bookId, 'root-other')
+      expect((await binding()).ok && (await binding())).toMatchObject({
+        value: { reading: 'making' },
+      })
+
+      await endUnfinishedRead(bookId, sourceRootId)
+      expect(await binding()).toEqual({
+        ok: true,
+        value: { sourceRootId, label: 'Trip' },
+      })
+      const set = vi.spyOn(sourceRootHandles, 'setBookPhotoRoot')
+      set.mockClear()
+      await endUnfinishedRead(bookId)
+      await endUnfinishedRead('no-such-book')
+      expect(set).not.toHaveBeenCalled()
+    })
+
+    it('a reload reads on as the read: its progress says read, the photos list, the mark goes', async () => {
+      await cutShort('folder')
+      const { seen, stop } = seenProgress()
+
+      await restorePhotoFolderForActiveBook()
+      await awaitFolderRescanForTests()
+      stop()
+
+      const running = seen.filter((p) => p !== null)
+      expect(running.length).toBeGreaterThan(0)
+      expect(running.every((p) => p.read === true)).toBe(true)
+      expect(getFolderRescanProgress()).toBeNull()
+      const { book } = getBookStoreSnapshot()
+      expect(book.gallery.map((id) => book.assets[id]?.relativePath)).toEqual([
+        'shot.jpg',
+      ])
+      expect((await binding()).ok && (await binding())).not.toMatchObject({
+        value: { reading: expect.anything() },
+      })
+      expect(placeResumedMaking).not.toHaveBeenCalled()
+    })
+
+    it('a making read on places its photos before the mark goes', async () => {
+      await cutShort('making')
+      let markAtPlace: unknown = null
+      vi.mocked(placeResumedMaking).mockImplementation(async () => {
+        markAtPlace = (await binding()).ok && (await binding())
+      })
+
+      await restorePhotoFolderForActiveBook()
+      await awaitFolderRescanForTests()
+
+      expect(placeResumedMaking).toHaveBeenCalledOnce()
+      expect(markAtPlace).toMatchObject({ value: { reading: 'making' } })
+      expect(await binding()).toMatchObject({
+        value: { sourceRootId: expect.any(String) },
+      })
+      expect((await binding()).ok && (await binding())).not.toMatchObject({
+        value: { reading: expect.anything() },
+      })
+    })
+
+    it('a book opened elsewhere before the making is read on keeps it unplaced and marked', async () => {
+      await cutShort('making')
+      vi.mocked(placeResumedMaking).mockClear()
+      const before = getBookStoreSnapshot().book.id
+      const stop = subscribeFolderRescanProgress((next) => {
+        // the user opens another book as the read ends
+        const { book } = getBookStoreSnapshot()
+        if (next === null && book.id === before) {
+          resetBookStore({
+            book: { ...book, id: 'another-book', gallery: [], assets: {} },
+            sessionMeta: new Map(),
+            importRunning: false,
+            importExpectedCount: 0,
+          })
+        }
+      })
+
+      await restorePhotoFolderForActiveBook()
+      await awaitFolderRescanForTests()
+      stop()
+
+      expect(placeResumedMaking).not.toHaveBeenCalled()
+      const kept = await sourceRootHandles.getBookPhotoRoot(before)
+      expect(kept).toMatchObject({ value: { reading: 'making' } })
+    })
+
+    it('once access is allowed again the read goes on as the read', async () => {
+      const { directory } = await cutShort('folder', 'prompt')
+      await restorePhotoFolderForActiveBook()
+      expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe(
+        'permission-required',
+      )
+      const { seen, stop } = seenProgress()
+
+      directory.enqueueRequestResults('granted')
+      await expect(regrantPhotoFolder(grant)).resolves.toBe('granted')
+      await awaitFolderRescanForTests()
+      stop()
+
+      expect(seen.some((p) => p?.read === true)).toBe(true)
+      expect((await binding()).ok && (await binding())).not.toMatchObject({
+        value: { reading: expect.anything() },
+      })
+    })
+
+    it('Check for new photos during the cut-short read is that read; during an import it is a check', async () => {
+      await cutShort('folder')
+      await restorePhotoFolderForActiveBook()
+      cancelFolderRescan()
+      // the mark is still there: the read on was stopped before its end
+      expect(await binding()).toMatchObject({ value: { reading: 'folder' } })
+
+      const book = getBookStoreSnapshot()
+      resetBookStore({ ...book, importRunning: true })
+      const during = seenProgress()
+      await expect(rescanPhotoFolderNow()).resolves.toBe(true)
+      during.stop()
+      expect(during.seen.some((p) => p?.read === true)).toBe(false)
+      expect(await binding()).toMatchObject({ value: { reading: 'folder' } })
+
+      resetBookStore({ ...getBookStoreSnapshot(), importRunning: false })
+      const after = seenProgress()
+      await expect(rescanPhotoFolderNow()).resolves.toBe(true)
+      after.stop()
+      expect(after.seen.some((p) => p?.read === true)).toBe(true)
+      expect((await binding()).ok && (await binding())).not.toMatchObject({
+        value: { reading: expect.anything() },
+      })
+    })
   })
 })

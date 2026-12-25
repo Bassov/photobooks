@@ -42,6 +42,7 @@ vi.mock('./keyFont', () => keyFont)
 const { getBookStoreSnapshot, resetBookStore, undoBook } =
   await import('../../../editor/bookStore')
 const { Bar } = await import('./Bar')
+const { TYPING_IDLE_MS } = await import('../../../editor/typingDraft')
 const { getView, open, resetView } = await import('../state/view')
 const { closePreview, getPreview } = await import('../../preview/previewStore')
 const { getShow, setShow } = await import('../making/makingModel')
@@ -188,6 +189,45 @@ describe('Bar', () => {
     })
     expect(document.querySelector('.pk-saved')).toBeNull()
     expect(keys.installEditorSaveShortcut).toHaveBeenLastCalledWith(false)
+  })
+
+  it('a title typed without Enter is renamed a moment after the last key; the bar says unsaved meanwhile', async () => {
+    seed('Ruby')
+    render(<Bar onSize={vi.fn()} />)
+    fireEvent.click(btn('Ruby'))
+    const field = screen.getByRole('textbox', { name: 'Book title' })
+    fireEvent.input(field, { target: { value: ' Garnet ' } })
+    expect(document.querySelector('.pk-saved')?.textContent).toBe(
+      'Unsaved changes',
+    )
+    expect(project.renameBookInLibrary).not.toHaveBeenCalled()
+    await act(() => new Promise((r) => setTimeout(r, TYPING_IDLE_MS + 20)))
+    expect(project.renameBookInLibrary).toHaveBeenCalledExactlyOnceWith(
+      'b1',
+      'Garnet',
+    )
+    expect(document.querySelector('.pk-saved')?.textContent).toBe('Saved')
+  })
+
+  it('Esc drops the waiting title; a title kept meanwhile goes back to the opening one', async () => {
+    project.patch({ libraryOpen: false, bookId: null })
+    seed('Thailand')
+    render(<Bar onSize={vi.fn()} />)
+    fireEvent.click(btn('Thailand'))
+    let field = screen.getByRole('textbox', { name: 'Book title' })
+    fireEvent.input(field, { target: { value: 'Lost' } })
+    fireEvent.keyDown(field, { key: 'Escape' })
+    await act(() => new Promise((r) => setTimeout(r, TYPING_IDLE_MS + 20)))
+    expect(getBookStoreSnapshot().book.title).toBe('Thailand')
+
+    fireEvent.click(btn('Thailand'))
+    field = screen.getByRole('textbox', { name: 'Book title' })
+    fireEvent.input(field, { target: { value: 'Kept a moment' } })
+    await act(() => new Promise((r) => setTimeout(r, TYPING_IDLE_MS + 20)))
+    expect(getBookStoreSnapshot().book.title).toBe('Kept a moment')
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(getBookStoreSnapshot().book.title).toBe('Thailand')
+    expect(title()).toBe('Thailand')
   })
 
   it('renames a library’s book through today’s rename', () => {

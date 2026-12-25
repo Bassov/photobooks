@@ -40,6 +40,7 @@ import {
   subscribeThumbPublishes,
 } from '../../../editor/thumbCache'
 import { regrantPhotoFolder } from '../../../editor/projectSession'
+import { displayBookTitle } from '../../../project/bookTitle'
 import { Dialog } from '../../kit'
 import { TrayNotice, TrayNoticeButton } from '../../kitBook'
 import { changeFolderWords, runToast, Tray, TRAY_SORTS } from '../../kitFrame'
@@ -72,6 +73,7 @@ import {
 import { askState } from './trayAsk'
 import { RemoveHost } from './RemoveHost'
 import { useRemove } from './useRemove'
+import { sameItems, useSame } from '../state/useSame'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
@@ -221,9 +223,11 @@ export function TrayHost() {
     }
   }, [book.gallery])
   const placed = useMemo(() => spreadPlacedIds(book), [book])
-  const photos = useMemo(
-    () => trayPhotos(book, placed, source),
-    [book, placed, source],
+  // a book edit that leaves every tile as it was (a page-number switch, a grid number) keeps the list: the kit's
+  // tray and its grid of tiles are not drawn again for it
+  const photos = useSame(
+    useMemo(() => trayPhotos(book, placed, source), [book, placed, source]),
+    sameItems,
   )
   const off = useMemo(
     () =>
@@ -234,7 +238,8 @@ export function TrayHost() {
       ),
     [book, placed, source],
   )
-  const name = folder ?? book.title ?? ''
+  // the folder button's name: a book with no folder and no title reads as the bar does, never an empty button
+  const name = folder ?? displayBookTitle(book.title)
   const removing = useRemove(photos, () => trayParts(marker.current).tray)
 
   const fill = () => {

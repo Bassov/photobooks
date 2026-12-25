@@ -16,8 +16,9 @@ import { menuOf, type MenuOf } from './menuState'
 const TABLE = '.pk-design-table'
 
 /** Whether a key reached the table (not a field, not the panel). */
-function onTable(target: EventTarget | null): boolean {
-  if (isTypingTarget(target)) return false
+function onTable(e: KeyboardEvent): boolean {
+  const target = e.target
+  if (isTypingTarget(target, e)) return false
   if (target === document.body) return true
   return target instanceof Element && target.closest(TABLE) !== null
 }
@@ -84,7 +85,7 @@ function useOpening(spreadId: string, open: (next: Open | null) => void) {
       open(openAt(spreadId, { x: clientX, y: clientY }))
     }
     const key = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || !opensMenu(e) || !onTable(e.target)) return
+      if (e.defaultPrevented || !opensMenu(e) || !onTable(e)) return
       if (editorKeysOff()) return
       const picks = currentPicks(spreadId)
       if (picks.length === 0 || !free()) return

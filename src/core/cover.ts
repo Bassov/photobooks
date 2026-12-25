@@ -15,6 +15,8 @@ import { omitKey } from './omitKey'
 export const COVER_INK = '#121311'
 export const COVER_ON_INK = '#f4f5f1'
 export const COVER_WHITE = '#ffffff'
+/** The kit's `--yellow` (tokens.css): *Photo with a title band*'s back dot (`coverBack`). */
+export const COVER_YELLOW = '#ffd400'
 
 /** Kit cover defaults: serif italic title, paper-white back, printed matte. */
 export function defaultCoverStyle(): CoverStyle {

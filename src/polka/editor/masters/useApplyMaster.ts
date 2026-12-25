@@ -1,9 +1,5 @@
 import { pageLabel, type Book, type Spread } from '../../../core'
-import {
-  dispatchBookOp,
-  getBookStoreSnapshot,
-  undoBook,
-} from '../../../editor/bookStore'
+import { dispatchBookOp, getBookStoreSnapshot } from '../../../editor/bookStore'
 import { UNDO_KEY } from '../../kit'
 import { keptSentence } from '../../kitMasters'
 import { editorToasts, say, take } from '../state/toasts'
@@ -60,6 +56,6 @@ export function applyMaster(spreadId: string, letter: string | null): void {
     return
   }
   const text = keptSentence(pageLabel(at, book.spreads.length), letter, n)
-  say({ key, text, undo: undoBook })
+  say({ key, text, undoStep: true })
   standing = { key, text }
 }

@@ -3,7 +3,7 @@ import { photosById, sets } from "../demo/books"
 import { Book3D, type PoseName } from "./book3d"
 
 // kit-shelf-perf: a book standing still in the row, the eye between its foot and top, is `is-shelved` (book3d.css
-// then skips the back board's inner face); its covers are laid out at half size in the row, 1 in the pile.
+// then skips the back board's inner face); its covers are laid out at a quarter size in the row (perf-shelf-wheel-frames), 1 in the pile.
 const GROUND = 600
 const made: Book3D[] = []
 
@@ -87,17 +87,17 @@ describe("is-shelved", () => {
 })
 
 describe("--rsc", () => {
-  it("is 0.5 at rest in the row and 1 in the pile", () => {
+  it("is 0.25 at rest in the row and 1 in the pile", () => {
     const b = standing()
     b._raster()
-    expect(rsc(b)).toBe("0.5")
-    expect(b.el.style.getPropertyValue("--irsc")).toBe("2.000000")
+    expect(rsc(b)).toBe("0.25")
+    expect(b.el.style.getPropertyValue("--irsc")).toBe("4.000000")
     b.setPose("pile", { immediate: true })
     b._raster()
     expect(rsc(b)).toBe("1")
     b.setPose("spine", { immediate: true })
     b._raster()
-    expect(rsc(b)).toBe("0.5")
+    expect(rsc(b)).toBe("0.25")
   })
 
   it("is at least --rs as soon as the book leaves the row, and follows it once out", () => {

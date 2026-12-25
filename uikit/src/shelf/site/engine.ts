@@ -154,6 +154,15 @@ export interface Cover {
   onPhoto: "white" | "ink"
   onSpine: "white" | "ink"
   wash: string
+  /** The front photo's crop as the Cover screen's (`CoverFaceView`'s `crop`): zoom in %, the move in fractions of its
+   *  place, quarter turns; none: as placed. */
+  crop?: CoverCrop
+}
+export interface CoverCrop {
+  zoom: number
+  x: number
+  y: number
+  turn: number
 }
 interface BookPhoto {
   ratio: number
@@ -1565,20 +1574,29 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
   // holds the photo's colour until the picture arrives and keeps it when it does not; the title is drawn at once
   // (Designer Spec rd-demo-book-1 5). A cover whose photo has no colour and fails to load is drawn in the book's
   // colour (the cover's own `--cloth` ground): the image goes, and with it design B's plate (spec rd-shelf 4.6)
-  const img: CoverImg = (into, cls, pos) => {
+  const img: CoverImg = (into, cls, pos, crop) => {
     const pic = need(photo)
-    const i = el("img", cls) as HTMLImageElement
+    // a crop (the Cover screen's, `CoverFaceView`'s `Photo`): the image in a box zoomed and moved as one, a size
+    // container for a quarter turn; the box takes the image's class
+    const box = crop ? el("span", cls ? `ps-pb-cover-crop ${cls}` : "ps-pb-cover-crop") : undefined
+    const i = el("img", box ? undefined : cls) as HTMLImageElement
     i.alt = ""
     i.draggable = false
     i.decoding = "async"
     if (pos) i.style.objectPosition = pos
+    if (box && crop) {
+      box.style.transform = `translate(${pct(crop.x)}, ${pct(crop.y)}) scale(${String(crop.zoom / 100)})`
+      turnImg(i, crop.turn)
+      box.append(i)
+      into.append(box)
+    }
     arrive(i, {
       ground: into,
       colour: colourOf(pic),
       src: photoUrl(pic, res),
       late: pic.late,
       forced: pic.failed,
-      lost: () => (into.classList.contains("ps-pb-cover-plate") ? into : i).remove(),
+      lost: () => (into.classList.contains("ps-pb-cover-plate") ? into : (box ?? i)).remove(),
     })
   }
   const titleLen = c.title.length
@@ -1596,8 +1614,19 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
   return root
 }
 
-// Puts the cover's photograph `into` an area as an image of class `cls`, its object position `pos` (see renderCover).
-type CoverImg = (into: HTMLElement, cls: string, pos: string) => void
+// Puts the cover's photograph `into` an area as an image of class `cls`, its object position `pos`, under the front's
+// `crop` when given (see renderCover).
+type CoverImg = (into: HTMLElement, cls: string, pos: string, crop?: CoverCrop) => void
+
+// A quarter turn (`CoverFaceView`'s `turned`): the image sized as its place turned (the crop's box is a size
+// container), so it covers it again.
+function turnImg(i: HTMLImageElement, turn: number) {
+  const q = ((turn % 4) + 4) % 4
+  if (q === 0) return
+  i.style.rotate = `${String(q * 90)}deg`
+  if (q === 2) return
+  Object.assign(i.style, { position: "absolute", left: "50%", top: "50%", width: "100cqh", height: "100cqw", translate: "-50% -50%" })
+}
 
 // The cover's box for `face` (`sw`: the spine's width): its shape, and the cloth, stamp and type colours as variables.
 function coverRoot(c: Cover, face: CoverFace, pw: number, ph: number, sw: number): HTMLElement {
@@ -1612,7 +1641,7 @@ function coverRoot(c: Cover, face: CoverFace, pw: number, ph: number, sw: number
 // Front, design A: the photograph to the edges, the title on it.
 function frontA(root: HTMLElement, c: Cover, photo: Photo | undefined, img: CoverImg, yearText: string) {
   const pic = need(photo)
-  img(root, "ps-pb-cover-photo", `${pic.focus.x * 100}% ${pic.focus.y * 100}%`)
+  img(root, "ps-pb-cover-photo", `${pic.focus.x * 100}% ${pic.focus.y * 100}%`, c.crop)
   const t = el("div", "ps-pb-cover-title")
   t.textContent = c.title
   const y = el("div", "ps-pb-cover-year")
@@ -1628,7 +1657,7 @@ function frontB(root: HTMLElement, c: Cover, photo: Photo | undefined, img: Cove
   const pic = need(photo)
   const plate = el("div", "ps-pb-cover-plate", `aspect-ratio:${pic.ratio}`)
   plate.style.width = `min(${pic.ratio < 1 ? 46 : 62}cqw, ${(54 * pic.ratio).toFixed(1)}cqh)`
-  img(plate, "", "")
+  img(plate, "", "", c.crop)
   const t = el("div", "ps-pb-cover-title")
   t.textContent = c.title
   t.style.fontSize = `${Math.max(4.8, Math.min(8.6, 150 / Math.max(10, titleLen))).toFixed(2)}cqw`
@@ -1662,7 +1691,7 @@ function frontC(root: HTMLElement, c: Cover, yearText: string, pw: number, ph: n
 function frontD(root: HTMLElement, c: Cover, photo: Photo | undefined, img: CoverImg, yearText: string, pw: number, ph: number) {
   const top = el("div", "ps-pb-cover-top")
   const pic = need(photo)
-  img(top, "ps-pb-cover-photo", `${pic.focus.x * 100}% ${pic.focus.y * 100}%`)
+  img(top, "ps-pb-cover-photo", `${pic.focus.x * 100}% ${pic.focus.y * 100}%`, c.crop)
   const band = el("div", "ps-pb-cover-band")
   const t = el("div", "ps-pb-cover-title")
   t.textContent = c.title

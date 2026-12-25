@@ -120,6 +120,20 @@ describe('SpreadView chrome="none"', () => {
     expect(paint('old').querySelector('[data-chrome]')).toBeNull()
   })
 
+  it('a frame with no picture paints no ground: the kit Slot under its z shows (emptied-frame-is-drawn)', () => {
+    const unpainted = (root: HTMLElement) =>
+      [...root.querySelectorAll<HTMLElement>('.spread-frame')]
+        .filter((frame) => frame.dataset.unpainted !== undefined)
+        .map((frame) => frame.dataset.frameId)
+    expect(unpainted(paint('none'))).toEqual(['empty', 'missing', 'waiting'])
+    expect(unpainted(paint('none', { thumb: true }))).toHaveLength(3)
+    expect(unpainted(paint(undefined))).toEqual([])
+    const css = readFileSync('src/render/SpreadView.css', 'utf8')
+    expect(css).toMatch(
+      /\.spread-frame\[data-unpainted\]\s*\{\s*background: transparent;\s*\}/,
+    )
+  })
+
   it('drops the page shadow by a rule of its own', () => {
     const css = readFileSync('src/render/SpreadView.css', 'utf8')
     expect(css).toMatch(

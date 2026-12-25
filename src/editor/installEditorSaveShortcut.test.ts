@@ -5,6 +5,7 @@ import {
 } from './installEditorSaveShortcut'
 import * as projectSession from './projectSession'
 import * as textEditStore from './textEditStore'
+import * as typingDraft from './typingDraft'
 
 describe('installEditorSaveShortcut', () => {
   afterEach(() => {
@@ -51,6 +52,9 @@ describe('installEditorSaveShortcut', () => {
     vi.spyOn(textEditStore, 'flushTextEdit').mockImplementation(() => {
       calls.push('flush')
     })
+    vi.spyOn(typingDraft, 'flushTyping').mockImplementation(() => {
+      calls.push('typing')
+    })
     vi.spyOn(projectSession, 'saveBookNow').mockImplementation(() => {
       calls.push('save')
     })
@@ -68,7 +72,7 @@ describe('installEditorSaveShortcut', () => {
     })
     box.dispatchEvent(ctrlS)
     expect(ctrlS.defaultPrevented).toBe(true)
-    expect(calls).toEqual(['flush', 'save'])
+    expect(calls).toEqual(['flush', 'typing', 'save'])
     dispose()
     box.remove()
   })
@@ -91,12 +95,16 @@ describe('installEditorLeaveSave', () => {
     const leave = vi
       .spyOn(projectSession, 'saveBeforePageLeave')
       .mockReturnValue(false)
+    const typing = vi
+      .spyOn(typingDraft, 'flushTyping')
+      .mockImplementation(() => undefined)
     const dispose = installEditorLeaveSave()
 
     const safe = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(safe)
     expect(safe.defaultPrevented).toBe(false)
     expect(flush).toHaveBeenCalledTimes(1)
+    expect(typing).toHaveBeenCalledTimes(1)
     expect(leave).toHaveBeenCalledTimes(1)
 
     leave.mockReturnValue(true)
@@ -113,6 +121,9 @@ describe('installEditorLeaveSave', () => {
     const flush = vi
       .spyOn(textEditStore, 'flushTextEdit')
       .mockImplementation(() => undefined)
+    const typing = vi
+      .spyOn(typingDraft, 'flushTyping')
+      .mockImplementation(() => undefined)
     const leave = vi
       .spyOn(projectSession, 'saveBeforePageLeave')
       .mockReturnValue(true)
@@ -125,6 +136,7 @@ describe('installEditorLeaveSave', () => {
     setVisibility('hidden')
     expect(leave).toHaveBeenCalledTimes(2)
     expect(flush).toHaveBeenCalledTimes(2)
+    expect(typing).toHaveBeenCalledTimes(2)
 
     dispose()
     window.dispatchEvent(new Event('pagehide'))

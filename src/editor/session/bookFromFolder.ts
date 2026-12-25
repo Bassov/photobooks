@@ -9,6 +9,7 @@ import {
   isHiddenPhotoPath,
 } from '../../photo/pickPhotos'
 import type { StorageFailureCode } from '../../project/types'
+import type { UnfinishedRead } from '../../project/session/browserSourceRootHandles'
 import { persistScannedEntryIndex } from '../../project/session/sourceRootEntryIndex'
 import { registerAssetSource } from '../assetSourceRegistry'
 import {
@@ -28,7 +29,7 @@ import { enqueueScannedGalleryList } from '../enqueueScannedGalleryList'
 import { compareFileNames, parseCapturedAtMs } from '../galleryView'
 import { importErrorsStatusText } from '../importErrorsStatus'
 import { appendImportErrors } from '../importErrorsStore'
-import type { ImportProgress } from '../importPhotos'
+import type { ImportPhotoResult, ImportProgress } from '../importPhotos'
 import { orderScannedForVisibleFirst } from '../orderScannedForVisibleFirst'
 import { awaitPendingHashes } from '../pendingHashes'
 import { getSavedTemplates } from '../savedTemplates'
@@ -36,15 +37,19 @@ import {
   bindPhotoFolder,
   cancelFolderRescan,
   clearBoundPhotoFolderForReplace,
+  endUnfinishedRead,
   getPhotoRootSessionSnapshot,
   importFilesInBatches,
   importScannedEntriesInBatches,
   persistBoundPhotoFolder,
+  photoFolderBookKey,
+  regrantSamePhotoFolder,
   registerBoundPhotoFolderSource,
   rescanPhotoFolderNow,
 } from '../photoRootSession'
 import {
   createBookInLibrary,
+  deleteBookInLibrary,
   isLibraryBacked,
   listLibraryBooks,
 } from '../projectSession'
@@ -88,6 +93,87 @@ function reportImportErrors(next: readonly ImportFileError[]): void {
 }
 
 /**
+ * Read the photos of `directory` (bound as `sourceRootId`) into the open book:
+ * `knownFiles` when the caller has them, else the folder's walk (`scanned`
+ * reuses one). `null`: the folder could not be read.
+ */
+async function readFolderPhotos(
+  directory: FileSystemDirectoryHandle,
+  sourceRootId: string,
+  read: {
+    knownFiles: readonly File[] | null
+    scanned: readonly ScannedEntry[] | null
+    onImportProgress: (progress: ImportProgress | null) => void
+    onErrors: (errors: readonly ImportFileError[]) => void
+  },
+): Promise<ImportPhotoResult | null> {
+  const { knownFiles, scanned, onImportProgress, onErrors } = read
+  if (knownFiles !== null) {
+    return importFilesInBatches(knownFiles, {
+      sourceRootId,
+      libraryBacked: isLibraryBacked(),
+      onProgress: onImportProgress,
+      onErrors,
+    })
+  }
+  onImportProgress({
+    total: 1,
+    completed: 0,
+    errors: [],
+    running: true,
+  })
+  const source = createFsaAssetSource({
+    rootId: sourceRootId,
+    directory,
+  })
+  registerAssetSource(sourceRootId, source)
+  const walked =
+    scanned === null
+      ? await source.scanRoot(sourceRootId)
+      : { ok: true as const, value: [...scanned] }
+  if (!walked.ok) {
+    onImportProgress(null)
+    setEditorStatus('Could not read photo folder')
+    return null
+  }
+  // Always-walk result: persist entry index, then list-first placeholders.
+  await persistScannedEntryIndex(sourceRootId, walked.value)
+  enqueueScannedGalleryList(sourceRootId, walked.value)
+  const folderSkipped = walked.value.filter((entry) =>
+    isClearFolderSkipPath(entry.relativePath),
+  ).length
+  // Resolve image-like + extension-less (HEIC sniff); skip clear non-images.
+  const forImport = walked.value.filter(
+    (entry) => !isClearFolderSkipPath(entry.relativePath),
+  )
+  onImportProgress({
+    total: Math.max(forImport.length, 1),
+    completed: 0,
+    errors: [],
+    running: true,
+  })
+  // Let filmstrip mount so visible ids prefer first-window 320 decode.
+  await yieldForPaint()
+  await yieldForPaint()
+  const visibleIds = new Set(getVisibleAssetIds())
+  const visiblePaths = new Set<string>()
+  for (const [path, id] of getGalleryRelativePathIndex()) {
+    if (visibleIds.has(id)) {
+      visiblePaths.add(path)
+    }
+  }
+  const ordered = orderScannedForVisibleFirst(forImport, visiblePaths)
+  const imported = await importScannedEntriesInBatches(directory, ordered, {
+    sourceRootId,
+    libraryBacked: isLibraryBacked(),
+    listAlreadyEnqueued: true,
+    onProgress: onImportProgress,
+    onErrors,
+  })
+  return { ...imported, skipped: imported.skipped + folderSkipped }
+}
+
+/**
  * Bind `directory` as the open book's photo folder and import it: the old
  * editor's Choose / drop path. `replace` drops the prior folder's photos.
  * `scanned` reuses a walk the caller already made (the folder is read once).
@@ -98,6 +184,8 @@ export async function importFolderIntoBook(
   replace: boolean,
   hooks: FolderImportHooks = {},
   scanned: readonly ScannedEntry[] | null = null,
+  /** What the binding's mark calls this read until it ends (a reload before then reads on). */
+  reading: UnfinishedRead = 'folder',
 ): Promise<void> {
   const onImportProgress = hooks.onImportProgress ?? (() => undefined)
   const onErrors = hooks.onErrors ?? reportImportErrors
@@ -137,96 +225,26 @@ export async function importFolderIntoBook(
       sourceRootId,
       createFsaAssetSource({ rootId: sourceRootId, directory }),
     )
-    let rootPersist: Promise<boolean> | null = null
-    const persistRoot = (): Promise<boolean> => {
-      rootPersist ??= (async () => {
-        await priorRootCleared
-        const remembered = await persistBoundPhotoFolder(
-          sourceRootId,
-          directory,
-        )
-        registerBoundPhotoFolderSource(sourceRootId, directory)
-        return remembered
-      })()
-      return rootPersist
-    }
-    const persistRootAfterFirstBatch = async (): Promise<void> => {
-      await persistRoot()
-    }
+    // The book's binding to the folder, marked as an unfinished read, before a
+    // photo is read: no saved state points at photos without a folder, and a
+    // reload in the read reads on.
+    const bookId = photoFolderBookKey()
+    await priorRootCleared
+    const remembered = await persistBoundPhotoFolder(
+      sourceRootId,
+      directory,
+      reading,
+    )
+    registerBoundPhotoFolderSource(sourceRootId, directory)
     try {
-      let result
-      if (knownFiles !== null) {
-        result = await importFilesInBatches(knownFiles, {
-          sourceRootId,
-          libraryBacked: isLibraryBacked(),
-          onProgress: onImportProgress,
-          onErrors,
-          onFirstBatchYielded: persistRootAfterFirstBatch,
-        })
-      } else {
-        onImportProgress({
-          total: 1,
-          completed: 0,
-          errors: [],
-          running: true,
-        })
-        const source = createFsaAssetSource({
-          rootId: sourceRootId,
-          directory,
-        })
-        registerAssetSource(sourceRootId, source)
-        const walked =
-          scanned === null
-            ? await source.scanRoot(sourceRootId)
-            : { ok: true as const, value: [...scanned] }
-        if (!walked.ok) {
-          onImportProgress(null)
-          setEditorStatus('Could not read photo folder')
-          return
-        }
-        // Always-walk result: persist entry index, then list-first placeholders.
-        await persistScannedEntryIndex(sourceRootId, walked.value)
-        enqueueScannedGalleryList(sourceRootId, walked.value)
-        const folderSkipped = walked.value.filter((entry) =>
-          isClearFolderSkipPath(entry.relativePath),
-        ).length
-        // Resolve image-like + extension-less (HEIC sniff); skip clear non-images.
-        const forImport = walked.value.filter(
-          (entry) => !isClearFolderSkipPath(entry.relativePath),
-        )
-        onImportProgress({
-          total: Math.max(forImport.length, 1),
-          completed: 0,
-          errors: [],
-          running: true,
-        })
-        // Let filmstrip mount so visible ids prefer first-window 320 decode.
-        await yieldForPaint()
-        await yieldForPaint()
-        const visibleIds = new Set(getVisibleAssetIds())
-        const visiblePaths = new Set<string>()
-        for (const [path, id] of getGalleryRelativePathIndex()) {
-          if (visibleIds.has(id)) {
-            visiblePaths.add(path)
-          }
-        }
-        const ordered = orderScannedForVisibleFirst(forImport, visiblePaths)
-        const imported = await importScannedEntriesInBatches(
-          directory,
-          ordered,
-          {
-            sourceRootId,
-            libraryBacked: isLibraryBacked(),
-            listAlreadyEnqueued: true,
-            onProgress: onImportProgress,
-            onErrors,
-            onFirstBatchYielded: persistRootAfterFirstBatch,
-          },
-        )
-        result = {
-          ...imported,
-          skipped: imported.skipped + folderSkipped,
-        }
+      const result = await readFolderPhotos(directory, sourceRootId, {
+        knownFiles,
+        scanned,
+        onImportProgress,
+        onErrors,
+      })
+      if (result === null) {
+        return
       }
       if (result.skipped > 0 && result.errors.length === 0) {
         setEditorStatus(folderSkippedStatusText(result.skipped))
@@ -235,9 +253,13 @@ export async function importFolderIntoBook(
         result.imported,
         knownFiles?.length ?? result.imported + result.skipped,
       )
+      // A making's read is over once its photos are placed (its caller ends
+      // it); a book switched in the read stopped it short.
+      if (reading === 'folder' && photoFolderBookKey() === bookId) {
+        await endUnfinishedRead(bookId, sourceRootId)
+      }
     } finally {
-      // No-op when onFirstBatchYielded already persisted for mid-import reload.
-      if (!(await persistRoot())) {
+      if (!remembered) {
         setEditorStatus(PHOTO_FOLDER_NOT_REMEMBERED_STATUS)
       }
     }
@@ -336,17 +358,55 @@ async function createAndImport(
         },
       },
       scanned,
+      'making',
     )
     enterMakingSorting()
     // The JPEG head pass (tracked) is what lands `capturedAt`.
     await awaitPendingHashes()
     await awaitPendingGalleryFlush(yieldForPaint)
     placeMadeBook()
+    await endUnfinishedRead(created.value.id)
   } catch (error) {
     clearMaking()
+    await removeHalfMade(created.value.id)
     throw error
   }
   return { ok: true, book: created.value }
+}
+
+/** A making that failed leaves nothing behind: its folder binding, then its book. */
+async function removeHalfMade(bookId: string): Promise<void> {
+  try {
+    if (photoFolderBookKey() === bookId) {
+      await clearBoundPhotoFolderForReplace()
+    }
+    await deleteBookInLibrary(bookId)
+  } catch {
+    // the making's own error is what the caller says
+  }
+}
+
+/**
+ * A making a reload cut short, its photos now all read (the re-scan read on):
+ * they land in the book in the making's order, as {@link placeMadeBook} would
+ * have placed them. Nothing once any photo is placed (the user went on).
+ */
+export async function placeResumedMaking(): Promise<void> {
+  await awaitPendingHashes()
+  await awaitPendingGalleryFlush(yieldForPaint)
+  const book = getBookStoreSnapshot().book
+  const placed = book.spreads.some((spread) =>
+    spread.frames.some((frame) => frame.assetId !== undefined),
+  )
+  if (placed) {
+    return
+  }
+  applyBookOpWithoutHistory({
+    type: 'fillBook',
+    assetIds: makingOrder(book),
+    templates: getSavedTemplates(),
+    maxPages: pageCountRange(bookPrintProfile(book)).max,
+  })
 }
 
 /**
@@ -457,13 +517,18 @@ export async function checkForNewPhotos(): Promise<number> {
 }
 
 /**
- * Today's Change photo folder: the prior folder's photos leave the book and
+ * Today's Change photo folder. The book's own folder picked again reads again
+ * under its root (access back, nothing else changes). Another folder: the
+ * prior folder's unplaced photos leave the tray (placed ones stay) and
  * `directory` is imported. The question to the user is the caller's.
  */
-export function changePhotoFolder(
+export async function changePhotoFolder(
   directory: FileSystemDirectoryHandle,
   hooks: FolderImportHooks = {},
 ): Promise<void> {
+  if (await regrantSamePhotoFolder(directory)) {
+    return
+  }
   return importFolderIntoBook(
     directory,
     null,

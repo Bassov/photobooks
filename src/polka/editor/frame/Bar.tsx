@@ -20,6 +20,11 @@ import {
   subscribeProjectSession,
   type ProjectSessionSnapshot,
 } from '../../../editor/projectSession'
+import {
+  isTypingWaiting,
+  subscribeTyping,
+  useTypingDraft,
+} from '../../../editor/typingDraft'
 import { displayBookTitle, normalizeBookTitleInput } from '../../../project'
 import { useFinishButton } from '../../finish/useFinishButton'
 import { TopBarView } from '../../kitFrame'
@@ -69,6 +74,13 @@ export function Bar({ onSize }: { onSize: () => void }) {
     getProjectSessionSnapshot,
     getProjectSessionSnapshot,
   )
+  // typed text not in the book yet (any field): the bar says `Unsaved changes`, not `Saved`
+  const typing = useSyncExternalStore(
+    subscribeTyping,
+    isTypingWaiting,
+    isTypingWaiting,
+  )
+  const typedTitle = useTypingDraft()
   const finish = useFinishButton()
   // while the book is made (rd-book 4.1): `Skip`, the switch and Preview off, no pages until they are planned
   const making = useBarMaking()
@@ -106,7 +118,17 @@ export function Bar({ onSize }: { onSize: () => void }) {
       }}
       title={displayBookTitle(book.title)}
       onRename={(title) => {
+        typedTitle.drop()
         rename(project, title)
+      }}
+      onTitleDraft={(title) => {
+        const next = title?.trim() ?? ''
+        // Esc (`null`) drops the waiting title; an empty field keeps the old one
+        if (next === '') typedTitle.drop()
+        else
+          typedTitle.type(() => {
+            rename(project, next)
+          })
       }}
       size={sizeText(book.settings.trim)}
       pagesText={
@@ -115,7 +137,7 @@ export function Bar({ onSize }: { onSize: () => void }) {
           : pagesOfSpreads(book.spreads.length)
       }
       onSize={onSize}
-      saving={making.on ? null : savingState(project)}
+      saving={making.on ? null : savingState({ ...project, typing })}
       undo={stepWord(history.undoLabel)}
       redo={stepWord(history.redoLabel)}
       onUndo={undoBook}

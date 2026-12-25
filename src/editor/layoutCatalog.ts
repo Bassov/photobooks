@@ -13,7 +13,13 @@ import {
   type Spread,
 } from '../core'
 import { applyMarkedSpreadTemplate } from './applyMarkedSpreadTemplate'
-import { dispatchBookOp } from './bookStore'
+import { dispatchBookOp, getBookStoreSnapshot } from './bookStore'
+import {
+  putAsideOn,
+  putBackKey,
+  putBackPlan,
+  rememberPutAside,
+} from './layoutPutAside'
 import { findSavedTemplate } from './savedTemplates'
 
 /** Display names for every fixed template (kit names where the kit has one). */
@@ -195,12 +201,34 @@ export function layoutRects(
 
 /**
  * Apply a catalog template or a saved layout to a spread; the op skips a
- * saved layout of another page count.
+ * saved layout of another page count. Photos an earlier change put aside
+ * (still in the tray) come back into the new layout's empty frames, in the
+ * same step; photos left without a frame are put aside for the next change.
  */
 export function applyLayout(
   spreadId: string,
   templateId: string,
   step: { historyKey?: string; label?: string } = {},
+): void {
+  const before = getBookStoreSnapshot().book
+  const aside = putAsideOn(spreadId)
+  // a key of its own: the photos' return joins the change's step (and no other)
+  const key = step.historyKey ?? putBackKey(spreadId)
+  applyLayoutOp(spreadId, templateId, { ...step, historyKey: key })
+  const after = getBookStoreSnapshot().book
+  if (after === before) {
+    return
+  }
+  for (const back of putBackPlan(after, spreadId, aside)) {
+    dispatchBookOp({ type: 'place', spreadId, ...back }, key)
+  }
+  rememberPutAside(before, getBookStoreSnapshot().book, spreadId)
+}
+
+function applyLayoutOp(
+  spreadId: string,
+  templateId: string,
+  step: { historyKey?: string; label?: string },
 ): void {
   if (isTemplateId(templateId)) {
     applyMarkedSpreadTemplate(spreadId, templateId, step)

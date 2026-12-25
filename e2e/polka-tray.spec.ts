@@ -324,25 +324,30 @@ test('T2 a folder change reads the photos, three files not added with their reas
     ),
   ).toBe(true)
 
-  // the TIFF is left out as a format Polka does not read; today's import keeps the HEIC as a placeholder and the
-  // broken JPEG as a photo to read again (`PhotoReadError`), so both stand in the strip (the `heic` and `unread`
-  // reasons are the import error store's, unit-tested in `useTrayRun.test.ts`)
-  const link = tray(page).getByRole('button', { name: '1 not added' })
+  // all three are named: the TIFF is a format Polka does not read (no tile); a tile's thumb ask runs the deferred
+  // decode of the HEIC and the broken JPEG, so both failures reach the list (#1452). The HEIC keeps its
+  // placeholder tile; the broken JPEG, on no page and with no making under way, leaves the strip. Neither is
+  // counted among the photos read: the other 9 of Mixed, and Trip's 3 stay in the tray as they are on the pages
+  // (folder-change-keeps-the-pages): the other 12.
+  const link = tray(page).getByRole('button', { name: '3 not added' })
   await expect(link).toBeVisible({ timeout: 30_000 })
   await link.click()
   const list = page.getByRole('dialog')
-  await expect(list).toContainText('1 file in Mixed was not added')
-  await expect(list).toContainText('scan.tiff')
-  await expect(list).toContainText('Not a photo format Polka reads')
+  await expect(list).toContainText('3 files in Mixed were not added')
+  for (const words of [
+    'scan.tiff',
+    'Not a photo format Polka reads',
+    'phone.heic',
+    'HEIC, which Chrome cannot open',
+    'broken.jpg',
+    'Could not be read',
+    'The other 12 are in the tray.',
+  ]) {
+    await expect(list).toContainText(words)
+  }
   await page.keyboard.press('Escape')
   expect((await stripNames(page)).sort()).toEqual(
-    [
-      'broken.jpg',
-      'phone.heic',
-      ...twelve()
-        .slice(3)
-        .map(([n]) => n),
-    ].sort(),
+    ['phone.heic', ...twelve().map(([n]) => n)].sort(),
   )
   expect(await page.evaluate(() => window.__pickerCalls)).toBe(3)
 })

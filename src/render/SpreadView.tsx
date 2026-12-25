@@ -490,6 +490,17 @@ export function SpreadView({
 }
 
 /**
+ * `chrome="none"`: a frame with no picture (empty, missing, on its way) paints no ground either, so the kit's Slot
+ * under its z-index shows (`data-unpainted`); a text frame is transparent already (`[data-kind='text']`).
+ */
+function unpaintedAttr(
+  bare: boolean,
+  previewUrl: string | undefined,
+): '' | undefined {
+  return bare && previewUrl === undefined ? '' : undefined
+}
+
+/**
  * Kind markers on the frame node: text frames take no photo, so they carry no
  * fill state or drop label (pasteboard selectors never treat them as slots).
  */
@@ -651,6 +662,7 @@ function SpreadFrame({
       : { transform: `rotate(${String(item.rotation)}deg)` }),
   }
   const selected = control?.pressed === true && !cropActive
+  const unpainted = unpaintedAttr(bare, previewUrl)
   // A direct photo frame (§A): photo layer, grabber and rotate knob.
   const direct = previewUrl !== undefined && item.text === undefined
   const filter = adjustFilter(item.adjust)
@@ -807,6 +819,7 @@ function SpreadFrame({
         data-testid={thumb ? undefined : 'spread-frame'}
         data-frame-id={thumb ? undefined : item.frameId}
         {...kindAttrs(item, thumb)}
+        data-unpainted={unpainted}
         {...(parentMark
           ? { 'data-parent-item': 'true', 'data-camera-frame': '' }
           : {})}
@@ -824,6 +837,7 @@ function SpreadFrame({
       data-testid="spread-frame"
       data-frame-id={item.frameId}
       {...kindAttrs(item, false)}
+      data-unpainted={unpainted}
       data-crop-active={cropActive ? 'true' : undefined}
       data-locked={item.locked === true ? 'true' : undefined}
       data-override={item.override === true ? 'true' : undefined}

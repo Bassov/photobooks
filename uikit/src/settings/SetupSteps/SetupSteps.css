@@ -16,8 +16,8 @@
 .pk-set-step-h > .pk-set-step-change { flex: none; }
 /* `Change` alone (no result) stands at the right too */
 .pk-set-step-t + .pk-set-step-change { margin-left: auto; }
-/* to come: --ink-3, 500 */
-.pk-set-step[data-state="later"] :is(.pk-set-step-n, .pk-set-step-t) { color: var(--ink-3); font-weight: 500; }
+/* to come: --ink-2, 500 (quieter than the open step's ink 600; --ink-3 is 2.86:1 on the panel) */
+.pk-set-step[data-state="later"] :is(.pk-set-step-n, .pk-set-step-t) { color: var(--ink-2); font-weight: 500; }
 
 /* the open step's body: a column at +32, 6 under the title, parts 12 apart */
 .pk-set-step-b { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 6px; }

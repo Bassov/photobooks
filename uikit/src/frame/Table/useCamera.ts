@@ -76,6 +76,8 @@ export function useCamera(
   content: RefObject<HTMLElement | null>,
   insets: Insets,
   enabled: boolean,
+  /** What stands on the table (a spread's id): a new one fits again and lets go of the hand. */
+  turn?: unknown,
 ): Camera {
   const [view, setView] = useState<View>({ zoom: 1, x: 0, y: 0, fitted: true })
   const viewRef = useRef(view)
@@ -136,6 +138,18 @@ export function useCamera(
     if (content.current) ro.observe(content.current)
     return () => ro.disconnect()
   }, [enabled, fitSpread, table, content])
+
+  // another spread on the same table: at fit again with the hand let go, as a table mounted anew would stand; at
+  // fit already, the view stays (the content keeps its size, so no measure is needed)
+  const turned = useRef(turn)
+  useLayoutEffect(() => {
+    if (Object.is(turned.current, turn)) return
+    turned.current = turn
+    setHand(null)
+    drag.current = null
+    setDragging(false)
+    if (enabled && !viewRef.current.fitted) fitSpread()
+  }, [turn, enabled, fitSpread])
 
   // Ctrl + wheel, and a pinch (the browser sends it as Ctrl + wheel), zoom at the pointer
   useEffect(() => {
