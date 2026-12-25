@@ -116,8 +116,11 @@ async function readFolderPhotos(
       onErrors,
     })
   }
+  // A walk the caller made already counts the folder: a making began at that count, and a provisional 1 here
+  // would cut it to one file (its show, and the tray's reading strip with it, would hold a single photo for the
+  // whole read; polka-fling-during-import). Only a folder still to be walked starts at 1.
   onImportProgress({
-    total: 1,
+    total: Math.max(scanned?.length ?? 1, 1),
     completed: 0,
     errors: [],
     running: true,
