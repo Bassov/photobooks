@@ -12,8 +12,9 @@
  * only its sheets; `src/shelf/` imports no `src/polka/`, `src/ui/`, `src/editor/`.
  * T2 no Tailwind: no Tailwind packages or directives; every class starts with
  * `pk-`, `po-` or `is-` (`src/shelf/`: `ps-`, `pk-` or `is-`). T3 one size (D8):
- * no interface size machinery (a photo's crop zoom is book data, not a size). T4 tokens: CSS `var(--x)` reads a kit token,
- * `--pk-win-h` or a property of its own file. T5 book face (D9): no
+ * no interface size machinery (a photo's crop zoom is book data, not a size).
+ * T4 tokens: CSS `var(--x)` reads a kit token, `--pk-win-h` or a property of
+ * its own file. T5 book face (D9): no
  * `--font-book`, `pk-book`, `Newsreader`. T6 closed door: the import closure of
  * every line of a door with an `allow` (type imports too) stays where `allow`
  * says below `uikit/src/`, never a `demo/` or `scenarios/` file. T3–T5 are the
