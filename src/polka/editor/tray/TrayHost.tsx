@@ -227,9 +227,14 @@ export function TrayHost() {
   }, [book.gallery])
   // while the book has photos: the old editor's warm lane, on Polka too (in idle time every gallery photo's thumb
   // is encoded and stored, so a reload reads it back instead of decoding the photo again; thumb-background-warm,
-  // e2e-photos-perf-polka), and the strip quiets the pipeline while it scrolls, as the old filmstrip does
+  // e2e-photos-perf-polka), the strip quiets the pipeline while it scrolls, as the old filmstrip does, and the
+  // tiles in its view get their thumbs first (filmstrip-stuck-thumbs)
   const hasPhotos = book.gallery.length > 0
-  useEffect(() => (hasPhotos ? trayThumbLanes() : undefined), [hasPhotos])
+  useEffect(
+    () =>
+      hasPhotos ? trayThumbLanes(trayParts(marker.current).tray) : undefined,
+    [hasPhotos, marker],
+  )
   const placed = useMemo(() => spreadPlacedIds(book), [book])
   // a book edit that leaves every tile as it was (a page-number switch, a grid number) keeps the list: the kit's
   // tray and its grid of tiles are not drawn again for it

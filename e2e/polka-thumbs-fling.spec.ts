@@ -126,13 +126,6 @@ async function flingAndCountStuck(page: Page) {
 
 const NONE_STUCK = { firstStop: [], secondStop: [], walk: [] }
 
-/** Gap (PR body, e2e-photos-perf-polka): Polka's tray asks every gallery photo's thumb at once (`TrayHost`'s
- *  `ensureThumb` over the whole gallery), so the tiles a stopped strip shows wait in line behind the folder's other
- *  hundreds; the old filmstrip asked only for its mounted tiles. Marked to fail until the tray asks for its tiles in
- *  view first; then drop the mark. */
-const IN_VIEW_FIRST_GAP =
-  'the tray asks every thumb at once, not its view first'
-
 /** The two bodies' JPEG quality: 3000 × 2000 (every pixel decoded), smooth gradients, coarsely quantised. Banded
  *  bodies outgrew a CI page's storage: at 80 a QuotaExceededError in `writeFolder` (run 51565706367; Chromium caps an
  *  off-the-record context near 300 MB, shared with the thumb cache), at 5 still 211.5 MB staged (run 51581687121):
@@ -170,8 +163,6 @@ test('fling back and forth during the import: every stopped tile gets its thumb'
 }) => {
   test.setTimeout(360_000)
   await startImport(page)
-  // marked once the folder is staged: a setup fault stays a real red, the expected failure is the stuck tiles
-  test.fail(true, IN_VIEW_FIRST_GAP)
   // the strip overflows while the folder is still read
   await expect
     .poll(
@@ -191,8 +182,8 @@ test('fling back and forth after the import: every stopped tile gets its thumb',
   page,
 }) => {
   test.setTimeout(360_000)
-  // Green since the first import stopped piling gallery flushes into one frame (RESUME 7): once the import is
-  // done, the tiles in view get their thumbs; the twin during the import still waits behind the queue.
+  // Green since the first import stopped piling gallery flushes into one frame (RESUME 7); during the import too
+  // since the tray registers its strip's view with both thumb queues (`watchStripView`, RESUME 26).
   await startImport(page)
   await settledWith(page, COUNT, 240_000)
   expect(await flingAndCountStuck(page)).toEqual(NONE_STUCK)

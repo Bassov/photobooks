@@ -10,6 +10,7 @@ import {
   resetAssetPool,
   setBookUsedAssetIds,
   setDecodeBackgroundIdleForTests,
+  setTrayViewAssetIds,
   setVisibleAssetIds,
   warmAssetPool,
 } from './assetPool'
@@ -335,5 +336,91 @@ describe('assetPool background warm jobs', () => {
     setDecodeBackgroundIdleForTests(true)
     expect(postedNames()).toEqual([])
     expect(getQueuedDecodeAssetIds()).toEqual(['bg'])
+  })
+})
+
+describe("assetPool: Polka tray's view first (setTrayViewAssetIds)", () => {
+  beforeEach(() => {
+    ManualWorker.instances = []
+    // Four cores → three decode workers.
+    Object.defineProperty(navigator, 'hardwareConcurrency', {
+      configurable: true,
+      value: 4,
+    })
+    vi.stubGlobal('Worker', ManualWorker)
+    warmAssetPool()
+    setVisibleAssetIds([])
+  })
+
+  afterEach(() => {
+    resetAssetPool()
+    resetDecodeScrollQuietForTests()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  /** Import-deferred JPEGs every tile asked for: queued on the background lane, in this order. */
+  function askedImports(ids: readonly string[]) {
+    const owners = ids.map((id) => {
+      const owner = processAsset({ assetId: id, file: jpeg(`${id}.jpg`) })
+      askThumbDecode(id)
+      return owner
+    })
+    // the reset after each test rejects the owners still waiting
+    void Promise.allSettled(owners)
+    return owners
+  }
+
+  it('a tile in view is decoded before the photos queued ahead of it', () => {
+    void Promise.allSettled(askedImports(['a', 'b', 'c', 'd', 'e']))
+    expect(getQueuedDecodeAssetIds()).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(postedNames()).toEqual([])
+    setTrayViewAssetIds(['e'])
+    // now lane: no idle wait, ahead of the four older ones
+    expect(postedNames()).toEqual(['e.jpg'])
+    setDecodeBackgroundIdleForTests(true)
+    expect(postedNames()).toEqual(['e.jpg', 'a.jpg', 'b.jpg'])
+  })
+
+  it('a tile in view whose decode is still deferred is asked and decoded now', async () => {
+    const owner = processAsset({ assetId: 'v', file: jpeg('v.jpg') })
+    expect(hasDeferredLazyDecode('v')).toBe(true)
+    setTrayViewAssetIds(['v'])
+    expect(hasDeferredLazyDecode('v')).toBe(false)
+    expect(postedNames()).toEqual(['v.jpg'])
+    replyTo('v.jpg')
+    expect((await owner).assetId).toBe('v')
+  })
+
+  it('a tile that leaves the view while queued goes back in its line, not aborted', async () => {
+    // three photos in view take the three workers; the fourth waits on the now lane
+    const owners = askedImports(['a', 'b', 'c', 'x'])
+    setTrayViewAssetIds(['a', 'b', 'c', 'x'])
+    expect(postedNames()).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
+    setTrayViewAssetIds(['a', 'b', 'c'])
+    expect(getQueuedDecodeAssetIds()).toEqual(['x'])
+    replyTo('a.jpg')
+    // back on the background lane: a freed worker waits for idle, then takes it
+    expect(postedNames()).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
+    setDecodeBackgroundIdleForTests(true)
+    // per worker: x went to the one a freed
+    expect(postedNames().toSorted()).toEqual([
+      'a.jpg',
+      'b.jpg',
+      'c.jpg',
+      'x.jpg',
+    ])
+    replyTo('x.jpg')
+    expect((await need(owners[3])).assetId).toBe('x')
+  })
+
+  it('a tile that leaves the view while decoded keeps its decode, and its owner hears a failure', async () => {
+    const [owner] = askedImports(['bad'])
+    setTrayViewAssetIds(['bad'])
+    expect(postedNames()).toEqual(['bad.jpg'])
+    setTrayViewAssetIds([])
+    failTo('bad.jpg')
+    await expect(need(owner)).rejects.toThrow()
+    expect(hasDeferredLazyDecode('bad')).toBe(false)
   })
 })

@@ -204,6 +204,10 @@ let visibleAssetIds = new Set<string>()
 let bookUsedAssetIds = new Set<string>()
 /** now = visible ∪ book-used (lane membership). */
 let nowAssetIds = new Set<string>()
+/** Polka's tray strip: the tiles in its view and just beside it (`setTrayViewAssetIds`). */
+let trayViewIds = new Set<string>()
+/** The ids whose queued decodes run on the now lane: now ∪ the tray's view. */
+let laneAssetIds = new Set<string>()
 const abortByAsset = new Map<string, AbortController>()
 /** Options to re-enqueue after leave-now cancel when the asset re-enters now. */
 const pendingRetryByAsset = new Map<string, ProcessAssetOptions>()
@@ -397,7 +401,13 @@ function applyNowSetTransition(previous: ReadonlySet<string>): void {
   for (const assetId of next) {
     runParkedRetry(assetId)
   }
-  relabelQueueLanes(queue, nowAssetIds)
+  rebuildLaneAssetIds()
+}
+
+/** Lane membership after a change of now or of the tray's view; queued jobs relabelled. */
+function rebuildLaneAssetIds(): void {
+  laneAssetIds = buildNowAssetIds(nowAssetIds, trayViewIds)
+  relabelQueueLanes(queue, laneAssetIds)
 }
 
 function runParkedRetry(assetId: string): void {
@@ -453,7 +463,7 @@ function enqueueDeferredLazy(
     assetId: deferred.options.assetId,
     file: deferred.options.file,
     priority,
-    lane: decodeLaneFor(priority, deferred.options.assetId, nowAssetIds),
+    lane: decodeLaneFor(priority, deferred.options.assetId, laneAssetIds),
     maxEdge: deferred.options.maxEdge ?? THUMB_MAX_EDGE,
     cover: deferred.options.cover === true,
     dualTiers: deferred.options.dualTiers === true,
@@ -490,6 +500,22 @@ export function askThumbDecode(assetId: string): void {
   }
   deferredLazyByAsset.delete(assetId)
   enqueueDeferredLazy(deferred, 'prefetch', false)
+}
+
+/**
+ * Polka's tray registers the tiles in its strip's view and just beside it: their decodes, queued or still
+ * deferred, run first (now lane), so a stopped strip paints its tiles before the folder's other hundreds. Unlike
+ * the old filmstrip's window (`setFilmstripVisibleAssetIds`), a tile that leaves the view is never aborted: its
+ * decode goes back to its own lane, still queued, and its owner (the import) still hears its result or failure.
+ * A tile in view asks its thumb as a mounted tile's cache miss does (`askThumbDecode`).
+ */
+export function setTrayViewAssetIds(assetIds: readonly string[]): void {
+  trayViewIds = new Set(assetIds)
+  rebuildLaneAssetIds()
+  for (const assetId of trayViewIds) {
+    askThumbDecode(assetId)
+  }
+  pumpNowThenBackground()
 }
 
 /**
@@ -641,7 +667,7 @@ function pump(options: { allowBackground?: boolean } = {}): void {
     let job = takeNextDecodeJob(
       queue,
       allowBackground,
-      nowAssetIds,
+      laneAssetIds,
       (aborted) => {
         pendingThumbJobs.delete(aborted)
         registerPoolRetry(aborted)
@@ -848,6 +874,8 @@ export function resetAssetPool(): void {
   visibleAssetIds = new Set()
   bookUsedAssetIds = new Set()
   nowAssetIds = new Set()
+  trayViewIds = new Set()
+  laneAssetIds = new Set()
   longTaskPressure = false
   memoryPressure = false
   decodeImportActive = false
@@ -1025,7 +1053,7 @@ export function processAsset(
       assetId: options.assetId,
       file: options.file,
       priority,
-      lane: decodeLaneFor(priority, options.assetId, nowAssetIds),
+      lane: decodeLaneFor(priority, options.assetId, laneAssetIds),
       maxEdge: options.maxEdge ?? THUMB_MAX_EDGE,
       cover: options.cover === true,
       dualTiers,
