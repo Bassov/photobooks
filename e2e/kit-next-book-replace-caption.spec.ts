@@ -275,10 +275,14 @@ test.describe('pasteboard-workspace', () => {
     // a long caption: the field stops at the photo's width + 16 and scrolls inside on one line
     await toggle(page, 'Caption').click()
     await page.keyboard.type(', the north shore in the late afternoon light')
-    await expectBox(field(page), {
-      width: TALL.width + 16,
-      height: FIELD.height,
-    })
+    // the field takes its text's width on the render step after a key (its twin's ResizeObserver), so the width
+    // is waited for: right after the last keys it can still be the width of a letter or two before
+    await expect
+      .poll(async () =>
+        Math.abs((await box(field(page))).width - (TALL.width + 16)),
+      )
+      .toBeLessThanOrEqual(0.5)
+    await expectBox(field(page), { height: FIELD.height })
     expect(
       await field(page).evaluate((el) => el.scrollWidth > el.clientWidth),
     ).toBe(true)
