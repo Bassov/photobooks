@@ -20,17 +20,20 @@ permissions:
   contents: read
 
 jobs:
-  e2e-burn-in:
+  # The burn-in plan: the PR's new and changed specs, each to run `count`
+  # times (never lowered), packed onto as many 1-worker machines as keep
+  # each within BURN_IN_BUDGET_S (scripts/e2e-burn-in-select.mjs).
+  e2e-burn-in-scope:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    # A hang or an oversized target set ends red instead of running forever.
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
       has_targets: ${{ steps.burn-in-targets.outputs.has_targets }}
       count: ${{ steps.burn-in-targets.outputs.count || steps.burn-in-count.outputs.count }}
-      outcome: ${{ steps.finalize.outputs.outcome }}
+      shards: ${{ steps.burn-in-targets.outputs.shards }}
+      matrix: ${{ steps.burn-in-targets.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -56,8 +59,6 @@ jobs:
           # Full depth: --depth=1 makes the base tip shallow (no merge base).
           git fetch --no-tags origin "${{ github.base_ref }}"
           read -r -a TARGETS <<< "$(pnpm exec ts-rig-gate e2e-burn-in-targets | tr '\n' ' ')"
-          BASE_SHA="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
-          git diff --numstat --no-renames "$BASE_SHA" HEAD -- "${TARGETS[@]}" > "$RUNNER_TEMP/burn-in-numstat.txt"
           # The burn-in runs the functional lane: list what it collects, so a
           # spec holding only frame-budget gates (perf.yml repeats those) is
           # left out instead of failing "No tests found". No targets: no list
@@ -69,22 +70,46 @@ jobs:
               > "$RUNNER_TEMP/burn-in-listed.json"
             LISTED=(--listed "$RUNNER_TEMP/burn-in-listed.json")
           fi
-          # Time budget: keep specs (most changed lines first) while
-          # sum(spec seconds from .github/e2e-shard-durations.json) x count
-          # stays <= BURN_IN_BUDGET_S; the top spec alone over budget lowers
-          # the count (min 2). 1500 s leaves setup + finalize inside the
-          # 38-min step / 45-min job limits; #1073's 10-spec cap ran out.
+          # Every target runs `count` times in all: machines are added until
+          # each one's sum(spec seconds from .github/e2e-shard-durations.json)
+          # x repeats is <= BURN_IN_BUDGET_S; a spec whose count runs alone
+          # are over it gets machines of its own, its repeats split between
+          # them. 1500 s leaves setup + finalize inside the 38-min step /
+          # 45-min job limits.
           BURN_IN_BUDGET_S=1500
           node scripts/e2e-burn-in-select.mjs \
             --count "${{ steps.burn-in-count.outputs.count }}" \
             --budget "$BURN_IN_BUDGET_S" \
-            --numstat "$RUNNER_TEMP/burn-in-numstat.txt" \
             "${LISTED[@]}" \
             --output "$GITHUB_OUTPUT" \
             "${TARGETS[@]}"
 
+  # One machine of the burn-in plan: its specs at its repeat count. With no
+  # targets the plan has one empty machine, so the job still reports.
+  e2e-burn-in:
+    name: e2e-burn-in (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [e2e-burn-in-scope]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    # A hang ends red instead of running forever.
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.e2e-burn-in-scope.outputs.matrix) }}
+    env:
+      BURN_IN_TARGETS: ${{ matrix.targets }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node and pnpm
+        if: env.BURN_IN_TARGETS != ''
+        uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.27
+
       - name: Cache Playwright browsers
-        if: steps.burn-in-targets.outputs.has_targets == 'true'
+        if: env.BURN_IN_TARGETS != ''
         uses: actions/cache@v6
         id: playwright-cache
         with:
@@ -92,23 +117,23 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
 
       - name: Install Playwright browsers
-        if: steps.burn-in-targets.outputs.has_targets == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+        if: env.BURN_IN_TARGETS != '' && steps.playwright-cache.outputs.cache-hit != 'true'
         run: node scripts/ci-apt-retry.mjs pnpm exec playwright install --with-deps chromium
 
       - name: Install Playwright system deps
-        if: steps.burn-in-targets.outputs.has_targets == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
+        if: env.BURN_IN_TARGETS != '' && steps.playwright-cache.outputs.cache-hit == 'true'
         run: node scripts/ci-apt-retry.mjs pnpm exec playwright install-deps chromium
 
       - name: E2E burn-in
-        if: steps.burn-in-targets.outputs.has_targets == 'true'
+        if: env.BURN_IN_TARGETS != ''
         id: burn-in
         # Below the job limit, so finalize still writes outcome=failure.
         timeout-minutes: 38
         run: >
           pnpm exec ts-rig-ci with-playwright-env pnpm exec playwright test
           --project=chromium
-          ${{ steps.burn-in-targets.outputs.targets }}
-          --repeat-each=${{ steps.burn-in-targets.outputs.count }}
+          ${{ matrix.targets }}
+          --repeat-each=${{ matrix.count }}
           --retries=0
           --workers=1
         env:
@@ -121,8 +146,8 @@ jobs:
         id: finalize
         run: |
           mkdir -p burn-in-meta
-          HAS="${{ steps.burn-in-targets.outputs.has_targets }}"
-          COUNT="${{ steps.burn-in-targets.outputs.count || steps.burn-in-count.outputs.count }}"
+          HAS="${{ env.BURN_IN_TARGETS != '' }}"
+          COUNT="${{ matrix.count }}"
           if [ "$HAS" = "true" ]; then
             OUTCOME="${{ steps.burn-in.outcome }}"
             printf '%s\n' "true" > burn-in-meta/has_targets.txt
@@ -142,17 +167,20 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: burn-in-meta
+          name: burn-in-meta-${{ matrix.shard }}
           path: burn-in-meta/
           retention-days: 1
           if-no-files-found: ignore
 
   # The e2e specs this run covers (scripts/e2e-related.mjs --scope): on a PR
   # the specs its diff changed plus every spec related to its src/ and
-  # uikit/src hunks, or all of them when it touches shared ground; the full
-  # suite on any other event. `shards` scales with the selection's recorded
-  # seconds (16 for the full suite, 1 for an empty selection: the e2e check
-  # exists on every head and runs green with nothing to run).
+  # uikit/src hunks and to the components each changed product file
+  # reaches through its importers, or all of them when it touches shared
+  # ground, a file reaches too far, or no spec reaches a product file (the
+  # step log names which); the full suite on any other event. `shards`
+  # scales with the selection's recorded seconds (16 for the full suite, 1
+  # for an empty selection: the e2e check exists on every head and runs
+  # green with nothing to run).
   e2e-scope:
     runs-on: ubuntu-latest
     permissions:
@@ -565,7 +593,7 @@ jobs:
           --title "Edited quarantined specs (blocking, repeat-each=$REPEAT, no retries)"
 
   ci-comment:
-    needs: [e2e, e2e-burn-in, e2e-flaky, integration]
+    needs: [e2e, e2e-burn-in-scope, e2e-burn-in, e2e-flaky, integration]
     if: >-
       always() && github.event_name == 'pull_request' &&
       needs.e2e.result != 'cancelled' &&
@@ -595,8 +623,32 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
+          pattern: burn-in-meta-*
+          path: burn-in-legs
+
+      # One meta from the machines: targets if any had some, success only
+      # when every machine reported and each with targets succeeded.
+      - name: Merge burn-in meta
+        continue-on-error: true
+        env:
+          COUNT: ${{ needs.e2e-burn-in-scope.outputs.count }}
+          SHARDS: ${{ needs.e2e-burn-in-scope.outputs.shards }}
+        run: >-
+          node scripts/e2e-burn-in-select.mjs merge-meta
+          --in burn-in-legs --out burn-in-meta
+          --count "$COUNT" --shards "${SHARDS:-1}"
+
+      # The merged meta under the old single-machine name, so
+      # `gh run download <run> -n burn-in-meta` works for any machine count.
+      - name: Upload merged burn-in meta
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
           name: burn-in-meta
-          path: burn-in-meta
+          path: burn-in-meta/
+          if-no-files-found: ignore
+          retention-days: 1
 
       - name: Summarize and pack e2e section
         env:

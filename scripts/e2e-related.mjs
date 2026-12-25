@@ -24,6 +24,13 @@
  * file filters) to `--output` (`$GITHUB_OUTPUT`). The full suite runs on
  * `main` (push, schedule, `workflow_dispatch`).
  *
+ * A spec reaches product code through the app it opens, not through its
+ * imports: the scope also walks each changed product file up its importers
+ * (`reachOf`) to the components that render it, and selects the specs that
+ * look up what those whole files produce (`reach:<file>`). A file that
+ * reaches more than `MAX_REACH` files, or a product file no spec reaches,
+ * runs the full suite, and the summary names why.
+ *
  * Sunset: when the rig's own e2e-changed selection maps `src/` → specs,
  * delete this script and call the rig.
  */
@@ -68,6 +75,26 @@ const KIT_SPEC = /(?:^|\/)kit-[^/]*\.spec\.ts$/
 const CLASS_SELECTOR =
   /(?<![\w.\/-])\.(-?[a-zA-Z_][\w-]*)|(?<=[a-z\]])\.(-?[a-zA-Z_][\w-]*-[\w-]*)/g
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/
+/** Unit tests, their helpers and type declarations: never in the app. */
+const TEST_ONLY =
+  /(?:\.test\.[cm]?[jt]sx?|\.test-helpers\.[cm]?[jt]sx?|\.d\.ts)$|\/testing\//
+/**
+ * A relative module edge in product code: `from './x'`, `import './x.css'`,
+ * `import('./x')`, `new URL('./x.worker.ts', import.meta.url)`, CSS
+ * `@import './x.css'` (a Vite `?worker` / `?url` suffix is dropped).
+ */
+const SRC_IMPORT =
+  /(?:\bfrom|\bimport\(?|\bnew URL\(|@import(?:\s+url\()?)\s*['"](\.{1,2}\/[^'"?]+)(?:\?[^'"]*)?['"]/g
+/** `import type { A } from './a'`: no runtime edge. */
+const TYPE_ONLY =
+  /^\s*(?:import|export)\s+type\s+(?:\{[^}]*\}|\*(?:\s+as\s+\w+)?|\w+)\s+from\s*['"][^'"]+['"]/gm
+/**
+ * Files one changed product file may reach before the scope runs the full
+ * suite: past ~200 files (`photo/assetPool.ts`) the reach selects nearly
+ * every product spec anyway, and the full suite does not lean on the
+ * import graph being complete.
+ */
+export const MAX_REACH = 200
 
 /**
  * Splits a unified diff into the hunk lines (prefix stripped) of each
@@ -366,11 +393,166 @@ export function resolveImports(path, text, files) {
 }
 
 /**
+ * Whether a path is product code: a `src/` or `uikit/src/` `.ts` / `.tsx` /
+ * `.css` file that is not a unit test, a test helper (`*.test-helpers.ts`,
+ * `testing/`) or a type declaration.
+ * @param {string} path
+ */
+export function isProduct(path) {
+  return SRC_FILE.test(path) && !TEST_ONLY.test(path)
+}
+
+/**
+ * Who imports each product file: relative value imports, side-effect CSS
+ * imports, dynamic imports, worker URLs and CSS `@import` (type-only
+ * imports carry no runtime edge).
+ * @param {Map<string, string>} sources product files by path
+ * @returns {Map<string, string[]>} importers by imported path
+ */
+export function importersOf(sources) {
+  const paths = new Set(sources.keys())
+  /** @type {Map<string, string[]>} */
+  const importers = new Map()
+  for (const [path, text] of sources) {
+    for (const match of text.replace(TYPE_ONLY, '').matchAll(SRC_IMPORT)) {
+      const base = normalize(join(dirname(path), match[1]))
+      const stem = base.replace(/\.[cm]?jsx?$/, '')
+      const hit = [
+        base,
+        `${stem}.ts`,
+        `${stem}.tsx`,
+        `${base}/index.ts`,
+        `${base}/index.tsx`,
+      ].find((candidate) => paths.has(candidate))
+      if (hit === undefined || hit === path) continue
+      const list = importers.get(hit) ?? []
+      if (!list.includes(path)) list.push(path)
+      importers.set(hit, list)
+    }
+  }
+  return importers
+}
+
+/**
+ * @param {Lookups} lookups
+ */
+function hasLookups({ srcIds, names, classes }) {
+  return srcIds.size + names.size + classes.size > 0
+}
+
+/**
+ * Whole-file lookups of product files (memoized by path).
+ * @param {Map<string, string>} sources
+ * @returns {(path: string) => Lookups}
+ */
+export function fileLookups(sources) {
+  /** @type {Map<string, Lookups>} */
+  const memo = new Map()
+  return (path) => {
+    let found = memo.get(path)
+    if (found === undefined) {
+      found = lookupsOf([[path, (sources.get(path) ?? '').split('\n')]])
+      memo.set(path, found)
+    }
+    return found
+  }
+}
+
+/**
+ * The files a change of `start` shows through: `start`, then its importers,
+ * walked up until a file that renders (a `.tsx` file with test ids, names
+ * or classes): a spec sees a module or a style sheet only through the
+ * components that use it.
+ * @param {string} start
+ * @param {Map<string, string[]>} importers
+ * @param {(path: string) => boolean} renders whether the walk stops at a file
+ * @returns {Set<string>}
+ */
+export function reachOf(start, importers, renders) {
+  const reached = new Set([start])
+  const queue = [start]
+  while (queue.length > 0) {
+    const current = /** @type {string} */ (queue.shift())
+    if (renders(current)) continue
+    for (const next of importers.get(current) ?? []) {
+      if (!reached.has(next)) {
+        reached.add(next)
+        queue.push(next)
+      }
+    }
+  }
+  return reached
+}
+
+/**
+ * @typedef {{
+ *   path: string
+ *   reached: Set<string>
+ *   refs: Set<string>
+ *   names: Set<string>
+ *   classes: Set<string>
+ * }} SpecLookups
+ */
+
+/**
+ * What each spec looks up, with the support files it reaches through
+ * relative imports.
+ * @param {Map<string, string>} e2eFiles
+ * @returns {SpecLookups[]} by path
+ */
+export function indexSpecs(e2eFiles) {
+  const paths = new Set(e2eFiles.keys())
+  /** @type {Map<string, { refs: Set<string>, names: Set<string>, classes: Set<string> }>} */
+  const lookups = new Map()
+  /** @type {Map<string, string[]>} */
+  const imports = new Map()
+  for (const [path, text] of e2eFiles) {
+    lookups.set(path, {
+      refs: extractE2eRefs(text),
+      names: extractE2eNames(text),
+      classes: extractE2eClasses(text),
+    })
+    imports.set(path, resolveImports(path, text, paths))
+  }
+  /** @type {SpecLookups[]} */
+  const specs = []
+  for (const path of [...paths].filter((p) => p.endsWith('.spec.ts')).sort()) {
+    const reached = new Set([path])
+    const queue = [path]
+    const spec = {
+      path,
+      reached,
+      refs: new Set(),
+      names: new Set(),
+      classes: new Set(),
+    }
+    while (queue.length > 0) {
+      const current = /** @type {string} */ (queue.shift())
+      const found = lookups.get(current)
+      for (const key of /** @type {const} */ (['refs', 'names', 'classes'])) {
+        for (const value of found?.[key] ?? []) spec[key].add(value)
+      }
+      for (const next of imports.get(current) ?? []) {
+        if (!reached.has(next)) {
+          reached.add(next)
+          queue.push(next)
+        }
+      }
+    }
+    specs.push(spec)
+  }
+  return specs
+}
+
+/**
  * Ranks specs by the source ids, names (`name:…`) and classes (`class:…`)
  * they (or the support files they reach through relative imports) look up;
  * caps the list. A kit spec (`e2e/kit-*.spec.ts`) sees only the `kit`
  * lookups when given. A product spec in one of the diff's areas (`area:…`,
- * see `specInArea`) counts one more.
+ * see `specInArea`) counts one more. A name or class more than `common`
+ * specs look up does not select a spec on its own (`commonClasses` for
+ * classes, default `common`). `index` is `indexSpecs(e2eFiles)`, when the
+ * caller has it.
  * @param {{
  *   srcIds: Set<string>
  *   names?: Set<string>
@@ -378,8 +560,11 @@ export function resolveImports(path, text, files) {
  *   kit?: Lookups
  *   areas?: Set<string>
  *   e2eFiles: Map<string, string>
+ *   index?: SpecLookups[]
  *   skip?: Set<string>
  *   max?: number
+ *   common?: number
+ *   commonClasses?: number
  * }} input
  * @returns {{
  *   selected: { path: string, ids: string[] }[]
@@ -394,31 +579,19 @@ export function selectRelated({
   kit,
   areas = new Set(),
   e2eFiles,
+  index = indexSpecs(e2eFiles),
   skip = new Set(),
   max = DEFAULT_MAX,
+  common = COMMON,
+  commonClasses = common,
 }) {
   const all = { srcIds, names, classes }
-  const paths = new Set(e2eFiles.keys())
-  /** @type {Map<string, { refs: Set<string>, names: Set<string>, classes: Set<string> }>} */
-  const lookups = new Map()
-  /** @type {Map<string, string[]>} */
-  const imports = new Map()
-  for (const [path, text] of e2eFiles) {
-    lookups.set(path, {
-      refs: extractE2eRefs(text),
-      names: extractE2eNames(text),
-      classes: extractE2eClasses(text),
-    })
-    imports.set(path, resolveImports(path, text, paths))
-  }
-  /**
-   * @param {string} path
-   * @param {Lookups} from
-   */
-  const matched = (path, from) => {
-    const found = lookups.get(path)
-    if (!found) return []
-    return [
+  /** @type {{ path: string, reasons: Set<string>, reached: Set<string>, kitSpec: boolean }[]} */
+  const specs = []
+  for (const found of index) {
+    const kitSpec = kit !== undefined && KIT_SPEC.test(found.path)
+    const from = kitSpec && kit ? kit : all
+    const reasons = new Set([
       ...matchedIds(from.srcIds, found.refs),
       ...[...from.names]
         .filter((n) => found.names.has(n))
@@ -426,28 +599,8 @@ export function selectRelated({
       ...[...from.classes]
         .filter((c) => found.classes.has(c))
         .map((c) => `class:${c}`),
-    ]
-  }
-  /** @type {{ path: string, reasons: Set<string>, reached: Set<string>, kitSpec: boolean }[]} */
-  const specs = []
-  for (const path of [...paths].filter((p) => p.endsWith('.spec.ts')).sort()) {
-    const kitSpec = kit !== undefined && KIT_SPEC.test(path)
-    const reached = new Set([path])
-    const queue = [path]
-    const reasons = new Set()
-    while (queue.length > 0) {
-      const current = /** @type {string} */ (queue.shift())
-      for (const reason of matched(current, kitSpec && kit ? kit : all)) {
-        reasons.add(reason)
-      }
-      for (const next of imports.get(current) ?? []) {
-        if (!reached.has(next)) {
-          reached.add(next)
-          queue.push(next)
-        }
-      }
-    }
-    specs.push({ path, reasons, reached, kitSpec })
+    ])
+    specs.push({ path: found.path, reasons, reached: found.reached, kitSpec })
   }
   for (const spec of specs) {
     if (spec.kitSpec) continue
@@ -464,8 +617,14 @@ export function selectRelated({
       spread.set(reason, (spread.get(reason) ?? 0) + 1)
     }
   }
-  const selective = (/** @type {string} */ reason) =>
-    !/^(?:name|class):/.test(reason) || (spread.get(reason) ?? 0) <= COMMON
+  const selective = (/** @type {string} */ reason) => {
+    const limit = reason.startsWith('name:')
+      ? common
+      : reason.startsWith('class:')
+        ? commonClasses
+        : Infinity
+    return (spread.get(reason) ?? 0) <= limit
+  }
   const ranked = []
   const skipped = []
   for (const { path, reasons } of specs) {
@@ -517,20 +676,45 @@ export function sharedGround(path) {
 }
 
 /**
+ * Test ids, names and classes of several files, as one set of lookups.
+ * @param {Lookups[]} list
+ * @returns {Lookups}
+ */
+function unionLookups(list) {
+  return {
+    srcIds: new Set(list.flatMap(({ srcIds }) => [...srcIds])),
+    names: new Set(list.flatMap(({ names }) => [...names])),
+    classes: new Set(list.flatMap(({ classes }) => [...classes])),
+  }
+}
+
+/**
  * The CI scope of a diff: the full suite when a changed path is shared
  * ground; else the specs it changed plus every spec `selectRelated` relates
- * to its hunks (no cap). `full` asks for the full suite (a run on `main`).
- * Flaky specs are left to their own lane.
+ * to its hunks (no cap) and every spec that looks up what a changed product
+ * file's reach (`reachOf`, whole files) produces (`reach:<file>`). A product
+ * file that reaches more than `maxReach` files (`wide`), or that no spec
+ * reaches (`unreached`), runs the full suite too; a `.ts` / `.css` file no
+ * product file imports at runtime (types only, unused) is `idle`: named,
+ * not run. `full` asks for the full suite (a run on `main`). Flaky specs
+ * are left to their own lane; a file only a flaky spec reaches counts as
+ * reached. A changed path that is not in `sources` (deleted, a unit test)
+ * is not walked.
  * @param {{
  *   changed: string[]
  *   signals: ReturnType<typeof diffSignals>
  *   e2eFiles: Map<string, string>
  *   flaky: Set<string>
+ *   sources?: Map<string, string>
+ *   maxReach?: number
  *   full?: boolean
  * }} input
  * @returns {{
  *   full: boolean
  *   shared: string[]
+ *   wide: { path: string, reached: number }[]
+ *   unreached: string[]
+ *   idle: string[]
  *   specs: string[]
  *   selected: { path: string, ids: string[] }[]
  * }}
@@ -540,6 +724,8 @@ export function scopeSpecs({
   signals,
   e2eFiles,
   flaky,
+  sources = new Map(),
+  maxReach = MAX_REACH,
   full = false,
 }) {
   const specs = [...e2eFiles.keys()]
@@ -547,7 +733,15 @@ export function scopeSpecs({
     .sort()
   const shared = changed.filter(sharedGround)
   if (full || shared.length > 0) {
-    return { full: true, shared, specs, selected: [] }
+    return {
+      full: true,
+      shared,
+      wide: [],
+      unreached: [],
+      idle: [],
+      specs,
+      selected: [],
+    }
   }
   /** @type {Map<string, string[]>} */
   const reasons = new Map()
@@ -563,10 +757,71 @@ export function scopeSpecs({
   for (const { path, ids } of related.selected) {
     reasons.set(path, [...(reasons.get(path) ?? []), ...ids])
   }
+  const importers = importersOf(sources)
+  const lookups = fileLookups(sources)
+  const index = indexSpecs(e2eFiles)
+  /**
+   * The specs that look up what some product files produce: ids and
+   * classes always select (a class many specs look up is a screen they
+   * open), names only when few specs share them.
+   * @param {string[]} paths
+   */
+  const seenBy = (paths) =>
+    selectRelated({
+      ...unionLookups(paths.map(lookups)),
+      kit: unionLookups(
+        paths.filter((path) => path.startsWith('uikit/')).map(lookups),
+      ),
+      e2eFiles,
+      index,
+      skip: flaky,
+      max: Infinity,
+      commonClasses: Infinity,
+    })
+  /** @type {Map<string, boolean>} */
+  const rendersMemo = new Map()
+  /** A component some spec looks into: the reach stops there. */
+  const renders = (/** @type {string} */ path) => {
+    let found = rendersMemo.get(path)
+    if (found === undefined) {
+      const hit =
+        path.endsWith('.tsx') && hasLookups(lookups(path))
+          ? seenBy([path])
+          : null
+      found = hit !== null && hit.selected.length + hit.skipped.length > 0
+      rendersMemo.set(path, found)
+    }
+    return found
+  }
+  /** @type {{ path: string, reached: number }[]} */
+  const wide = []
+  /** @type {string[]} */
+  const unreached = []
+  /** @type {string[]} */
+  const idle = []
+  for (const file of changed.filter((path) => sources.has(path))) {
+    const reached = [...reachOf(file, importers, renders)]
+    if (reached.length > maxReach) {
+      wide.push({ path: file, reached: reached.length })
+      continue
+    }
+    const hit = seenBy(reached)
+    if (hit.selected.length + hit.skipped.length === 0) {
+      const imported = (importers.get(file) ?? []).length > 0
+      if (!imported && !file.endsWith('.tsx')) idle.push(file)
+      else unreached.push(file)
+    }
+    for (const { path } of hit.selected) {
+      reasons.set(path, [...(reasons.get(path) ?? []), `reach:${file}`])
+    }
+  }
+  if (wide.length > 0 || unreached.length > 0) {
+    return { full: true, shared, wide, unreached, idle, specs, selected: [] }
+  }
   const selected = [...reasons]
     .map(([path, ids]) => ({ path, ids }))
     .sort((a, b) => a.path.localeCompare(b.path))
-  return { full: false, shared, specs, selected }
+  return { full: false, shared, wide, unreached, idle, specs, selected }
 }
 
 /**
@@ -646,14 +901,19 @@ function scope(argv, env, io) {
       ]).trim()
     const changed = lines(['diff', '--name-only', '--no-renames', range])
     const diff = out(['diff', '-U3', range, '--', ...SRC_PATHS])
+    const sources = new Map()
+    for (const path of lines(['ls-files', '--', ...SRC_PATHS])) {
+      if (isProduct(path)) sources.set(path, readFile(path))
+    }
     result = scopeSpecs({
       changed,
       signals: diffSignals(hunkLinesByFile(diff)),
       e2eFiles,
       flaky,
+      sources,
     })
   }
-  const { full, shared, specs, selected } = result
+  const { full, shared, wide, unreached, idle, specs, selected } = result
   const total = specs.length
   const paths = full ? specs : selected.map((s) => s.path)
   const durations = JSON.parse(readFile('.github/e2e-shard-durations.json'))
@@ -669,8 +929,18 @@ function scope(argv, env, io) {
     `specs=${filters.join(' ')}`,
   ]
   if (full) {
+    const why = [
+      ...(shared.length > 0 ? [`shared ground: ${shared.join(', ')}`] : []),
+      ...wide.map(
+        ({ path, reached }) =>
+          `${path} reaches ${String(reached)} files (over ${String(MAX_REACH)})`,
+      ),
+      ...(unreached.length > 0
+        ? [`no spec reaches ${unreached.join(', ')}`]
+        : []),
+    ]
     write(
-      `e2e-scope: full suite, ${String(total)} specs in ${String(shards)} shards (${shared.length > 0 ? `shared ground: ${shared.join(', ')}` : 'full run'})\n`,
+      `e2e-scope: full suite, ${String(total)} specs in ${String(shards)} shards (${why.length > 0 ? why.join('; ') : 'full run'})\n`,
     )
   } else {
     write(
@@ -679,6 +949,11 @@ function scope(argv, env, io) {
     for (const { path, ids } of selected) {
       write(`  ${path} (${ids.join(', ')})\n`)
     }
+  }
+  if (idle.length > 0) {
+    write(
+      `e2e-scope: no runtime importer, no spec to run: ${idle.join(', ')}\n`,
+    )
   }
   const target = value('--output')
   if (target) {
