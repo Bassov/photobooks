@@ -4,7 +4,7 @@ Local-first photobook editor. Vite + React + TypeScript with OpenSpec, verify lo
 
 ## Requirements
 
-- Node.js 22 (`.nvmrc` pins major `22`; Cloudflare Workers Builds uses that / `NODE_VERSION`, not a fragile asdf patch pin)
+- Node.js 22 (`.nvmrc` pins major `22`; the release build uses that / `NODE_VERSION`, not a fragile asdf patch pin)
 - pnpm 10 (`corepack enable`)
 
 ## Setup
@@ -70,17 +70,9 @@ Operators: add repository secret `CODECOV_TOKEN` (Codecov upload / PR comments).
 
 The Worker serves `dist/` as a SPA (`wrangler.jsonc`). Static asset requests are free/unlimited on the Workers Free plan; the script (`src/worker/index.ts`) runs only for `run_worker_first` paths — the Cloudflare API relay `/api/cf/*` used by hosting setup — so page traffic does not consume the free daily Workers request quota. Keep it that way: no other `run_worker_first` paths.
 
-| Workers Builds setting | Value                           |
-| ---------------------- | ------------------------------- |
-| Production branch      | `main`                          |
-| Build command          | `pnpm install && pnpm build`    |
-| Deploy command         | `pnpm exec wrangler deploy`     |
-| Preview command        | `pnpm exec wrangler preview`    |
-| Output / assets        | `./dist` (from Wrangler config) |
-
 Production URL (Workers Free, assets-only): https://photobooks.photobooks-bassov.workers.dev
 
-Connect once in the Cloudflare dashboard (Workers Free): [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) → Worker `photobooks` → Settings → Builds → connect GitHub repo `Bassov/photobooks` (install the Cloudflare Workers & Pages GitHub App if prompted), enable non-production branch / preview builds. Cloudflare posts preview URLs on pull requests after a successful preview build — no custom comment bot.
+**Release by tag.** Nothing is built or deployed by a pull request or by a commit to `main`. The site is released by a tag `site-YYYY-MM-DD` on a `main` commit: the commit is built (`pnpm install && pnpm build`, output `./dist` from `wrangler.jsonc`) and uploaded under the alias `preview`. The release is live once the alias opens and the commit's checks are green. This is the one place that describes it; specs and agent docs point here.
 
 Local deploy (requires `wrangler login` or API token):
 

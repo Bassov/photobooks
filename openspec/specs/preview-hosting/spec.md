@@ -2,36 +2,23 @@
 
 ## Purpose
 
-Provides HTTPS hosting for the Photobooks static SPA in production and on per-branch/PR previews so reviewers can exercise secure-context browser APIs against a public URL.
+Provides HTTPS hosting for the Photobooks static SPA in production and on the `preview` alias of a tagged release so reviewers can exercise secure-context browser APIs against a public URL.
 
 ## Requirements
 
-### Requirement: Production HTTPS deploy
+### Requirement: Release by tag
 
-The system SHALL publish the production Vite build to a stable HTTPS URL after changes land on the configured production branch.
+The site SHALL be released only by a tag `site-YYYY-MM-DD` on a `main` commit: that commit is built and uploaded under the alias `preview`, and the release is live once the alias opens and the checks of that commit are green. A pull request or a commit of `main` SHALL NOT be built or deployed by itself. The description lives in `README.md` "Hosting".
 
-#### Scenario: Production branch deploy succeeds
+#### Scenario: A tag releases the site
 
-- **WHEN** a commit is pushed or merged to the production branch and the Cloudflare build succeeds
-- **THEN** the production HTTPS URL serves the updated SPA shell
+- **WHEN** a tag `site-YYYY-MM-DD` is pushed on a `main` commit
+- **THEN** that commit is built and uploaded under the alias `preview`, and the HTTPS address of the alias serves the SPA from that build
 
-### Requirement: Per-branch preview deploys
+#### Scenario: No tag, no deploy
 
-The system SHALL publish a preview deployment for non-production branches so each active PR/branch has a reachable HTTPS preview URL without affecting production.
-
-#### Scenario: Preview build for a PR branch
-
-- **WHEN** a non-production branch with an open pull request builds successfully
-- **THEN** a HTTPS preview URL for that branch serves the SPA from that build
-
-### Requirement: Preview link on pull request
-
-After a successful preview build for a pull request, Cloudflare SHALL post a pull request comment that includes a reachable preview URL for that build or branch.
-
-#### Scenario: PR comment after successful preview build
-
-- **WHEN** a preview build for an open pull request completes successfully
-- **THEN** the pull request shows a Cloudflare comment containing a working HTTPS preview URL
+- **WHEN** a pull request is opened or updated, or a commit lands on `main`, and no tag is pushed
+- **THEN** nothing is built or uploaded for it and no preview address is posted on the pull request
 
 ### Requirement: SPA client-route serving
 
@@ -70,13 +57,13 @@ Production and preview hosts SHALL send `Cross-Origin-Opener-Policy: same-origin
 - **WHEN** the Vite preview server used by automated tests serves the SPA shell
 - **THEN** responses include the same COOP and COEP values and the document has `crossOriginIsolated === true`
 
-### Requirement: Workers Builds pin Node via nvmrc
+### Requirement: Release build pins Node via nvmrc
 
-Cloudflare Workers Builds SHALL pin the Node major via `.nvmrc` (or `.node-version` / `NODE_VERSION`). Builds MUST NOT rely on asdf or a committed `.tool-versions` pin for Node on that image. A transient `wrangler preview` 504 is treated as infrastructure flake (retry), not an application defect.
+The release build SHALL pin the Node major via `.nvmrc` (or `.node-version` / `NODE_VERSION`). It MUST NOT rely on asdf or a committed `.tool-versions` pin for Node. A transient upload 504 is treated as infrastructure flake (retry), not an application defect.
 
-#### Scenario: nvmrc is the Workers Builds pin
+#### Scenario: nvmrc is the release build pin
 
-- **WHEN** an agent or operator configures Node for Cloudflare Workers Builds
+- **WHEN** an agent or operator configures Node for the release build
 - **THEN** the pin is expressed with `.nvmrc` (major 22 is enough) and not via asdf / `.tool-versions`
 
 ### Requirement: Content Security Policy limits outbound connections
