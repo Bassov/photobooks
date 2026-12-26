@@ -18,7 +18,10 @@ import {
 import {
   cancelFolderRescan,
   rescanPhotoFolderNow,
+  resetPhotoRootSessionForTests,
+  setPhotoAccessPhaseForTests,
 } from '../../../editor/photoRootSession'
+import { regrantPhotoFolder } from '../../../editor/projectSession'
 import { installRelinkAutoDetect } from '../../../editor/relink/autoDetect'
 import { detectMissingAssets } from '../../../editor/relink/detect'
 import {
@@ -41,6 +44,10 @@ vi.mock('../../../editor/photoRootSession', async (load) => ({
   ...(await load<typeof import('../../../editor/photoRootSession')>()),
   rescanPhotoFolderNow: vi.fn(() => Promise.resolve(true)),
   cancelFolderRescan: vi.fn(),
+}))
+vi.mock('../../../editor/projectSession', async (load) => ({
+  ...(await load<typeof import('../../../editor/projectSession')>()),
+  regrantPhotoFolder: vi.fn(() => Promise.resolve('denied')),
 }))
 vi.mock('../../../editor/relink/rescan', () => ({
   rescanRelinkFiles: vi.fn(),
@@ -166,6 +173,27 @@ describe('ReviewHost', () => {
       openDialog: false,
     })
     expect(toasts()).toStrictEqual(['The files are still not in Trip'])
+  })
+
+  it('Check the folder again while Chrome withholds the folder asks again, not reads; refused, nothing is called missing', async () => {
+    setPhotoAccessPhaseForTests('permission-required', 'Trip', true)
+    draw()
+    fireEvent.click(screen.getByText('Check the folder again'))
+    await flush()
+    expect(vi.mocked(regrantPhotoFolder)).toHaveBeenCalledOnce()
+    expect(vi.mocked(rescanPhotoFolderNow)).not.toHaveBeenCalled()
+    expect(vi.mocked(detectMissingAssets)).not.toHaveBeenCalled()
+    expect(toasts()).toStrictEqual([])
+
+    // allowed: the folder's photos are counted again
+    vi.mocked(regrantPhotoFolder).mockResolvedValueOnce('granted')
+    fireEvent.click(screen.getByText('Check the folder again'))
+    await flush()
+    expect(vi.mocked(detectMissingAssets)).toHaveBeenCalledWith({
+      openDialog: false,
+    })
+    expect(toasts()).toStrictEqual([])
+    resetPhotoRootSessionForTests()
   })
 
   it('Check the folder again with every file back closes the review', async () => {

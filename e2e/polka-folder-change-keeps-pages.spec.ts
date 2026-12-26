@@ -246,9 +246,14 @@ test('F1 Trip picked again after a refused ask keeps all 30 photos in their fram
   })
   await expect(allow).toBeVisible({ timeout: 30_000 })
   await allow.click()
-  await expect(allow).toHaveCount(0, { timeout: 15_000 })
+  // refused: the tray says so and keeps the button to ask again
+  await expect(tray(page).locator('.pk-traynotice')).toContainText(
+    'Access to Trip was refused.',
+    { timeout: 15_000 },
+  )
+  await expect(allow).toBeVisible()
 
-  // the only way back found: Trip picked again
+  // Trip picked again through Change photo folder…
   await changeFolderTo(page, 'Trip')
   await settled(page)
   await expect(tray(page).locator('.pk-tray-folder')).toHaveText('Trip')

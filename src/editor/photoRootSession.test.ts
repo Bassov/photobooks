@@ -34,6 +34,7 @@ import {
   restorePhotoFolderForActiveBook,
   setFolderRescanProgressForTests,
   setPhotoAccessPhaseForTests,
+  withheldPhotoRootId,
 } from './photoRootSession'
 
 // the making's placing is bookFromFolder's (its own tests); here only whether the re-scan asks for it
@@ -557,6 +558,67 @@ describe('photoRootSession bind/restore', () => {
     expect(result).toBe('granted')
     expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe('idle')
     expect(getAssetSource('asset-1')?.name).toBe('shot.jpg')
+  })
+
+  it('a refused regrant keeps the folder withheld, says it was refused and can ask again', async () => {
+    const directory = createFakeBrowserDirectory({
+      name: 'Trip',
+      initialPermission: 'prompt',
+    })
+    directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    directory.setPermission('prompt')
+    clearRegisteredAssetSources()
+    resetPhotoRootSessionForTests()
+    await restorePhotoFolderForActiveBook()
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      photoAccessPhase: 'permission-required',
+      photoAccessRefused: false,
+    })
+
+    const ask = vi.fn(async (handle: FileSystemDirectoryHandle) => {
+      const state = await handle.requestPermission?.({ mode: 'read' })
+      return state === 'granted' ? ('granted' as const) : ('denied' as const)
+    })
+    directory.enqueueRequestResults('denied')
+    expect(await regrantPhotoFolder(ask)).toBe('denied')
+    // refused, not missing: the ask stands and its photos are withheld
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      photoAccessPhase: 'permission-required',
+      photoAccessRefused: true,
+      photoFolderLabel: 'Trip',
+    })
+    expect(withheldPhotoRootId()).toBe(sourceRootId)
+    expect(await rescanPhotoFolderNow()).toBe(false)
+
+    directory.enqueueRequestResults('granted')
+    expect(await regrantPhotoFolder(ask)).toBe('granted')
+    expect(ask).toHaveBeenCalledTimes(2)
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      photoAccessPhase: 'idle',
+      photoAccessRefused: false,
+    })
+    expect(withheldPhotoRootId()).toBeNull()
+  })
+
+  it('a refusal ends with the ask: a new restore asks afresh', async () => {
+    const directory = createFakeBrowserDirectory({
+      name: 'Trip',
+      initialPermission: 'prompt',
+    })
+    await bindPhotoFolder({ directory })
+    directory.setPermission('prompt')
+    resetPhotoRootSessionForTests()
+    await restorePhotoFolderForActiveBook()
+    directory.enqueueRequestResults('denied')
+    await regrantPhotoFolder(() => Promise.resolve('denied'))
+    expect(getPhotoRootSessionSnapshot().photoAccessRefused).toBe(true)
+
+    await restorePhotoFolderForActiveBook()
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      photoAccessPhase: 'permission-required',
+      photoAccessRefused: false,
+    })
   })
 
   describe('a read a reload cut short', () => {

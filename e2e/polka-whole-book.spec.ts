@@ -26,7 +26,9 @@ const plan = (page: Page) => page.locator('section.pk-flatplan')
 const cells = (page: Page) => page.locator('.pk-fp-grid > .pk-fp-cell')
 /** The toast's `Undo` (the bar has its own). */
 const toastUndo = (page: Page) =>
-  page.locator('.pk-toast .pk-toast-act', { hasText: 'Undo' })
+  page.locator('.pk-toast:not([data-exiting]) .pk-toast-act', {
+    hasText: 'Undo',
+  })
 const spreadCells = (page: Page) =>
   page.locator('.pk-fp-grid > .pk-fp-cell[data-kind="spread"]')
 const labels = (page: Page) =>
@@ -485,7 +487,7 @@ test.describe('polka whole book', () => {
       await expect(spreadCells(page)).toHaveCount(n - 1)
     }
     // the last delete's toast stands (its Undo stays); a refused Delete says nothing new
-    const toast = page.locator('.pk-toast')
+    const toast = page.locator('.pk-toast:not([data-exiting])')
     // a single last page: `Page deleted.` (rd-prod-w2-1 §4, P11d), no photos in the test library
     await expect(toast).toHaveText('Page deleted.Undo')
     const last = await spreadIds(page)

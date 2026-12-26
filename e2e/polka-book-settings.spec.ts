@@ -43,7 +43,7 @@ const fewer = (page: Page) => pop(page).getByRole('button', { name: 'Fewer' })
 const more = (page: Page) => pop(page).getByRole('button', { name: 'More' })
 const endpapers = (page: Page) =>
   pop(page).getByRole('switch', { name: 'Endpapers' })
-const toast = (page: Page) => page.locator('.pk-toast')
+const toast = (page: Page) => page.locator('.pk-toast:not([data-exiting])')
 
 interface Frame {
   id: string

@@ -2,20 +2,24 @@ import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import "./TrayNotice.css"
 
-/** Why the book's photo folder cannot be read (rd-book hand-off 4.10): Chrome asks again (`ask`), or the folder is
- *  not found, a drive not plugged in (`gone`). */
-export type FolderWithheld = "ask" | "gone"
+/** Why the book's photo folder cannot be read (rd-book hand-off 4.10): Chrome asks again (`ask`), the ask was
+ *  refused and can be asked again (`refused`), or the folder is not found, a drive not plugged in (`gone`). */
+export type FolderWithheld = "ask" | "refused" | "gone"
 
 /** The two sentences of the line. */
 export function noticeWords(why: FolderWithheld, folder: string): readonly [string, string] {
-  return why === "ask"
-    ? [`Chrome asks again before Polka can read ${folder}.`, "The pages are shown from saved previews."]
-    : [`Polka cannot find the folder ${folder}.`, "If it is on a drive that is not plugged in, connect the drive."]
+  if (why === "ask") {
+    return [`Chrome asks again before Polka can read ${folder}.`, "The pages are shown from saved previews."]
+  }
+  if (why === "refused") {
+    return [`Access to ${folder} was refused.`, "The files are still there. Allow access to read them."]
+  }
+  return [`Polka cannot find the folder ${folder}.`, "If it is on a drive that is not plugged in, connect the drive."]
 }
 
 /** Finish's tooltip while the folder is withheld (Finish needs the files themselves). */
 export function finishTip(why: FolderWithheld, folder: string): string {
-  return why === "ask"
+  return why !== "gone"
     ? `Finish needs the photos. Allow access to ${folder} first`
     : `Finish needs the photos. Polka cannot find ${folder}`
 }
@@ -36,7 +40,7 @@ export function TrayNotice({ why, folder }: { why: FolderWithheld; folder: strin
 }
 
 /** The tray's one yellow button while the folder is withheld, in `Fill empty frames`'s place: `Allow access to
- *  <folder>` with the folder mark (today's wording), or `Try again` when the folder is not found. It keeps its
+ *  <folder>` with the folder mark (today's wording; also after a refused ask), or `Try again` when the folder is not found. It keeps its
  *  words up to 320 px, then cuts the folder's name. */
 export function TrayNoticeButton({
   why,
@@ -49,7 +53,7 @@ export function TrayNoticeButton({
 }) {
   return (
     <Button form="main" className="pk-traynotice-go" {...(onPress ? { onPress } : {})}>
-      {why === "ask" ? (
+      {why !== "gone" ? (
         <>
           <Icon name="folder" className="pk-traynotice-mark" />
           <span className="pk-traynotice-words">
