@@ -449,6 +449,48 @@ describe('the making of a new book', () => {
     expect(getMakingSnapshot()?.phase).toBe('done')
   })
 
+  it('a folder read held after a batch: the making counts the whole folder and every photo read so far', async () => {
+    // polka-fling-during-import: the walk's provisional progress cut the making to one file; a show that began
+    // then kept one cell, and the tray's reading strip one photo, for the whole read
+    scanFinds('a.jpg', 'b.jpg', 'c.jpg', 'd.jpg')
+    const totals: number[] = []
+    const stop = subscribeMaking(() => {
+      const making = getMakingSnapshot()
+      if (making?.phase === 'reading') totals.push(making.total)
+    })
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let atHold: { read: number; total: number; inStore: number } | null = null
+    io.importEntries.mockImplementation(async (_dir, _entries, o) => {
+      const { onProgress } = o as {
+        onProgress: (progress: ImportProgress | null) => void
+      }
+      onProgress({ total: 4, completed: 2, errors: [], running: true })
+      const making = getMakingSnapshot()
+      atHold = {
+        read: making?.read ?? -1,
+        total: making?.total ?? -1,
+        inStore: getBookStoreSnapshot().book.gallery.length,
+      }
+      await held
+      return { imported: 4, skipped: 0, errors: [] }
+    })
+
+    const made = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(atHold).not.toBeNull()
+    })
+    release()
+    await made
+    stop()
+
+    expect(atHold).toEqual({ read: 2, total: 4, inStore: 4 })
+    expect(totals.length).toBeGreaterThan(1)
+    expect(new Set(totals)).toEqual(new Set([4]))
+  })
+
   it('the fill is one change with nothing to undo', async () => {
     scanFinds('a.jpg', 'b.jpg')
     importLands([
@@ -498,9 +540,9 @@ describe('the making of a new book', () => {
     await makeBookFromFolder(folder('Trip'), { onImportProgress })
 
     stop()
+    // never a provisional 0/1 between the folder's count and its photos' (polka-fling-during-import)
     expect(seen).toEqual([
       'reading 0/3',
-      'reading 0/1',
       'reading 0/2',
       'reading 2/2',
       'sorting 2/2',
