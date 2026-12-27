@@ -5,9 +5,10 @@ import { isAcceptedPhotoPath } from '../photo/pickPhotos'
 import {
   enqueueGalleryAssets,
   getBookStoreSnapshot,
-  getGalleryRelativePathIndex,
+  getGalleryScanMatcher,
   getLatestAssetSessionMeta,
   mintAssetId,
+  patchAssetRecord,
   setAssetSessionMeta,
   setImportRunning,
   type AssetSessionMeta,
@@ -79,7 +80,8 @@ function shouldRestoreAspect(
 
 /**
  * List-first: enqueue gallery placeholders from cheap scan metadata before any
- * body/`getFile` work. Reuses existing gallery ids that share relativePath.
+ * body/`getFile` work. Reuses the gallery id of the same file
+ * (`getGalleryScanMatcher`); another file of the same name is a new photo.
  * Optional `dimsByPath` (from folder manifest) seeds aspect slots immediately.
  */
 export function enqueueScannedGalleryList(
@@ -91,7 +93,7 @@ export function enqueueScannedGalleryList(
   },
 ): EnqueueScannedGalleryResult {
   const book = getBookStoreSnapshot().book
-  const byPath = getGalleryRelativePathIndex()
+  const gallery = getGalleryScanMatcher()
   const dimsByPath = options?.dimsByPath ?? null
 
   const enqueued: ScannedEntry[] = []
@@ -120,9 +122,21 @@ export function enqueueScannedGalleryList(
       continue
     }
     const dims = dimsByPath?.get(entry.relativePath)
-    const existingId = byPath.get(entry.relativePath)
-    if (existingId !== undefined) {
+    const file = {
+      sourceRootId,
+      relativePath: entry.relativePath,
+      byteSize: entry.byteSize,
+      mtimeMs: entry.mtimeMs,
+    }
+    const existing = gallery.match(file)
+    if (existing !== undefined) {
+      const existingId = existing.assetId
       alreadyPresent.push(entry)
+      // The same file in another folder (moved, copied): it is read from
+      // this folder now, also after a reload.
+      if (existing.sourceRootId !== sourceRootId) {
+        patchAssetRecord(existingId, { sourceRootId })
+      }
       // Restore aspect from manifest when sessionMeta was wiped on reload.
       const existingMeta = getLatestAssetSessionMeta(existingId)
       if (shouldRestoreAspect(existingMeta, dims)) {
@@ -135,7 +149,7 @@ export function enqueueScannedGalleryList(
     }
     const name = basename(entry.relativePath)
     const assetId = mintAssetId(name)
-    byPath.set(entry.relativePath, assetId)
+    gallery.remember(assetId, file)
     enqueued.push(entry)
     toFlush.push({
       assetId,

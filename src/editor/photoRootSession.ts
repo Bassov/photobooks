@@ -1141,6 +1141,11 @@ export async function startFolderRescan(options: {
     // Reversed so the first gallery id per path wins (as `find` did).
     const galleryIdByPath = new Map(
       book.gallery
+        .filter(
+          (id) =>
+            (book.assets[id]?.sourceRootId ?? options.sourceRootId) ===
+            options.sourceRootId,
+        ) // folder-change-keeps-the-photo: a changed file of this folder is never another folder's photo
         .map((id) => [book.assets[id]?.relativePath, id] as const)
         .reverse(),
     )

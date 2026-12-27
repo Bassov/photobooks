@@ -54,6 +54,79 @@ describe('enqueueScannedGalleryList', () => {
     expect(getBookStoreSnapshot().book.gallery).toHaveLength(2)
   })
 
+  it('a file edited in its own folder keeps its id (same root, new size and date)', () => {
+    enqueueScannedGalleryList('root-1', [
+      { relativePath: 'a.jpg', byteSize: 10, mtimeMs: 1 },
+    ])
+    const [id] = getBookStoreSnapshot().book.gallery
+    const again = enqueueScannedGalleryList('root-1', [
+      { relativePath: 'a.jpg', byteSize: 99, mtimeMs: 9 },
+    ])
+    expect(again.alreadyPresent).toHaveLength(1)
+    expect(getBookStoreSnapshot().book.gallery).toEqual([id])
+  })
+
+  it('another file at the same path in another folder is a new photo; the old one keeps its folder', () => {
+    for (const other of [
+      { byteSize: 11, mtimeMs: 1 },
+      { byteSize: 10, mtimeMs: 2 },
+    ]) {
+      resetBookStore()
+      enqueueScannedGalleryList('root-old', [
+        { relativePath: 'a.jpg', byteSize: 10, mtimeMs: 1 },
+      ])
+      const [kept = ''] = getBookStoreSnapshot().book.gallery
+      const result = enqueueScannedGalleryList('root-new', [
+        { relativePath: 'a.jpg', ...other },
+      ])
+      expect(result.enqueued).toHaveLength(1)
+      expect(result.alreadyPresent).toHaveLength(0)
+      const { book } = getBookStoreSnapshot()
+      expect(book.gallery).toHaveLength(2)
+      const added = book.gallery.find((id) => id !== kept) ?? ''
+      expect(book.assets[kept]?.sourceRootId).toBe('root-old')
+      expect(book.assets[kept]?.byteSize).toBe(10)
+      expect(book.assets[added]).toMatchObject({
+        sourceRootId: 'root-new',
+        relativePath: 'a.jpg',
+        ...other,
+      })
+    }
+  })
+
+  it('the same file in another folder (moved, copied) keeps its id and is read from that folder now', () => {
+    enqueueScannedGalleryList('root-old', [
+      { relativePath: 'trip/a.jpg', byteSize: 10, mtimeMs: 1 },
+    ])
+    const [id = ''] = getBookStoreSnapshot().book.gallery
+    const result = enqueueScannedGalleryList('root-new', [
+      { relativePath: 'trip/a.jpg', byteSize: 10, mtimeMs: 1 },
+    ])
+    expect(result.alreadyPresent).toHaveLength(1)
+    expect(result.enqueued).toHaveLength(0)
+    const { book } = getBookStoreSnapshot()
+    expect(book.gallery).toEqual([id])
+    expect(book.assets[id]?.sourceRootId).toBe('root-new')
+  })
+
+  it('a second pass of the new folder finds the new photo, not the old one of the same path', () => {
+    enqueueScannedGalleryList('root-old', [
+      { relativePath: 'a.jpg', byteSize: 10, mtimeMs: 1 },
+    ])
+    enqueueScannedGalleryList('root-new', [
+      { relativePath: 'a.jpg', byteSize: 20, mtimeMs: 2 },
+    ])
+    const again = enqueueScannedGalleryList('root-new', [
+      { relativePath: 'a.jpg', byteSize: 20, mtimeMs: 2 },
+    ])
+    expect(again.alreadyPresent).toHaveLength(1)
+    const { book } = getBookStoreSnapshot()
+    expect(book.gallery).toHaveLength(2)
+    expect(
+      book.gallery.map((id) => book.assets[id]?.sourceRootId).sort(),
+    ).toEqual(['root-new', 'root-old'])
+  })
+
   it('can enqueue without flipping importRunning', () => {
     enqueueScannedGalleryList(
       'root-1',

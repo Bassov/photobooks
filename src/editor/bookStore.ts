@@ -458,6 +458,111 @@ export function getGalleryRelativePathIndex(): Map<string, string> {
   return map
 }
 
+/** A file a folder read found: where it lies and its size and date. */
+export interface ScannedFileIdentity {
+  sourceRootId: string | undefined
+  relativePath: string
+  byteSize: number
+  mtimeMs: number
+}
+
+/**
+ * The gallery's asset for a scanned file (with the folder it was read from
+ * so far), `undefined` when the file is a new photo.
+ */
+export type GalleryScanMatch = (
+  file: ScannedFileIdentity,
+) => { assetId: string; sourceRootId: string | undefined } | undefined
+
+interface PathCandidate {
+  assetId: string
+  sourceRootId: string | undefined
+  byteSize: number | undefined
+  mtimeMs: number | undefined
+}
+
+/**
+ * Pairs scanned files with the gallery's assets (flushed and still pending).
+ * A file in the asset's own folder is that asset whatever its size and date
+ * (edited in place). A file at the same relative path in another folder is
+ * that asset only when its size and date are the asset's too (the folder moved
+ * or copied, relinked files back): another file of the same name is a new
+ * photo, never the placed one's source. `remember` adds a newly minted id.
+ */
+export function getGalleryScanMatcher(): {
+  match: GalleryScanMatch
+  remember: (assetId: string, file: ScannedFileIdentity) => void
+} {
+  const byPath = new Map<string, PathCandidate[]>()
+  const add = (
+    assetId: string,
+    asset:
+      | {
+          relativePath?: string | undefined
+          sourceRootId?: string | undefined
+          byteSize?: number | undefined
+          mtimeMs?: number | undefined
+        }
+      | undefined,
+  ): void => {
+    const path = asset?.relativePath
+    if (typeof path !== 'string' || path === '') {
+      return
+    }
+    const candidate: PathCandidate = {
+      assetId,
+      sourceRootId: asset?.sourceRootId,
+      byteSize: asset?.byteSize,
+      mtimeMs: asset?.mtimeMs,
+    }
+    const list = byPath.get(path)
+    if (list === undefined) {
+      byPath.set(path, [candidate])
+    } else {
+      list.push(candidate)
+    }
+  }
+  for (const assetId of state.book.gallery) {
+    if (!pendingAssetRecords.has(assetId)) {
+      add(assetId, state.book.assets[assetId])
+    }
+  }
+  for (const [assetId, asset] of pendingAssetRecords) {
+    add(assetId, asset)
+  }
+  const match: GalleryScanMatch = (file) => {
+    const list = byPath.get(file.relativePath)
+    if (list === undefined) {
+      return undefined
+    }
+    const sameRoot =
+      file.sourceRootId === undefined
+        ? undefined
+        : list.find((c) => c.sourceRootId === file.sourceRootId)
+    const sameFile = list.find(
+      (c) => c.byteSize === file.byteSize && c.mtimeMs === file.mtimeMs,
+    )
+    // An old record with neither folder nor size and date: nothing to tell
+    // it by but its path (never one of another folder).
+    const unknown = list.find(
+      (c) =>
+        c.sourceRootId === undefined &&
+        c.byteSize === undefined &&
+        c.mtimeMs === undefined,
+    )
+    const found = sameRoot ?? sameFile ?? unknown
+    return found === undefined
+      ? undefined
+      : { assetId: found.assetId, sourceRootId: found.sourceRootId }
+  }
+  return {
+    match,
+    remember: (assetId, file) => {
+      add(assetId, file)
+    },
+  }
+}
+
 export function getSpacerCountSnapshot(): number {
   return Math.max(state.book.gallery.length, state.importExpectedCount)
 }

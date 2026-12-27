@@ -1,6 +1,10 @@
-import type { Page } from '@playwright/test'
+import type { Browser, Locator, Page } from '@playwright/test'
+// @ts-expect-error -- a plain .mjs script with no types (polka-cover-pdf-back-band uses it too)
+import { pdfjsDir, renderPdfPages } from '../scripts/pdf-pages.mjs'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
+import { closeFinishSheet } from './fixtures/polkaHost'
+import { polkaPrint, readExportBytes } from './fixtures/printJob'
 import { standInPng } from './fixtures/samplePhotos'
 
 // Change photo folder never empties the pages (folder-change-keeps-the-pages). The tester's steps: a book made
@@ -48,8 +52,12 @@ async function doubles(page: Page) {
             throw new DOMException('closed', 'AbortError')
           }
           if (answer === 'Trip') sessionStorage.removeItem(denyKey)
-          const root = await navigator.storage.getDirectory()
-          return root.getDirectoryHandle(answer, { create: true })
+          // `Moved/Trip`: the folder Trip inside Moved
+          let dir = await navigator.storage.getDirectory()
+          for (const part of answer.split('/')) {
+            dir = await dir.getDirectoryHandle(part, { create: true })
+          }
+          return dir
         },
       })
       type Ask = (d?: unknown) => Promise<PermissionState>
@@ -307,4 +315,233 @@ test('F2 another folder keeps the placed photos and takes only the unplaced ones
   )
   expect(gallery).not.toContain(loose.assetId)
   await spreadPaintsPhotos(page)
+})
+
+// folder-change-keeps-the-photo: a file of the new folder at a placed photo's path is that photo only when it is the
+// same file (size and date); another one is a tile of its own, and the page and the PDF keep the photo picked first.
+
+const LIBRARY = 'Polka'
+/** `p01.png` of `photos()`: its ground. */
+const P01 = [200, 40, 30] as const
+/** The other `p01.png`: another size and another colour, which no photo of `photos()` comes near. */
+const SWAP = [0, 224, 0] as const
+const swapPng = (): number[] => [...standInPng(500, 500, '#00e000', '#00e000')]
+
+type Rgb = readonly number[]
+const near = (px: Rgb, rgb: Rgb) =>
+  [0, 1, 2].every((i) => Math.abs((px[i] ?? NaN) - (rgb[i] ?? NaN)) <= 24)
+
+/** Points of `box` painted near `P01` and near `SWAP`, of a 40 × 24 grid across it. */
+async function paintCounts(box: Locator) {
+  await expect(box).toBeVisible({ timeout: 30_000 })
+  const rect = need((await box.boundingBox()) ?? undefined, 'the box')
+  const points = Array.from({ length: 960 }, (_, i) => ({
+    x: Math.round(((i % 40) + 0.5) * (rect.width / 40)),
+    y: Math.round((Math.floor(i / 40) + 0.5) * (rect.height / 24)),
+  }))
+  const px = await pixelsAt(box, points)
+  return {
+    p01: px.filter((p) => near(p, P01)).length,
+    swap: px.filter((p) => near(p, SWAP)).length,
+  }
+}
+
+/** Save PDF run to its end; of the pages PDF's pixels (each 4th px of each 4th row), those near `P01` and `SWAP`. */
+async function pdfCounts(page: Page, browser: Browser) {
+  const [file] = await polkaPrint(page)
+  await closeFinishSheet(page)
+  const bytes = await readExportBytes(page, LIBRARY, need(file, 'the PDF'))
+  const rendered = (await renderPdfPages({
+    browser,
+    bytes: Buffer.from(bytes),
+    libDir: (pdfjsDir as () => string)(),
+    scale: 0.25,
+  })) as { pages: { png: Buffer }[] }
+  const blank = await browser.newPage()
+  try {
+    return await blank.evaluate(
+      async ({ pngs, p01, swap }) => {
+        const close = (d: Uint8ClampedArray, at: number, rgb: number[]) =>
+          [0, 1, 2].every(
+            (i) => Math.abs((d[at + i] ?? NaN) - (rgb[i] ?? NaN)) <= 24,
+          )
+        const counts = { p01: 0, swap: 0 }
+        for (const b64 of pngs) {
+          const blob = new Blob([
+            Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)),
+          ])
+          const image = await createImageBitmap(blob)
+          const canvas = new OffscreenCanvas(image.width, image.height)
+          const ctx = canvas.getContext('2d')
+          if (ctx === null) throw new Error('no 2d')
+          ctx.drawImage(image, 0, 0)
+          const { data, width, height } = ctx.getImageData(
+            0,
+            0,
+            image.width,
+            image.height,
+          )
+          for (let y = 0; y < height; y += 4) {
+            for (let x = 0; x < width; x += 4) {
+              const at = (y * width + x) * 4
+              if (close(data, at, p01)) counts.p01 += 1
+              if (close(data, at, swap)) counts.swap += 1
+            }
+          }
+        }
+        return counts
+      },
+      {
+        pngs: rendered.pages.map((one) => one.png.toString('base64')),
+        p01: [...P01],
+        swap: [...SWAP],
+      },
+    )
+  } finally {
+    await blank.close()
+  }
+}
+
+/** The pages of the book (the grid of cells, the tray left out). */
+const bookPages = (page: Page) => page.locator('.pk-fp-grid')
+
+/** Each placed photo's folder id. */
+const placedRoots = (page: Page) =>
+  page.evaluate(() => {
+    const a = window.__photobooksProject as unknown as Api | undefined
+    if (!a) throw new Error('no test api')
+    const { book } = a.getBookStoreSnapshot()
+    return book.spreads.flatMap((s) =>
+      s.frames.flatMap((f) =>
+        f.assetId === undefined
+          ? []
+          : [book.assets[f.assetId]?.sourceRootId ?? ''],
+      ),
+    )
+  })
+
+test('F3 another folder with another p01.png keeps the placed p01 on the page and in the PDF, the other a tile of its own, also after a reload', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(180_000)
+  await makeBook(page, photos(6))
+  const before = await placed(page)
+  expect(before.map((f) => f.name)).toContain('p01.png')
+  const original = need(
+    before.find((f) => f.name === 'p01.png'),
+    'placed p01',
+  )
+
+  await folder(page, 'Other', [['p01.png', swapPng()], ...photos(1, 'o')])
+  await changeFolderTo(page, 'Other')
+  await expect(tray(page).locator('.pk-tray-folder')).toHaveText('Other', {
+    timeout: 30_000,
+  })
+  await settled(page)
+
+  // the placed p01 is the one picked first; the other p01 has its own id
+  expect(await placed(page)).toEqual(before)
+  const { gallery, names } = await api(page)
+  expect(gallery.filter((id) => names[id] === 'p01.png')).toHaveLength(2)
+  expect(gallery).toHaveLength(8)
+  const other = need(
+    gallery.find((id) => names[id] === 'p01.png' && id !== original.assetId),
+    'the other p01',
+  )
+  expect(other).not.toBe(original.assetId)
+
+  // the page paints the first p01, the tray the other one too
+  await expect
+    .poll(async () => (await paintCounts(bookPages(page))).p01, {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(0)
+  expect((await paintCounts(bookPages(page))).swap).toBe(0)
+  await expect
+    .poll(async () => (await paintCounts(tray(page))).swap, {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(0)
+
+  // the PDF prints the first p01, never the other
+  const printed = await pdfCounts(page, browser)
+  expect(printed.swap).toBe(0)
+  expect(printed.p01).toBeGreaterThan(0)
+
+  await reopen(page)
+  await expect
+    .poll(async () => await placed(page), { timeout: 30_000 })
+    .toEqual(before)
+  const reopened = await api(page)
+  expect(
+    reopened.gallery.filter((id) => reopened.names[id] === 'p01.png'),
+  ).toHaveLength(2)
+  // the new visit holds no access to Trip: its placed photos read "missing" (the other p01 is not put in its frame),
+  // the tray still paints the other p01
+  await expect(
+    tray(page).getByRole('button', { name: '6 missing' }),
+  ).toBeVisible({ timeout: 30_000 })
+  await expect
+    .poll(async () => (await paintCounts(tray(page))).swap, {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(0)
+  expect((await paintCounts(bookPages(page))).swap).toBe(0)
+  // the PDF prints the missing photo as an empty frame, never as the other p01
+  expect(await pdfCounts(page, browser)).toEqual({ p01: 0, swap: 0 })
+})
+
+test('F4 the same folder at another place reattaches every placed photo, in the PDF too, also after a reload', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(180_000)
+  await makeBook(page, photos(6))
+  const before = await placed(page)
+  expect(before).toHaveLength(6)
+  const [oldRoot] = await placedRoots(page)
+
+  // Trip moved to Moved/Trip: the same files (size and date), Trip left empty
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory()
+    const trip = await root.getDirectoryHandle('Trip')
+    const moved = await (
+      await root.getDirectoryHandle('Moved', { create: true })
+    ).getDirectoryHandle('Trip', { create: true })
+    const files: FileSystemFileHandle[] = []
+    for await (const handle of trip.values()) {
+      if (handle.kind === 'file') files.push(handle)
+    }
+    for (const file of files) {
+      await (
+        file as FileSystemFileHandle & {
+          move: (to: FileSystemDirectoryHandle) => Promise<void>
+        }
+      ).move(moved)
+    }
+  })
+  await changeFolderTo(page, 'Moved/Trip')
+  await settled(page)
+  await expect
+    .poll(async () => (await placed(page)).map((f) => f.name), {
+      timeout: 30_000,
+    })
+    .toEqual(before.map((f) => f.name))
+  // every placed photo is the one it was, now read from the moved folder; no tile twice
+  expect(await placed(page)).toEqual(before)
+  expect((await api(page)).gallery).toHaveLength(6)
+  const roots = new Set(await placedRoots(page))
+  expect(roots.size).toBe(1)
+  expect(roots.has(need(oldRoot, 'the old folder id'))).toBe(false)
+  await spreadPaintsPhotos(page)
+  expect((await pdfCounts(page, browser)).p01).toBeGreaterThan(0)
+
+  await reopen(page)
+  await expect
+    .poll(async () => await placed(page), { timeout: 30_000 })
+    .toEqual(before)
+  expect((await api(page)).gallery).toHaveLength(6)
+  await spreadPaintsPhotos(page)
+  expect((await pdfCounts(page, browser)).p01).toBeGreaterThan(0)
 })
