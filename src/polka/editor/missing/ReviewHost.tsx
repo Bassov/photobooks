@@ -108,9 +108,13 @@ export function ReviewHost() {
     // another folder only finds files: the photos it does not hold are not missing for that
     const before = getRelinkStatuses()
     const scope = assetScope()
-    const staged = await rescanRelinkFiles(await folderFiles(directory), {
-      directory,
-    })
+    const picked = await folderFiles(directory)
+    // another book open as the folder is walked: its files are not matched against that book's photos
+    if (assetScope() !== scope) {
+      if (mine === run.current) setLooking(null)
+      return
+    }
+    const staged = await rescanRelinkFiles(picked, { directory })
     // another book open meanwhile: the left book's statuses and toast stay out of it
     const left = assetScope() !== scope
     if (!left) replaceRelinkStatuses(before)
