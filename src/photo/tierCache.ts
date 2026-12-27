@@ -1,7 +1,13 @@
 import { getDerivedCache } from '../assets/derivedCache/instance'
 import { THUMB_PRESET_ID, tierPresetId } from '../assets/derivedCache/presets'
 import { processAsset } from './assetPool'
-import { assetSourceCovers, getAssetSource } from './assetSources'
+import {
+  assetSourceCovers,
+  getAssetSource,
+  noteAssetScope,
+  scopedAssetKey,
+  subscribeAssetScope,
+} from './assetSources'
 import type { DecodeJobPriority } from './decodeQueuePolicy'
 import { WORKING_PREVIEW_EDGE } from './imageTiers'
 import { BoundedLru, ObjectUrlLru } from './objectUrlLru'
@@ -19,6 +25,8 @@ const inflight = new Map<string, Inflight>()
 
 interface PendingTier {
   key: string
+  /** Who hears the publish (`listenerKey`). */
+  listenerKey: string
   buffer: ArrayBuffer
   mimeType: string
 }
@@ -36,8 +44,34 @@ const lastTier = new BoundedLru<{ buffer: ArrayBuffer; mimeType: string }>({
   onRelease: () => undefined,
 })
 
+/** The open book's key: equal photo ids of two books never share a picture. */
 function tierCacheKey(assetId: string, tier: number): string {
+  return `${scopedAssetKey(assetId)}:${String(tier)}`
+}
+
+/** Listeners hear by photo id: a mounted reader stays subscribed across a book switch. */
+function listenerKey(assetId: string, tier: number): string {
   return `${assetId}:${String(tier)}`
+}
+
+/**
+ * Another book opened: its pictures live under its own keys, so the left book's jobs are aborted (they would take
+ * decode slots) and every mounted reader reads again, after the current task (never inside a render).
+ */
+subscribeAssetScope(() => {
+  for (const job of inflight.values()) {
+    job.controller.abort()
+  }
+  inflight.clear()
+  queueMicrotask(notifyAll)
+})
+
+function notifyAll(): void {
+  for (const set of listeners.values()) {
+    for (const listener of set) {
+      listener()
+    }
+  }
 }
 
 export function getTierUrl(assetId: string, tier: number): string | undefined {
@@ -49,7 +83,7 @@ export function subscribeTier(
   tier: number,
   listener: () => void,
 ): () => void {
-  const key = tierCacheKey(assetId, tier)
+  const key = listenerKey(assetId, tier)
   const set = listeners.get(key) ?? new Set()
   set.add(listener)
   listeners.set(key, set)
@@ -67,7 +101,10 @@ export function requestTier(
   tier: number,
   cacheKey?: string,
 ): void {
+  // A reader of a book opened just now: the left book's jobs stop before this one starts.
+  noteAssetScope()
   const key = tierCacheKey(assetId, tier)
+  const heard = listenerKey(assetId, tier)
   // A finished job waits in `pending` for its frame; a second one would
   // replace (and revoke) the URL the first publishes.
   if (
@@ -96,6 +133,7 @@ export function requestTier(
           lastTier.set(key, { buffer: bytes, mimeType: got.value.mimeType })
           pending.push({
             key,
+            listenerKey: heard,
             buffer: bytes,
             mimeType: got.value.mimeType,
           })
@@ -119,6 +157,7 @@ export function requestTier(
           lastTier.set(key, { buffer: bytes, mimeType: thumb.value.mimeType })
           pending.push({
             key,
+            listenerKey: heard,
             buffer: bytes,
             mimeType: thumb.value.mimeType,
           })
@@ -167,6 +206,7 @@ export function requestTier(
         }
         pending.push({
           key,
+          listenerKey: heard,
           buffer: retained,
           mimeType: selected.mimeType,
         })
@@ -276,7 +316,8 @@ export async function putCachedTierForHash(
   if (cacheKey.length === 0) {
     return
   }
-  const prefix = `${assetId}:`
+  // Only the open book's tiers: a left book's bytes under an equal id never go under this book's key.
+  const prefix = `${scopedAssetKey(assetId)}:`
   const cache = await getDerivedCache()
   const puts: Promise<unknown>[] = []
   for (const [key, entry] of lastTier.entries()) {
@@ -329,7 +370,7 @@ function flushPending(): void {
     const blob = new Blob([item.buffer], { type: item.mimeType })
     const url = URL.createObjectURL(blob)
     lru.set(item.key, url)
-    const set = listeners.get(item.key)
+    const set = listeners.get(item.listenerKey)
     if (set) {
       for (const listener of set) {
         listener()

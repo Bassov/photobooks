@@ -2,7 +2,12 @@ import { getDerivedCache } from '../assets/derivedCache/instance'
 import { THUMB_PRESET_ID } from '../assets/derivedCache/presets'
 import { revokeObjectUrlWhenUnused } from '../lib/objectUrlRevoke'
 import {
+  assetScope,
+  bindAssetScope,
   getAssetSource,
+  noteAssetScope,
+  scopedAssetKey,
+  subscribeAssetScope,
   subscribeAssetSourceRetains,
 } from '../photo/assetSources'
 import { noteDecodeScrollActivity } from '../photo/decodeScrollQuiet'
@@ -12,8 +17,10 @@ import type {
 } from '../assets/derivedCache/types'
 import {
   getAssetCacheKey,
+  getBookStoreSnapshot,
   getGalleryIdsSnapshot,
   subscribeAssetRemovals,
+  subscribeBookStore,
 } from './bookStore'
 import {
   filmstripScrollQuietRemainingMs,
@@ -42,9 +49,15 @@ interface ThumbEntry {
   blob: Blob
   url: string
   byteLength: number
+  assetId: string
+  /** The book (asset scope) the bytes belong to. */
+  scope: string
 }
 
-/** Map order is LRU order: oldest first (set / mount re-inserts). */
+/**
+ * Keyed by `scopedAssetKey` (open book + photo id): two books can hold equal photo ids, and a book opened again
+ * finds its own thumbs still hot. Map order is LRU order: oldest first (set / mount re-inserts).
+ */
 const entries = new Map<string, ThumbEntry>()
 let totalBytes = 0
 let byteBudget = DEFAULT_BYTE_BUDGET
@@ -129,13 +142,62 @@ subscribeAssetRemovals((assetIds) => {
     hydrateQueue.delete(assetId)
     hydrateInflight.get(assetId)?.abort()
     hydrateInflight.delete(assetId)
-    const entry = entries.get(assetId)
+    const key = scopedAssetKey(assetId)
+    const entry = entries.get(key)
     if (entry !== undefined) {
-      removeEntry(assetId, entry)
+      removeEntry(key, entry)
       enqueueNotify(assetId)
     }
   }
 })
+
+/**
+ * The asset scope is the open book's id; the book store tells every change (the store publishes the new book
+ * before any reader of it can mount or start a bulk pass).
+ */
+bindAssetScope(() => getBookStoreSnapshot().book.id)
+subscribeBookStore(noteAssetScope)
+
+/**
+ * Another book opened: the left book's reads stop (they would store its bytes for the new one, or take its read
+ * slots), its hot thumbs stay under its own key for a return, and every mounted tile reads again after the current
+ * task (never inside a render).
+ */
+subscribeAssetScope(() => {
+  stopBookWork()
+  queueMicrotask(notifyAllTiles)
+})
+
+/**
+ * Stop the reads, the bulk pass and the queued notifies of the book left (or of every book, on reset). The test
+ * hold (`holdThumbBulkHydrateForTests`) stays: a held pass of the left book returns stale once released, and the
+ * new book's pass waits on the same hold. Only the reset lets it go.
+ */
+function stopBookWork(): void {
+  bulkGeneration += 1
+  bulkStats = idleBulkStats()
+  bulkInflight = new Set()
+  pendingNotify.clear()
+  for (const controller of hydrateInflight.values()) {
+    controller.abort()
+  }
+  hydrateQueue.clear()
+  hydrateRunning.clear()
+  hydrateInflight.clear()
+  waitingForFile.clear()
+}
+
+function notifyAllTiles(): void {
+  publishGeneration += 1
+  for (const set of assetListeners.values()) {
+    for (const listener of set) {
+      listener()
+    }
+  }
+  for (const listener of publishListeners) {
+    listener()
+  }
+}
 
 function viewportIds(): ReadonlySet<string> {
   return new Set(viewportProvider?.() ?? [])
@@ -154,35 +216,39 @@ function notifyAsset(assetId: string): void {
   }
 }
 
-function removeEntry(assetId: string, entry: ThumbEntry): void {
-  entries.delete(assetId)
+function removeEntry(key: string, entry: ThumbEntry): void {
+  entries.delete(key)
   totalBytes -= entry.byteLength
   // A mounted img may still show it until its notify lands.
   revokeObjectUrlWhenUnused(entry.url)
 }
 
 function evictOverBudget(): void {
-  for (const [assetId, entry] of entries) {
+  const scope = assetScope()
+  for (const [key, entry] of entries) {
     if (totalBytes <= byteBudget) {
       return
     }
-    // Mounted tiles keep their URL; they are re-touched on the next mount.
-    if (!assetListeners.has(assetId)) {
-      removeEntry(assetId, entry)
+    // Mounted tiles keep their URL; they are re-touched on the next mount. A left book has none mounted.
+    if (entry.scope !== scope || !assetListeners.has(entry.assetId)) {
+      removeEntry(key, entry)
     }
   }
 }
 
 /** Create the object URL as soon as bytes arrive; replace revokes the old one. */
 function storeThumb(assetId: string, blob: Blob): void {
-  const prior = entries.get(assetId)
+  const key = scopedAssetKey(assetId)
+  const prior = entries.get(key)
   if (prior !== undefined) {
-    removeEntry(assetId, prior)
+    removeEntry(key, prior)
   }
-  entries.set(assetId, {
+  entries.set(key, {
     blob,
     url: URL.createObjectURL(blob),
     byteLength: blob.size,
+    assetId,
+    scope: assetScope(),
   })
   totalBytes += blob.size
   evictOverBudget()
@@ -336,12 +402,12 @@ export function getThumbPublishGeneration(): number {
 
 /** O(1) snapshot read: the URL exists from the moment the bytes arrive. */
 export function getThumbUrl(assetId: string): string | undefined {
-  return entries.get(assetId)?.url
+  return entries.get(scopedAssetKey(assetId))?.url
 }
 
-/** True when this session holds thumb bytes for the asset. */
+/** True when this session holds the open book's thumb bytes for the asset. */
 export function hasThumbData(assetId: string): boolean {
-  return entries.has(assetId)
+  return entries.has(scopedAssetKey(assetId))
 }
 
 export function setThumbUrl(
@@ -383,7 +449,8 @@ export async function putCachedThumbForHash(
   if (cacheKey.length === 0) {
     return
   }
-  const entry = entries.get(assetId)
+  // Only the open book's thumb: a left book's bytes under an equal id never go under this book's key.
+  const entry = entries.get(scopedAssetKey(assetId))
   if (entry === undefined) {
     return
   }
@@ -445,7 +512,7 @@ async function readCachedThumb(request: HydrateRequest): Promise<boolean> {
   if (!got.ok) {
     return true
   }
-  if (!entries.has(assetId)) {
+  if (!entries.has(scopedAssetKey(assetId))) {
     storeCachedThumb(assetId, got.value)
   }
   return false
@@ -487,10 +554,11 @@ async function runHydrate(request: HydrateRequest): Promise<void> {
 
 /** Tile mount: touch a hot entry, else queue a DerivedCache read. */
 export function ensureThumb(assetId: string, cacheKey?: string): void {
-  const entry = entries.get(assetId)
+  const key = scopedAssetKey(assetId)
+  const entry = entries.get(key)
   if (entry !== undefined) {
-    entries.delete(assetId)
-    entries.set(assetId, entry)
+    entries.delete(key)
+    entries.set(key, entry)
     return
   }
   if (hydrateInflight.has(assetId) || hydrateQueue.has(assetId)) {
@@ -562,7 +630,7 @@ function nextBulkBatch(
     // A started mount read always stores; a queued one drops on unmount.
     if (
       cacheKey !== undefined &&
-      !entries.has(assetId) &&
+      !entries.has(scopedAssetKey(assetId)) &&
       !hydrateInflight.has(assetId)
     ) {
       batch.push({ assetId, cacheKey })
@@ -603,7 +671,7 @@ function storeBulkRead(inflight: Set<string>, read: BulkRead): boolean {
   }
   if (!got.ok) {
     bulkStats.missed += 1
-  } else if (!entries.has(assetId)) {
+  } else if (!entries.has(scopedAssetKey(assetId))) {
     if (totalBytes + got.value.bytes.byteLength > byteBudget) {
       return false
     }
@@ -770,36 +838,19 @@ export function getThumbCacheStatsForTests(): {
 }
 
 export function resetThumbCache(): void {
-  bulkGeneration += 1
-  bulkStats = idleBulkStats()
+  stopBookWork()
   // A held pass is stale now: let it return.
   releaseThumbBulkHydrateForTests()
   putCacheKeys.clear()
-  pendingNotify.clear()
   flushScheduled = false
   clearTimeout(flushWatchdogTimer)
   flushWatchdogTimer = undefined
   clearTimeout(quietFlushTimer)
   quietFlushTimer = undefined
-  for (const controller of hydrateInflight.values()) {
-    controller.abort()
-  }
-  hydrateQueue.clear()
-  hydrateRunning.clear()
-  hydrateInflight.clear()
-  waitingForFile.clear()
   unwatchRetains?.()
   unwatchRetains = undefined
-  for (const [assetId, entry] of entries) {
-    removeEntry(assetId, entry)
+  for (const [key, entry] of entries) {
+    removeEntry(key, entry)
   }
-  publishGeneration += 1
-  for (const set of assetListeners.values()) {
-    for (const listener of set) {
-      listener()
-    }
-  }
-  for (const listener of publishListeners) {
-    listener()
-  }
+  notifyAllTiles()
 }
