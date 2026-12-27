@@ -5,7 +5,7 @@
 - [x] 3. Background warm drops a left job's result + tests (`src/editor/thumbBackgroundWarm.test.ts`).
 - [x] 4. Cache-miss file resolve keeps no late file; decode re-checks abort + tests (`src/editor/thumbMissDecode.test.ts`).
 - [x] 5. Session-asset upgrade and sample thumbs stop for a left book + tests (`src/editor/upgradeSessionAssets.test.ts`, `src/polka/sample/sampleThumbs.test.ts`).
-- [x] 6. Spec delta: work finished after the book was left.
+- [x] 6. Spec delta: work finished after the book was left (`openspec/specs/asset-source/spec.md`, commit 46118e51).
 
 ## Manual test scenarios
 
