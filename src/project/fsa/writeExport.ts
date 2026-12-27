@@ -27,6 +27,7 @@ export interface ExportDirectoryHandle {
     name: string,
     options?: { create?: boolean },
   ) => Promise<ExportFileHandle>
+  removeEntry: (name: string) => Promise<void>
 }
 
 export type ExportWriteResult =
@@ -39,10 +40,11 @@ export interface ExportStream {
   write: (chunk: Uint8Array) => void
   /**
    * After the queued writes: replaces a same-name file with the written one,
-   * or gives the first failure's code (opening included) and leaves it.
+   * or gives the first failure's code (opening included) and leaves it;
+   * a file this export created is removed.
    */
   close: () => Promise<ExportWriteResult>
-  /** After the queued writes: drops them, a same-name file stays. */
+  /** After the queued writes: drops them; a same-name file stays, a new one goes. */
   abort: () => Promise<void>
 }
 
@@ -59,6 +61,8 @@ export function openExport(
   const fail = (error: unknown) => {
     failure ??= { error }
   }
+  // `exports/` once this export made the file there.
+  let created: ExportDirectoryHandle | undefined
   const target = (async () => {
     const root = await library
     if (root === null) {
@@ -67,12 +71,25 @@ export function openExport(
     const exports = await root.getDirectoryHandle(EXPORTS_DIR, {
       create: true,
     })
+    const existed = await exports.getFileHandle(name).then(
+      () => true,
+      (error: unknown) => {
+        if (error instanceof Error && error.name === 'NotFoundError') {
+          return false
+        }
+        throw error
+      },
+    )
+    // Chromium makes an empty file here at once; a failed first export removes it.
     const file = await exports.getFileHandle(name, { create: true })
+    if (!existed) created = exports
     return { file, writable: await file.createWritable() }
   })()
   let queue = target.then(() => undefined, fail)
-  const drop = () =>
-    target.then(({ writable }) => writable.abort()).catch(() => undefined)
+  const drop = async () => {
+    await target.then(({ writable }) => writable.abort()).catch(() => undefined)
+    await created?.removeEntry(name).catch(() => undefined)
+  }
 
   return {
     write: (chunk) => {
