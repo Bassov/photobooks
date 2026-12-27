@@ -16,11 +16,10 @@
 | `src/core/ops/gallery.ts`             | record rows; `forgetRemovedPhotos`; `isRemovedPhoto`            |
 | `src/core/ops/applyBookOp.ts`         | op fields / new op                                              |
 | `src/core/index.ts`                   | exports                                                         |
-| `src/core/testing/bookModel.ts`       | model of the new op                                             |
 | `src/editor/bookHistory.ts`           | new op not a step                                               |
 | `src/polka/editor/frame/stepWords.ts` | new op has no word (table must be full)                         |
 | `src/editor/bookStore.ts`             | `removeFailedImportAssets` keepOut false; `forgetRemovedPhotos` |
 | `src/editor/photoRootSession.ts`      | filter in rescan; forget on Change folder; #1510 leftovers      |
 | `openspec/specs/book-core/spec.md`    | delta                                                           |
 
-- Tests: `src/core/ops/removedPhotos.test.ts` (ops + parse without field), `src/editor/removedPhotosRescan.test.ts` (Done-when, many, all, changed file, other book, Undo), `src/editor/photoRootSession.test.ts` (rescanPhotoFolderNow/checkForNewPhotos, restore, same folder again), `src/editor/session/changeFolderMidRead.test.ts` (leftovers).
+- Tests: `src/core/ops/removedPhotos.test.ts` (ops + parse without field), `src/editor/removedPhotosRescan.test.ts` (Done-when, many, all, changed file, other book, Undo), `src/editor/photoRootSession.test.ts` (rescanPhotoFolderNow/checkForNewPhotos, restore, same folder again), `src/editor/session/changeFolderMidRead.test.ts` (leftovers); op-table tests `src/editor/bookHistoryOps.test.ts`, `src/polka/editor/frame/stepWords.test.ts` name the new op. The reference model `src/core/testing/bookModel.ts` tracks gallery and placements only, so it stays as is.
