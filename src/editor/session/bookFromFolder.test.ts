@@ -27,6 +27,7 @@ import {
   changePhotoFolder,
   checkForNewPhotos,
   importFolderIntoBook,
+  folderSkippedStatusText,
   makeBookFromFiles,
   makeBookFromFolder,
   placeResumedMaking,
@@ -1011,5 +1012,13 @@ describe('changePhotoFolder', () => {
 
     expect(io.clearForReplace).not.toHaveBeenCalled()
     expect(io.importEntries).toHaveBeenCalledOnce()
+  })
+})
+
+describe('folderSkippedStatusText', () => {
+  it('formats folder skip summaries for the status line (not toast copy)', () => {
+    expect(folderSkippedStatusText(1)).toBe('1 non-image file skipped')
+    expect(folderSkippedStatusText(3)).toBe('3 non-image files skipped')
+    expect(folderSkippedStatusText(2)).not.toMatch(/toast/i)
   })
 })

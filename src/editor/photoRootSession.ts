@@ -60,17 +60,9 @@ import {
 export type PhotoAccessPhase = 'idle' | 'permission-required'
 
 let activeSpreadId: string | null = null
-const activeSpreadListeners = new Set<() => void>()
 
 export function getActiveSpreadId(): string | null {
   return activeSpreadId
-}
-
-export function subscribeActiveSpreadId(listener: () => void): () => void {
-  activeSpreadListeners.add(listener)
-  return () => {
-    activeSpreadListeners.delete(listener)
-  }
 }
 
 export function setActiveSpreadId(next: string | null): void {
@@ -79,37 +71,11 @@ export function setActiveSpreadId(next: string | null): void {
   }
   activeSpreadId = next
   setCoverSelected(false)
-  for (const listener of activeSpreadListeners) {
-    listener()
-  }
 }
 
-type SpreadRevealListener = (spreadId: string, frameId: string | null) => void
-
-const spreadRevealListeners = new Set<SpreadRevealListener>()
-
-/**
- * Ask the pasteboard (windowed) to scroll a spread into view and make it
- * active. With `frameId` it scrolls straight to that frame instead (B4 inset
- * rule of the placed-badge jump).
- */
-export function requestSpreadReveal(
-  spreadId: string,
-  frameId: string | null = null,
-): void {
+/** Make a spread the active one (the editor shows the active spread). */
+export function requestSpreadReveal(spreadId: string): void {
   setActiveSpreadId(spreadId)
-  for (const listener of spreadRevealListeners) {
-    listener(spreadId, frameId)
-  }
-}
-
-export function subscribeSpreadRevealRequest(
-  listener: SpreadRevealListener,
-): () => void {
-  spreadRevealListeners.add(listener)
-  return () => {
-    spreadRevealListeners.delete(listener)
-  }
 }
 
 export function resetActiveSpreadIdForTests(): void {

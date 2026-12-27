@@ -9,7 +9,7 @@ import {
   type Frame,
   type ZMove,
 } from '../core'
-import type { IconProps } from '../ui/Icon'
+import type { IconName } from '../render/iconGlyphs'
 import { dispatchBookOp, getBookStoreSnapshot } from './bookStore'
 import type { FrameDragSource } from './dropTargets'
 import { EDITOR_SHORTCUT, registerKeymap, type KeyChord } from './editorKeymap'
@@ -24,10 +24,10 @@ export type FrameTarget = FrameDragSource
 export type ArrangeAction = { kind: 'z'; move: ZMove } | { kind: 'lock' }
 
 /** `keys` in the kit's wording (`uikit/src/sandbox/inspector.tsx` Arrange). */
-export const Z_MOVES: readonly {
+const Z_MOVES: readonly {
   move: ZMove
   label: string
-  icon: IconProps['name']
+  icon: IconName
   keys: string
 }[] = [
   {
@@ -51,8 +51,6 @@ export const Z_MOVES: readonly {
   },
 ]
 
-export const LOCK_KEYS = 'Ctrl+Shift+L'
-
 export function zOrderOp(target: FrameTarget, move: ZMove): BookOp {
   return {
     type: 'reorderFrame',
@@ -75,10 +73,7 @@ export function lockOp(target: FrameTarget, locked: boolean): BookOp {
  * The frame (own or a local copy) on its book or parent spread (both take the
  * same frame ops). A copy has no z-order moves: it keeps the parent slot.
  */
-export function findTargetFrame(
-  book: Book,
-  target: FrameTarget,
-): Frame | undefined {
+function findTargetFrame(book: Book, target: FrameTarget): Frame | undefined {
   const found = editableSpread(book, target.spreadId)
   return found === undefined
     ? undefined
@@ -163,7 +158,7 @@ export interface FrameSetTarget {
 }
 
 /** The set's frames on its book or parent spread, in spread order. */
-export function findSetFrames(book: Book, set: FrameSetTarget): Frame[] {
+function findSetFrames(book: Book, set: FrameSetTarget): Frame[] {
   const found = editableSpread(book, set.spreadId)
   return found === undefined
     ? []
@@ -246,7 +241,7 @@ export function setLayerRange(
 }
 
 /** The selection as a set when 2 or more frames are selected, else null. */
-export function selectedSet(): FrameSetTarget | null {
+function selectedSet(): FrameSetTarget | null {
   const selection = getFrameSelection()
   return selection !== null && selection.frameIds.length > 1 ? selection : null
 }

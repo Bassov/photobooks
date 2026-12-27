@@ -6,9 +6,6 @@ export const ASSET_DRAG_MIME = 'application/x-photobooks-asset'
 
 export const FRAME_DRAG_MIME = 'application/x-photobooks-frame'
 
-/** Newline-joined asset ids when a multi-selection is dragged. */
-export const ASSET_MULTI_MIME = 'application/x-photobooks-assets'
-
 /** Minimum height of the "new spread" zone under each spread. */
 const GAP_ZONE_MIN_PX = 16
 
@@ -120,7 +117,7 @@ export interface DropIndexInput {
   spreadHeightPx?: number
 }
 
-export interface DropTarget {
+interface DropTarget {
   spreadId: string
   frameId: string
   filled: boolean

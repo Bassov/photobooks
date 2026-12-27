@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { SPREAD_PX_PER_MM } from '../render/frameBox'
-import { runAtInterfaceScale } from '../ui/uiScale.test-helpers'
 import {
   assetIdsOnSpread,
   desiredTiersForItems,
@@ -93,14 +92,11 @@ describe('spreadPreviewKeys', () => {
     expect(positiveDevicePixelRatio(undefined)).toBe(1)
   })
 
-  it('defaults to device px per app px: devicePixelRatio × interface scale', () => {
+  it('defaults to device px per app px: devicePixelRatio (one size, D8)', () => {
     vi.stubGlobal('devicePixelRatio', 2)
-    expect(positiveDevicePixelRatio()).toBe(2)
-    const restore = runAtInterfaceScale(1.5)
     try {
-      expect(positiveDevicePixelRatio()).toBe(3)
+      expect(positiveDevicePixelRatio()).toBe(2)
     } finally {
-      restore()
       vi.unstubAllGlobals()
     }
   })

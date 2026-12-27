@@ -20,8 +20,8 @@ import {
 import {
   getProblemRevisionSnapshot,
   missingAssetChecker,
-  subscribeRelink,
-} from '../../../editor/relink'
+} from '../../../editor/relink/hatch'
+import { subscribeRelink } from '../../../editor/relink/statusStore'
 import {
   resolveSpreadPreviewUrl,
   subscribeAssetIds,

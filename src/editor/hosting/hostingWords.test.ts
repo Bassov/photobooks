@@ -30,9 +30,6 @@ describe('hostingWords', () => {
     const r2 = source('publish/r2Errors.ts')
     expect(copiedFrom(r2, CHECK_WORDS.other)).toBe(true)
     expect(copiedFrom(r2, CHECK_WORDS.otherAnswer)).toBe(true)
-    expect(
-      copiedFrom(source('editor/HostingSection.tsx'), CHECK_WORDS.notStored),
-    ).toBe(true)
   })
 
   it('copies the form sentences the kit has no FORMAT for', () => {

@@ -1,5 +1,3 @@
-import { createElement } from 'react'
-import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { addToGallery, applyTemplate, placeAsset } from '../core'
 import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
@@ -9,7 +7,6 @@ import {
   getBookStoreSnapshot,
   resetBookStore,
 } from './bookStore'
-import { Filmstrip } from './Filmstrip'
 import {
   frameControlLabel,
   getFrameSelection,
@@ -35,7 +32,6 @@ import {
 
 describe('frameSelection', () => {
   afterEach(() => {
-    cleanup()
     resetFrameSelection()
     resetGallerySelection()
     resetBookStore()
@@ -157,10 +153,6 @@ describe('frameSelection', () => {
     })
 
     expect(getFrameSource()).toBeNull()
-    render(createElement(Filmstrip))
-    expect(
-      document.querySelector('.filmstrip-unplace')?.hasAttribute('disabled'),
-    ).toBe(true)
   })
 
   it('labels frames next to an empty selected frame without offering a move', () => {
@@ -267,10 +259,6 @@ describe('frameSelection', () => {
     resetBookStore()
 
     expect(getFrameSource()).toBeNull()
-    render(createElement(Filmstrip))
-    expect(
-      document.querySelector('.filmstrip-unplace')?.hasAttribute('disabled'),
-    ).toBe(true)
   })
 
   it('notifies gallery subscribers only when a photo becomes selected or cleared', () => {

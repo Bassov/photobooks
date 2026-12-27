@@ -82,8 +82,6 @@ import {
   libraryLabelRead,
   librarySeeded,
   recentsBumped,
-  snapshotPatched,
-  surfaceForced,
   unsupportedEntered,
 } from './session/sessionState'
 import {
@@ -1316,25 +1314,6 @@ function dispatchBookOpForTests(op: BookOp): void {
   dispatchBookOp(op)
 }
 
-/** Test seam: force access chrome phase without a real FSA denial. */
-export function setSurfaceForTests(next: ProjectSessionSurface): void {
-  sessionStore.apply(surfaceForced(next))
-  emit()
-}
-
-/** Test seam: patch snapshot fields for screen RTL without full session setup. */
-export function patchProjectSessionSnapshotForTests(
-  patch: Partial<
-    Pick<
-      ProjectSessionSnapshot,
-      'restorePending' | 'libraryLabel' | 'homeError' | 'actionBusy'
-    >
-  >,
-): void {
-  sessionStore.apply(snapshotPatched(patch))
-  emit()
-}
-
 export function setAccessPhaseForTests(phase: AccessPhase): void {
   sessionStore.apply(accessForced(phase))
   if (phase === 'permission-required') {
@@ -1478,7 +1457,7 @@ export function exposeProjectSessionTestApi(
     makeBookFromFiles: async (name, files) =>
       (await import('./session/bookFromFolder')).makeBookFromFiles(name, files),
   }
-  void import('./relink').then((relink) => {
+  void import('./relink/exposeRelinkTestApi').then((relink) => {
     relink.exposeRelinkTestApi(win)
   })
   void import('./photoRootSession').then((photoRoot) => {

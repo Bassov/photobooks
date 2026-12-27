@@ -1,6 +1,6 @@
 /** Kit v0.9 page-size presets — one page, portrait base (cm). */
 
-export type PageSizePresetId =
+type PageSizePresetId =
   'A6' | 'A5' | 'A4' | 'A3' | 'Letter' | 'sq20' | 'sq30' | 'custom'
 
 export interface PageSizePreset {
@@ -22,9 +22,8 @@ export const PAGE_SIZE_PRESETS: readonly PageSizePreset[] = [
   { id: 'sq30', name: 'Square 30×30', wCm: 30, hCm: 30 },
 ]
 
-export const DEFAULT_PAGE_PRESET_ID: PageSizePresetId = 'A5'
-export const CUSTOM_CM_MIN = 10
-export const CUSTOM_CM_MAX = 42
+const CUSTOM_CM_MIN = 10
+const CUSTOM_CM_MAX = 42
 
 export function fmtCm(n: number): string {
   return (Math.round(n * 10) / 10).toString()

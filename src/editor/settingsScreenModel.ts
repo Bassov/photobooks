@@ -1,4 +1,4 @@
-import type { IconName } from '../ui/icons/glyphs'
+import type { IconName } from '../render/iconGlyphs'
 
 export type SettingsSectionId =
   'library' | 'hosting' | 'site' | 'print' | 'interface'

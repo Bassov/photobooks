@@ -81,9 +81,6 @@ export function exportStatusText(percent: number): string {
   return `Exporting site, ${String(percent)}%`
 }
 
-export const EXPORT_DONE_STATUS = 'Site exported'
-export const EXPORT_FAILED_STATUS = 'Site export failed'
-
 export function exportRunningTitle(percent: number): string {
   return `Exporting site · ${String(percent)}%`
 }

@@ -1,7 +1,5 @@
 import { GUIDE_OVERSHOOT_MM } from '../core'
 
-export type GuideOrientation = 'horizontal' | 'vertical'
-
 export type GuideDrop = 'commit' | 'remove' | 'cancel'
 
 /** Offset in mm along the guide's axis for a client pointer coordinate (0.1 mm steps). */

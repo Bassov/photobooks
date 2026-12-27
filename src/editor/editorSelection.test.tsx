@@ -9,22 +9,19 @@ import {
   subscribeCropMode,
 } from './cropMode'
 import {
-  isBookSettingsSelected,
-  setBookSettingsSelected,
-  subscribeBookSettingsSelection,
-} from './bookSettingsSelection'
-import {
   isCoverSelected,
   setCoverSelected,
   subscribeCoverSelection,
 } from './coverSelection'
 import {
+  clearEditorSelection,
   cropOf,
   getEditorSelection,
   setEditorSelection,
   setMastersContext,
   subscribeEditorSlice,
   useEditorSelection,
+  type EditorSelection,
   type EditorSelectionKind,
 } from './editorSelection'
 import {
@@ -48,6 +45,17 @@ import {
   setPickedParentId,
   subscribeLeftPanelTab,
 } from './leftPanelTabStore'
+
+/** Book settings as a kind of the union (its old view went with the old inspector). */
+const bookOf = (selection: EditorSelection): boolean =>
+  selection.kind === 'book'
+const isBookSettingsSelected = (): boolean => bookOf(getEditorSelection())
+const subscribeBookSettingsSelection = (listener: () => void): (() => void) =>
+  subscribeEditorSlice(bookOf, listener)
+function setBookSettingsSelected(next: boolean): void {
+  if (next) setEditorSelection({ kind: 'book' })
+  else clearEditorSelection(['book'])
+}
 
 const FRAMES = { spreadId: 's1', frameIds: ['f1', 'f2'] }
 /** The filled frame of `makeBookWithAsset`. */

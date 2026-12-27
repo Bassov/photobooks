@@ -63,7 +63,7 @@ import { spreadFrameControlStyle } from './spreadChromeStyles'
 import { SPREAD_VIEW_TEST_ID } from './spreadViewSelector'
 import { PHOTO_CAPTION_SIZE_MM, TEXT_COLOR, textNodeStyle } from './textStyles'
 import { CAPTION_COLOR } from '../core/pdf/textLayout'
-import { ICON_GLYPHS } from '../ui/icons/glyphs'
+import { ICON_GLYPHS } from './iconGlyphs'
 import { PhotoChrome } from './PhotoChrome'
 import './SpreadView.css'
 
@@ -151,7 +151,7 @@ const IMAGE_PLUS_GLYPH: GlyphNodes = [
 ]
 
 /** Decorative chrome glyph at an exact px size (the Icon set has no 12). */
-export function FrameGlyph({
+function FrameGlyph({
   nodes,
   size,
   name,

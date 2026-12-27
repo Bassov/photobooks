@@ -18,32 +18,10 @@ export const COMPLEXITY_BASELINE = {
   'src/core/ops/applyBookOp.ts': { "Function 'applyRaw'": [89] },
   'src/core/pageNumbers.ts': { "Function 'folioOn'": [17] },
   'src/core/pdf/paintCoverPdf.ts': { "Async function 'paintCoverPdf'": [21] },
-  'src/editor/EditorFrame.tsx': { "Function 'EditorFrame'": [20] },
-  'src/editor/Filmstrip.tsx': { "Arrow function in 'FilmstripGrid'": [20] },
-  'src/editor/FilmstripStatus.tsx': { "Function 'FilmstripStatus'": [16] },
-  'src/editor/FrameContextMenu.tsx': { "Function 'runFrameRow'": [21] },
-  'src/editor/HostingSetup.tsx': { "Function 'HostingSetup'": [42] },
-  'src/editor/Inspector.tsx': { "Function 'Inspector'": [30] },
-  'src/editor/LibraryScreen.tsx': { "Function 'LibraryScreen'": [21] },
   'src/editor/bookStore.ts': {
     "Function 'flushPendingGalleryAndMeta'": [27],
     "Function 'getAssetCacheKey'": [24],
     "Function 'paintInputKey'": [23],
-  },
-  'src/editor/cropGesture.ts': { "Arrow function 'onKeyDown'": [16] },
-  'src/editor/export/ExportSiteDialog.tsx': {
-    "Function 'ExportSiteDialog'": [20],
-  },
-  'src/editor/frameGesture.ts': { "Arrow function 'onDown'": [47] },
-  'src/editor/frameHandleGesture.ts': {
-    "Arrow function 'onDown'": [21],
-    "Arrow function 'onKey'": [18],
-  },
-  'src/editor/frameMenuModel.ts': { "Function 'frameMenuRows'": [16] },
-  'src/editor/galleryDrop.ts': {
-    "Function 'activateFrame'": [16],
-    "Arrow function 'onDrop'": [17],
-    "Arrow function 'onKeyDown'": [16],
   },
   'src/editor/importPhotos.ts': {
     "Async function 'importPhotoFilesInner'": [31],
@@ -51,12 +29,10 @@ export const COMPLEXITY_BASELINE = {
   'src/editor/jpegHeadPass.ts': {
     "Async arrow function in 'runJpegHeadPass'": [18],
   },
-  'src/editor/photoGesture.ts': { "Arrow function 'onDown'": [26] },
   'src/editor/photoRootSession.ts': {
     "Async arrow function in 'startFolderRescan'": [36],
     "Async function 'importScannedEntriesInBatches'": [17],
   },
-  'src/editor/print/PrintDialog.tsx': { "Function 'PrintDialog'": [26] },
   'src/editor/print/printStore.ts': { "Function 'reducePrint'": [26] },
   'src/editor/print/startPrint.ts': { "Async function 'runPrint'": [23] },
   'src/editor/projectSession.ts': {
@@ -82,12 +58,6 @@ export const COMPLEXITY_BASELINE = {
     "Function 'SpreadView'": [38],
     "Function 'SpreadFrame'": [73],
   },
-  'src/render/useLightboxZoom.ts': { "Arrow function 'onPointerUp'": [18] },
-  'src/site/SiteRoom.tsx': { "Function 'SiteRoom'": [35] },
-  'src/site/book/gl/open.ts': { "Method 'set'": [27] },
-  'src/site/book/reader.tsx': { "Arrow function 'onPointerMove'": [19] },
-  'src/site/book/readerGeo.ts': { "Function 'turnShell'": [19] },
-  'src/ui/NumberField.tsx': { "Function 'NumberField'": [22] },
   'src/worker/cfRelay.ts': { "Function 'isCorsRule'": [20] },
   'uikit/src/book/Flatplan/useBookKeys.ts': {
     "Arrow function 'onKeyDown'": [39],

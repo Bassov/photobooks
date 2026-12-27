@@ -111,17 +111,16 @@ async function sameShot(page: Page, frameId: string, inset = 0) {
   return after.equals(before)
 }
 
-/** The old token file's names `SpreadView.css` reads. */
+/** The names `SpreadView.css` reads from outside (the old tree's tokens; its token file is gone). */
 function oldTokenNames(): string[] {
   const css = readFileSync('src/render/SpreadView.css', 'utf8')
-  const tokens = readFileSync('styles/tokens.css', 'utf8')
   const declared = new Set(
-    [...tokens.matchAll(/^\s*(--[\w-]+)\s*:/gm)].map((m) => m[1]),
+    [...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]),
   )
   const read = new Set(
     [...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1] ?? ''),
   )
-  return [...read].filter((name) => declared.has(name)).sort()
+  return [...read].filter((name) => !declared.has(name)).sort()
 }
 
 test.describe('polka paper', () => {
