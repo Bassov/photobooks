@@ -5,7 +5,7 @@ import {
 import { getBookStoreSnapshot, subscribeBookStore } from '../bookStore'
 import {
   subscribePhotoRootSession,
-  withheldPhotoRootId,
+  withheldPhotoRootsKey,
 } from '../photoRootSession'
 import {
   getProjectSessionSnapshot,
@@ -63,7 +63,7 @@ export function syncRelinkAutoDetect(): void {
     galleryKey,
     store.importRunning,
     sourcedCount,
-    withheldPhotoRootId(),
+    withheldPhotoRootsKey(),
   )
   if (key === lastKey) {
     return

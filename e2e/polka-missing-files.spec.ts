@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { expectBookMade } from './fixtures/madeBook'
+import { pixelsAt } from './fixtures/paintProbe'
 import { standInPng } from './fixtures/samplePhotos'
 import { PERF_BUDGETS } from './perf/budgets'
 import {
@@ -232,6 +233,24 @@ async function reopen(page: Page) {
   await settled(page)
 }
 
+/** Paint: the tray's tile of photo `name` is not a missing one and shows its colour (`p03.png` → `GROUNDS[2]`)
+ *  at its middle. */
+async function paintsPhoto(page: Page, name: string): Promise<boolean> {
+  const ground = GROUNDS[Number(/\d+/.exec(name)?.[0] ?? '0') - 1]
+  if (ground === undefined) throw new Error(`no ground for ${name}`)
+  const want = [1, 3, 5].map((i) => parseInt(ground.slice(i, i + 2), 16))
+  const tile = tray(page).getByRole('row', { name, exact: true })
+  if ((await tile.getAttribute('data-status')) === 'missing') return false
+  const box = await tile.boundingBox()
+  if (box === null) return false
+  const [rgba] = await pixelsAt(tile, [{ x: box.width / 2, y: box.height / 2 }])
+  // a placed tile is drawn faded over white: each channel is the ground's by one same share
+  const share = want.map((v, c) => (255 - (rgba?.[c] ?? 255)) / (255 - v))
+  return (
+    Math.min(...share) > 0.2 && Math.max(...share) - Math.min(...share) < 0.15
+  )
+}
+
 /** What stands at the centre of `selector`'s first box is inside it. */
 const onTop = (page: Page, selector: string) =>
   page
@@ -338,6 +357,50 @@ test('X3 another folder holding one of the two: Relink leaves one row', async ({
   await expect(reviewRows(page).first()).toContainText(b.name)
   await expect(link(page)).toHaveText('1 missing')
   await expect(triangles(page)).toHaveCount(1)
+
+  // the folder relinked from is the book's too: after a reload the photo is there, the other one still missing
+  await reopen(page)
+  await expect(link(page)).toHaveText('1 missing')
+  await expect(triangles(page)).toHaveCount(1)
+  await expect.poll(() => paintsPhoto(page, a.name)).toBe(true)
+  await link(page).click()
+  await expect(reviewRows(page)).toHaveCount(1)
+  await expect(reviewRows(page).first()).toContainText(b.name)
+})
+
+test('X7 two folders relinked from, one of them gone: a reload says 1 missing, the other photo is there', async ({
+  page,
+}) => {
+  await makeBook(page, photos(6))
+  const { a, b } = await twoOnOneSpread(page)
+  await move(page, [a.name], 'Trip', 'Away')
+  await move(page, [b.name], 'Trip', 'Gone')
+  await reopen(page)
+  await link(page).click()
+  for (const from of ['Away', 'Gone']) {
+    await answerNext(page, [from])
+    await review(page)
+      .getByRole('button', { name: 'Look in another folder…' })
+      .click()
+    await review(page).getByRole('button', { name: 'Relink 1 photo' }).click()
+    await expect(page.getByText('1 photo relinked')).toBeVisible()
+  }
+  await expect(link(page)).toHaveCount(0)
+
+  // the second folder goes while the book is closed
+  await page.keyboard.press('Control+s')
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory()
+    await root.removeEntry('Gone', { recursive: true })
+  })
+  await page.reload()
+  await settled(page)
+  await expect(link(page)).toHaveText('1 missing')
+  await expect(triangles(page)).toHaveCount(1)
+  await expect.poll(() => paintsPhoto(page, a.name)).toBe(true)
+  await link(page).click()
+  await expect(reviewRows(page)).toHaveCount(1)
+  await expect(reviewRows(page).first()).toContainText(b.name)
 })
 
 test('X4 a file on the cover and in a frame has one row saying cover', async ({

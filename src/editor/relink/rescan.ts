@@ -5,6 +5,7 @@ import {
 } from '../../assets'
 import { getBookStoreSnapshot } from '../bookStore'
 import { relativePathFor } from '../importBodyReads'
+import { RELINK_ROOT_PREFIX, rememberRelinkFolder } from '../photoRootSession'
 import { registerAssetSource } from '../projectSession'
 import {
   applyRelinkEntries,
@@ -36,6 +37,8 @@ export interface RescanResult {
   matched: RelinkApplyEntry[]
   sourceRootId: string
   byAssetId: ReadonlyMap<string, { entry: ScannedEntry; file: File }>
+  /** The folder the files came from: Relink remembers it, so a reload finds them there. */
+  directory?: FileSystemDirectoryHandle
 }
 
 let pendingMatches: RescanResult | null = null
@@ -57,10 +60,13 @@ export async function rescanRelinkFiles(
   options?: {
     onProgress?: (state: RelinkProgress) => void
     sourceRootId?: string
+    /** The picked folder `files` were read from (Look in another folder…). */
+    directory?: FileSystemDirectoryHandle
   },
 ): Promise<RescanResult> {
   const onProgress = options?.onProgress
-  const sourceRootId = options?.sourceRootId ?? `relink-${crypto.randomUUID()}`
+  const sourceRootId =
+    options?.sourceRootId ?? `${RELINK_ROOT_PREFIX}${crypto.randomUUID()}`
   const memory = createMemoryAssetSource()
   registerAssetSource(sourceRootId, memory)
 
@@ -104,6 +110,9 @@ export async function rescanRelinkFiles(
     matched: staged.matched,
     sourceRootId,
     byAssetId: staged.byAssetId,
+    ...(options?.directory === undefined
+      ? {}
+      : { directory: options.directory }),
   }
   reportProgress(onProgress, progressDone(total))
   return pendingMatches
@@ -128,6 +137,10 @@ export async function resolvePendingRelink(): Promise<number> {
     sourceRootId: pending.sourceRootId,
   })
   clearPendingRelinkMatches()
+  // the relinked photos carry this root in the book: its folder is kept for the next opening
+  if (pending.directory !== undefined) {
+    await rememberRelinkFolder(pending.sourceRootId, pending.directory)
+  }
   const remaining = new Map(
     [...getRelinkStatuses()].filter(([, status]) => status !== 'ok'),
   )
