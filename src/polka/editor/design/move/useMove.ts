@@ -194,6 +194,35 @@ export function offsetOf(
   }
 }
 
+/** Where the frames `ids` stand on the spread now (mm, their rects' corners): its own frames and its copies of
+ *  the master's items, both of which `moveFrames` moves. */
+export function placesOf(
+  spreadId: string,
+  ids: readonly string[],
+): Map<string, { x: number; y: number }> {
+  const spread = editableSpread(getBookStoreSnapshot().book, spreadId)?.spread
+  return new Map(
+    [...(spread?.frames ?? []), ...(spread?.parentOverrides?.frames ?? [])]
+      .filter((f) => ids.includes(f.id))
+      .map((f) => [f.id, { x: f.rect.x, y: f.rect.y }]),
+  )
+}
+
+/** How far the book has the carried frames from where they stood at the press (mm), read from one of them, as
+ *  `moveFrames` moves them all by the same step; null when none is on the spread any more. An Undo (or any edit)
+ *  while held puts them elsewhere, so the drag carries them from where they are, not where it last left them. */
+export function carriedBy(
+  spreadId: string,
+  from: ReadonlyMap<string, { x: number; y: number }>,
+): { x: number; y: number } | null {
+  const now = placesOf(spreadId, [...from.keys()])
+  for (const [id, at] of now) {
+    const was = from.get(id)
+    if (was !== undefined) return { x: at.x - was.x, y: at.y - was.y }
+  }
+  return null
+}
+
 let gestures = 0
 
 /**
@@ -210,8 +239,8 @@ export function startMove(start: MoveStart): MoveSession {
   gestures += 1
   const key = `design-move:${String(gestures)}`
   const label = framesWord('Move', ids.length)
+  const pressed = placesOf(start.spreadId, drag?.frameIds ?? [])
   let dragged = false
-  let applied = { x: 0, y: 0 }
   let stepped = false
   const move = (x: number, y: number) => {
     const sx = x - start.x
@@ -221,6 +250,9 @@ export function startMove(start: MoveStart): MoveSession {
     dragged = true
     if (drag === null) return
     const want = offsetOf(drag, sx, sy)
+    // the book's place, not a remembered one: an Undo while held has put the frames back (read-261227-1)
+    const applied = carriedBy(drag.spreadId, pressed)
+    if (applied === null) return
     const dx = round(want.x - applied.x)
     const dy = round(want.y - applied.y)
     if (dx !== 0 || dy !== 0) {
@@ -235,7 +267,6 @@ export function startMove(start: MoveStart): MoveSession {
         key,
         label,
       )
-      applied = want
       stepped = true
     }
     hold({ kind: 'move', snap: want.state, carried: [] })

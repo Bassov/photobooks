@@ -98,6 +98,29 @@ describe('startMove', () => {
     expect(undo()).toBeNull()
   })
 
+  it('Undo while held puts the frame back; the next pointer move carries it from there to under the pointer', () => {
+    const move = grab()
+    move.move(140, 100)
+    expect(rectOf('a')).toMatchObject({ x: 30, y: 10 })
+    undoBook()
+    expect(rectOf('a')).toMatchObject({ x: 10, y: 10 })
+    move.move(144, 100)
+    expect(move.end()).toBe(true)
+    // 44 px at 2 px a millimetre from x 10, not 10 + 2 (the 4 px since the last event)
+    expect(rectOf('a')).toMatchObject({ x: 32, y: 10 })
+    expect(undo()).toBe('Move frame')
+    undoBook()
+    expect(rectOf('a')).toMatchObject({ x: 10, y: 10 })
+  })
+
+  it('Undo while held and no pointer move after: the frame stays where the undo put it', () => {
+    const move = grab()
+    move.move(140, 100)
+    undoBook()
+    move.end()
+    expect(rectOf('a')).toMatchObject({ x: 10, y: 10 })
+  })
+
   it('reaches over the page edge into the bleed and stays there', () => {
     const move = grab()
     move.move(70, 70)
