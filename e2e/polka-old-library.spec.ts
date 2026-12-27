@@ -121,8 +121,21 @@ const storedBook = (page: Page, id: string): Promise<RawBook> =>
       const dir = await (
         await lib.getDirectoryHandle('books')
       ).getDirectoryHandle(id)
-      const file = await (await dir.getFileHandle('book.json')).getFile()
-      return JSON.parse(await file.text()) as RawBook
+      // a save that closes over the file mid-read: take the new file and read again
+      for (let read = 1; ; read += 1) {
+        try {
+          const handle = await dir.getFileHandle('book.json')
+          return JSON.parse(await (await handle.getFile()).text()) as RawBook
+        } catch (error) {
+          const name = (error as Error).name
+          if (
+            read === 20 ||
+            (name !== 'NotReadableError' && name !== 'NotFoundError')
+          )
+            throw error
+          await new Promise((done) => setTimeout(done, 50))
+        }
+      }
     },
     { folder: FOLDER, id },
   )
