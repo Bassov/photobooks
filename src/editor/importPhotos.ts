@@ -6,6 +6,7 @@ import {
   type ImportFileError,
 } from '../photo/assetPool'
 import {
+  assetScope,
   getAssetSource,
   releaseAssetSource,
   retainAssetSource,
@@ -240,6 +241,7 @@ function discardFailedImport(assetId: string): void {
 function importDecodeBatchOptions(
   report: (state: ImportBatchState) => void,
   onDecodeError: ((error: ImportFileError) => void) | undefined,
+  scope: string,
 ): {
   onProgress: (state: ImportBatchState) => void
   priority: 'prefetch'
@@ -249,12 +251,18 @@ function importDecodeBatchOptions(
   return {
     onProgress: report,
     priority: 'prefetch',
-    onResult: applyImportResult,
+    onResult: (result) => {
+      // A decode that ends after its book was left stores nothing for the open one (equal ids).
+      if (assetScope() === scope) {
+        applyImportResult(result)
+      }
+    },
     onError: (assetId, error) => {
       // HEIC placeholders stay in the gallery when decode is unsupported (the
       // pool names a known HEIC file's failure `heic`); the failure is still
-      // listed (a deferred one arrives after the batch).
-      if (error.reason !== 'heic') {
+      // listed (a deferred one arrives after the batch). A left book's failure
+      // never removes the open book's photo of an equal id.
+      if (error.reason !== 'heic' && assetScope() === scope) {
         discardFailedImport(assetId)
       }
       onDecodeError?.(error)
@@ -289,6 +297,8 @@ async function importPhotoFilesInner(
   files: readonly File[],
   options: ImportPhotoOptions,
 ): Promise<ImportPhotoResult> {
+  // The book this import is for: once another book is open, nothing more of it is kept or stored.
+  const scope = assetScope()
   const {
     accepted: partitionedAccepted,
     rejected: partitioned,
@@ -329,6 +339,10 @@ async function importPhotoFilesInner(
   const listAlreadyEnqueued = options.listAlreadyEnqueued === true
   const manageImportRunning = options.manageImportRunning !== false
 
+  // Left during the sniff: the open book gets no file, row or thumb of this import.
+  if (assetScope() !== scope) {
+    return { imported: 0, errors: earlyErrors, skipped: skippedCount }
+  }
   if (manageImportRunning) {
     setImportRunning(true, progressTotal)
   }
@@ -445,7 +459,7 @@ async function importPhotoFilesInner(
       // Tracked so Save (and test teardown) can await the lazy chunk + pass.
       void trackHashJob(
         import('./jpegHeadPass').then(({ runJpegHeadPass }) =>
-          runJpegHeadPass(immediate),
+          runJpegHeadPass(immediate, { scope }),
         ),
       )
     }
@@ -458,7 +472,7 @@ async function importPhotoFilesInner(
         assetId: entry.assetId,
         file: entry.file,
       })),
-      importDecodeBatchOptions(report, options.onDecodeError),
+      importDecodeBatchOptions(report, options.onDecodeError, scope),
     )
 
     return {

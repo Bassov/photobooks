@@ -9,6 +9,7 @@ import {
   type AssetProcessResult,
 } from '../photo/assetPool'
 import { DECODE_POOL_CAP_IDLE } from '../photo/decodeQueuePolicy'
+import { assetScope } from '../photo/assetSources'
 import { scheduleWhenNowEmpty } from '../photo/decodeScheduler'
 import {
   getAssetCacheKey,
@@ -154,19 +155,23 @@ function scheduleWarmSlice(): void {
   scheduleWhenNowEmpty(runWarmSlice)
 }
 
-/** Settles `true` once the thumb exists or failed for good; `false` to retry. */
+/**
+ * Settles `true` once the thumb exists or failed for good; `false` to retry. `scope` is the book the job began
+ * for: once another book is open the job stores nothing and settles nothing (the book reopened warms again).
+ */
 async function encodeWarmThumb(
   assetId: string,
   cacheKey: string,
+  scope: string,
 ): Promise<boolean> {
   try {
     // The import owner publishes + stores a promoted result.
     const promoted = promoteDeferredLazyToWarm(assetId, keepImportOnFailure)
-    const result = await (promoted ?? runOwnJob(assetId, cacheKey))
+    const result = await (promoted ?? runOwnJob(assetId, cacheKey, scope))
     if (result === 'stored') {
       return true
     }
-    if (result === 'taken') {
+    if (result === 'taken' || assetScope() !== scope) {
       return false
     }
     if (promoted === undefined) {
@@ -197,10 +202,15 @@ async function encodeWarmThumb(
 async function runOwnJob(
   assetId: string,
   cacheKey: string,
+  scope: string,
 ): Promise<AssetProcessResult | 'stored' | 'taken'> {
   const cache = await getDerivedCache()
   if (await cache.has(cacheKey, THUMB_PRESET_ID)) {
     return 'stored'
+  }
+  // Left meanwhile: the open book's file under an equal id is not this job's.
+  if (assetScope() !== scope) {
+    return 'taken'
   }
   const file = await sourceFileFor(assetId)
   if (file === undefined) {
@@ -248,7 +258,7 @@ function offerPick(current: WarmPass, assetId: string): void {
 function startWarmJob(assetId: string): void {
   const cacheKey = getAssetCacheKey(assetId) ?? ''
   inFlight.add(assetId)
-  void encodeWarmThumb(assetId, cacheKey).then((done) => {
+  void encodeWarmThumb(assetId, cacheKey, assetScope()).then((done) => {
     if (done) {
       settled.set(assetId, cacheKey)
     }

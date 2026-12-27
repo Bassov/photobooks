@@ -1,3 +1,5 @@
+import { assetScope } from '../photo/assetSources'
+import type { JpegHeadParseResult } from '../photo/jpegHead'
 import { isJpegLikeFile } from '../photo/mime'
 import {
   getBookStoreSnapshot,
@@ -24,10 +26,40 @@ export interface JpegHeadPassEntry {
  * `jpegHead` / exifr load only via nested dynamic import so the editor
  * main chunk (folderManifestWrite / bookStore / thumbCache) never embeds exifr.
  */
+/** Header dims into session meta and the folder manifest. */
+function applyHeadDims(
+  entry: JpegHeadPassEntry,
+  parsed: JpegHeadParseResult,
+  existing: AssetSessionMeta | undefined,
+): void {
+  if (parsed.correctedWidth === null || parsed.correctedHeight === null) {
+    return
+  }
+  setAssetSessionMeta(entry.assetId, {
+    name: existing?.name ?? entry.file.name,
+    correctedWidth: parsed.correctedWidth,
+    correctedHeight: parsed.correctedHeight,
+    orientation: parsed.orientation,
+    aspect: parsed.correctedWidth / Math.max(1, parsed.correctedHeight),
+  })
+  tryPatchManifestFromAsset(getBookStoreSnapshot().book.assets[entry.assetId], {
+    width: parsed.correctedWidth,
+    height: parsed.correctedHeight,
+    orientation: parsed.orientation,
+  })
+}
+
 export async function runJpegHeadPass(
   entries: readonly JpegHeadPassEntry[],
-  options: { concurrency?: number } = {},
+  options: {
+    concurrency?: number
+    /** The book the entries belong to (the import's start); default: the open book now. */
+    scope?: string
+  } = {},
 ): Promise<void> {
+  const scope = options.scope ?? assetScope()
+  // Once another book is open, the pass writes nothing more (equal photo ids).
+  const left = (): boolean => assetScope() !== scope
   const jpegEntries = entries.filter((entry) => isJpegLikeFile(entry.file))
   if (jpegEntries.length === 0) {
     return
@@ -36,6 +68,9 @@ export async function runJpegHeadPass(
   const concurrency = options.concurrency ?? IMPORT_BODY_READ_CAP
   await mapWithConcurrency(jpegEntries, concurrency, async (entry) => {
     try {
+      if (left()) {
+        return
+      }
       const existing = getLatestAssetSessionMeta(entry.assetId)
       const hasRealDims =
         existing !== undefined &&
@@ -53,33 +88,20 @@ export async function runJpegHeadPass(
         const { extractAssetMetadata } =
           await import('../assets/extractAssetMetadata')
         const { capturedAt, meta = {} } = await extractAssetMetadata(head)
+        if (left()) {
+          return
+        }
         patchAssetRecord(
           entry.assetId,
           capturedAt === undefined ? { meta } : { capturedAt, meta },
         )
       }
       const parsed = await parseJpegHead(head)
-      if (
-        !hasRealDims &&
-        parsed.correctedWidth !== null &&
-        parsed.correctedHeight !== null
-      ) {
-        const meta: AssetSessionMeta = {
-          name: existing?.name ?? entry.file.name,
-          correctedWidth: parsed.correctedWidth,
-          correctedHeight: parsed.correctedHeight,
-          orientation: parsed.orientation,
-          aspect: parsed.correctedWidth / Math.max(1, parsed.correctedHeight),
-        }
-        setAssetSessionMeta(entry.assetId, meta)
-        tryPatchManifestFromAsset(
-          getBookStoreSnapshot().book.assets[entry.assetId],
-          {
-            width: parsed.correctedWidth,
-            height: parsed.correctedHeight,
-            orientation: parsed.orientation,
-          },
-        )
+      if (left()) {
+        return
+      }
+      if (!hasRealDims) {
+        applyHeadDims(entry, parsed, existing)
       }
       if (!hasThumb && parsed.thumbJpeg !== null) {
         const copy = new Uint8Array(parsed.thumbJpeg.byteLength)

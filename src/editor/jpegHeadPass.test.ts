@@ -9,6 +9,7 @@ import {
 import * as bookStore from './bookStore'
 import * as folderManifestWrite from './folderManifestWrite'
 import { runJpegHeadPass } from './jpegHeadPass'
+import { makeBook } from '../core/testing/fixtures'
 import {
   getThumbUrl,
   hasThumbData,
@@ -661,6 +662,93 @@ describe('runJpegHeadPass', () => {
 
     expect(parseJpegHead).not.toHaveBeenCalled()
     expect(hasThumbData('a3')).toBe(true)
+  })
+
+  it('a head parse that ends after book B opened leaves B no thumb, dims or metadata', async () => {
+    const openBook = (id: string): void => {
+      resetBookStore({
+        book: makeBook({ id, gallery: ['a1'], assets: { a1: {} } }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+    openBook('book-a')
+    const scope = getBookStoreSnapshot().book.id
+    extractAssetMetadata.mockResolvedValue({ capturedAt: 5, meta: {} })
+    let parsed: (() => void) | undefined
+    parseJpegHead.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          parsed = () => {
+            resolve({
+              thumbJpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+              width: 40,
+              height: 20,
+              orientation: 1,
+              correctedWidth: 40,
+              correctedHeight: 20,
+            })
+          }
+        }),
+    )
+
+    const pass = runJpegHeadPass([{ assetId: 'a1', file: jpegFile('a.jpg') }], {
+      scope,
+    })
+    await vi.waitFor(() => {
+      expect(parsed).toBeDefined()
+    })
+    openBook('book-b')
+    parsed?.()
+    await pass
+
+    expect(getThumbUrl('a1')).toBeUndefined()
+    expect(getBookStoreSnapshot().sessionMeta.has('a1')).toBe(false)
+  })
+
+  it('a pass started for a book already left reads no head', async () => {
+    await runJpegHeadPass([{ assetId: 'a1', file: jpegFile('a.jpg') }], {
+      scope: 'book-left',
+    })
+
+    expect(parseJpegHead).not.toHaveBeenCalled()
+    expect(extractAssetMetadata).not.toHaveBeenCalled()
+  })
+
+  it('metadata read after book B opened is not written to B', async () => {
+    resetBookStore({
+      book: makeBook({ id: 'book-a', gallery: ['a1'], assets: { a1: {} } }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    let extracted: (() => void) | undefined
+    extractAssetMetadata.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          extracted = () => {
+            resolve({ capturedAt: 5, meta: { title: 'A' } })
+          }
+        }),
+    )
+    const pass = runJpegHeadPass([{ assetId: 'a1', file: jpegFile('a.jpg') }], {
+      scope: 'book-a',
+    })
+    await vi.waitFor(() => {
+      expect(extracted).toBeDefined()
+    })
+    resetBookStore({
+      book: makeBook({ id: 'book-b', gallery: ['a1'], assets: { a1: {} } }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    extracted?.()
+    await pass
+
+    expect(getBookStoreSnapshot().book.assets.a1).toEqual({})
+    expect(parseJpegHead).not.toHaveBeenCalled()
   })
 
   it('reads only the 64KiB head via File.slice', async () => {
