@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import {
   getEditorStatusLine,
+  isLostPhotosStatus,
   isStatusPillVisible,
   subscribeEditorStatus,
   PHOTO_FOLDER_NOT_REMEMBERED_STATUS,
@@ -35,7 +36,9 @@ export function tableStatus(status: string): string | null {
     designLine(status) ||
     lockLine(status) ||
     // photos in, the folder not kept: the user adds it again after a reload
-    status === PHOTO_FOLDER_NOT_REMEMBERED_STATUS
+    status === PHOTO_FOLDER_NOT_REMEMBERED_STATUS ||
+    // a book saved with photos it no longer holds opened with those places empty
+    isLostPhotosStatus(status)
     ? trayWords(status)
     : null
 }

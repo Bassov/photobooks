@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   fillBookStatus,
   leftInFilmstripStatus,
+  restoredStatus,
   STATUS_FRAME_DRAG,
 } from '../../../editor/editorStatus'
 import { statusParts, tableStatus, trayWords } from './status'
@@ -94,6 +95,17 @@ describe('tableStatus', () => {
     expect(tableStatus('Vertical guide at 62.6 mm')).toBe(
       'Vertical guide at 62.6 mm',
     )
+  })
+
+  it('a book opened with lost photos says so on the line; a plain open is announced only', () => {
+    expect(tableStatus(restoredStatus(1))).toBe(
+      'Book restored. 1 photo can’t be found; its place is empty',
+    )
+    expect(tableStatus(restoredStatus(3))).toBe(
+      'Book restored. 3 photos can’t be found; their places are empty',
+    )
+    expect(tableStatus(restoredStatus(0))).toBeNull()
+    expect(tableStatus('x Book restored. 1 photo can’t be found')).toBeNull()
   })
 
   it('a turning angle stands on the line, its degrees the live value', () => {

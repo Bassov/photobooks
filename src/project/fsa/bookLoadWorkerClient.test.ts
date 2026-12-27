@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { serializeBook } from '../../core'
+import { emptiedOnLoad, serializeBook } from '../../core'
 import { makeBook } from '../../core/testing/fixtures'
 import { processBookLoadRequest, type BookLoadRequest } from './bookLoad'
 import {
@@ -90,6 +90,29 @@ describe('book load worker recovery', () => {
       ok: true,
       book: { id: 'c' },
     })
+    client.terminate()
+  })
+
+  it('notes the photos a damaged book lost on the cloned reply', async () => {
+    const { factory, workers } = manualFactory()
+    const client = createBookLoadWorker(factory)
+    const damaged = makeBook({
+      id: 'damaged',
+      cover: {
+        ...makeBook().cover,
+        front: { text: '', assetId: 'gone' },
+      },
+    })
+    const pending = client.loadBookText(JSON.stringify(damaged))
+    const request = workers[0]?.posted.splice(0)[0]
+    expect(request).toBeDefined()
+    const reply = structuredClone(
+      processBookLoadRequest(request ?? { id: '', text: '' }),
+    )
+    workers[0]?.emit('message', new MessageEvent('message', { data: reply }))
+    const loaded = await pending
+    expect(loaded).toMatchObject({ ok: true, emptied: 1 })
+    expect(loaded.ok && emptiedOnLoad(loaded.book)).toBe(1)
     client.terminate()
   })
 

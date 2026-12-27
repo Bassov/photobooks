@@ -6,7 +6,8 @@ export interface BookLoadRequest {
 }
 
 export type BookLoadResponse =
-  | { ok: true; id: string; book: Book }
+  /** `emptied`: dead photos the parse dropped (absent for a clean book). */
+  | { ok: true; id: string; book: Book; emptied?: number }
   | { ok: false; id: string; code: 'corrupted' | 'newer-schema' }
 
 export function processBookLoadRequest(
@@ -26,5 +27,7 @@ export function processBookLoadRequest(
     }
     return { ok: false, id: request.id, code: 'corrupted' }
   }
-  return { ok: true, id: request.id, book: result.book }
+  return result.emptied === undefined
+    ? { ok: true, id: request.id, book: result.book }
+    : { ok: true, id: request.id, book: result.book, emptied: result.emptied }
 }

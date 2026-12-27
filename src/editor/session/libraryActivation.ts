@@ -1,4 +1,5 @@
-import { ensureDefaultParent, type Book } from '../../core'
+import { emptiedOnLoad, ensureDefaultParent, type Book } from '../../core'
+import { restoredStatus } from '../editorStatus'
 import {
   DEFAULT_LIBRARY_ID,
   type BookSummary,
@@ -209,7 +210,7 @@ export function createLibraryActivation(
     host.save.reset()
     setStatus({ kind: 'open', libraryId, bookId: book.id })
     host.store.apply({ surface: 'editor' })
-    host.setEditorStatus('Book restored')
+    host.setEditorStatus(restoredStatus(emptiedOnLoad(loaded)))
     await host.doc.activated()
     return { ok: true, value: book }
   }

@@ -1,3 +1,4 @@
+import { noteEmptiedOnLoad } from '../../core'
 import {
   processBookLoadRequest,
   type BookLoadRequest,
@@ -39,6 +40,10 @@ export function createBookLoadWorker(
     }
     pending.delete(response.id)
     clearTimeout(entry.timer)
+    if (response.ok && typeof response.emptied === 'number') {
+      // The worker's note stays in its realm; the cloned book needs its own.
+      noteEmptiedOnLoad(response.book, response.emptied)
+    }
     entry.resolve(response)
   }
   const fail = (message: string): void => {
