@@ -181,6 +181,22 @@ Asset-source code SHALL live under `src/assets` and MUST NOT import React or DOM
 - **WHEN** dependency rules are evaluated
 - **THEN** no `src/core` module depends on `src/assets`
 
+### Requirement: Photo-id caches belong to the open book
+
+Everything the session keeps by photo id (session files, thumbs, tier pictures, shown pictures) SHALL belong to the open book only; a book holding an equal id MUST NOT read, show, print, publish or store it.
+
+#### Scenario: Equal ids in two books
+
+- **GIVEN** book A is open with a retained file, thumb and tier picture for `asset-1-IMG_0001.jpg`
+- **WHEN** book B, holding the same id for another file, opens
+- **THEN** B finds none of them, and B's stored cache entry copies none of A's bytes; A opened again finds its own
+
+#### Scenario: B's folder not readable
+
+- **GIVEN** book B's photo folder is gone or waits for "Allow access", and book A was open before
+- **WHEN** B is printed
+- **THEN** B's photo under the shared id is missing in the PDF, never A's
+
 ### Requirement: Visibility must not abort off-screen import jobs
 
 Filmstrip or viewport visibility MUST place on-screen and book-used assets on the **now** decode lane and MAY enqueue other gallery assets on the **background** lane only during idle time. When an asset leaves the now set (and is not book-used), the system MUST drop that asset's queued thumb/working decode jobs and abort its in-flight working-preview (1280) job. An in-flight thumb320 job MUST run to completion and its result MUST be published and stored. The system MUST re-enqueue at now when the asset re-enters without a hot thumb. Per-asset abort MUST NOT cancel the gallery import batch or list-first placeholder progress; aborted work that never retries MUST NOT leave permanent gray placeholders.
