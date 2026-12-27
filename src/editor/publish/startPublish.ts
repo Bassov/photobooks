@@ -18,6 +18,7 @@ import { siteMetaOf } from '../../site/siteModel'
 import { getBookStoreSnapshot } from '../bookStore'
 import {
   collectSiteDerivatives,
+  commitFreeze,
   freezeForExport,
   type SiteDerivativeDeps,
 } from '../export/exportSiteRun'
@@ -127,7 +128,9 @@ export async function runPublishBook(deps: PublishRunDeps): Promise<void> {
           deps.dispatch({ type: 'failed', failure: toFailure(message) })
         } else {
           const { bookUrl, ...summary } = message.done
-          deps.dispatch({ type: 'done', summary, bookUrl, homeUrl })
+          void commitFreeze(frozen).then(() =>
+            deps.dispatch({ type: 'done', summary, bookUrl, homeUrl }),
+          )
         }
         resolve()
       })

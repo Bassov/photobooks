@@ -42,6 +42,7 @@ vi.mock('../export/siteViewerBundle', () => ({
 }))
 vi.mock('../export/exportSiteRun', () => ({
   collectSiteDerivatives: vi.fn(),
+  commitFreeze: vi.fn(() => Promise.resolve(true)),
   freezeForExport: vi.fn(),
 }))
 

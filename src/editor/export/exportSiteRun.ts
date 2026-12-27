@@ -201,16 +201,38 @@ export async function otherPublishedTitles(
   return others.map((revision) => displayBookTitle(revision.book.title))
 }
 
+interface ExportFreeze {
+  meta: LibraryMeta
+  revisions: PublishedRevision[]
+}
+
+/** The `library.json` status write each library-backed freeze still owes. */
+const pendingStatus = new WeakMap<object, () => Promise<boolean>>()
+
+/**
+ * Write the frozen book's `published` status to `library.json`: call it once
+ * the site is written or uploaded, before reporting done, so a failed run
+ * leaves the stored status as it was. False when `library.json` is not
+ * saved; true (nothing to write) without a library or when already written.
+ */
+export async function commitFreeze(frozen: object): Promise<boolean> {
+  const write = pendingStatus.get(frozen)
+  pendingStatus.delete(frozen)
+  return write === undefined ? true : write()
+}
+
 /**
  * Freeze the open book (Designer decision: the snapshot is taken when
- * Export is pressed). Library-backed: `published.json` then `library.json`
- * are saved; the session book stays in memory.
+ * Export is pressed). Library-backed: `published.json` is saved now; the
+ * returned meta marks the book published for the run, and `library.json`
+ * gets that status only through `commitFreeze` after the run succeeds. The
+ * session book stays in memory.
  */
 export async function freezeForExport(
   book: Book,
   storage: LibraryStorage | null,
   nowMs: number,
-): Promise<{ meta: LibraryMeta; revisions: PublishedRevision[] }> {
+): Promise<ExportFreeze> {
   if (storage === null) {
     // No library: the session's site settings (S2 keeps them in memory).
     const site = getSiteSettings()
@@ -225,22 +247,22 @@ export async function freezeForExport(
   if (!current.ok) {
     throw new Error(`Library unavailable: ${current.code}`)
   }
-  const { revision } = publishBook(current.value, book, nowMs)
+  const { meta, revision } = publishBook(current.value, book, nowMs)
   const saved = await storage.savePublished(revision)
   if (!saved.ok) {
     throw new Error(`published.json not saved: ${saved.code}`)
   }
-  // The status lands on library.json as stored now (another tab may have
-  // written it since the read above).
-  const updated = await storage.updateLibrary(
-    (stored) => publishBook(stored, book, nowMs).meta,
-  )
-  if (!updated.ok) {
-    throw new Error(`library.json not saved: ${updated.code}`)
-  }
-  const meta = updated.value
   const others = await otherPublishedRevisions(storage, meta, book.id)
-  return { meta, revisions: [revision, ...others] }
+  const frozen: ExportFreeze = { meta, revisions: [revision, ...others] }
+  // The status lands on library.json as stored then (another tab may have
+  // written it since the read above).
+  pendingStatus.set(frozen, async () => {
+    const updated = await storage.updateLibrary(
+      (stored) => publishBook(stored, book, nowMs).meta,
+    )
+    return updated.ok
+  })
+  return frozen
 }
 
 export interface ExportSiteRunDeps {
@@ -305,7 +327,9 @@ export async function runExportSite(deps: ExportSiteRunDeps): Promise<void> {
     const transfer = [...derivatives, ...viewer.files].map(
       (file) => file.bytes.buffer as ArrayBuffer,
     )
-    await new Promise<void>((resolve) => {
+    const last = await new Promise<
+      Exclude<SiteExportMessage, { phase: unknown }>
+    >((resolve) => {
       deps.runWorker(request, transfer, (message) => {
         if ('phase' in message) {
           deps.dispatch({
@@ -315,14 +339,16 @@ export async function runExportSite(deps: ExportSiteRunDeps): Promise<void> {
           })
           return
         }
-        if ('failed' in message) {
-          deps.dispatch({ type: 'failed', code: message.failed.code, folder })
-        } else {
-          deps.dispatch({ type: 'done', summary: message.done, folder })
-        }
-        resolve()
+        resolve(message)
       })
     })
+    if ('failed' in last) {
+      deps.dispatch({ type: 'failed', code: last.failed.code, folder })
+    } else {
+      // The site is on disk: the book's status is saved before Done shows.
+      await commitFreeze(frozen)
+      deps.dispatch({ type: 'done', summary: last.done, folder })
+    }
   } catch {
     fail('unknown')
   }
