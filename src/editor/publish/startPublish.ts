@@ -180,6 +180,11 @@ let lastFreeze: PublishFreeze | null = null
 export function startPublish(retry = false): void {
   const { book } = getBookStoreSnapshot()
   const storage: LibraryStorage | null = getOpenLibrary()?.storage ?? null
+  // A new Publish drops the earlier run's copy: if this run fails before
+  // its own freeze resolves, Try again must freeze the book again.
+  if (!retry) {
+    lastFreeze = null
+  }
   // The freeze's first revision is the open book (`freezeForExport`).
   const kept =
     retry && lastFreeze?.revisions[0]?.book.id === book.id ? lastFreeze : null
