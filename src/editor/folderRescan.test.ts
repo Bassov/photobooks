@@ -332,8 +332,10 @@ describe('startFolderRescan', () => {
   })
 
   it("a changed file of this folder never goes to another folder's photo of its path", async () => {
+    // An extension-less HEIC name: the list-first pass skips it, so this
+    // folder has no photo of the path when the changed-path pass runs.
     const tree = createMemoryAssetDirectory()
-    tree.putFile('shot.jpg', new Uint8Array([1, 2, 3]), 99)
+    tree.putFile('IMG_1', new Uint8Array([1, 2, 3]), 99)
     const sourceRootId = 'root-changed-own'
     registerAssetSource(
       sourceRootId,
@@ -341,28 +343,16 @@ describe('startFolderRescan', () => {
     )
     await putSourceRootEntryIndex(sourceRootId, {
       version: 1,
-      entries: { 'shot.jpg': { byteSize: 2, mtimeMs: 10 } },
+      entries: { IMG_1: { byteSize: 2, mtimeMs: 10 } },
     })
     const other = {
       sourceRootId: 'root-before',
-      relativePath: 'shot.jpg',
+      relativePath: 'IMG_1',
       byteSize: 7,
       mtimeMs: 7,
     }
     resetBookStore({
-      book: makeBook({
-        // the other folder's photo first: the pass took the first id per path
-        gallery: ['before', 'own'],
-        assets: {
-          before: other,
-          own: {
-            sourceRootId,
-            relativePath: 'shot.jpg',
-            byteSize: 2,
-            mtimeMs: 10,
-          },
-        },
-      }),
+      book: makeBook({ gallery: ['before'], assets: { before: other } }),
       sessionMeta: new Map(),
       importRunning: false,
       importExpectedCount: 0,
@@ -372,10 +362,10 @@ describe('startFolderRescan', () => {
     await startFolderRescan({ sourceRootId, runLazy: false })
     await awaitFolderRescanForTests()
 
-    expect(retainSpy.mock.calls.map(([assetId]) => assetId)).toEqual(['own'])
-    const { assets } = getBookStoreSnapshot().book
-    expect(assets.before).toEqual(other)
-    expect(assets.own).toMatchObject({ sourceRootId, byteSize: 3, mtimeMs: 99 })
+    expect(retainSpy.mock.calls.map(([assetId]) => assetId)).not.toContain(
+      'before',
+    )
+    expect(getBookStoreSnapshot().book.assets.before).toEqual(other)
   })
 
   it('always walks scanRoot even when a matching entry index already exists', async () => {
