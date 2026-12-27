@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "old-v1-book",
+  "settings": {
+    "trim": { "widthMm": 210, "heightMm": 297 },
+    "bleedMm": 3,
+    "safeMarginMm": 5
+  },
+  "layoutGrid": {
+    "margins": { "top": 12, "right": 14, "bottom": 12, "left": 18 },
+    "columns": 3,
+    "rows": 2,
+    "columnGutterMm": 4,
+    "rowGutterMm": 6
+  },
+  "guides": [{ "id": "g1", "orientation": "vertical", "offsetMm": 105 }],
+  "assets": {
+    "photo-lake": {},
+    "photo-hill": {},
+    "photo-tray": {},
+    "photo-from-another-book": {}
+  },
+  "gallery": ["photo-lake", "photo-hill", "photo-tray"],
+  "spreads": [
+    {
+      "id": "spread-1",
+      "templateId": "one-per-page",
+      "frames": [
+        {
+          "id": "f-lake",
+          "rect": { "x": 18, "y": 12, "width": 178, "height": 273 },
+          "z": 0,
+          "assetId": "photo-lake",
+          "crop": { "zoom": 1.25, "center": { "x": 0.3, "y": 0.6 } }
+        },
+        {
+          "id": "f-hill",
+          "rect": { "x": 224, "y": 12, "width": 178, "height": 273 },
+          "z": 1,
+          "assetId": "photo-hill",
+          "crop": { "zoom": 1, "center": { "x": 0.5, "y": 0.5 } }
+        }
+      ]
+    },
+    {
+      "id": "spread-2",
+      "frames": [
+        {
+          "id": "f-empty",
+          "rect": { "x": 40, "y": 40, "width": 100, "height": 80 },
+          "z": 0
+        }
+      ]
+    }
+  ]
+}
