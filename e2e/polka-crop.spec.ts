@@ -458,16 +458,14 @@ for (const size of SIZES) {
       await expect(barZoom(page)).toContainText(barWord(zoom))
       await expect.poll(() => pale(page).count()).toBe(1)
       // the pale photo, the frame's photo and the line in one read: the tier's picture lands on both photos in
-      // one render (the frame's first), so two reads can straddle it; read again until the frame's photo is the
-      // loaded blob and the pale one shows the same
+      // one render (the frame's first), so two reads can straddle it; read again until the frame's own photo is
+      // the loaded blob (nothing about the pale one), then that same read must show the pale one with it
       let both = await oneRead(page)
       await expect
         .poll(async () => {
           both = await oneRead(page)
-          const { pale: a, own: b } = both
-          return (
-            b?.loaded === true && b.src.startsWith('blob:') && a?.src === b.src
-          )
+          const b = both.own
+          return b?.loaded === true && b.src.startsWith('blob:')
         })
         .toBe(true)
       const [a, b, l] = [drawn(both.pale), drawn(both.own), drawn(both.line)]
