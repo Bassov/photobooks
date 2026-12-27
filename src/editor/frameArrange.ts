@@ -9,7 +9,6 @@ import {
   type Frame,
   type ZMove,
 } from '../core'
-import type { IconName } from '../render/iconGlyphs'
 import { dispatchBookOp, getBookStoreSnapshot } from './bookStore'
 import type { FrameDragSource } from './dropTargets'
 import { EDITOR_SHORTCUT, registerKeymap, type KeyChord } from './editorKeymap'
@@ -23,32 +22,12 @@ export type FrameTarget = FrameDragSource
 
 export type ArrangeAction = { kind: 'z'; move: ZMove } | { kind: 'lock' }
 
-/** `keys` in the kit's wording (`uikit/src/sandbox/inspector.tsx` Arrange). */
-const Z_MOVES: readonly {
-  move: ZMove
-  label: string
-  icon: IconName
-  keys: string
-}[] = [
-  {
-    move: 'front',
-    label: 'Bring to front',
-    icon: 'bringToFront',
-    keys: 'Shift+Ctrl+]',
-  },
-  { move: 'forward', label: 'Bring forward', icon: 'arrowUp', keys: 'Ctrl+]' },
-  {
-    move: 'backward',
-    label: 'Send backward',
-    icon: 'arrowDown',
-    keys: 'Ctrl+[',
-  },
-  {
-    move: 'back',
-    label: 'Send to back',
-    icon: 'sendToBack',
-    keys: 'Shift+Ctrl+[',
-  },
+/** The z moves in the kit's Arrange order (`uikit/src/sandbox/inspector.tsx`). */
+const Z_MOVES: readonly { move: ZMove }[] = [
+  { move: 'front' },
+  { move: 'forward' },
+  { move: 'backward' },
+  { move: 'back' },
 ]
 
 export function zOrderOp(target: FrameTarget, move: ZMove): BookOp {
