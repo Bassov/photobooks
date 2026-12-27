@@ -356,6 +356,9 @@ export function createLibraryActivation(
       libraryId: nextLibraryId,
       bookId: null,
     })
+    // Before the book opens, not after: a leave copy it takes is unsaved, and
+    // a reset after it would show "Saved" while the copy is not on disk.
+    host.save.reset()
     const activated = await host.doc.withoutDirtyTrackingAsync(() =>
       activateLibraryAfterBind(mode),
     )
@@ -397,7 +400,6 @@ export function createLibraryActivation(
       return remembered
     }
     leftLibrary = null
-    host.save.reset()
     if (host.store.get().accessPhase === 'permission-required') {
       host.store.apply({ accessPhase: 'idle' })
     }
