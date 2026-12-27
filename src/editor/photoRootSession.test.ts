@@ -13,8 +13,12 @@ import {
 } from './assetSourceRegistry'
 import type { Spread } from '../core'
 import { makeFrame, makeSpread } from '../core/testing/fixtures'
-import { getBookStoreSnapshot, resetBookStore } from './bookStore'
-import { placeResumedMaking } from './session/bookFromFolder'
+import {
+  dispatchBookOp,
+  getBookStoreSnapshot,
+  resetBookStore,
+} from './bookStore'
+import { checkForNewPhotos, placeResumedMaking } from './session/bookFromFolder'
 import {
   allowAccessPhotoFolderLabel,
   awaitFolderRescanForTests,
@@ -44,7 +48,9 @@ import {
 import { detectMissingAssets } from './relink/detect'
 
 // the making's placing is bookFromFolder's (its own tests); here only whether the re-scan asks for it
-vi.mock('./session/bookFromFolder', () => ({
+vi.mock('./session/bookFromFolder', async (original) => ({
+  // the real checkForNewPhotos counts over the real rescan
+  ...(await original<typeof import('./session/bookFromFolder')>()),
   placeResumedMaking: vi.fn(() => Promise.resolve(true)),
 }))
 
@@ -466,6 +472,88 @@ describe('photoRootSession bind/restore', () => {
     await expect(regrantSamePhotoFolder(other)).resolves.toBe(false)
     await expect(regrantSamePhotoFolder(throwing)).resolves.toBe(true)
     await awaitFolderRescanForTests()
+  })
+
+  describe('photos removed from the tray', () => {
+    function trayPaths(): (string | undefined)[] {
+      const { book } = getBookStoreSnapshot()
+      return book.gallery.map((id) => book.assets[id]?.relativePath).sort()
+    }
+
+    /** A bound folder of a.jpg and b.jpg, both read, then b.jpg removed from the tray. */
+    async function bookWithBRemoved(): Promise<{
+      directory: ReturnType<typeof createFakeBrowserDirectory>
+      sourceRootId: string
+    }> {
+      resetBookStore()
+      // the fake folder dates a file when it is read: one date for every read
+      vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
+      const directory = createFakeBrowserDirectory({ name: 'Trip' })
+      const { sourceRootId } = await bindPhotoFolder({ directory })
+      directory.writeFile('a.jpg', new Uint8Array([1, 2]))
+      directory.writeFile('b.jpg', new Uint8Array([3, 4, 5]))
+      await expect(rescanPhotoFolderNow()).resolves.toBe(true)
+      expect(trayPaths()).toEqual(['a.jpg', 'b.jpg'])
+      const { book } = getBookStoreSnapshot()
+      const bId = book.gallery.find(
+        (id) => book.assets[id]?.relativePath === 'b.jpg',
+      )
+      dispatchBookOp({
+        type: 'removeManyFromGallery',
+        assetIds: bId === undefined ? [] : [bId],
+      })
+      expect(trayPaths()).toEqual(['a.jpg'])
+      return { directory, sourceRootId }
+    }
+
+    it('Check for new photos neither brings one back nor counts it', async () => {
+      await bookWithBRemoved()
+
+      await expect(checkForNewPhotos()).resolves.toBe(0)
+
+      expect(trayPaths()).toEqual(['a.jpg'])
+    })
+
+    it('Check for new photos still counts a file new to the folder', async () => {
+      const { directory } = await bookWithBRemoved()
+      directory.writeFile('c.jpg', new Uint8Array([6]))
+
+      await expect(checkForNewPhotos()).resolves.toBe(1)
+
+      expect(trayPaths()).toEqual(['a.jpg', 'c.jpg'])
+    })
+
+    it('opening the book again does not bring one back', async () => {
+      await bookWithBRemoved()
+      clearRegisteredAssetSources()
+      resetPhotoRootSessionForTests()
+
+      await restorePhotoFolderForActiveBook()
+      await awaitFolderRescanForTests()
+
+      expect(getPhotoRootSessionSnapshot().photoFolderLabel).toBe('Trip')
+      expect(trayPaths()).toEqual(['a.jpg'])
+    })
+
+    it('the same folder chosen again by Change photo folder… brings them back and forgets the list', async () => {
+      const { directory } = await bookWithBRemoved()
+      expect(getBookStoreSnapshot().book.removedPhotos).toHaveLength(1)
+
+      await expect(regrantSamePhotoFolder(directory)).resolves.toBe(true)
+      await awaitFolderRescanForTests()
+
+      expect(trayPaths()).toEqual(['a.jpg', 'b.jpg'])
+      expect(getBookStoreSnapshot().book.removedPhotos).toBeUndefined()
+    })
+
+    it('another folder chosen by Change photo folder… forgets the old folder’s list', async () => {
+      await bookWithBRemoved()
+      const other = createFakeBrowserDirectory({ name: 'Other' })
+
+      await bindPhotoFolder({ directory: other, replace: true })
+
+      expect(getBookStoreSnapshot().book.removedPhotos).toBeUndefined()
+    })
   })
 
   it('a stored folder that cannot compare entries is not the picked one', async () => {

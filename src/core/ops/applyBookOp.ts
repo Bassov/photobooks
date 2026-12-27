@@ -19,6 +19,7 @@ import {
 import { setSpreadBackground, setSpreadParent } from './spreadLook'
 import {
   addToGallery,
+  forgetRemovedPhotos,
   removeFromGallery,
   removeManyFromGallery,
 } from './gallery'
@@ -110,7 +111,14 @@ import {
 export type BookOp =
   | { type: 'addToGallery'; assetIds: readonly string[] }
   | { type: 'removeFromGallery'; assetId: string }
-  | { type: 'removeManyFromGallery'; assetIds: readonly string[] }
+  | {
+      type: 'removeManyFromGallery'
+      assetIds: readonly string[]
+      /** `false`: the app's own clean-up, the files are not kept out (see `removedPhotos`). */
+      keepOut?: boolean
+    }
+  /** Change photo folder…: the folder's removed files may come back. */
+  | { type: 'forgetRemovedPhotos'; sourceRootId: string }
   | {
       type: 'place'
       spreadId: string
@@ -494,14 +502,47 @@ export function applyBookOp(book: Book, op: BookOp): Book {
   return normaliseAnchors(book, applyRaw(book, op))
 }
 
-function applyRaw(book: Book, op: BookOp): Book {
+const GALLERY_OP_TYPES: ReadonlySet<BookOp['type']> = new Set([
+  'addToGallery',
+  'removeFromGallery',
+  'removeManyFromGallery',
+  'forgetRemovedPhotos',
+] satisfies GalleryOp['type'][])
+
+type GalleryOp = Extract<
+  BookOp,
+  {
+    type:
+      | 'addToGallery'
+      | 'removeFromGallery'
+      | 'removeManyFromGallery'
+      | 'forgetRemovedPhotos'
+  }
+>
+
+function isGalleryOp(op: BookOp): op is GalleryOp {
+  return GALLERY_OP_TYPES.has(op.type)
+}
+
+/** The tray's ops: gallery ids, asset records and the removed-files list. */
+function applyGalleryOp(book: Book, op: GalleryOp): Book {
   switch (op.type) {
     case 'addToGallery':
       return addToGallery(book, op.assetIds)
     case 'removeFromGallery':
       return removeFromGallery(book, op.assetId)
     case 'removeManyFromGallery':
-      return removeManyFromGallery(book, op.assetIds)
+      return removeManyFromGallery(book, op.assetIds, op)
+    case 'forgetRemovedPhotos':
+      return forgetRemovedPhotos(book, op.sourceRootId)
+  }
+}
+
+function applyRaw(book: Book, op: BookOp): Book {
+  if (isGalleryOp(op)) {
+    return applyGalleryOp(book, op)
+  }
+  switch (op.type) {
     case 'place':
       return placeAsset(book, op.spreadId, op.frameId, op.assetId)
     case 'replace':

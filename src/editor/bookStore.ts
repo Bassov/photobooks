@@ -918,7 +918,12 @@ export function removeFailedImportAssets(assetIds: readonly string[]): void {
       state.book.gallery.includes(assetId) || assetId in state.book.assets,
   )
   if (inBook) {
-    dispatchBookOp({ type: 'removeManyFromGallery', assetIds: unique })
+    // the app's own clean-up: the files are not the user's removals
+    dispatchBookOp({
+      type: 'removeManyFromGallery',
+      assetIds: unique,
+      keepOut: false,
+    })
   }
 
   let metaChanged = false
