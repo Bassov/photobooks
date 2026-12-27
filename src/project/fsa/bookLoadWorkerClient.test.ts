@@ -116,6 +116,23 @@ describe('book load worker recovery', () => {
     client.terminate()
   })
 
+  it('passes a refused book through unmarked, and a clean one with no count', async () => {
+    const { factory, workers } = manualFactory()
+    const client = createBookLoadWorker(factory)
+    const refused = client.loadBookText('{')
+    const clean = client.loadBookText(bookText('clean'))
+    workers[0]?.replyAll()
+    await expect(refused).resolves.toEqual({
+      ok: false,
+      id: expect.any(String) as string,
+      code: 'corrupted',
+    })
+    const loaded = await clean
+    expect(loaded.ok && emptiedOnLoad(loaded.book)).toBe(0)
+    expect('emptied' in loaded).toBe(false)
+    client.terminate()
+  })
+
   it('rejects an unreadable reply and respawns', async () => {
     const { factory, workers } = manualFactory()
     const client = createBookLoadWorker(factory)

@@ -104,6 +104,9 @@ describe('tableStatus', () => {
     expect(tableStatus(restoredStatus(3))).toBe(
       'Book restored. 3 photos can’t be found; their places are empty',
     )
+    expect(tableStatus(restoredStatus(12))).toBe(
+      'Book restored. 12 photos can’t be found; their places are empty',
+    )
     expect(tableStatus(restoredStatus(0))).toBeNull()
     expect(tableStatus('x Book restored. 1 photo can’t be found')).toBeNull()
   })

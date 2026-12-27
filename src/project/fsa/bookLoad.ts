@@ -27,7 +27,6 @@ export function processBookLoadRequest(
     }
     return { ok: false, id: request.id, code: 'corrupted' }
   }
-  return result.emptied === undefined
-    ? { ok: true, id: request.id, book: result.book }
-    : { ok: true, id: request.id, book: result.book, emptied: result.emptied }
+  // `emptied` rides along when the parse dropped dead photos.
+  return { ...result, id: request.id }
 }

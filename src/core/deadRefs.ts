@@ -42,9 +42,7 @@ export function deadAssetIds(book: Book): Set<string> {
  */
 export function dropDeadAssetRefs(book: Book): DeadRefsResult {
   const dead = deadAssetIds(book)
-  if (dead.size === 0) {
-    return { book, emptied: 0 }
-  }
+  // Nothing dead: both steps hand back `book` itself.
   return {
     book: unplaceAssets(clearRemovedCoverAssets(book, dead), dead),
     emptied: dead.size,
@@ -55,9 +53,7 @@ const emptiedAtLoad = new WeakMap<Book, number>()
 
 /** Remember that `book` came out of a load with `emptied` dead photos dropped. */
 export function noteEmptiedOnLoad(book: Book, emptied: number): void {
-  if (emptied > 0) {
-    emptiedAtLoad.set(book, emptied)
-  }
+  emptiedAtLoad.set(book, emptied)
 }
 
 /** How many dead photos the load of `book` emptied (0 for a clean book). */

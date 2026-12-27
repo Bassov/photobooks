@@ -40,9 +40,9 @@ export function createBookLoadWorker(
     }
     pending.delete(response.id)
     clearTimeout(entry.timer)
-    if (response.ok && typeof response.emptied === 'number') {
+    if (response.ok) {
       // The worker's note stays in its realm; the cloned book needs its own.
-      noteEmptiedOnLoad(response.book, response.emptied)
+      noteEmptiedOnLoad(response.book, response.emptied ?? 0)
     }
     entry.resolve(response)
   }

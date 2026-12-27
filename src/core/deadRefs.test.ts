@@ -125,11 +125,56 @@ describe('a book saved with dead photos', () => {
     expect('emptied' in parseBook(written)).toBe(false)
   })
 
-  it('noteEmptiedOnLoad ignores a clean count', () => {
+  it('noteEmptiedOnLoad marks that very book', () => {
     const book = makeBook()
-    noteEmptiedOnLoad(book, 0)
-    expect(emptiedOnLoad(book)).toBe(0)
     noteEmptiedOnLoad(book, 2)
     expect(emptiedOnLoad(book)).toBe(2)
+    expect(emptiedOnLoad(structuredClone(book))).toBe(0)
+  })
+
+  it('a text frame naming a dead photo is still refused', () => {
+    const parsed = parseBook(
+      makeBook({
+        spreads: [
+          makeSpread({
+            frames: [makeFrame({ kind: 'text', assetId: 'gone' })],
+          }),
+        ],
+      }),
+    )
+    expect(parsed).toMatchObject({
+      ok: false,
+      violation: { code: 'text-frame-asset' },
+    })
+  })
+
+  it.each([
+    [
+      'cover spine',
+      (b: Book): Book => ({
+        ...b,
+        cover: { ...b.cover, spine: { text: '', assetId: 'gone' } },
+      }),
+    ],
+    [
+      'cover back',
+      (b: Book): Book => ({
+        ...b,
+        cover: { ...b.cover, back: { text: '', assetId: 'gone' } },
+      }),
+    ],
+    [
+      'front endpaper',
+      (b: Book): Book => ({
+        ...b,
+        endpapers: { ...b.endpapers, front: { assetId: 'gone' } },
+      }),
+    ],
+  ])('the %s with a dead photo opens empty', (_place, damage) => {
+    const damaged = damage(makeBook())
+    expect([...deadAssetIds(damaged)]).toEqual(['gone'])
+    const book = opened(parseBook(damaged))
+    expect(deadAssetIds(book).size).toBe(0)
+    expect(emptiedOnLoad(book)).toBe(1)
   })
 })

@@ -46,8 +46,11 @@ export function parseBook(input: unknown): ParseResult {
     return { ok: false, code: 'invariant', violation: invariants.violation }
   }
 
+  if (emptied === 0) {
+    return { ok: true, book }
+  }
   noteEmptiedOnLoad(book, emptied)
-  return emptied > 0 ? { ok: true, book, emptied } : { ok: true, book }
+  return { ok: true, book, emptied }
 }
 
 /** A plain copy to write; a photo no longer in `assets` is not written. */
