@@ -7,3 +7,4 @@
 ## Manual test scenarios
 
 1. Open `/uikit/#/archive`, follow the link: the old kit opens, its pages switch.
+   OK: on the built site (`pnpm build && pnpm preview`, Chromium 1440×900, `e2e/kit-archive.spec.ts` test `f`) the door opens `/uikit/archive/index.html#/` in a new tab, h1 "UI kit" is painted, `#/guide` and `#/feature/personal-site` switch (canvas paints >8 colours), no console error, no response ≥ 400. No UI changes in this diff, so no `ui-review`.

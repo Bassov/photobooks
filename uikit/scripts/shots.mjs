@@ -1,5 +1,5 @@
 // Screenshot kit pages over file:// and collect console errors per page.
-// node scripts/shots.mjs <outdir> [slugs comma-separated | all] [theme procreate-light] [WxH, default 1440x900] [full]
+// node scripts/shots.mjs <outdir> <page ids comma-separated> [theme procreate-light] [WxH, default 1440x900] [full]
 //   "full" captures the whole page (header + notes + demo) instead of the viewport only.
 // Without SHOTS_KIT it shoots the frozen old kit (dist/archive). SHOTS_KIT=next shoots the kit (dist, `pnpm uikit:build`): it waits for every picture (the sample book's come
 // from its host) and also writes <id without "screen-">.webp at SHOTS_THUMB (default 300x188), the index's shot size:
