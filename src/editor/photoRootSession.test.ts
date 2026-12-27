@@ -5,9 +5,11 @@ import { createFakeBrowserDirectory } from '../project/fsa/browserDirectory.test
 import type { SessionIdb, SessionIdbGetResult } from '../project/session/idb'
 import * as sourceRootHandles from '../project/session/browserSourceRootHandles'
 import { getAssetSource, resetAssetSources } from '../photo/assetSources'
+import type { AssetSource } from '../assets'
 import {
   clearRegisteredAssetSources,
   getRegisteredAssetSource,
+  registerAssetSource,
 } from './assetSourceRegistry'
 import type { Spread } from '../core'
 import { makeFrame, makeSpread } from '../core/testing/fixtures'
@@ -35,6 +37,7 @@ import {
   restorePhotoFolderForActiveBook,
   setFolderRescanProgressForTests,
   setPhotoAccessPhaseForTests,
+  startFolderRescan,
   withheldPhotoRootId,
   withheldRelinkRootsForTests,
 } from './photoRootSession'
@@ -950,6 +953,292 @@ describe('photoRootSession bind/restore', () => {
       expect(getBookStoreSnapshot().book.gallery).toEqual(['a'])
       expect(getPhotoRootSessionSnapshot().hasPhotoFolder).toBe(false)
     })
+  })
+
+  describe('book A left for book B while its folder work waits', () => {
+    function need<T>(value: T | undefined): T {
+      if (value === undefined) throw new Error('missing')
+      return value
+    }
+
+    function openBook(id: string, assets: Record<string, object> = {}): void {
+      resetBookStore({
+        book: {
+          ...getBookStoreSnapshot().book,
+          id,
+          gallery: Object.keys(assets),
+          assets,
+        },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+
+    /** Book B holds photo `a` from `a.jpg` too: an equal name, another file. */
+    const openBookB = (rootId = 'root-b'): void => {
+      openBook('book-b', {
+        a: { sourceRootId: rootId, relativePath: 'a.jpg', byteSize: 9 },
+      })
+    }
+
+    /** B holds nothing of A's: its one photo, no File, no folder. */
+    function expectBookBUntouched(): void {
+      const { book } = getBookStoreSnapshot()
+      expect(book.id).toBe('book-b')
+      expect(book.gallery).toStrictEqual(['a'])
+      expect(book.assets.a).toMatchObject({
+        relativePath: 'a.jpg',
+        byteSize: 9,
+      })
+      expect(getAssetSource('a')).toBeUndefined()
+      expect(getPhotoRootSessionSnapshot().hasPhotoFolder).toBe(false)
+    }
+
+    /** The next `call` opens book B before it answers. */
+    const openBDuring = {
+      getBookPhotoRoot: () => {
+        const spy = vi.mocked(sourceRootHandles.getBookPhotoRoot)
+        const impl = need(spy.getMockImplementation())
+        spy.mockImplementationOnce((...args) => {
+          openBookB()
+          return impl(...args)
+        })
+      },
+      recallSourceRootHandle: () => {
+        const spy = vi.mocked(sourceRootHandles.recallSourceRootHandle)
+        const impl = need(spy.getMockImplementation())
+        spy.mockImplementationOnce((...args) => {
+          openBookB()
+          return impl(...args)
+        })
+      },
+      peekSourceRootHandle: () => {
+        const spy = vi.mocked(sourceRootHandles.peekSourceRootHandle)
+        const impl = need(spy.getMockImplementation())
+        spy.mockImplementationOnce((...args) => {
+          openBookB()
+          return impl(...args)
+        })
+      },
+      rememberSourceRootHandle: () => {
+        const spy = vi.mocked(sourceRootHandles.rememberSourceRootHandle)
+        const impl = need(spy.getMockImplementation())
+        spy.mockImplementationOnce((...args) => {
+          openBookB()
+          return impl(...args)
+        })
+      },
+    }
+
+    /** Book A bound to `Trip` (holding `a.jpg`) after a reload: the binding remembered, nothing in memory. */
+    async function bookAWithFolder(permission: PermissionState = 'granted') {
+      openBook('book-a')
+      const directory = createFakeBrowserDirectory({
+        name: 'Trip',
+        initialPermission: permission,
+      })
+      directory.writeFile('a.jpg', new Uint8Array([1, 2, 3]))
+      const { sourceRootId } = await bindPhotoFolder({
+        directory,
+        persist: false,
+      })
+      await persistBoundPhotoFolder(sourceRootId, directory)
+      resetPhotoRootSessionForTests()
+      clearRegisteredAssetSources()
+      resetAssetSources()
+      return { directory, sourceRootId }
+    }
+
+    describe('a file the re-scan resolves (verifyRef)', () => {
+      const fileOfA = new File([new Uint8Array([1])], 'a.jpg', {
+        lastModified: 5,
+      })
+
+      /** Book A's photo `a` on `root-shared`, whose walk lists it without a File: the re-scan resolves it. */
+      function startReadOfA(meanwhile: () => void): Promise<void> {
+        openBook('book-a', {
+          a: {
+            sourceRootId: 'root-shared',
+            relativePath: 'a.jpg',
+            byteSize: 1,
+            mtimeMs: 5,
+          },
+        })
+        const source: AssetSource = {
+          scanRoot: () =>
+            Promise.resolve({
+              ok: true as const,
+              value: [{ relativePath: 'a.jpg', byteSize: 1, mtimeMs: 5 }],
+            }),
+          resolveFile: () => {
+            meanwhile()
+            return Promise.resolve({ ok: true as const, value: fileOfA })
+          },
+          readForHash: () =>
+            Promise.resolve({ ok: false as const, code: 'not-found' as const }),
+        }
+        registerAssetSource('root-shared', source)
+        return startFolderRescan({ sourceRootId: 'root-shared' })
+      }
+
+      it('B opened before the file comes: B keeps nothing of it; A reopened reads its own again', async () => {
+        await startReadOfA(() => {
+          openBookB('root-shared')
+        })
+        await awaitFolderRescanForTests()
+
+        expect(getAssetSource('a')).toBeUndefined()
+        expect(getBookStoreSnapshot().book.assets.a).toStrictEqual({
+          sourceRootId: 'root-shared',
+          relativePath: 'a.jpg',
+          byteSize: 9,
+        })
+
+        // back to A after a reload: its own folder gives its photo its file
+        resetAssetSources()
+        await startReadOfA(() => undefined)
+        await awaitFolderRescanForTests()
+        expect(getAssetSource('a')).toBe(fileOfA)
+      })
+
+      it('back to A at once: A keeps its own file, B nothing', async () => {
+        await startReadOfA(() => {
+          openBookB('root-shared')
+          openBook('book-a', {
+            a: {
+              sourceRootId: 'root-shared',
+              relativePath: 'a.jpg',
+              byteSize: 1,
+              mtimeMs: 5,
+            },
+          })
+        })
+        await awaitFolderRescanForTests()
+
+        expect(getAssetSource('a')).toBe(fileOfA)
+        openBookB('root-shared')
+        expect(getAssetSource('a')).toBeUndefined()
+      })
+    })
+
+    it('the folder chosen in A is bound to A, never to B (persistBoundPhotoFolder)', async () => {
+      openBook('book-a')
+      const directory = createFakeBrowserDirectory({ name: 'Trip' })
+      openBDuring.rememberSourceRootHandle()
+
+      await persistBoundPhotoFolder('root-a', directory)
+
+      const ofA = await sourceRootHandles.getBookPhotoRoot('book-a')
+      expect(ofA.ok && ofA.value.sourceRootId).toBe('root-a')
+      expect((await sourceRootHandles.getBookPhotoRoot('book-b')).ok).toBe(
+        false,
+      )
+      expectBookBUntouched()
+    })
+
+    it('Change folder in A takes no photo of the same folder out of B (clearBoundPhotoFolder)', async () => {
+      const { sourceRootId } = await bookAWithFolder()
+      openBook('book-a')
+      const spy = vi.mocked(sourceRootHandles.getBookPhotoRoot)
+      const impl = need(spy.getMockImplementation())
+      spy.mockImplementationOnce((...args) => {
+        // B shows a photo of the same folder
+        openBookB(sourceRootId)
+        return impl(...args)
+      })
+
+      await clearBoundPhotoFolderForReplace()
+
+      expect(getBookStoreSnapshot().book.gallery).toStrictEqual(['a'])
+      expect((await sourceRootHandles.getBookPhotoRoot('book-a')).ok).toBe(
+        false,
+      )
+    })
+
+    it.each(['getBookPhotoRoot', 'recallSourceRootHandle'] as const)(
+      'the opening of A reads nothing into B when B opens during %s (restore)',
+      async (call) => {
+        await bookAWithFolder()
+        openBook('book-a')
+        openBDuring[call]()
+
+        await restorePhotoFolderForActiveBook()
+        await awaitFolderRescanForTests()
+
+        expectBookBUntouched()
+        expect(withheldPhotoRootId()).toBeNull()
+      },
+    )
+
+    it('the opening of A shows no Allow access in B when B opens as Chrome withholds A’s folder (restore)', async () => {
+      await bookAWithFolder('prompt')
+      openBook('book-a')
+      openBDuring.peekSourceRootHandle()
+
+      await restorePhotoFolderForActiveBook()
+
+      expect(getPhotoRootSessionSnapshot()).toMatchObject({
+        photoAccessPhase: 'idle',
+        photoFolderLabel: null,
+      })
+    })
+
+    it('Check for new photos in A reads nothing into B (rescanPhotoFolderNow)', async () => {
+      openBook('book-a')
+      const directory = createFakeBrowserDirectory({ name: 'Trip' })
+      directory.writeFile('a.jpg', new Uint8Array([1, 2, 3]))
+      await bindPhotoFolder({ directory })
+      await awaitFolderRescanForTests()
+      openBDuring.getBookPhotoRoot()
+
+      await expect(rescanPhotoFolderNow()).resolves.toBe(false)
+      await awaitFolderRescanForTests()
+
+      const { book } = getBookStoreSnapshot()
+      expect(book.id).toBe('book-b')
+      expect(book.gallery).toStrictEqual(['a'])
+      expect(getAssetSource('a')).toBeUndefined()
+    })
+
+    it('Allow access granted in A after B opened reads nothing into B (regrantPhotoFolder)', async () => {
+      const { directory } = await bookAWithFolder('prompt')
+      openBook('book-a')
+      await restorePhotoFolderForActiveBook()
+      expect(withheldPhotoRootId()).not.toBeNull()
+      directory.enqueueRequestResults('granted')
+
+      const result = await regrantPhotoFolder(async (handle) => {
+        const state = await handle.requestPermission?.({ mode: 'read' })
+        // B opens while Chrome's prompt is up
+        openBookB()
+        return state === 'granted' ? 'granted' : 'denied'
+      })
+
+      expect(result).toBe('unavailable')
+      await awaitFolderRescanForTests()
+      const { book } = getBookStoreSnapshot()
+      expect(book.gallery).toStrictEqual(['a'])
+      expect(getAssetSource('a')).toBeUndefined()
+    })
+
+    it.each([
+      'getBookPhotoRoot',
+      'peekSourceRootHandle',
+      'rememberSourceRootHandle',
+    ] as const)(
+      'A’s own folder picked again reads nothing into B and asks for no import when B opens during %s (regrantSamePhotoFolder)',
+      async (call) => {
+        const { directory } = await bookAWithFolder()
+        openBook('book-a')
+        openBDuring[call]()
+
+        await expect(regrantSamePhotoFolder(directory)).resolves.toBe(true)
+        await awaitFolderRescanForTests()
+
+        expectBookBUntouched()
+      },
+    )
   })
 
   describe('a read a reload cut short', () => {

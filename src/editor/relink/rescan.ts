@@ -3,6 +3,7 @@ import {
   matchAssets,
   type ScannedEntry,
 } from '../../assets'
+import { assetScope } from '../../photo/assetSources'
 import { getBookStoreSnapshot } from '../bookStore'
 import { relativePathFor } from '../importBodyReads'
 import { RELINK_ROOT_PREFIX, rememberRelinkFolder } from '../photoRootSession'
@@ -42,6 +43,8 @@ export interface RescanResult {
 }
 
 let pendingMatches: RescanResult | null = null
+/** The book (`assetScope()`) `pendingMatches` were matched in. */
+let pendingScope = ''
 
 function reportProgress(
   onProgress: ((state: RelinkProgress) => void) | undefined,
@@ -67,6 +70,10 @@ export async function rescanRelinkFiles(
   const onProgress = options?.onProgress
   const sourceRootId =
     options?.sourceRootId ?? `${RELINK_ROOT_PREFIX}${crypto.randomUUID()}`
+  // The files are matched against the book open at the start: once another
+  // is open, no status, progress or staged match of the left one reaches it.
+  const scope = assetScope()
+  const left = (): boolean => assetScope() !== scope
   const memory = createMemoryAssetSource()
   registerAssetSource(sourceRootId, memory)
 
@@ -81,6 +88,9 @@ export async function rescanRelinkFiles(
   }
 
   const scanned = await memory.scanRoot(sourceRootId)
+  if (left()) {
+    return emptyRescanResult(sourceRootId)
+  }
   if (!scanned.ok) {
     reportProgress(onProgress, progressDone(Math.max(files.length, 1)))
     const empty = emptyRescanResult(sourceRootId)
@@ -96,6 +106,9 @@ export async function rescanRelinkFiles(
     completed += 1
     reportProgress(onProgress, progressTick(total, completed))
     await yieldForPaint()
+    if (left()) {
+      return emptyRescanResult(sourceRootId)
+    }
   }
 
   const book = getBookStoreSnapshot().book
@@ -114,6 +127,7 @@ export async function rescanRelinkFiles(
       ? {}
       : { directory: options.directory }),
   }
+  pendingScope = scope
   reportProgress(onProgress, progressDone(total))
   return pendingMatches
 }
@@ -127,19 +141,30 @@ export function clearPendingRelinkMatches(): void {
   clearRelinkFound()
 }
 
+/** The staged matches when they were matched in the open book; a left book's never apply. */
+function openBookPending(): RescanResult | null {
+  return pendingScope === assetScope() ? pendingMatches : null
+}
+
 export async function resolvePendingRelink(): Promise<number> {
-  const count = resolvePendingCount(pendingMatches)
-  if (count === 0 || pendingMatches === null) {
+  const pending = openBookPending()
+  const count = resolvePendingCount(pending)
+  if (count === 0 || pending === null) {
     return 0
   }
-  const pending = pendingMatches
+  const scope = pendingScope
   await applyRelinkEntries(pending.matched, {
     sourceRootId: pending.sourceRootId,
+    scope,
   })
   clearPendingRelinkMatches()
   // the relinked photos carry this root in the book: its folder is kept for the next opening
   if (pending.directory !== undefined) {
     await rememberRelinkFolder(pending.sourceRootId, pending.directory)
+  }
+  // another book open meanwhile: its statuses and progress stay as they are
+  if (assetScope() !== scope) {
+    return count
   }
   const remaining = new Map(
     [...getRelinkStatuses()].filter(([, status]) => status !== 'ok'),
@@ -172,13 +197,17 @@ export async function locateMissingAsset(
   }
   const relativePath = relativePathFor(file)
   const sourceRootId =
-    pendingMatches?.sourceRootId ?? `relink-${crypto.randomUUID()}`
+    openBookPending()?.sourceRootId ?? `relink-${crypto.randomUUID()}`
   const entry: ScannedEntry = {
     relativePath,
     byteSize: file.size,
     mtimeMs: file.lastModified,
   }
-  await applyRelinkEntries([{ assetId, entry, file }], { sourceRootId })
+  // No wait since the book's asset was read: the open book is the one asked for.
+  await applyRelinkEntries([{ assetId, entry, file }], {
+    sourceRootId,
+    scope: assetScope(),
+  })
   markRelinkFound([assetId])
   return 'ok'
 }
