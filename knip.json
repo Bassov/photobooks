@@ -50,8 +50,6 @@
     "e2e/**/*.{ts,mjs,js}",
     "scripts/**/*.{mjs,js,cjs}"
   ],
-  // e2e/fixtures/kit-archive-src: the old kit's source, frozen for the old-kit e2e specs (Q-40).
-  "ignore": ["e2e/fixtures/kit-archive-src/**"],
   "ignoreWorkspaces": ["uikit"],
   "ignoreBinaries": ["apt-get", "dpkg-deb"],
   "ignoreDependencies": [

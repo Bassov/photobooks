@@ -96,7 +96,10 @@ describe('hunkLinesByFile', () => {
     ].join('\n')
     const spec = 'e2e/kit-pdf-export.spec.ts'
     const e2eFiles = new Map([
-      [spec, readFileSync(join(import.meta.dirname, '..', spec), 'utf8')],
+      [
+        spec,
+        "await expect(page.getByTestId('print-done-cover')).toHaveText('cover.pdf')",
+      ],
     ])
 
     const files = hunkLinesByFile(diff)
