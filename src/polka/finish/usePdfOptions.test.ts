@@ -1,20 +1,7 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-
-type Listed =
-  { ok: true; value: { id: string }[] } | { ok: false; code: string }
-
-const session = vi.hoisted(() => ({
-  libraryOpen: false,
-  list: vi.fn((): Promise<Listed> => Promise.resolve({ ok: true, value: [] })),
-}))
-vi.mock('../../editor/projectSession', () => ({
-  getProjectSessionSnapshot: () => ({ libraryOpen: session.libraryOpen }),
-  listLibraryBooks: () => session.list(),
-}))
-
-const { PDF_OPTIONS_KEY } = await import('../../editor/finish/pdfOptions')
-const { usePdfOptions } = await import('./usePdfOptions')
+import { PDF_OPTIONS_KEY } from '../../editor/finish/pdfOptions'
+import { usePdfOptions } from './usePdfOptions'
 
 const kept = (): unknown =>
   JSON.parse(localStorage.getItem(PDF_OPTIONS_KEY) ?? 'null')
@@ -27,19 +14,7 @@ const keep = (entries: Record<string, object>) => {
   localStorage.setItem(PDF_OPTIONS_KEY, JSON.stringify(entries))
 }
 
-/** The listing's promise and the state it sets. */
-const settle = () =>
-  act(async () => {
-    await Promise.resolve()
-    await Promise.resolve()
-  })
-
 afterEach(() => {
-  session.libraryOpen = false
-  session.list.mockReset()
-  session.list.mockImplementation(() =>
-    Promise.resolve({ ok: true, value: [] }),
-  )
   vi.unstubAllGlobals()
   localStorage.clear()
 })
@@ -76,8 +51,6 @@ describe('usePdfOptions', () => {
       result.current[1]({ ...FOUR, open: false })
     })
     expect(kept()).toMatchObject({ b1: { open: false } })
-    // with no library open the library is not read
-    expect(session.list).not.toHaveBeenCalled()
   })
 
   it('a store that keeps nothing: the choice stays with the card', () => {
@@ -99,50 +72,17 @@ describe('usePdfOptions', () => {
     expect(result.current[0].booklet).toBe('None')
   })
 
-  it('drops books no longer in the open library at the next write, the library read again per book', async () => {
-    session.libraryOpen = true
-    session.list.mockImplementation(() =>
-      Promise.resolve({ ok: true, value: [{ id: 'b1' }, { id: 'b3' }] }),
-    )
-    keep({ gone: TWO_UP, b3: TWO_UP })
-    const { result, rerender } = renderHook(({ id }) => usePdfOptions(id), {
-      initialProps: { id: 'b1' },
-    })
-    await waitFor(() => {
-      expect(session.list).toHaveBeenCalledTimes(1)
-    })
-    await settle()
+  it('a change in this library keeps the options of books in another library', () => {
+    // `x` was chosen while another library was open
+    keep({ x: { layout: '4up', bleed: false, open: false } })
+    const { result } = renderHook(() => usePdfOptions('y'))
     act(() => {
       result.current[1](FOUR)
     })
-    expect(keptIds()).toEqual(['b1', 'b3'])
-    rerender({ id: 'b3' })
-    await waitFor(() => {
-      expect(session.list).toHaveBeenCalledTimes(2)
+    expect(kept()).toEqual({
+      x: { layout: '4up', bleed: false, open: false },
+      y: { layout: '4up', bleed: false, open: true },
     })
-  })
-
-  it('keeps every entry while the library is not read: a failed listing, one that throws', async () => {
-    session.libraryOpen = true
-    session.list.mockImplementation(() =>
-      Promise.resolve({ ok: false, code: 'not-found' }),
-    )
-    keep({ b2: TWO_UP })
-    const first = renderHook(() => usePdfOptions('b1'))
-    await settle()
-    act(() => {
-      first.result.current[1](FOUR)
-    })
-    expect(keptIds()).toEqual(['b1', 'b2'])
-
-    session.list.mockImplementation(() => Promise.reject(new Error('gone')))
-    keep({ b2: TWO_UP })
-    const second = renderHook(() => usePdfOptions('b1'))
-    await settle()
-    act(() => {
-      second.result.current[1](FOUR)
-    })
-    expect(keptIds()).toEqual(['b1', 'b2'])
   })
 
   it('broken kept JSON: the book’s choice is kept alone', () => {

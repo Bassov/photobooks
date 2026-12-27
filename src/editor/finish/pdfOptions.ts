@@ -66,27 +66,21 @@ export function readPdfOptions(
 }
 
 /**
- * Keeps the book's options; entries of books no longer in `libraryIds` are
+ * Keeps the book's options beside every other kept entry. The key is one for
+ * all libraries and an entry does not say which library its book is in, so a
+ * book missing from the open library may be another library's: no entry is
  * dropped. A blocked store keeps nothing.
  */
 export function writePdfOptions(
   bookId: string,
   options: PdfOptions,
-  libraryIds: Iterable<string>,
   storage?: OptionsStorage,
 ): void {
-  const kept = new Set(libraryIds)
   const all = readAll(storage)
   all.set(bookId, options)
-  const out: Record<string, PdfOptions> = {}
-  for (const [id, value] of all) {
-    if (id === bookId || kept.has(id)) {
-      out[id] = value
-    }
-  }
   try {
     const target = storage ?? window.localStorage
-    target.setItem(PDF_OPTIONS_KEY, JSON.stringify(out))
+    target.setItem(PDF_OPTIONS_KEY, JSON.stringify(Object.fromEntries(all)))
   } catch {
     // Full or blocked: the choice lives until the page closes.
   }

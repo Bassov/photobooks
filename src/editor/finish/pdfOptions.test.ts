@@ -38,42 +38,46 @@ describe('pdfOptions', () => {
     expect(readPdfOptions('b1')).toBe(PDF_OPTIONS_DEFAULT)
   })
 
-  it('keeps the written book even before the library lists it', () => {
-    const storage = memoryStorage()
-
-    writePdfOptions('new', booklet, [], storage)
-
-    expect(storage.stored()).toEqual({ new: booklet })
-  })
-
   it('U8: writes and reads back one book, other books keep the default', () => {
     const storage = memoryStorage()
 
-    writePdfOptions('b1', booklet, ['b1', 'b2'], storage)
+    writePdfOptions('b1', booklet, storage)
 
     expect(readPdfOptions('b1', storage)).toEqual(booklet)
     expect(readPdfOptions('b2', storage)).toEqual(PDF_OPTIONS_DEFAULT)
     expect(storage.stored()).toEqual({ b1: booklet })
   })
 
-  it('U8: another book is kept beside, a removed book is dropped at the next write', () => {
+  it('U8: another book is kept beside, a later write replaces only its own book', () => {
     const storage = memoryStorage()
     const twoUp: PdfOptions = { layout: '2up', bleed: true, open: false }
-    writePdfOptions('b1', booklet, ['b1', 'b2', 'b3'], storage)
-    writePdfOptions('b3', twoUp, ['b1', 'b2', 'b3'], storage)
+    writePdfOptions('b1', booklet, storage)
+    writePdfOptions('b3', twoUp, storage)
     expect(storage.stored()).toEqual({ b1: booklet, b3: twoUp })
 
-    writePdfOptions('b2', twoUp, ['b2', 'b3'], storage)
+    writePdfOptions('b3', booklet, storage)
 
-    expect(storage.stored()).toEqual({ b2: twoUp, b3: twoUp })
-    expect(readPdfOptions('b1', storage)).toEqual(PDF_OPTIONS_DEFAULT)
+    expect(storage.stored()).toEqual({ b1: booklet, b3: booklet })
+  })
+
+  it('a book of another library keeps its options when this library writes', () => {
+    const storage = memoryStorage()
+    const single: PdfOptions = { layout: 'single', bleed: true, open: true }
+
+    // library A is open, book x is its own
+    writePdfOptions('x', booklet, storage)
+    // library B is open and writes for its book y
+    writePdfOptions('y', single, storage)
+
+    expect(readPdfOptions('x', storage)).toEqual(booklet)
+    expect(readPdfOptions('y', storage)).toEqual(single)
   })
 
   it('U8: broken JSON reads as the default and is replaced at the next write', () => {
     const storage = memoryStorage('{not json')
 
     expect(readPdfOptions('b1', storage)).toEqual(PDF_OPTIONS_DEFAULT)
-    writePdfOptions('b1', booklet, ['b1'], storage)
+    writePdfOptions('b1', booklet, storage)
     expect(storage.stored()).toEqual({ b1: booklet })
   })
 
@@ -118,12 +122,12 @@ describe('pdfOptions', () => {
 
     expect(readPdfOptions('b1', storage)).toEqual(PDF_OPTIONS_DEFAULT)
     expect(() => {
-      writePdfOptions('b1', booklet, ['b1'], storage)
+      writePdfOptions('b1', booklet, storage)
     }).not.toThrow()
   })
 
   it('uses window.localStorage by default', () => {
-    writePdfOptions('b1', booklet, ['b1'])
+    writePdfOptions('b1', booklet)
 
     expect(
       JSON.parse(window.localStorage.getItem(PDF_OPTIONS_KEY) ?? 'null'),
@@ -138,7 +142,7 @@ describe('pdfOptions', () => {
 
     expect(readPdfOptions('b1')).toEqual(PDF_OPTIONS_DEFAULT)
     expect(() => {
-      writePdfOptions('b1', booklet, ['b1'])
+      writePdfOptions('b1', booklet)
     }).not.toThrow()
   })
 })
