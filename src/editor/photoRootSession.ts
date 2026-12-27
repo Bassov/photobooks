@@ -9,7 +9,11 @@ import {
   type Book,
   type Spread,
 } from '../core'
-import { getAssetSource, retainAssetSource } from '../photo/assetSources'
+import {
+  assetScope,
+  getAssetSource,
+  retainAssetSource,
+} from '../photo/assetSources'
 import { setCoverSelected } from './coverSelection'
 import { yieldForPaint } from './relink/yieldForPaint'
 import { resolveRelativeFile } from '../assets/resolveRelativeFile'
@@ -400,6 +404,8 @@ export async function persistBoundPhotoFolder(
   /** The folder's read about to start: a reload before it ends reads on. */
   reading?: UnfinishedRead,
 ): Promise<boolean> {
+  // the folder is bound to the book open at the start, never to one opened meanwhile
+  const bookId = bookKey()
   const remembered = await rememberSourceRootHandle(sourceRootId, directory)
   const binding: BookPhotoRoot = {
     sourceRootId,
@@ -407,8 +413,11 @@ export async function persistBoundPhotoFolder(
     ...(reading === undefined ? {} : { reading }),
   }
   const set = remembered.ok
-    ? await setBookPhotoRoot(bookKey(), binding)
+    ? await setBookPhotoRoot(bookId, binding)
     : remembered
+  if (bookKey() !== bookId) {
+    return set.ok
+  }
   boundSourceRootId = sourceRootId
   photoFolderLabel = directory.name
   photoAccessPhase = 'idle'
@@ -516,7 +525,10 @@ async function clearBoundPhotoFolder(options?: {
   }
 
   const existing = await getBookPhotoRoot(bookId)
+  // another book open meanwhile: the left book's binding goes, the open book's photos and state stay
+  const left = bookKey() !== bookId
   if (
+    !left &&
     options?.clearGalleryAssets === true &&
     memoryRootId === null &&
     existing.ok
@@ -537,7 +549,7 @@ async function clearBoundPhotoFolder(options?: {
     ])
   }
 
-  if (boundSourceRootId === null) {
+  if (bookKey() === bookId && boundSourceRootId === null) {
     photoFolderLabel = null
     photoAccessPhase = 'idle'
     emit()
@@ -557,6 +569,10 @@ export async function restorePhotoFolderForActiveBook(): Promise<void> {
 async function restoreBookPhotoFolder(): Promise<void> {
   const bookId = bookKey()
   const binding = await getBookPhotoRoot(bookId)
+  // another book open meanwhile: its own opening restores its folder
+  if (bookKey() !== bookId) {
+    return
+  }
   if (!binding.ok) {
     const inferred = inferSourceRootFromAssets()
     if (inferred === null) {
@@ -653,9 +669,14 @@ async function restoreBySourceRootId(
   label: string | null,
   reading?: UnfinishedRead,
 ): Promise<void> {
+  const bookId = bookKey()
   boundSourceRootId = sourceRootId
   photoFolderLabel = label
   const recalled = await recallSourceRootHandle(sourceRootId)
+  // another book open meanwhile: the left book's folder is not read into it
+  if (bookKey() !== bookId) {
+    return
+  }
   if (recalled.ok) {
     const directory = recalled.value as FileSystemDirectoryHandle
     registerGrantedRoot(sourceRootId, directory, label ?? undefined)
@@ -672,6 +693,9 @@ async function restoreBySourceRootId(
   }
   if (recalled.code === 'permission-required') {
     const peeked = await peekSourceRootHandle(sourceRootId)
+    if (bookKey() !== bookId) {
+      return
+    }
     if (peeked.ok) {
       photoFolderLabel =
         label ?? (peeked.value as FileSystemDirectoryHandle).name
@@ -736,23 +760,35 @@ async function isSameDirectory(
 export async function regrantSamePhotoFolder(
   directory: FileSystemDirectoryHandle,
 ): Promise<boolean> {
-  const binding = await getBookPhotoRoot(bookKey())
+  const bookId = bookKey()
+  // another book open meanwhile: the pick was the left book's, so `true` — nothing (no import either) goes into the open one
+  const left = (): boolean => bookKey() !== bookId
+  const binding = await getBookPhotoRoot(bookId)
+  if (left()) {
+    return true
+  }
   const resolvedId =
     boundSourceRootId ?? (binding.ok ? binding.value.sourceRootId : null)
   if (resolvedId === null) {
     return false
   }
   const peeked = await peekSourceRootHandle(resolvedId)
-  if (
-    !peeked.ok ||
-    !(await isSameDirectory(
+  const same =
+    peeked.ok &&
+    (await isSameDirectory(
       peeked.value as FileSystemDirectoryHandle,
       directory,
     ))
-  ) {
+  if (left()) {
+    return true
+  }
+  if (!same) {
     return false
   }
   await rememberSourceRootHandle(resolvedId, directory)
+  if (left()) {
+    return true
+  }
   await grantAndRescan(resolvedId, directory, binding.ok ? binding.value : null)
   return true
 }
@@ -763,13 +799,22 @@ export async function regrantPhotoFolder(
     handle: FileSystemDirectoryHandle,
   ) => Promise<'granted' | 'denied' | 'unavailable'>,
 ): Promise<'granted' | 'denied' | 'unavailable' | 'missing'> {
-  const binding = await getBookPhotoRoot(bookKey())
+  const bookId = bookKey()
+  // another book open meanwhile: no ask, read or state of the left book reaches the open one
+  const left = (): boolean => bookKey() !== bookId
+  const binding = await getBookPhotoRoot(bookId)
+  if (left()) {
+    return 'unavailable'
+  }
   const resolvedId =
     boundSourceRootId ?? (binding.ok ? binding.value.sourceRootId : null)
   if (resolvedId === null) {
     return 'missing'
   }
   const peeked = await peekSourceRootHandle(resolvedId)
+  if (left()) {
+    return 'unavailable'
+  }
   if (!peeked.ok) {
     photoAccessPhase = 'idle'
     emit()
@@ -777,9 +822,15 @@ export async function regrantPhotoFolder(
   }
   const handle = peeked.value as FileSystemDirectoryHandle
   const state = await requestReadPermission(handle)
+  if (left()) {
+    return 'unavailable'
+  }
   if (state === 'granted') {
     // the same click asks for each withheld relink folder next, before any folder is read
     const readRelinkFolders = await askRelinkFolders(requestReadPermission)
+    if (left()) {
+      return 'unavailable'
+    }
     await Promise.all([
       grantAndRescan(resolvedId, handle, binding.ok ? binding.value : null),
       readRelinkFolders(),
@@ -1061,8 +1112,10 @@ async function verifyRef(
   // belong to decode / import.
   let file = scanned?.file
   if (file === undefined) {
+    const scope = assetScope()
     const resolved = await source.resolveFile(sourceRootId, ref.relativePath)
-    if (!resolved.ok) {
+    // Left meanwhile: the file is the left book's; the open one never keeps it under an equal id.
+    if (!resolved.ok || assetScope() !== scope) {
       return
     }
     file = resolved.value
@@ -1522,13 +1575,18 @@ export async function rescanPhotoFolderNow(): Promise<boolean> {
   if (sourceRootId === null || photoAccessPhase !== 'idle') {
     return false
   }
+  const bookId = bookKey()
   const recalled = await recallSourceRootHandle(sourceRootId)
   if (!recalled.ok) {
     return false
   }
   const directory = recalled.value as FileSystemDirectoryHandle
   // a check while a cut-short read goes on is that read (it ends it, once)
-  const binding = await getBookPhotoRoot(bookKey())
+  const binding = await getBookPhotoRoot(bookId)
+  // another book open meanwhile: the left book's folder is not read into it
+  if (bookKey() !== bookId) {
+    return false
+  }
   const reading =
     binding.ok &&
     binding.value.sourceRootId === sourceRootId &&

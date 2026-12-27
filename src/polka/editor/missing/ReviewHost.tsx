@@ -11,6 +11,7 @@ import {
   subscribePhotoRootSession,
 } from '../../../editor/photoRootSession'
 import { regrantPhotoFolder } from '../../../editor/projectSession'
+import { assetScope } from '../../../photo/assetSources'
 import { installRelinkAutoDetect } from '../../../editor/relink/autoDetect'
 import { detectMissingAssets } from '../../../editor/relink/detect'
 import {
@@ -106,9 +107,15 @@ export function ReviewHost() {
     setLooking(directory.name)
     // another folder only finds files: the photos it does not hold are not missing for that
     const before = getRelinkStatuses()
+    const scope = assetScope()
     const staged = await rescanRelinkFiles(await folderFiles(directory), {
       directory,
     })
+    // another book open meanwhile: the left book's statuses and toast stay out of it
+    if (assetScope() !== scope) {
+      if (mine === run.current) setLooking(null)
+      return
+    }
     replaceRelinkStatuses(before)
     if (mine !== run.current) {
       clearPendingRelinkMatches()

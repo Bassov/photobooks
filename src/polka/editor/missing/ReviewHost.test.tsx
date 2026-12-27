@@ -252,6 +252,31 @@ describe('ReviewHost', () => {
     expect(vi.mocked(rescanRelinkFiles)).toHaveBeenCalledOnce()
   })
 
+  it('another book opened while another folder is read: the left book’s statuses and toast stay out of it', async () => {
+    picker('Away')
+    vi.mocked(rescanRelinkFiles).mockImplementationOnce(() => {
+      // book B opens (its relink rows start empty) before the read ends
+      const { book } = getBookStoreSnapshot()
+      resetBookStore({
+        book: { ...book, id: 'book-b' },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      resetRelinkStore()
+      return Promise.resolve(staged(0))
+    })
+    draw()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Look in another folder…' }),
+    )
+    await flush()
+    await flush()
+    expect(getRelinkStatuses().size).toBe(0)
+    expect(toasts()).toStrictEqual([])
+    expect(dialog().textContent).not.toContain('Looking through')
+  })
+
   it('Stop ends the search; what it finds later is dropped', async () => {
     picker('Away')
     let done: (r: RescanResult) => void = () => undefined

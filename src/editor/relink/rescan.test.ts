@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetScanWorker } from '../../assets'
 import { finalizeMemoryScanEntries } from '../../assets/scanWalk'
 import { resetAssetPool } from '../../photo/assetPool'
-import { getAssetSource, resetAssetSources } from '../../photo/assetSources'
+import {
+  bindAssetScope,
+  getAssetSource,
+  resetAssetSources,
+} from '../../photo/assetSources'
 import { resetPoolCoordination } from '../../photo/poolCoordination'
 import { getBookStoreSnapshot, resetBookStore } from '../bookStore'
 import { detectMissingAssets } from './detect'
@@ -22,6 +26,7 @@ import {
   getRelinkStatus,
   resetRelinkStore,
 } from './statusStore'
+import * as statusStore from './statusStore'
 
 const EMPTY_HASH =
   'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
@@ -463,5 +468,122 @@ describe('rescanRelinkFiles', () => {
     expect(result.matched).toEqual([])
     expect(getRelinkProgress()?.running).toBe(false)
     expect(getRelinkProgress()?.completed).toBe(1)
+  })
+})
+
+describe('relink begun in one book, another opened before it ends', () => {
+  /** Each book holds `photo-a` from `a.jpg`: equal names, different files. */
+  function openBook(id: string, byteSize: number): void {
+    resetBookStore({
+      book: {
+        ...getBookStoreSnapshot().book,
+        id,
+        gallery: ['photo-a'],
+        assets: {
+          'photo-a': {
+            relativePath: 'a.jpg',
+            sourceRootId: 'relink-test-root',
+            byteSize,
+            mtimeMs: 99,
+          },
+        },
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    // the opening drops the left book's relink rows (openBookState)
+    resetRelinkStore()
+    detectMissingAssets({ openDialog: false })
+  }
+
+  const fileOfA = (): File =>
+    new File([new Uint8Array([1, 2])], 'a.jpg', { lastModified: 99 })
+
+  beforeEach(() => {
+    stubScanAndHashWorker()
+    bindAssetScope(() => getBookStoreSnapshot().book.id)
+  })
+
+  afterEach(() => {
+    bindAssetScope(() => '')
+    clearPendingRelinkMatches()
+    resetRelinkStore()
+    resetAssetSources()
+    resetBookStore()
+    resetScanWorker()
+    resetAssetPool()
+    resetPoolCoordination()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('a scan the open book changes under stages nothing and leaves no row or progress in the next book', async () => {
+    openBook('book-a', 2)
+    let reports = 0
+    const result = await rescanRelinkFiles([fileOfA()], {
+      sourceRootId: 'relink-test-root',
+      onProgress: () => {
+        reports += 1
+        // book B opens while the files of book A are read
+        if (reports === 2) openBook('book-b', 2)
+      },
+    })
+
+    expect(result.matched).toEqual([])
+    expect(getPendingRelinkMatches()).toBeNull()
+    expect(getFoundRelinkIds().size).toBe(0)
+    expect(getRelinkProgress()).toBeNull()
+    expect(getRelinkStatus('photo-a')).toBe('missing')
+    await expect(resolvePendingRelink()).resolves.toBe(0)
+    expect(getAssetSource('photo-a')).toBeUndefined()
+  })
+
+  it('Relink in the next book applies none of the left book’s matches; back in the left book they are its own', async () => {
+    openBook('book-a', 2)
+    const file = fileOfA()
+    const staged = await rescanRelinkFiles([file], {
+      sourceRootId: 'relink-test-root',
+    })
+    expect(staged.matched).toHaveLength(1)
+
+    openBook('book-b', 2)
+    await expect(resolvePendingRelink()).resolves.toBe(0)
+    expect(getAssetSource('photo-a')).toBeUndefined()
+    expect(getRelinkStatus('photo-a')).toBe('missing')
+
+    // back to book A at once: its own matches still put its photo back
+    openBook('book-a', 2)
+    await expect(resolvePendingRelink()).resolves.toBe(1)
+    expect(getAssetSource('photo-a')).toBe(file)
+  })
+
+  it('the next book’s statuses and progress stay as they are when it opens while the folder is kept', async () => {
+    openBook('book-a', 2)
+    await rescanRelinkFiles([fileOfA()], {
+      sourceRootId: 'relink-test-root',
+      directory: { name: 'Away' } as FileSystemDirectoryHandle,
+    })
+    const writes: string[] = []
+    vi.spyOn(sourceRootHandles, 'rememberSourceRootHandle').mockImplementation(
+      () => {
+        // book B opens while the relink folder is written down
+        openBook('book-b', 5)
+        vi.spyOn(statusStore, 'setRelinkProgress').mockImplementation(() => {
+          writes.push('progress')
+        })
+        vi.spyOn(statusStore, 'replaceRelinkStatuses').mockImplementation(
+          () => {
+            writes.push('statuses')
+          },
+        )
+        return Promise.resolve({ ok: true as const, value: undefined })
+      },
+    )
+
+    await expect(resolvePendingRelink()).resolves.toBe(1)
+    expect(writes).toStrictEqual([])
+    expect(getRelinkStatus('photo-a')).toBe('missing')
+    expect(getAssetSource('photo-a')).toBeUndefined()
   })
 })
