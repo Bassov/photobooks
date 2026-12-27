@@ -1,14 +1,13 @@
 ## Proposal
 
-Task: publish-card-knows-the-upload — The Publish card says a book is online only after a real upload (scope / Done when / Browser: `.cache/agent/task.md`).
+Task: publish-card-knows-the-upload — The Publish card says a book is online only after a real upload (SoT: `.cache/agent/task.md`).
 
 ### Scope out
 
-- Which books belong to the next site (`status: published`) stays as `site-export` has it.
-- Export site keeps reporting Done when only its `library.json` status write fails (old-UI dialog, #1492 lane).
-- No look change; the card's words are today's.
+- Which books belong to the next site stays as `site-export` has it.
+- Export site's own Done on a refused status write (old-UI dialog, #1492).
 
 ### Delta / Risk
 
-- `library.json` book entries gain an optional `onlineAt` (hosting address); no schema version bump: an older build drops it on its next write, and the card then reads "goes to" until the next upload.
-- Books published before this change read as not online until they are published again.
+- Books published before this change read as not online until published again.
+- Security: no new file, network or permission surface; the record is a hosting address string in `library.json`.
