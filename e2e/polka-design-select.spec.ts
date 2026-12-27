@@ -552,6 +552,28 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
     expect(await undoWords(page)).toBe(before)
   })
 
+  test('Ctrl Z while a frame is held puts it back; the drag then carries it to under the pointer, one step (read-261227-1)', async ({
+    page,
+  }) => {
+    await openDesign(page)
+    // Snap off: the frame lands where it is carried
+    await page.keyboard.press('Shift+S')
+    const before = await undoWords(page)
+    const px = await pxPerMm(page)
+    const at = await hold(page, 'A', 0, 90)
+    expect((await rectOf(page, 'A')).y).toBeGreaterThan(OWN.A.y + 30 / px)
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => rectOf(page, 'A')).toEqual(OWN.A)
+    await page.mouse.move(at.x, at.y + 100)
+    await page.mouse.up()
+    // 100 px from the press, not the 10 px since the last pointer move
+    expect((await rectOf(page, 'A')).y).toBeCloseTo(OWN.A.y + 100 / px, 1)
+    expect(await undoWords(page)).toBe('Undo Move frame')
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => rectOf(page, 'A')).toEqual(OWN.A)
+    expect(await undoWords(page)).toBe(before)
+  })
+
   test('F3 move: the line and `column 2` at 12 px with the grid on; nothing with Snap off or the grid hidden; frame edges at 8 px', async ({
     page,
   }) => {
