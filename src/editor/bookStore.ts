@@ -11,6 +11,7 @@ import {
   PARENT_SPREAD_INDEX,
   parentAsSpread,
   placementCountByAsset,
+  refreshPrintProfile,
   resolveParentFrames,
   resolveSpread,
   spreadParent,
@@ -1070,9 +1071,25 @@ function newestOf(of: History): BookStep | null {
   return of.past[of.past.length - 1] ?? null
 }
 
+/**
+ * Custom shops saved (`refreshPrintProfile`) while the history holds steps, by
+ * id. The refresh is not a step, so a snapshot that undo / redo puts back gets
+ * the saved shop again; the snapshots stay as they are (they are step tokens).
+ */
+const savedShops = new Map<string, PrintProfile>()
+
+function withSavedShop(book: Book): Book {
+  const id = book.printProfile?.id
+  const saved = id === undefined ? undefined : savedShops.get(id)
+  return saved === undefined ? book : refreshPrintProfile(book, saved)
+}
+
 function setHistory(next: History): void {
   const wasNewest = newestOf(history)
   history = next
+  if (next.past.length === 0 && next.future.length === 0) {
+    savedShops.clear()
+  }
   if (newestOf(next) !== wasNewest) {
     for (const listener of [...newestStepListeners]) listener()
   }
@@ -1185,7 +1202,7 @@ function moveHistory(move: HistoryMove | null): void {
   setHistory(move.history)
   // Snapshots keep no gallery: a photo removed since the step was recorded
   // comes back as an empty frame, cover panel or endpaper (one book scan).
-  publishBook(dropDeadAssetRefs(book).book)
+  publishBook(withSavedShop(dropDeadAssetRefs(book).book))
 }
 
 /** Step back one layout/title edit. No-op when there is nothing to undo. */
@@ -1218,6 +1235,13 @@ export function dispatchBookOp(
   historyKey?: string,
   label?: string,
 ): void {
+  if (
+    op.type === 'refreshPrintProfile' &&
+    (canUndo(history) || canRedo(history))
+  ) {
+    // Also while the book is on another shop: undo may bring this one back.
+    savedShops.set(op.profile.id, op.profile)
+  }
   const book = applyBookOp(state.book, op)
   if (book === state.book) {
     return
