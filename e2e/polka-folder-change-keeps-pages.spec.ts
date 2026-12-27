@@ -543,5 +543,10 @@ test('F4 the same folder at another place reattaches every placed photo, in the 
     .toEqual(before)
   expect((await api(page)).gallery).toHaveLength(6)
   await spreadPaintsPhotos(page)
+  // the new visit reads every placed photo from the moved folder: none is missing
+  await expect(tray(page).locator('.pk-tray-folder')).toHaveText('Trip')
+  await expect(tray(page).getByRole('button', { name: /missing/ })).toHaveCount(
+    0,
+  )
   expect((await pdfCounts(page, browser)).p01).toBeGreaterThan(0)
 })
