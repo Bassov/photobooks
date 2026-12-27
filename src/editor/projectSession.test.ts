@@ -3466,6 +3466,21 @@ describe('projectSession public paths', () => {
       expect(saved.value.spreads[0]?.templateId).toBe('2-up')
     })
 
+    it('takes a shelf rename to the title the file already has', async () => {
+      const copies = memoryStorage()
+      const { bookId } = await bindLibrary()
+      configureProjectSession({ leaveCopyStorage: copies })
+      keepCopy(copies, 'Title in the tab')
+      await leaveEditorForLibrary()
+
+      const renamed = await renameBookInLibrary(bookId, '')
+
+      assert(renamed.ok, 'expected rename')
+      expect(
+        JSON.parse(String(copies.getItem(`photobooks:leave-copy:${bookId}`))),
+      ).toMatchObject({ title: '' })
+    })
+
     it('is what Duplicate copies', async () => {
       const copies = memoryStorage()
       const { bookId } = await bindLibrary()

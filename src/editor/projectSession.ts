@@ -1778,7 +1778,7 @@ function renameLeaveCopy(bookId: string, title: string): void {
     return
   }
   const copy = readLeaveCopy(leaveCopyStore, bookId)
-  if (copy !== null && (copy.title ?? '') !== title) {
+  if (copy !== null) {
     writeLeaveCopy(leaveCopyStore, { ...copy, title })
   }
 }
