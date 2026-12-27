@@ -117,6 +117,20 @@ describe('openExport', () => {
     ])
   })
 
+  it('keeps a written first export when aborted after its close', async () => {
+    const library = createMemorySiteDirectory()
+
+    const stream = openExport(Promise.resolve(library.root), 'a.pdf')
+    stream.write(PDF)
+    expect((await stream.close()).ok).toBe(true)
+    await stream.abort()
+
+    expect(await snapshotSiteDirectory(library.root)).toEqual([
+      ['exports', 'dir'],
+      ['exports/a.pdf', PDF],
+    ])
+  })
+
   it('a failed write of a first export leaves no file in exports/', async () => {
     const library = createMemorySiteDirectory()
 

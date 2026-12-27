@@ -105,6 +105,8 @@ export function openExport(
         if (failure !== undefined) throw failure.error
         const { file, writable } = await target
         await writable.close()
+        // A finished file stays, an abort after it included.
+        created = undefined
         return { ok: true, file }
       } catch (error) {
         await drop()
