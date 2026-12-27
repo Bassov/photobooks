@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssetProcessResult } from '../photo/assetPool'
+import { bindAssetScope } from '../photo/assetSources'
 import {
   resetEditorGestureForTests,
   setEditorGestureActive,
@@ -34,6 +36,7 @@ const lane = vi.hoisted(() => ({
   pending: new Set<string>(),
   deferred: new Map<string, Promise<AssetProcessResult>>(),
   onSourceFile: undefined as ((assetId: string) => void) | undefined,
+  onCacheHas: undefined as (() => void) | undefined,
   slotLimit: 8,
   keyReads: 0,
   promoteKeeps: [] as boolean[],
@@ -62,7 +65,10 @@ vi.mock('../photo/decodeScheduler', () => ({
 vi.mock('../assets/derivedCache/instance', () => ({
   getDerivedCache: () =>
     Promise.resolve({
-      has: (cacheKey: string) => Promise.resolve(lane.stored.has(cacheKey)),
+      has: (cacheKey: string) => {
+        lane.onCacheHas?.()
+        return Promise.resolve(lane.stored.has(cacheKey))
+      },
     }),
 }))
 vi.mock('./bookStore', () => ({
@@ -213,6 +219,7 @@ describe('thumb background warm lane', () => {
     lane.pending.clear()
     lane.deferred.clear()
     lane.onSourceFile = undefined
+    lane.onCacheHas = undefined
     lane.slotLimit = 8
     lane.keyReads = 0
     lane.promoteKeeps = []
@@ -657,6 +664,63 @@ describe('thumb background warm lane', () => {
       runSlices()
       await drain()
       expect(warmedIds()).toEqual(['a9', 'a0', 'a1', 'a2'])
+    })
+  })
+
+  describe('a job whose book was left', () => {
+    let openBook = 'book-a'
+
+    beforeEach(() => {
+      openBook = 'book-a'
+      bindAssetScope(() => openBook)
+    })
+
+    afterEach(() => {
+      bindAssetScope(() => '')
+    })
+
+    /** Book B opens: none of A's photos are in its gallery. */
+    function openBookB(): void {
+      openBook = 'book-b'
+      lane.gallery = []
+    }
+
+    it('a decode that ends in book B stores no thumb and is not settled', async () => {
+      addPhoto('shared')
+      let finish: (() => void) | undefined
+      processAsset.mockImplementation(
+        (options: { assetId: string }) =>
+          new Promise<AssetProcessResult>((resolve) => {
+            finish = () => {
+              resolve(decoded(options.assetId))
+            }
+          }),
+      )
+      uninstall = installThumbBackgroundWarm()
+      await drain()
+      assert(finish !== undefined)
+      openBookB()
+      finish()
+      await drain()
+
+      expect(setThumbUrl).not.toHaveBeenCalled()
+      expect(restoreAspectFromDecode).not.toHaveBeenCalled()
+      expect(getBackgroundWarmStatsForTests().settledCount).toBe(0)
+    })
+
+    it("left during the cache check: B's file of the same id is never read or decoded", async () => {
+      addPhoto('shared')
+      lane.onCacheHas = openBookB
+      const sourceReads: string[] = []
+      lane.onSourceFile = (assetId) => {
+        sourceReads.push(assetId)
+      }
+      uninstall = installThumbBackgroundWarm()
+      await drain()
+
+      expect(sourceReads).toEqual([])
+      expect(processAsset).not.toHaveBeenCalled()
+      expect(getBackgroundWarmStatsForTests().settledCount).toBe(0)
     })
   })
 })

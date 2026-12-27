@@ -24,6 +24,7 @@ import { getAssetSource, resetAssetSources } from '../photo/assetSources'
 import { getThumbUrl, resetThumbCache } from './thumbCache'
 import type { ImportFileError } from '../photo/assetPool'
 import { mockWorkerFailure } from '../photo/photo.test-helpers'
+import { makeBook } from '../core/testing/fixtures'
 
 const runImportBatch = vi.hoisted(() => vi.fn())
 const seedWorkingPreview = vi.hoisted(() =>
@@ -291,9 +292,11 @@ describe('importPhotoFiles', () => {
     expect(getBookStoreSnapshot().importRunning).toBe(false)
     expect(seedWorkingPreview).not.toHaveBeenCalled()
     await vi.waitFor(() => {
-      expect(runJpegHeadPass).toHaveBeenCalledWith([
-        expect.objectContaining({ assetId, file: jpeg }),
-      ])
+      // The pass writes for the book the import began in.
+      expect(runJpegHeadPass).toHaveBeenCalledWith(
+        [expect.objectContaining({ assetId, file: jpeg })],
+        { scope: getBookStoreSnapshot().book.id },
+      )
     })
   })
 
@@ -950,5 +953,172 @@ describe('importPhotoFiles', () => {
         aspect: 1,
       }),
     )
+  })
+})
+
+interface HeldBatch {
+  assetId: string
+  onResult: (result: {
+    assetId: string
+    name: string
+    correctedWidth: number
+    correctedHeight: number
+    orientation: number
+    previewBuffer: ArrayBuffer
+    previewMimeType: string
+    workingBuffer?: ArrayBuffer
+    workingMimeType?: string
+  }) => void
+  onError: (assetId: string, error: ImportFileError) => void
+  finish: () => void
+}
+
+/** The import's decode batch, held until the test lets it end. */
+function holdImportBatch(): Promise<HeldBatch> {
+  return new Promise((resolveHeld) => {
+    runImportBatch.mockImplementation(
+      (
+        items: { assetId: string }[],
+        options: Pick<HeldBatch, 'onResult' | 'onError'>,
+      ) =>
+        new Promise((finished) => {
+          resolveHeld({
+            assetId: items[0]?.assetId ?? '',
+            onResult: options.onResult,
+            onError: options.onError,
+            finish: () => {
+              finished({ results: [], errors: [] })
+            },
+          })
+        }),
+    )
+  })
+}
+
+/** Book B opens; it holds the photo id `sharedId` for a file of its own when given. */
+function openBookB(sharedId?: string): void {
+  resetBookStore({
+    book: makeBook({
+      id: 'book-b',
+      ...(sharedId === undefined
+        ? {}
+        : { gallery: [sharedId], assets: { [sharedId]: {} } }),
+    }),
+    sessionMeta: new Map(),
+    importRunning: false,
+    importExpectedCount: 0,
+  })
+}
+
+describe('importPhotoFiles: work that ends after its book was left', () => {
+  afterEach(async () => {
+    await awaitPendingHashes()
+    resetBookStore()
+    resetThumbCache()
+    resetAssetSources()
+    runImportBatch.mockReset()
+    seedWorkingPreview.mockReset()
+    seedWorkingPreview.mockResolvedValue(undefined)
+    runJpegHeadPass.mockReset()
+    runJpegHeadPass.mockResolvedValue(undefined)
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('a decode that ends in book B leaves B no thumb, tier seed, file or dims', async () => {
+    resetBookStore({
+      book: makeBook({ id: 'book-a' }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:late')
+    const held = holdImportBatch()
+    const done = importPhotoFiles([
+      new File([new Uint8Array([1])], 'IMG_0001.png', { type: 'image/png' }),
+    ])
+    const batch = await held
+    openBookB()
+
+    batch.onResult({
+      assetId: batch.assetId,
+      name: 'IMG_0001.png',
+      correctedWidth: 40,
+      correctedHeight: 20,
+      orientation: 1,
+      previewBuffer: new Uint8Array([9]).buffer,
+      previewMimeType: 'image/png',
+      workingBuffer: new Uint8Array([8]).buffer,
+      workingMimeType: 'image/png',
+    })
+    batch.finish()
+    await done
+
+    expect(getThumbUrl(batch.assetId)).toBeUndefined()
+    expect(getAssetSource(batch.assetId)).toBeUndefined()
+    expect(seedWorkingPreview).not.toHaveBeenCalled()
+    expect(getBookStoreSnapshot().sessionMeta.has(batch.assetId)).toBe(false)
+  })
+
+  it("a decode failure that ends in book B never removes B's photo of the same id", async () => {
+    resetBookStore({
+      book: makeBook({ id: 'book-a' }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    const held = holdImportBatch()
+    const done = importPhotoFiles([
+      new File([new Uint8Array([1])], 'IMG_0001.png', { type: 'image/png' }),
+    ])
+    const batch = await held
+    openBookB(batch.assetId)
+
+    batch.onError(batch.assetId, {
+      id: 'err-late',
+      name: 'IMG_0001.png',
+      message: 'decode failed',
+      reason: 'decode-failed',
+      assetId: batch.assetId,
+    })
+    batch.finish()
+    await done
+
+    expect(getGalleryIdsSnapshot()).toEqual([batch.assetId])
+  })
+
+  it('left during the HEIC sniff: B gets no row, file or decode of the import', async () => {
+    resetBookStore({
+      book: makeBook({ id: 'book-a' }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    let readHead: (() => void) | undefined
+    const nameless = new File([new Uint8Array([1])], 'IMG_0042', {
+      type: 'application/octet-stream',
+    })
+    const head = new Uint8Array(20)
+    head.set([0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63])
+    const heldHead = new Blob([head])
+    heldHead.arrayBuffer = () =>
+      new Promise<ArrayBuffer>((resolve) => {
+        readHead = () => {
+          resolve(head.buffer)
+        }
+      })
+    nameless.slice = () => heldHead
+    const done = importPhotoFiles([nameless])
+    await vi.waitFor(() => {
+      expect(readHead).toBeDefined()
+    })
+    openBookB()
+    assert(readHead !== undefined)
+    readHead()
+    const result = await done
+
+    expect(result.imported).toBe(0)
+    expect(runImportBatch).not.toHaveBeenCalled()
+    expect(getGalleryIdsSnapshot()).toEqual([])
   })
 })
