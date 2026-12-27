@@ -121,6 +121,16 @@ describe('startMove', () => {
     expect(rectOf('a')).toMatchObject({ x: 10, y: 10 })
   })
 
+  it('the carried frame gone from the book while held: the next pointer move writes nothing', () => {
+    const move = grab()
+    move.move(140, 100)
+    reset([makeFrame({ id: 'b' })])
+    const gone = getBookStoreSnapshot().book
+    move.move(150, 100)
+    expect(move.end()).toBe(true)
+    expect(getBookStoreSnapshot().book).toBe(gone)
+  })
+
   it('reaches over the page edge into the bleed and stays there', () => {
     const move = grab()
     move.move(70, 70)

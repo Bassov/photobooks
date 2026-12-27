@@ -471,6 +471,18 @@ describe('ItemsLayer: the press', () => {
     expect(copyRect()).toMatchObject({ x: NOTE.x + 22, y: NOTE.y })
   })
 
+  it('Undo right after a Ctrl Shift press takes the copy back; the drag then writes nothing', () => {
+    const { table } = mount()
+    fireEvent.pointerDown(table, { ...forced, ...at(NOTE.x + 5, NOTE.y + 5) })
+    expect(copies()).toHaveLength(1)
+    undoBook()
+    expect(copies()).toHaveLength(0)
+    const gone = book()
+    fireEvent.pointerMove(window, at(NOTE.x + 25, NOTE.y + 5))
+    fireEvent.pointerUp(window)
+    expect(book()).toBe(gone)
+  })
+
   it('a move of exactly 3 px is a drag', () => {
     const { table } = mount()
     fireEvent.pointerDown(table, { ...forced, ...at(NOTE.x + 5, NOTE.y + 5) })
