@@ -1,15 +1,17 @@
 ## Implementation
 
-- [ ] 1. Spec delta `editor-shell`: photo folder plus relink folders; one Allow access asks for each withheld folder.
-- [ ] 2. Relink remembers the picked folder under its relink root (`rescan.ts`, `ReviewHost.tsx`, `photoRootSession.ts`).
-- [ ] 3. Open restores granted relink roots (size+mtime match) and withholds `prompt` ones; inference skips relink roots.
-- [ ] 4. Allow access asks for withheld relink folders after the photo folder; detect skips withheld relink roots.
-- [ ] 5. Unit tests (`photoRootSession.test.ts`, `rescan.test.ts`) and e2e X3 reload + X7 second folder gone.
+- [x] 1. Spec delta `editor-shell`: photo folder plus relink folders; one Allow access asks for each withheld folder. (`specs/editor-shell/spec.md`)
+- [x] 2. Relink remembers the picked folder under its relink root (`rescan.ts`, `ReviewHost.tsx`, `photoRootSession.ts`). (rescan.test "Relink remembers the folder…")
+- [x] 3. Open restores granted relink roots (size+mtime match) and withholds `prompt` ones; inference skips relink roots. (photoRootSession.test "a folder photos were relinked from")
+- [x] 4. Allow access asks for withheld relink folders after the photo folder; detect skips withheld relink roots. (photoRootSession.test "Chrome asks again…", "a refused photo folder…")
+- [x] 5. Unit tests and e2e X3 reload + X7 second folder gone. (`e2e/polka-missing-files.spec.ts`; red at :363 / :398 with the fix reverted)
 
 ## Manual test scenarios
 
-1. One folder: two photos missing, relink one from Away, reload: 1 missing, relinked photo shown.
-2. Two folders: relink from Away and from Gone, reload: nothing missing.
-3. Second folder gone: relink from two folders, remove one, reload: 1 missing.
-4. Access refused: (unit only: OPFS doubles are always granted) refused relink folder stays withheld.
-5. Change photo folder afterwards: relinked photos stay present after Change and a reload.
+Playwright walk with OPFS folders and a permission double (the tray's DOM read after each step):
+
+1. One relink folder beside the photo folder: p01 relinked from Away, p02 still in Gone, reload. Seen: `1 missing`, p01 tile `ready`, p02 `missing`. (walk-w1.png)
+2. Two relink folders: p01 from Away, p02 from Gone, reload. Seen: no missing link, both tiles `ready`.
+3. Second folder gone: Gone removed, reload. Seen: `1 missing`, p01 `ready`, p02 `missing`. (walk-w3.png)
+4. Access refused: Trip and Away ask again. One Allow access asked `["Trip","Away"]`; Away was refused, so the tray kept Allow access, said "Access to Trip was refused." and showed no tiles. The next click asked only `["Away"]`, then `1 missing` and p01 `ready`. A new visit with both granted asked `["Trip","Away"]` from one click. (walk-w4-refused.png)
+5. Change photo folder afterwards: relink from Away, then Change to Other. Seen: p01 `ready`, and after a reload p01 is still `ready`. Trip's other placed photos are missing, as before this change. (walk-w5.png)
