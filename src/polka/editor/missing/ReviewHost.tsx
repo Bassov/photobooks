@@ -106,7 +106,9 @@ export function ReviewHost() {
     setLooking(directory.name)
     // another folder only finds files: the photos it does not hold are not missing for that
     const before = getRelinkStatuses()
-    const staged = await rescanRelinkFiles(await folderFiles(directory))
+    const staged = await rescanRelinkFiles(await folderFiles(directory), {
+      directory,
+    })
     replaceRelinkStatuses(before)
     if (mine !== run.current) {
       clearPendingRelinkMatches()

@@ -8,6 +8,7 @@ import { resetPoolCoordination } from '../../photo/poolCoordination'
 import { getBookStoreSnapshot, resetBookStore } from '../bookStore'
 import { detectMissingAssets } from './detect'
 import * as projectSession from '../projectSession'
+import * as sourceRootHandles from '../../project/session/browserSourceRootHandles'
 import {
   clearPendingRelinkMatches,
   getPendingRelinkMatches,
@@ -353,6 +354,37 @@ describe('rescanRelinkFiles', () => {
     expect(getPendingRelinkMatches()).toBeNull()
     expect(getRelinkProgress()).toBeNull()
     expect(getRelinkStatus('photo-a')).toBeUndefined()
+  })
+
+  it('Relink remembers the folder the files came from under the relink root; looking alone does not', async () => {
+    const remember = vi
+      .spyOn(sourceRootHandles, 'rememberSourceRootHandle')
+      .mockResolvedValue({ ok: true, value: undefined })
+    seedBook(['photo-a'], {
+      'photo-a': { relativePath: 'a.jpg', byteSize: 0, mtimeMs: 1 },
+    })
+    const file = new File([new Uint8Array()], 'a.jpg', { lastModified: 1 })
+    const directory = { kind: 'directory', name: 'Away' } as never
+    const staged = await rescanRelinkFiles([file], { directory })
+    expect(staged.sourceRootId).toMatch(/^relink-/)
+    expect(remember).not.toHaveBeenCalled()
+
+    expect(await resolvePendingRelink()).toBe(1)
+    expect(remember).toHaveBeenCalledWith(staged.sourceRootId, directory)
+    expect(getBookStoreSnapshot().book.assets['photo-a']?.sourceRootId).toBe(
+      staged.sourceRootId,
+    )
+
+    // files with no folder (none picked): nothing to remember
+    remember.mockClear()
+    seedBook(['photo-b'], {
+      'photo-b': { relativePath: 'b.jpg', byteSize: 0, mtimeMs: 1 },
+    })
+    await rescanRelinkFiles([
+      new File([new Uint8Array()], 'b.jpg', { lastModified: 1 }),
+    ])
+    expect(await resolvePendingRelink()).toBe(1)
+    expect(remember).not.toHaveBeenCalled()
   })
 
   it('returns empty result when scanRoot fails', async () => {

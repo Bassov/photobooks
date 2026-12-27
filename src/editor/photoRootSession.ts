@@ -9,7 +9,7 @@ import {
   type Book,
   type Spread,
 } from '../core'
-import { retainAssetSource } from '../photo/assetSources'
+import { getAssetSource, retainAssetSource } from '../photo/assetSources'
 import { setCoverSelected } from './coverSelection'
 import { yieldForPaint } from './relink/yieldForPaint'
 import { resolveRelativeFile } from '../assets/resolveRelativeFile'
@@ -130,7 +130,16 @@ let photoAccessPhase: PhotoAccessPhase = 'idle'
 let photoAccessRefused = false
 let photoFolderLabel: string | null = null
 let boundSourceRootId: string | null = null
+/**
+ * Relink folders of the open book Chrome asks again for. Their photos read
+ * missing (the tray's access state is the photo folder's only); the photo
+ * folder's Allow access asks for them in the same click, once.
+ */
+const withheldRelinkRoots = new Set<string>()
 const listeners = new Set<Listener>()
+
+/** The root id prefix of a folder the user relinked photos from (Look in another folder… → Relink). */
+export const RELINK_ROOT_PREFIX = 'relink-'
 
 function buildPhotoRootSessionSnapshot(): PhotoRootSessionSnapshot {
   return {
@@ -167,6 +176,7 @@ export function resetPhotoRootSessionForTests(): void {
   photoAccessPhase = 'idle'
   photoFolderLabel = null
   boundSourceRootId = null
+  withheldRelinkRoots.clear()
   emit()
 }
 
@@ -174,6 +184,121 @@ export function resetPhotoRootSessionForTests(): void {
  *  only not yet allowed, and their frames show the saved previews. */
 export function withheldPhotoRootId(): string | null {
   return photoAccessPhase === 'permission-required' ? boundSourceRootId : null
+}
+
+/** Test-only: the relink folders the photo folder's Allow access asks for next. */
+export function withheldRelinkRootsForTests(): string[] {
+  return [...withheldRelinkRoots]
+}
+
+/**
+ * The folder photos were relinked from is remembered under the relink's root
+ * (its photos carry that `sourceRootId` in the book), so a reload finds them
+ * there again. `false` when the handle could not be stored; never throws.
+ */
+export async function rememberRelinkFolder(
+  sourceRootId: string,
+  directory: FileSystemDirectoryHandle,
+): Promise<boolean> {
+  return (await rememberSourceRootHandle(sourceRootId, directory)).ok
+}
+
+/** The relink roots the open book's gallery names whose photos have no File yet. */
+function relinkRootsOfBook(): string[] {
+  const { book } = getBookStoreSnapshot()
+  const roots = new Set<string>()
+  for (const assetId of book.gallery) {
+    const rootId = book.assets[assetId]?.sourceRootId
+    if (
+      rootId?.startsWith(RELINK_ROOT_PREFIX) === true &&
+      getAssetSource(assetId) === undefined
+    ) {
+      roots.add(rootId)
+    }
+  }
+  return [...roots]
+}
+
+/**
+ * A readable relink folder: its source registers and each photo of the book
+ * from it gets the File at its path, only when size and date still match (a
+ * different file never stands in). One gone or unreadable stays missing.
+ */
+async function attachRelinkFolder(
+  rootId: string,
+  directory: FileSystemDirectoryHandle,
+  runBookId: string,
+): Promise<void> {
+  withheldRelinkRoots.delete(rootId)
+  const source = createFsaAssetSource({ rootId, directory })
+  registerAssetSource(rootId, source)
+  const { book } = getBookStoreSnapshot()
+  const ids = book.gallery.filter(
+    (assetId) => book.assets[assetId]?.sourceRootId === rootId,
+  )
+  await mapWithConcurrency(ids, IMPORT_BODY_READ_CAP, async (assetId) => {
+    const asset = getBookStoreSnapshot().book.assets[assetId]
+    const path = asset?.relativePath
+    if (asset === undefined || path === undefined || path === '') return
+    const resolved = await source.resolveFile(rootId, path)
+    if (!resolved.ok || bookKey() !== runBookId) return
+    const file = resolved.value
+    if (file.size !== asset.byteSize || file.lastModified !== asset.mtimeMs) {
+      return
+    }
+    retainAssetSource(assetId, file)
+  })
+}
+
+/** On opening: each relink folder of the book is read when granted; one Chrome asks again for waits for the photo folder's Allow access. */
+async function restoreRelinkFolders(): Promise<void> {
+  const runBookId = bookKey()
+  for (const rootId of relinkRootsOfBook()) {
+    const recalled = await recallSourceRootHandle(rootId)
+    if (bookKey() !== runBookId) return
+    if (recalled.ok) {
+      await attachRelinkFolder(
+        rootId,
+        recalled.value as FileSystemDirectoryHandle,
+        runBookId,
+      )
+    } else if (recalled.code === 'permission-required') {
+      withheldRelinkRoots.add(rootId)
+    }
+  }
+}
+
+/**
+ * In the photo folder's Allow access click: each withheld relink folder is
+ * asked for, once, in order; a refusal or an unavailable ask stops the asks
+ * after it. None is asked again this session (their photos read missing; the
+ * handles stay remembered for the next opening). The granted ones are read by
+ * the returned function, after every ask, so no read sits between two of
+ * Chrome's prompts.
+ */
+async function askRelinkFolders(
+  requestReadPermission: (
+    handle: FileSystemDirectoryHandle,
+  ) => Promise<'granted' | 'denied' | 'unavailable'>,
+): Promise<() => Promise<void>> {
+  const runBookId = bookKey()
+  const granted: [string, FileSystemDirectoryHandle][] = []
+  const asking = [...withheldRelinkRoots]
+  withheldRelinkRoots.clear()
+  for (const rootId of asking) {
+    const peeked = await peekSourceRootHandle(rootId)
+    // the handle is gone: its photos are missing
+    if (!peeked.ok) continue
+    const handle = peeked.value as FileSystemDirectoryHandle
+    if ((await requestReadPermission(handle)) !== 'granted') break
+    granted.push([rootId, handle])
+  }
+  return async (): Promise<void> => {
+    for (const [rootId, handle] of granted) {
+      if (bookKey() !== runBookId) return
+      await attachRelinkFolder(rootId, handle, runBookId)
+    }
+  }
 }
 
 /** Test-only: drive the Allow access photo-folder control. */
@@ -424,6 +549,12 @@ async function clearBoundPhotoFolder(options?: {
  * or mark permission-required for one-click re-grant.
  */
 export async function restorePhotoFolderForActiveBook(): Promise<void> {
+  // the photo folder and the folders photos were relinked from open side by side
+  withheldRelinkRoots.clear()
+  await Promise.all([restoreBookPhotoFolder(), restoreRelinkFolders()])
+}
+
+async function restoreBookPhotoFolder(): Promise<void> {
   const bookId = bookKey()
   const binding = await getBookPhotoRoot(bookId)
   if (!binding.ok) {
@@ -452,7 +583,12 @@ function inferSourceRootFromAssets(): {
   const { book } = getBookStoreSnapshot()
   for (const assetId of book.gallery) {
     const rootId = book.assets[assetId]?.sourceRootId
-    if (typeof rootId === 'string' && rootId !== '') {
+    // a relink folder never becomes the photo folder (its other files are not the book's)
+    if (
+      typeof rootId === 'string' &&
+      rootId !== '' &&
+      !rootId.startsWith(RELINK_ROOT_PREFIX)
+    ) {
       return { sourceRootId: rootId, label: null }
     }
   }
@@ -642,7 +778,12 @@ export async function regrantPhotoFolder(
   const handle = peeked.value as FileSystemDirectoryHandle
   const state = await requestReadPermission(handle)
   if (state === 'granted') {
-    await grantAndRescan(resolvedId, handle, binding.ok ? binding.value : null)
+    // the same click asks for each withheld relink folder next, before any folder is read
+    const readRelinkFolders = await askRelinkFolders(requestReadPermission)
+    await Promise.all([
+      grantAndRescan(resolvedId, handle, binding.ok ? binding.value : null),
+      readRelinkFolders(),
+    ])
     return 'granted'
   }
   if (state === 'denied') {
