@@ -182,9 +182,12 @@ async function tripHeldWithOther(page: Page) {
   await expect(makingSheet(page)).toHaveCount(1)
 }
 
-/** "Books" while `Trip` is read, then `Other` opened: it shows as itself; the user takes one photo off a page
- *  (one step to undo). Resolves with `Other` as the user left it. */
-async function leaveForOther(page: Page): Promise<BookRead> {
+/** "Books" while `Trip` is read, then `Other` opened: it shows as itself; with `takeOneOff` the user takes one
+ *  photo off a page (one step to undo, one photo unplaced). Resolves with `Other` as the user left it. */
+async function leaveForOther(
+  page: Page,
+  takeOneOff: boolean,
+): Promise<BookRead> {
   await topBar(page).getByRole('button', { name: 'Books' }).click()
   await page.getByRole('button', { name: 'Open Other' }).click()
   await editorOpen(page)
@@ -193,6 +196,9 @@ async function leaveForOther(page: Page): Promise<BookRead> {
   await expect(skip(page)).toHaveCount(0)
   const opened = await bookRead(page)
   expect(opened.placed).toHaveLength(OTHER_PHOTOS)
+  if (!takeOneOff) {
+    return opened
+  }
   const spread = opened.spreads.find((s) =>
     s.frames.some((f) => f.assetId !== undefined),
   )
@@ -223,7 +229,7 @@ async function letGo(page: Page) {
     .toBe(false)
 }
 
-/** `Other` is as the user left it: no making on it, its pages unchanged, and Undo takes the user's step back. */
+/** `Other` is as the user left it: no making on it, its pages unchanged; a step the user took, Undo takes back. */
 async function expectOtherAsLeft(page: Page, left: BookRead) {
   await expect(makingSheet(page)).toHaveCount(0)
   await expect(skip(page)).toHaveCount(0)
@@ -231,6 +237,9 @@ async function expectOtherAsLeft(page: Page, left: BookRead) {
   expect(now.id).toBe(left.id)
   expect(now.placed).toEqual(left.placed)
   expect(now.gallery).toBe(OTHER_PHOTOS)
+  if (left.placed.length === OTHER_PHOTOS) {
+    return
+  }
   await expect(undo(page)).not.toHaveAttribute('aria-disabled', 'true')
   await undo(page).click()
   await expect
@@ -238,12 +247,12 @@ async function expectOtherAsLeft(page: Page, left: BookRead) {
     .toBe(OTHER_PHOTOS)
 }
 
-test('a making left for another book: that book stays as it is; the made book, opened again at once, finishes', async ({
+test('a making left for another book with an unplaced photo: that book stays as it is; the made book, opened again at once, finishes', async ({
   page,
 }) => {
   test.setTimeout(240_000)
   await tripHeldWithOther(page)
-  const left = await leaveForOther(page)
+  const left = await leaveForOther(page, true)
   await letGo(page)
   await expectOtherAsLeft(page, left)
 
@@ -252,18 +261,35 @@ test('a making left for another book: that book stays as it is; the made book, o
   await madeInFull(page, 'Trip', TRIP_PHOTOS)
 })
 
-test('a making left for another book, then a reload: the made book, opened again, finishes', async ({
+test('a making left for another book with every photo placed, then a reload: the made book, opened again, finishes', async ({
   page,
 }) => {
   test.setTimeout(240_000)
   await tripHeldWithOther(page)
-  const left = await leaveForOther(page)
+  const left = await leaveForOther(page, false)
   await letGo(page)
   await expectOtherAsLeft(page, left)
 
   await page.reload()
   await editorOpen(page)
   await topBar(page).getByRole('button', { name: 'Books' }).click()
+  await page.getByRole('button', { name: 'Open Trip' }).click()
+  await madeInFull(page, 'Trip', TRIP_PHOTOS)
+})
+
+test('a making left for Books only: the made book, opened again at once, finishes', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  await tripHeldWithOther(page)
+  await topBar(page).getByRole('button', { name: 'Books' }).click()
+  await expect(page.getByRole('button', { name: 'Open Trip' })).toBeVisible()
+  await expect(makingSheet(page)).toHaveCount(0)
+  await page.evaluate(() => {
+    delete window.__pbHoldRead
+    window.__pbRelease?.()
+  })
+
   await page.getByRole('button', { name: 'Open Trip' }).click()
   await madeInFull(page, 'Trip', TRIP_PHOTOS)
 })
