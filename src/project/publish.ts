@@ -26,12 +26,61 @@ export function bookPublishStatus(
   return meta.books?.[bookId]?.status ?? 'draft'
 }
 
+/** A hosting address as the library records it: no trailing slash. */
+function addressOf(publicBaseUrl: string): string {
+  return publicBaseUrl.replace(/\/+$/, '')
+}
+
+/**
+ * True when an upload to `publicBaseUrl` brought the published book there
+ * (the record `markOnline` writes); a folder save never makes it so.
+ */
+export function isBookOnlineAt(
+  meta: LibraryMeta,
+  bookId: string,
+  publicBaseUrl: string,
+): boolean {
+  const entry = meta.books?.[bookId]
+  return (
+    entry?.status === 'published' &&
+    entry.onlineAt !== undefined &&
+    entry.onlineAt === addressOf(publicBaseUrl)
+  )
+}
+
+/** Publishing (to a folder too) keeps where the book is online. */
 function withStatus(
   meta: LibraryMeta,
   bookId: string,
   status: PublishStatus,
 ): LibraryMeta {
-  return { ...meta, books: { ...meta.books, [bookId]: { status } } }
+  const onlineAt = meta.books?.[bookId]?.onlineAt
+  const entry =
+    status === 'published' && onlineAt !== undefined
+      ? { status, onlineAt }
+      : { status }
+  return { ...meta, books: { ...meta.books, [bookId]: entry } }
+}
+
+/**
+ * After an upload to `publicBaseUrl` ends: each of `bookIds` still published
+ * is recorded online there (the site went up with all of them).
+ */
+export function markOnline(
+  meta: LibraryMeta,
+  bookIds: readonly string[],
+  publicBaseUrl: string,
+): LibraryMeta {
+  const books = { ...meta.books }
+  for (const bookId of bookIds) {
+    if (books[bookId]?.status === 'published') {
+      books[bookId] = {
+        status: 'published',
+        onlineAt: addressOf(publicBaseUrl),
+      }
+    }
+  }
+  return { ...meta, books }
 }
 
 /**
