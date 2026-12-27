@@ -23,12 +23,9 @@ export type FrameTarget = FrameDragSource
 export type ArrangeAction = { kind: 'z'; move: ZMove } | { kind: 'lock' }
 
 /** The z moves in the kit's Arrange order (`uikit/src/sandbox/inspector.tsx`). */
-const Z_MOVES: readonly { move: ZMove }[] = [
-  { move: 'front' },
-  { move: 'forward' },
-  { move: 'backward' },
-  { move: 'back' },
-]
+function zMoves(): ZMove[] {
+  return ['front', 'forward', 'backward', 'back']
+}
 
 export function zOrderOp(target: FrameTarget, move: ZMove): BookOp {
   return {
@@ -92,7 +89,7 @@ export function zMovesFor(book: Book, target: FrameTarget): ZMove[] {
   if (layer === null) {
     return []
   }
-  return Z_MOVES.map((entry) => entry.move).filter((move) =>
+  return zMoves().filter((move) =>
     move === 'front' || move === 'forward'
       ? layer.layer < layer.count
       : layer.layer > 1,
@@ -157,7 +154,7 @@ function setZOrderOp(set: FrameSetTarget, move: ZMove): BookOp {
 
 /** Z moves that change the set's place in the stack, front first. */
 export function setZMovesFor(book: Book, set: FrameSetTarget): ZMove[] {
-  return Z_MOVES.map((entry) => entry.move).filter(
+  return zMoves().filter(
     (move) => applyBookOp(book, setZOrderOp(set, move)) !== book,
   )
 }

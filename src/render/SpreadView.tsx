@@ -63,7 +63,7 @@ import { spreadFrameControlStyle } from './spreadChromeStyles'
 import { SPREAD_VIEW_TEST_ID } from './spreadViewSelector'
 import { PHOTO_CAPTION_SIZE_MM, TEXT_COLOR, textNodeStyle } from './textStyles'
 import { CAPTION_COLOR } from '../core/pdf/textLayout'
-import { ICON_GLYPHS } from './iconGlyphs'
+import { iconGlyph } from './iconGlyphs'
 import { PhotoChrome } from './PhotoChrome'
 import './SpreadView.css'
 
@@ -202,7 +202,7 @@ function OverrideBadge({ width, height }: { width: number; height: number }) {
       title={iconOnly ? 'Override' : undefined}
       aria-label={iconOnly ? 'Override' : undefined}
     >
-      <FrameGlyph nodes={ICON_GLYPHS.unlink2} size={10} name="unlink2" />
+      <FrameGlyph nodes={iconGlyph('unlink2')} size={10} name="unlink2" />
       <span className="spread-frame-override-text">override</span>
     </span>
   )
@@ -699,7 +699,7 @@ function SpreadFrame({
   const showLabel = showHints && box.width > FRAME_LABEL_MIN_PX
   const hints = missing ? (
     <>
-      <FrameGlyph nodes={ICON_GLYPHS.warning} size={16} name="warning" />
+      <FrameGlyph nodes={iconGlyph('warning')} size={16} name="warning" />
       {showLabel ? (
         <span
           className="spread-frame-hint spread-frame-hint--missing"
@@ -878,7 +878,7 @@ function SpreadFrame({
           data-camera-frame=""
           aria-hidden
         >
-          <FrameGlyph nodes={ICON_GLYPHS.lock} size={12} name="lock" />
+          <FrameGlyph nodes={iconGlyph('lock')} size={12} name="lock" />
         </span>
       ) : null}
       {item.override === true && !cropActive ? (
@@ -892,7 +892,7 @@ function SpreadFrame({
           data-camera-frame=""
           aria-label={`Low resolution, ${String(item.lowDpi.dpi)} dpi`}
         >
-          <FrameGlyph nodes={ICON_GLYPHS.warning} size={10} name="warning" />
+          <FrameGlyph nodes={iconGlyph('warning')} size={10} name="warning" />
           {item.lowDpi.dpi} dpi
         </span>
       ) : null}
