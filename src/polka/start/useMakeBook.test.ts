@@ -128,6 +128,22 @@ describe('useMakeBook', () => {
     expect(result.current.noPhotos).toBeNull()
   })
 
+  it('another book opened while the folder is walked: no screen, no toast', async () => {
+    picker.pickFolderWithDirectoryPicker.mockResolvedValue({ directory: TRIP })
+    engine.makeBookFromFolder.mockResolvedValue({ ok: false, reason: 'left' })
+    const { result, add } = hook()
+
+    act(() => {
+      result.current.choose()
+    })
+    await waitFor(() => {
+      expect(result.current.reading).toBe(false)
+    })
+    expect(engine.makeBookFromFolder).toHaveBeenCalledWith(TRIP)
+    expect(result.current.noPhotos).toBeNull()
+    expect(add).not.toHaveBeenCalled()
+  })
+
   it('a failure code is §2’s toast; asking again is Chrome’s screen', async () => {
     picker.pickFolderWithDirectoryPicker.mockResolvedValue({ directory: TRIP })
     engine.makeBookFromFolder

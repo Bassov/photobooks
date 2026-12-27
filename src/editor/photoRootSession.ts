@@ -997,7 +997,10 @@ export async function startFolderRescan(options: {
       if (bookKey() !== runBookId) {
         return
       }
-      await placeResumedMaking()
+      // another book opened while its photos settled: the mark stays for the next opening
+      if (!(await placeResumedMaking())) {
+        return
+      }
     }
     await endUnfinishedRead(runBookId, options.sourceRootId)
   }
