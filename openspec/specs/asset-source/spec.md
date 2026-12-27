@@ -275,6 +275,15 @@ When a remembered photo root is restored with `read` permission, the system SHAL
 - **WHEN** a book was partially imported, persisted with some gallery ids, and reloads with a granted photo root whose scan lists additional image paths not in the gallery
 - **THEN** saved gallery tiles (especially book-used) are visible immediately and the missing scanned paths are list-enqueued, flushed into the gallery, and priority-verified (session `File` retained) so they are not left solely for a misclassified lazy import pass
 
+### Requirement: Photos removed from the book stay out
+
+The book SHALL keep an optional `removedPhotos` list (folder, path, size and date) of the folder files the user removed from the tray; a rescan of the folder (opening the book, Allow access, Check for new photos) SHALL NOT add such a file again, while the same path with another size or date is a new photo. Removals the app makes itself (vanished files, failed decodes, a folder change) add no row. Change photo folder… SHALL forget the rows of the folder it leaves or picks again. A book without the field reads as an empty list; Undo and Redo do not change the list.
+
+#### Scenario: Removed photo stays out on rescan
+
+- **WHEN** the user removes `b.jpg` from the tray and the book's folder, still holding `b.jpg`, is read again
+- **THEN** the gallery has no photo of `b.jpg`; choosing the same folder again by Change photo folder… brings it back
+
 ### Requirement: JPEG head pass for dims and EXIF thumb
 
 After list-first gallery enqueue for JPEG sources, the system SHALL read a bounded file head (≤64 KiB) with capped parallelism (same order as import body-read cap, with yields) to (1) publish an IFD1 embedded thumbnail as a temporary filmstrip thumb until thumb320 replaces it, (2) obtain width/height/orientation from JPEG SOF/EXIF for session aspect and the folder manifest, and (3) store `capturedAt` and `meta` (title / caption / camera / lens / keywords; `meta: {}` when the head has none, so it is read once) on the asset record. `meta.camera` SHALL be `Model` alone when it starts with the first word of `Make` (case-insensitive), else `Make Model`. Absent/corrupt thumbs MUST leave the placeholder. The head pass MUST NOT require a full-file decode; assets with real dims or hot thumb320 MAY skip it. During import, full-body decode for off-now JPEG waits until visible ∪ book-used (same lazy policy as HEIC); after import the idle background warm lane MAY decode it for thumb320.
