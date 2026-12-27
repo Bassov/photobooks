@@ -57,11 +57,7 @@
   ],
   // The vendored three r170 types: knip resolves the `.js` import, not its
   // hand-typed `.d.ts`. Drop when site-final-home wires the GL book in.
-  // e2e/fixtures/kit-archive-src: the old kit's source, frozen for the old-kit e2e specs (Q-40).
-  "ignore": [
-    "src/site/book/gl/vendor/three.module.min.d.ts",
-    "e2e/fixtures/kit-archive-src/**"
-  ],
+  "ignore": ["src/site/book/gl/vendor/three.module.min.d.ts"],
   "ignoreWorkspaces": ["uikit"],
   "ignoreBinaries": ["apt-get", "dpkg-deb"],
   "ignoreDependencies": [
