@@ -155,7 +155,7 @@ const book = (page: Page) =>
 /** The painter fixture's book in `colour`, 280 × 210, endpapers on, its Endpaper screen of `side`. */
 async function openProduct(page: Page, side: 'front' | 'back', colour: string) {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&fixture=painter&spreads=13')
+  await page.goto('/?fixture=painter&spreads=13')
   await expect(page.locator('header.pk-topbar')).toBeVisible()
   await expect
     .poll(async () => (await book(page)).gallery.length)

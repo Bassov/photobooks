@@ -78,14 +78,14 @@ function captions(page: Page): Promise<(string | null)[]> {
   })
 }
 
-/** `?ui=polka&testLibrary`: the test library's book in the new editor, 20 pages of 28 × 21 cm, two photos on
+/** `/?testLibrary`: the test library's book in the new editor, 20 pages of 28 × 21 cm, two photos on
  *  pages 2–3. */
 async function openProduct(
   page: Page,
   size: { width: number; height: number } = SIZES[0],
 ) {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

@@ -15,9 +15,9 @@ const editorMore = (page: Page) =>
 const startMore = (page: Page) =>
   page.locator('header.pk-startbar').getByRole('button', { name: 'More' })
 
-/** `?ui=polka` opens the test library's book into the new editor. */
+/** `/?testLibrary` opens the test library's book into the new editor. */
 async function openEditor(page: Page) {
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

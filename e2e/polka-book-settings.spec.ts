@@ -108,7 +108,7 @@ const takenOne = (photos: number) =>
 
 const trim = async (page: Page) => (await readBook(page)).trim
 
-/** `?ui=polka&testLibrary` opens the test library's book in the new editor, at the kit's sample size and pages. */
+/** `/?testLibrary` opens the test library's book in the new editor, at the kit's sample size and pages. */
 const openProduct = (page: Page) => openBook(page, SAMPLE)
 
 async function pick(page: Page, name: string) {
@@ -297,7 +297,7 @@ test('S3: fewer pages take the last spreads; their photos are back in the tray; 
   page,
 }) => {
   // the painter fixture's book with photos on every spread, its first 13 spreads: 24 pages
-  await page.goto('/?ui=polka&fixture=painter&spreads=13')
+  await page.goto('/?fixture=painter&spreads=13')
   await expect(page.locator('header.pk-topbar')).toBeVisible()
   await expect.poll(async () => (await readBook(page)).spreads).toBe(13)
   // the last spread's photos placed nowhere else: they go back to the tray with it

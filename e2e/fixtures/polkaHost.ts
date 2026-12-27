@@ -1,13 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
-// The Polka host of the shared e2e helpers (e2e-hosts-polka): `?ui=polka` picks the new tree (src/uiTree.ts), its
-// root `main.po-root` names the screen in `data-surface` (welcome | library | editor | unsupported). Polka draws
-// no `data-testid`s: the helpers drive it by role and text, and read the session through `__photobooksProject`.
+// The Polka host of the shared e2e helpers (e2e-hosts-polka): `/` is Polka (polka-only), its root `main.po-root`
+// names the screen in `data-surface` (welcome | library | editor | unsupported). Polka draws no `data-testid`s:
+// the helpers drive it by role and text, and read the session through `__photobooksProject`.
 
 export type PolkaSurface = 'unsupported' | 'welcome' | 'library' | 'editor'
 
-/** `/?ui=polka` plus `query` (`&testLibrary`, `&fixture=painter`, …). */
-export const polkaUrl = (query = '') => `/?ui=polka${query}`
+/** `/` with `query` (`&testLibrary`, `&fixture=painter`, …; its leading `&` dropped). */
+export const polkaUrl = (query = '') =>
+  query === '' ? '/' : `/?${query.replace(/^&/, '')}`
 
 /** The tree's root; its `data-surface` is the screen shown. */
 export const polkaRoot = (page: Page): Locator => page.locator('main.po-root')

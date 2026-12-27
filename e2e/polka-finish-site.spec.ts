@@ -159,10 +159,10 @@ async function sessionReady(page: Page) {
     .toBe(true)
 }
 
-/** `?ui=polka&testLibrary`: the test library's book in the new editor, titled as the kit's sample. */
+/** `/?testLibrary`: the test library's book in the new editor, titled as the kit's sample. */
 async function openProduct(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

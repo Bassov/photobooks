@@ -6,27 +6,6 @@ import { expect, type Page } from '@playwright/test'
 import { ensurePhotoFixtures, photoFixturePaths } from './ensurePhotoFixtures'
 import { expectPolkaSurface, polkaBookReady, polkaTopBar } from './polkaHost'
 
-/** Old-tree form, kept until `polka-only` (Polka: `createBookViaPolkaLibrary`). New book from the editor:
- *  Library → New book dialog → editor (header has no New book). */
-export async function createBookViaLibrary(
-  page: Page,
-  title = 'Test book',
-): Promise<void> {
-  await page.getByTestId('go-library').click()
-  await expect(page.getByTestId('library-screen')).toBeVisible({
-    timeout: 15_000,
-  })
-  await page.getByTestId('new-book').click()
-  await page.getByTestId('create-title').fill(title)
-  await page.getByTestId('create-book').click()
-  await expect(page.getByTestId('editor-shell')).toBeVisible({
-    timeout: 15_000,
-  })
-  await expect(page.getByTestId('book-size')).toContainText(/· saved$/, {
-    timeout: 15_000,
-  })
-}
-
 /** The part of the session test API the Polka form reads (e2e's `Window` type leaves it out). */
 interface MadeApi {
   getBookStoreSnapshot: () => {
@@ -36,7 +15,7 @@ interface MadeApi {
 }
 
 /**
- * Polka form: a new book from Polka's editor as a user makes one. Books in the top bar → Your books →
+ * A new book from Polka's editor as a user makes one. Books in the top bar → Your books →
  * `New book…`, the picker answering an OPFS folder `folder` that holds `photos` (local files, read here);
  * Polka makes the book from it, titled as the folder, and opens it in the editor (saved).
  */

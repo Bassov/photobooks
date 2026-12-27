@@ -105,7 +105,7 @@ export function need<T>(value: T | null | undefined, what: string): T {
   return value
 }
 
-/** `?ui=polka`, the library `Polka`, a book from the OPFS folder `Trip` holding `files` (as polka-missing-files). */
+/** `/`, the library `Polka`, a book from the OPFS folder `Trip` holding `files` (as polka-missing-files). */
 export async function makeBook(page: Page, files: [string, Buffer][]) {
   await page.addInitScript(
     (given) => {
@@ -127,7 +127,7 @@ export async function makeBook(page: Page, files: [string, Buffer][]) {
     [LIBRARY, TRIP],
   )
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

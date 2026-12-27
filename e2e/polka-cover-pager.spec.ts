@@ -34,10 +34,10 @@ function spreadCount(page: Page): Promise<number> {
   })
 }
 
-/** `?ui=polka&testLibrary`: the test library's book in the new editor, 280 × 210, six pages, endpapers `on`. */
+/** `/?testLibrary`: the test library's book in the new editor, 280 × 210, six pages, endpapers `on`. */
 async function openBook(page: Page, endpapers: boolean) {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

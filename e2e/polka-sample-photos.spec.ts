@@ -6,7 +6,7 @@ import { SAMPLE_ORIGIN, standInFor } from './fixtures/samplePhotos'
 
 // M288 (item design-r96-sample-photos, Designer parity rd-prod-w3 p1): the sample book's photos are drawn. The
 // sample's assets have no file identity, so no DerivedCache key: their thumbs come from the host's 640 px files.
-// As the Designer's steps: `?ui=polka`, `Try the sample trip`, Design, `Show photos`; the making fills the book
+// As the Designer's steps: `/`, `Try the sample trip`, Design, `Show photos`; the making fills the book
 // (M299, item design-r101-sample-making) where `Fill empty frames` used to. Within
 // 10 s every tray tile in view has a decoded picture that paints its photo, a selected photo frame's Photo panel
 // thumb is an `img` that paints, and the frame on the page paints the photo. The host is routed to the stand-ins
@@ -68,7 +68,7 @@ async function hostStandIns(page: Page) {
 async function openSampleInDesign(page: Page) {
   await page.setViewportSize(SIZE)
   await hostStandIns(page)
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('link', { name: 'Try the sample trip' }).click()
   await expect
     .poll(() =>

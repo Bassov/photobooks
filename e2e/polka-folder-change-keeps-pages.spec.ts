@@ -163,11 +163,11 @@ async function settled(page: Page) {
   await expect(page.locator('.pk-making')).toHaveCount(0)
 }
 
-/** `?ui=polka`, the library `Polka`, then a book made from the OPFS folder `Trip` holding `files`. */
+/** `/`, the library `Polka`, then a book made from the OPFS folder `Trip` holding `files`. */
 async function makeBook(page: Page, files: readonly FileSpec[]) {
   await doubles(page)
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await answerNext(page, ['Polka', 'Trip'])
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(

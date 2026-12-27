@@ -63,11 +63,11 @@ async function spreadId(page: Page): Promise<string> {
   return id
 }
 
-/** `?ui=polka&testLibrary`: a 20-page book of 280 × 210 mm whose spreads follow master A (the kit's numbers),
+/** `/?testLibrary`: a 20-page book of 280 × 210 mm whose spreads follow master A (the kit's numbers),
  *  e2e-a over the whole left page of pages 2–3, that spread open in `mode`. */
 async function openBook(page: Page, mode: 'Arrange' | 'Design' = 'Design') {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

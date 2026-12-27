@@ -177,7 +177,7 @@ const hex = (rgb: string) =>
     .map((v) => Number(v).toString(16).padStart(2, '0'))
     .join('')
 
-/** `?ui=polka&fixture=painter`: the fixture's book, 280 × 210, 110 pages, a photo on its front (*Photo all over*),
+/** `/?fixture=painter`: the fixture's book, 280 × 210, 110 pages, a photo on its front (*Photo all over*),
  *  with the sample's words and cloth, on the
  *  Cover. `texts` overrides the sample's words. */
 async function openCover(
@@ -187,7 +187,7 @@ async function openCover(
 ) {
   await page.setViewportSize(SIZE)
   // the painter fixture's book: photos in its gallery for the front
-  await page.goto('/?ui=polka&fixture=painter&spreads=13')
+  await page.goto('/?fixture=painter&spreads=13')
   await expect(page.locator('header.pk-topbar')).toBeVisible()
   const gallery = () =>
     page.evaluate(() => {

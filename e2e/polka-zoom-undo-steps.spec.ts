@@ -23,7 +23,7 @@ interface Api {
   dispatchBookOpForTests: (op: Record<string, unknown>) => void
 }
 
-const PAINTER = '/?ui=polka&fixture=painter&spreads=13'
+const PAINTER = '/?fixture=painter&spreads=13'
 
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Photo' })
 const slider = (page: Page) => bar(page).getByRole('slider', { name: 'Zoom' })

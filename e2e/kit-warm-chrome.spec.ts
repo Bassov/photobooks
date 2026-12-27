@@ -1,12 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
-import { openLibraryBook } from './fixtures/openLibraryBook'
 import { pixelsAt } from './fixtures/paintProbe'
 
 // Designer walkthrough-polish-review P10 (polish-warm-chrome): the editor
 // chrome takes the site paper's warm hue at the old lightness. Top bar
 // #E1E1E1 → #E3E1DD, canvas #C8CACB → #C9C7C3, field #D7D7D7 → #D8D6D2.
-// Prod (`/`) and kit (`/uikit/archive/#/demo`) paint the same three tones.
+// The archived kit (`/uikit/archive/#/demo`) paints the three tones; the old
+// prod editor that matched it is gone (polka-only).
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -41,23 +41,6 @@ async function expectWarmChrome(
   // Field pill: inside the round end, left of the label.
   await expectTone(field, FIELD, { x: 8, y: Math.round(h / 2) })
 }
-
-test('prod editor: warm chrome bar, canvas and field paint (P10)', async ({
-  page,
-}) => {
-  await openLibraryBook(page)
-  // The canvas fill (dots on --canvas) sits on the workspace column; the
-  // testid'd inner canvas is transparent over it.
-  await expect(page.locator('.editor-workspace')).toHaveCSS(
-    'background-color',
-    css(CANVAS),
-  )
-  await expectWarmChrome(
-    page,
-    page.getByTestId('editor-workspace'),
-    page.getByTestId('present'),
-  )
-})
 
 test('kit #/demo editor: warm chrome bar, canvas and field paint (P10)', async ({
   page,

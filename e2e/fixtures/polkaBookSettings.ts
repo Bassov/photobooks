@@ -58,7 +58,7 @@ async function bookOpen(page: Page) {
     .toBe(true)
 }
 
-/** `?ui=polka&testLibrary` opens the test library's book in the new editor at `size` (the kit's sample book: 280 ×
+/** `/?testLibrary` opens the test library's book in the new editor at `size` (the kit's sample book: 280 ×
  *  210 mm, 110 pages, by default). */
 export async function openProduct(
   page: Page,
@@ -68,7 +68,7 @@ export async function openProduct(
     pages: 110,
   },
 ) {
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await bookOpen(page)
   await dispatch(page, {
     type: 'setTrim',

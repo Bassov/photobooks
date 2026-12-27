@@ -173,11 +173,11 @@ async function settled(page: Page) {
   await page.evaluate(() => document.fonts.ready)
 }
 
-/** `?ui=polka`, the library `Polka`, a book from the OPFS folder `Trip` holding `files`. */
+/** `/`, the library `Polka`, a book from the OPFS folder `Trip` holding `files`. */
 async function makeBook(page: Page, files: readonly FileSpec[], query = '') {
   await stubPicker(page, ['Polka', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto(`/?ui=polka${query}`)
+  await page.goto(`/${query.replace(/^&/, '?')}`)
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

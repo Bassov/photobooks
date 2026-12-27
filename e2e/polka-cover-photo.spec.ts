@@ -103,7 +103,7 @@ async function boxOf(locator: Locator) {
 
 /** The Cover of the painter fixture's book (280 × 210, *Photo all over* with the gallery's first photo). */
 async function openCover(page: Page) {
-  await page.goto('/?ui=polka&fixture=painter&spreads=13')
+  await page.goto('/?fixture=painter&spreads=13')
   await expect(page.locator('header.pk-topbar')).toBeVisible()
   await expect
     .poll(async () => (await book(page)).gallery.length)
@@ -497,7 +497,7 @@ test.describe('Y3 a missing file on the cover', () => {
       ['Polka', 'Trip'],
     )
     await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-    await page.goto('/?ui=polka')
+    await page.goto('/')
     await page
       .getByRole('button', { name: 'Choose the library folder…' })
       .click()

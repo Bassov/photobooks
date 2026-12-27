@@ -26,8 +26,8 @@ const PHOTO: Point = { x: 120, y: 97 }
 const PICTURES: Record<View, number> = { old: 2, new: 2, under: 3, plain: 3 }
 
 async function draw(page: Page, view: View): Promise<void> {
-  if (!page.url().includes('ui=polka')) {
-    await page.goto('/?ui=polka')
+  if (page.url() === 'about:blank') {
+    await page.goto('/')
     await page.waitForFunction(
       () => (window as unknown as PaperWindow).__polkaPaper !== undefined,
     )

@@ -139,7 +139,7 @@ async function settledEditor(page: Page) {
   await page.evaluate(() => document.fonts.ready)
 }
 
-/** `?ui=polka`, the library `Polka`, a book from the OPFS folder `Trip` of six photos; the making's toast landed. */
+/** `/`, the library `Polka`, a book from the OPFS folder `Trip` of six photos; the making's toast landed. */
 async function photoBook(page: Page) {
   // the making from the folder takes its own time
   test.setTimeout(90_000)
@@ -162,7 +162,7 @@ async function photoBook(page: Page) {
     ['Polka', 'Trip'],
   )
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

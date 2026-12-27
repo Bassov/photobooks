@@ -102,11 +102,11 @@ async function enterDesign(page: Page) {
   await page.evaluate(() => document.fonts.ready)
 }
 
-/** `?ui=polka&testLibrary`: a 20-page book of 280 × 210 mm, pages 2–3 bare but for `frames` (each with e2e-a),
+/** `/?testLibrary`: a 20-page book of 280 × 210 mm, pages 2–3 bare but for `frames` (each with e2e-a),
  *  open in Design. */
 async function openDesign(page: Page, frames: Record<string, Box>) {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await ready(page)
   await dispatch(page, { type: 'setTrim', widthMm: 280, heightMm: 210 })
   await dispatch(page, { type: 'setPageCount', pages: 20 })
