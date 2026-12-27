@@ -325,4 +325,37 @@ describe('Change photo folder… again while the first folder is still read', ()
       'B-02.jpg',
     ])
   })
+
+  it('a read taken over before its first batch leaves none of its listed photos', async () => {
+    const a = folderOf('A', COUNT_A)
+    const b = folderOf('B', 3)
+    const batchesRead: number[] = []
+    window.__pbHoldRead = (batch) => {
+      batchesRead.push(batch)
+      return undefined
+    }
+    const second: { read: Promise<void> | null } = { read: null }
+
+    // A's list is queued and says so; the second folder is chosen right then
+    const readA = changePhotoFolder(a, {
+      onImportProgress: (progress) => {
+        if (progress?.completed === 0 && second.read === null) {
+          second.read = changePhotoFolder(b)
+        }
+      },
+    })
+    await readA
+    expect(second.read).not.toBeNull()
+    await second.read
+    await settleGallery()
+
+    // only B's one batch was read: A stopped before its first
+    expect(batchesRead).toEqual([0])
+    expect(galleryAssets().map((asset) => asset?.relativePath)).toEqual([
+      'B-00.jpg',
+      'B-01.jpg',
+      'B-02.jpg',
+    ])
+    expect(await boundRoot()).toBe(galleryAssets()[0]?.sourceRootId)
+  })
 })

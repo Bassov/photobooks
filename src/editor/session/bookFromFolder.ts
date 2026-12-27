@@ -38,7 +38,6 @@ import {
   bindPhotoFolder,
   cancelFolderRescan,
   clearBoundPhotoFolderForReplace,
-  dropTakenOverRead,
   endUnfinishedRead,
   getPhotoRootSessionSnapshot,
   importFilesInBatches,
@@ -289,10 +288,6 @@ export async function importFolderIntoBook(
       })
       // a book switched in the read stopped it short: its mark stays
       if (result === null || !stillOpen()) {
-        // taken over before its batches: its queued list rows go too
-        if (result === null && superseded()) {
-          await dropTakenOverRead(sourceRootId)
-        }
         return
       }
       sayFolderRead(result, knownFiles)

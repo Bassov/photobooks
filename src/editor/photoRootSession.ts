@@ -1654,7 +1654,7 @@ function batchedReadOwner(): {
  * next frame, or added by a batch in flight) leave the tray too, placed ones
  * stay. Its folder is no longer the book's: they would show as missing.
  */
-export async function dropTakenOverRead(sourceRootId: string): Promise<void> {
+async function dropTakenOverRead(sourceRootId: string): Promise<void> {
   await awaitPendingGalleryFlush(yieldForPaint)
   if (boundSourceRootId !== sourceRootId) {
     clearGalleryAssetsForRoot(sourceRootId)
