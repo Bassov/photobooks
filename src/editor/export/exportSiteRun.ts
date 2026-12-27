@@ -213,12 +213,19 @@ const pendingStatus = new WeakMap<object, () => Promise<boolean>>()
  * Write the frozen book's `published` status to `library.json`: call it once
  * the site is written or uploaded, before reporting done, so a failed run
  * leaves the stored status as it was. False when `library.json` is not
- * saved; true (nothing to write) without a library or when already written.
+ * saved (a thrown write, e.g. quota or a revoked permission, counts as not
+ * saved: the promise never rejects); true (nothing to write) without a
+ * library or when already written.
  */
 export async function commitFreeze(frozen: object): Promise<boolean> {
   const write = pendingStatus.get(frozen)
   pendingStatus.delete(frozen)
-  return write === undefined ? true : write()
+  if (write === undefined) return true
+  try {
+    return await write()
+  } catch {
+    return false
+  }
 }
 
 /**

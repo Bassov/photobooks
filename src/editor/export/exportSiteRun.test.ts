@@ -326,6 +326,20 @@ describe('freezeForExport', () => {
     expect(await commitFreeze(frozen)).toBe(false)
     expect(await commitFreeze(await freezeForExport(book, null, 1))).toBe(true)
   })
+
+  it('reports false, never rejects, when the library.json write throws', async () => {
+    const storage = createMemoryLibraryStorage()
+    const book = makeBook({ id: 'open' })
+    await storage.createBook(book)
+    const throwing: LibraryStorage = {
+      ...storage,
+      updateLibrary: () => Promise.reject(new Error('quota')),
+    }
+
+    const frozen = await freezeForExport(book, throwing, 1)
+
+    await expect(commitFreeze(frozen)).resolves.toBe(false)
+  })
 })
 
 function viewerBundle(): SiteViewerBundle {
@@ -555,10 +569,14 @@ describe('runExportSite', () => {
 })
 
 describe('runPublishBook with the library freeze', () => {
-  async function publishWith(answer: PublishMessage) {
+  async function publishWith(
+    answer: PublishMessage,
+    wrap: (storage: LibraryStorage) => LibraryStorage = (s) => s,
+  ) {
     const storage = createMemoryLibraryStorage()
     const book = bookWithHash('open', HASH_A, 'Lake')
     await storage.createBook(book)
+    const freezeStorage = wrap(storage)
     const events: PublishEvent[] = []
     const frozen: Awaited<ReturnType<typeof freezeForExport>>[] = []
     await runPublishBook({
@@ -572,7 +590,7 @@ describe('runPublishBook with the library freeze', () => {
           status: null,
         }),
       freeze: async () => {
-        const freeze = await freezeForExport(book, storage, 4)
+        const freeze = await freezeForExport(book, freezeStorage, 4)
         frozen.push(freeze)
         return freeze
       },
@@ -592,8 +610,29 @@ describe('runPublishBook with the library freeze', () => {
     })
     const library = await storage.getLibrary()
     assert.ok(library.ok)
-    return { status: bookPublishStatus(library.value, 'open'), frozen }
+    return { status: bookPublishStatus(library.value, 'open'), frozen, events }
   }
+
+  const uploaded: PublishMessage = {
+    done: {
+      uploaded: 1,
+      bytes: 1,
+      removed: 0,
+      removedFrom: '',
+      unchanged: 0,
+      bookUrl: 'https://photos.example.com/books/open/',
+    },
+  }
+
+  it('still reports done when the library.json write throws after the upload', async () => {
+    const { status, events } = await publishWith(uploaded, (storage) => ({
+      ...storage,
+      updateLibrary: () => Promise.reject(new Error('quota')),
+    }))
+
+    expect(events.at(-1)?.type).toBe('done')
+    expect(status).toBe('draft')
+  })
 
   it('leaves the book a draft when the upload fails', async () => {
     const { status, frozen } = await publishWith({
@@ -608,16 +647,7 @@ describe('runPublishBook with the library freeze', () => {
   })
 
   it('marks the book published once the upload is done', async () => {
-    const { status } = await publishWith({
-      done: {
-        uploaded: 1,
-        bytes: 1,
-        removed: 0,
-        removedFrom: '',
-        unchanged: 0,
-        bookUrl: 'https://photos.example.com/books/open/',
-      },
-    })
+    const { status } = await publishWith(uploaded)
 
     expect(status).toBe('published')
   })
