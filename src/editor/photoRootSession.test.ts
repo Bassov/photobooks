@@ -39,7 +39,7 @@ import {
 
 // the making's placing is bookFromFolder's (its own tests); here only whether the re-scan asks for it
 vi.mock('./session/bookFromFolder', () => ({
-  placeResumedMaking: vi.fn(() => Promise.resolve()),
+  placeResumedMaking: vi.fn(() => Promise.resolve(true)),
 }))
 
 function createMemoryIdb(): SessionIdb {
@@ -707,6 +707,7 @@ describe('photoRootSession bind/restore', () => {
       let markAtPlace: unknown = null
       vi.mocked(placeResumedMaking).mockImplementation(async () => {
         markAtPlace = (await binding()).ok && (await binding())
+        return true
       })
 
       await restorePhotoFolderForActiveBook()
@@ -720,6 +721,19 @@ describe('photoRootSession bind/restore', () => {
       expect((await binding()).ok && (await binding())).not.toMatchObject({
         value: { reading: expect.anything() },
       })
+    })
+
+    it('a making left while its photos settle keeps its mark for the next opening', async () => {
+      await cutShort('making')
+      const before = getBookStoreSnapshot().book.id
+      vi.mocked(placeResumedMaking).mockResolvedValueOnce(false)
+
+      await restorePhotoFolderForActiveBook()
+      await awaitFolderRescanForTests()
+
+      expect(placeResumedMaking).toHaveBeenCalledOnce()
+      const kept = await sourceRootHandles.getBookPhotoRoot(before)
+      expect(kept).toMatchObject({ value: { reading: 'making' } })
     })
 
     it('a book opened elsewhere before the making is read on keeps it unplaced and marked', async () => {
