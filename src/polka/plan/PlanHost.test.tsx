@@ -646,6 +646,43 @@ describe('PlanHost measure', () => {
     expect(pairWidth(container)).toBe('99.75px')
   })
 
+  it('a spread added to a standing grid is drawn at once: no resize, no scroll, no frame; so is one put back', () => {
+    stubLayout()
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(900)
+    const put = (ids: readonly string[]) => {
+      act(() => {
+        resetBookStore({
+          // no endpapers: the new spread's cell is the last one, past the old count
+          book: makeBook({
+            spreads: ids.map((id) => makeSpread({ id, frames: [] })),
+            settings: { endpapers: { enabled: false, same: true } },
+          }),
+          sessionMeta: new Map(),
+          importRunning: false,
+          importExpectedCount: 0,
+        })
+      })
+    }
+    put(['a', 'b'])
+    const { container } = render(<PlanHost />)
+    const spreadsDrawn = () =>
+      cellsOf(container)
+        .filter((c) => c.dataset.kind === 'spread')
+        .map((c) => c.querySelector('.po-paper') !== null)
+    // 900 tall, rows of 120: every cell is in view
+    expect(spreadsDrawn()).toEqual([true, true])
+    put(['a', 'b', 'c'])
+    // the grid's size, the scroll and the frames are as they were: only the count moved
+    expect(frames).toHaveLength(0)
+    expect(spreadsDrawn()).toEqual([true, true, true])
+    // an Undo: the count goes back, the window with it
+    put(['a', 'b'])
+    expect(spreadsDrawn()).toEqual([true, true])
+    // a Redo
+    put(['a', 'b', 'c'])
+    expect(spreadsDrawn()).toEqual([true, true, true])
+  })
+
   it.each([
     // page 1's half paper (133) comes first; the pair's cell sets the width
     [['a', 'b', 'c'], 3, '266px'],
