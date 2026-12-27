@@ -611,6 +611,8 @@ test('HS10: failed at row 3 in the kit’s place: Failed:, the reason under it, 
   // Cancel: back to the address
   await settings(page).getByRole('button', { name: 'Cancel' }).click()
   await expect(step(page, 2)).toHaveAttribute('aria-current', 'step')
+  // the token is nowhere in the page after Cancel either (hosting-setup)
+  expect(await leaksOf(page)).toEqual(NO_LEAK)
   expectParity(product, await measureKit(page, 'Setup failed'), ACCOUNT_NAME)
 })
 
