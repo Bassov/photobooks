@@ -18,9 +18,8 @@ import {
 // upload there ended (the `onlineAt` record of `library.json`), never after a save of the website to a folder;
 // the record outlives a reload. Against the in-memory bucket behind the R2 endpoint (nothing reaches Cloudflare).
 
-const HOST = 'books.example.com'
-const GOES = new RegExp(`goes to ${HOST.replaceAll('.', '\\.')}`)
-const IS_AT = new RegExp(`is at ${HOST.replaceAll('.', '\\.')}`)
+const GOES = /goes to books\.example\.com/
+const IS_AT = /is at books\.example\.com/
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
