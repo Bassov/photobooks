@@ -518,26 +518,34 @@ describe('relink begun in one book, another opened before it ends', () => {
     vi.restoreAllMocks()
   })
 
-  it('a scan the open book changes under stages nothing and leaves no row or progress in the next book', async () => {
-    openBook('book-a', 2)
-    let reports = 0
-    const result = await rescanRelinkFiles([fileOfA()], {
-      sourceRootId: 'relink-test-root',
-      onProgress: () => {
-        reports += 1
-        // book B opens while the files of book A are read
-        if (reports === 2) openBook('book-b', 2)
-      },
-    })
+  it.each([
+    ['as they are seeded', 1],
+    ['as they are listed', 2],
+  ])(
+    'a scan the open book changes under (%s) stages nothing and leaves no row or progress in the next book',
+    async (_, at) => {
+      openBook('book-a', 2)
+      let reports = 0
+      const result = await rescanRelinkFiles([fileOfA()], {
+        sourceRootId: 'relink-test-root',
+        onProgress: () => {
+          reports += 1
+          // book B opens while the files of book A are read
+          if (reports === at) openBook('book-b', 2)
+        },
+      })
 
-    expect(result.matched).toEqual([])
-    expect(getPendingRelinkMatches()).toBeNull()
-    expect(getFoundRelinkIds().size).toBe(0)
-    expect(getRelinkProgress()).toBeNull()
-    expect(getRelinkStatus('photo-a')).toBe('missing')
-    await expect(resolvePendingRelink()).resolves.toBe(0)
-    expect(getAssetSource('photo-a')).toBeUndefined()
-  })
+      // no report of book A's scan after B opened
+      expect(reports).toBe(at)
+      expect(result.matched).toEqual([])
+      expect(getPendingRelinkMatches()).toBeNull()
+      expect(getFoundRelinkIds().size).toBe(0)
+      expect(getRelinkProgress()).toBeNull()
+      expect(getRelinkStatus('photo-a')).toBe('missing')
+      await expect(resolvePendingRelink()).resolves.toBe(0)
+      expect(getAssetSource('photo-a')).toBeUndefined()
+    },
+  )
 
   it('Relink in the next book applies none of the left book’s matches; back in the left book they are its own', async () => {
     openBook('book-a', 2)

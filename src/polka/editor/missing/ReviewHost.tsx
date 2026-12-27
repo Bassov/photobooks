@@ -112,13 +112,14 @@ export function ReviewHost() {
       directory,
     })
     // another book open meanwhile: the left book's statuses and toast stay out of it
-    if (assetScope() !== scope) {
-      if (mine === run.current) setLooking(null)
-      return
-    }
-    replaceRelinkStatuses(before)
+    const left = assetScope() !== scope
+    if (!left) replaceRelinkStatuses(before)
     if (mine !== run.current) {
       clearPendingRelinkMatches()
+      return
+    }
+    if (left) {
+      setLooking(null)
       return
     }
     setFoundIn(directory.name)
