@@ -493,7 +493,7 @@ async function flushPendingSaveBeforeRelease(): Promise<StorageResult<void>> {
   const epochAtStart = saveEpoch
   autosave.ensureSaving()
   emit()
-  await persistBookSnapshot(storage, generationAtStart, epochAtStart, false)
+  await queueBookWrite(storage, generationAtStart, epochAtStart, false)
   if (epochAtStart !== saveEpoch) {
     return { ok: false, code: 'not-found' }
   }
@@ -771,6 +771,7 @@ export function resetProjectSessionForTests(): void {
   dirty = false
   editGeneration = 0
   leaveSaveGeneration = -1
+  bookWrites = null
   leaveCopyStore = null
   leaveCopyGeneration = 0
   ignoreBookStoreDirty = false
@@ -970,6 +971,12 @@ export async function createBookInLibrary(
     setStatus({ kind: 'error', code: 'not-found', action: 'create book' })
     return failure
   }
+  // Like leaving: the open book's last edits reach the disk first, and a
+  // failed save keeps it open instead of the new book.
+  const flushed = await flushPendingSaveBeforeRelease()
+  if (!flushed.ok) {
+    return flushed
+  }
   const id = nowId()
   const normalized =
     title === undefined ? undefined : normalizeBookTitleInput(title)
@@ -1054,7 +1061,7 @@ function runSave(manual: boolean): void {
           }
           return
         }
-        await persistBookSnapshot(
+        await queueBookWrite(
           activeStorage,
           editGeneration,
           epochAtStart,
@@ -1072,7 +1079,7 @@ function runSave(manual: boolean): void {
   const activeStorage = liveStorage()
   scheduleBackground(async () => {
     try {
-      await persistBookSnapshot(
+      await queueBookWrite(
         activeStorage,
         generationAtStart,
         epochAtStart,
@@ -1098,6 +1105,32 @@ async function saveBookOrFailure(
   } catch {
     return { ok: false, code: 'corrupted' }
   }
+}
+
+/**
+ * The book's writes, one after another: each takes the book when its turn
+ * comes, so a slow first write can never land after a newer one.
+ */
+let bookWrites: Promise<void> | null = null
+
+function queueBookWrite(
+  activeStorage: LibraryStorage,
+  generationAtStart: number,
+  epochAtStart: number,
+  manual: boolean,
+): Promise<void> {
+  const write = () =>
+    persistBookSnapshot(activeStorage, generationAtStart, epochAtStart, manual)
+  // No write under way: start now, on the same tick as before the queue.
+  const turn = bookWrites === null ? write() : bookWrites.then(write)
+  const settled = turn.catch(() => undefined)
+  bookWrites = settled
+  void settled.then(() => {
+    if (bookWrites === settled) {
+      bookWrites = null
+    }
+  })
+  return turn
 }
 
 async function persistBookSnapshot(
@@ -1685,13 +1718,15 @@ export async function duplicateBookInLibrary(
     setHomeError(humanMessageForCode(loaded.code, 'Could not duplicate book.'))
     return { ok: false, code: loaded.code }
   }
+  // Duplicate takes the edits a closed tab left in the copy, too.
+  const source = withLeaveCopy(loaded.value)
   const listed = await listLibraryBooks()
   const copyTitle = freeCopyTitle(
-    displayBookTitle(loaded.value.title),
+    displayBookTitle(source.title),
     new Set(listed.ok ? listed.value.map((book) => book.title.trim()) : []),
   )
   const duplicated: Book = {
-    ...structuredClone(loaded.value),
+    ...structuredClone(source),
     id: nowId(),
     title: copyTitle,
   }
@@ -1732,6 +1767,28 @@ export async function deleteBookInLibrary(
   sessionStore.apply(recentsBumped(current().recentsRevision))
   emit()
   return deleted
+}
+
+/**
+ * A rename on the shelf wins over the title in the book's leave copy; the
+ * copy's other edits stay for the next open.
+ */
+function renameLeaveCopy(bookId: string, title: string): void {
+  if (leaveCopyStore === null) {
+    return
+  }
+  const copy = readLeaveCopy(leaveCopyStore, bookId)
+  if (copy !== null && (copy.title ?? '') !== title) {
+    writeLeaveCopy(leaveCopyStore, { ...copy, title })
+  }
+}
+
+/** The newest content of a closed book: its leave copy, else its file. */
+function withLeaveCopy(book: Book): Book {
+  return (
+    (leaveCopyStore === null ? null : readLeaveCopy(leaveCopyStore, book.id)) ??
+    book
+  )
 }
 
 export async function renameBookInLibrary(
@@ -1792,6 +1849,7 @@ export async function renameBookInLibrary(
       return { ok: false, code: loaded.code }
     }
     if ((loaded.value.title ?? '') === normalized) {
+      renameLeaveCopy(targetBookId, normalized)
       return { ok: true, value: undefined }
     }
     const next = { ...loaded.value, title: normalized }
@@ -1801,6 +1859,7 @@ export async function renameBookInLibrary(
       setHomeError(humanMessageForCode(saved.code, 'Could not rename book.'))
       return { ok: false, code: saved.code }
     }
+    renameLeaveCopy(targetBookId, normalized)
     setEditorStatus('Book renamed')
     return { ok: true, value: undefined }
   } finally {
