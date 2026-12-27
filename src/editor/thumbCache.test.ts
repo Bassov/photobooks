@@ -1012,6 +1012,32 @@ describe('thumbCache', () => {
       expect(ids.every((id) => getThumbUrl(id) !== undefined)).toBe(true)
     })
 
+    it('a held pass stays held after another book opens; only the release seam starts it', async () => {
+      mockObjectUrls('held-switch')
+      holdThumbBulkHydrateForTests()
+      resetBookStore({
+        book: makeBook({ id: 'held-other-book' }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      // Opens the gallery book: a second change of the open-book scope.
+      const { ids, readIds } = await cachedGallery(3)
+
+      const pass = hydrateGalleryThumbs()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(readIds()).toEqual([])
+      expect(getThumbBulkHydrateStatsForTests().state).toBe('idle')
+      releaseThumbBulkHydrateForTests()
+      await pass
+
+      expect(getThumbBulkHydrateStatsForTests()).toMatchObject({
+        state: 'done',
+        hydrated: 3,
+      })
+      expect(ids.every((id) => getThumbUrl(id) !== undefined)).toBe(true)
+    })
+
     it('reset drops a held pass without a read', async () => {
       mockObjectUrls('held-reset')
       const { readIds } = await cachedGallery(3)

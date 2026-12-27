@@ -168,13 +168,15 @@ subscribeAssetScope(() => {
   queueMicrotask(notifyAllTiles)
 })
 
-/** Stop the reads, the bulk pass and the queued notifies of the book left (or of every book, on reset). */
+/**
+ * Stop the reads, the bulk pass and the queued notifies of the book left (or of every book, on reset). The test
+ * hold (`holdThumbBulkHydrateForTests`) stays: a held pass of the left book returns stale once released, and the
+ * new book's pass waits on the same hold. Only the reset lets it go.
+ */
 function stopBookWork(): void {
   bulkGeneration += 1
   bulkStats = idleBulkStats()
   bulkInflight = new Set()
-  // A held pass is stale now: let it return.
-  releaseThumbBulkHydrateForTests()
   pendingNotify.clear()
   for (const controller of hydrateInflight.values()) {
     controller.abort()
@@ -837,6 +839,8 @@ export function getThumbCacheStatsForTests(): {
 
 export function resetThumbCache(): void {
   stopBookWork()
+  // A held pass is stale now: let it return.
+  releaseThumbBulkHydrateForTests()
   putCacheKeys.clear()
   flushScheduled = false
   clearTimeout(flushWatchdogTimer)
