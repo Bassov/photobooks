@@ -1614,6 +1614,64 @@ export async function awaitFolderRescanForTests(): Promise<void> {
 
 const FOLDER_IMPORT_BATCH_SIZE = IMPORT_BODY_READ_CAP
 
+/** Counts the folder reads that took the book's photos over (see {@link supersedeFolderReads}). */
+let folderReadEpoch = 0
+
+/**
+ * A new folder read takes the book's photos over (Change photo folder…, a
+ * made book's folder): every batched read begun before stops at its next
+ * batch and leaves the import flag to the new one. The result is true once a
+ * later read has taken over from this one.
+ */
+export function supersedeFolderReads(): () => boolean {
+  folderReadEpoch += 1
+  const epoch = folderReadEpoch
+  return () => folderReadEpoch !== epoch
+}
+
+/**
+ * Who a batched read writes for, taken at its start. `lost()` is true once
+ * another book is open (importPhotoFiles writes into whichever book is open
+ * when a batch runs) or a newer folder read owns the book's photos and the
+ * import flag.
+ */
+function batchedReadOwner(): {
+  lost: () => boolean
+  superseded: () => boolean
+} {
+  const startBookId = bookKey()
+  const startReadEpoch = folderReadEpoch
+  const superseded = (): boolean => folderReadEpoch !== startReadEpoch
+  return {
+    lost: () => bookKey() !== startBookId || superseded(),
+    superseded,
+  }
+}
+
+/**
+ * A read a newer folder read took over, once it stopped: the rows of its
+ * folder that Change photo folder… could not clear (still queued for the
+ * next frame, or added by a batch in flight) leave the tray too, placed ones
+ * stay. Its folder is no longer the book's: they would show as missing.
+ */
+async function dropTakenOverRead(sourceRootId: string): Promise<void> {
+  await awaitPendingGalleryFlush(yieldForPaint)
+  if (boundSourceRootId !== sourceRootId) {
+    clearGalleryAssetsForRoot(sourceRootId)
+  }
+}
+
+/** A batched read that stopped short (or was taken over in its last batch). */
+async function endStoppedRead(
+  owner: ReturnType<typeof batchedReadOwner>,
+  options: FolderImportBatchOptions,
+): Promise<void> {
+  if (owner.superseded()) {
+    await dropTakenOverRead(options.sourceRootId)
+  }
+  options.onProgress(null)
+}
+
 export interface FolderImportBatchOptions {
   sourceRootId: string
   libraryBacked?: boolean
@@ -1679,12 +1737,9 @@ export async function importScannedEntriesInBatches(
   if (entries.length === 0) {
     return { imported: 0, errors: [], skipped: 0 }
   }
-  // Batches belong to the book open at start: importPhotoFiles writes into
-  // whichever book is open when a batch runs, so stop once that changes.
-  const startBookId = bookKey()
-  const bookSwitched = (): boolean => bookKey() !== startBookId
+  const owner = batchedReadOwner()
   const shouldStop = (): boolean =>
-    bookSwitched() || options.isCancelled?.() === true
+    owner.lost() || options.isCancelled?.() === true
   options.onProgress({
     total: entries.length,
     completed: 0,
@@ -1781,13 +1836,13 @@ export async function importScannedEntriesInBatches(
       }
     }
   } finally {
-    // Another book's store owns its own importRunning flag.
-    if (!bookSwitched()) {
+    // Another book's store owns its own importRunning flag; a newer read owns this one's.
+    if (!owner.lost()) {
       setImportRunning(false)
     }
   }
-  if (interrupted) {
-    options.onProgress(null)
+  if (interrupted || owner.superseded()) {
+    await endStoppedRead(owner, options)
     return { imported, skipped, errors: [...errors] }
   }
   if (hookFailed !== null) {
@@ -1798,15 +1853,24 @@ export async function importScannedEntriesInBatches(
     options.onProgress(null)
     return { imported: 0, errors: [], skipped: 0 }
   }
-  if (errors.length === 0) {
-    options.onProgress(null)
-  } else {
-    options.onProgress({
-      total: entries.length,
-      completed: entries.length,
-      errors: [...errors],
-      running: false,
-    })
-  }
+  reportReadEnd(options.onProgress, entries.length, errors)
   return { imported, skipped, errors: [...errors] }
+}
+
+/** A read that went to its end: progress clears, or stays up with the files that failed. */
+function reportReadEnd(
+  onProgress: FolderImportBatchOptions['onProgress'],
+  total: number,
+  errors: readonly ImportFileError[],
+): void {
+  if (errors.length === 0) {
+    onProgress(null)
+    return
+  }
+  onProgress({
+    total,
+    completed: total,
+    errors: [...errors],
+    running: false,
+  })
 }

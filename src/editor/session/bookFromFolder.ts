@@ -47,6 +47,7 @@ import {
   regrantSamePhotoFolder,
   registerBoundPhotoFolderSource,
   rescanPhotoFolderNow,
+  supersedeFolderReads,
 } from '../photoRootSession'
 import {
   createBookInLibrary,
@@ -226,6 +227,9 @@ export async function importFolderIntoBook(
       paint()
     })
   cancelFolderRescan()
+  // This read takes the book's photos over: one begun before (Change photo
+  // folder… picked again while it reads) stops and keeps nothing of its own.
+  const superseded = supersedeFolderReads()
   const earlyProgress =
     replace && (knownFiles === null || knownFiles.length > 0)
   const priorRootCleared = replace
@@ -243,10 +247,12 @@ export async function importFolderIntoBook(
     })
   }
   setBusy(true)
-  // The read belongs to the book open now: once another book opens, nothing
-  // more of it lands there (no binding, list, photo, status or mark).
+  // The read belongs to the book open now: once another book opens, or a
+  // newer folder read takes over, nothing more of it lands there (no
+  // binding, list, photo, status or mark).
   const bookId = photoFolderBookKey()
-  const stillOpen = (): boolean => photoFolderBookKey() === bookId
+  const stillOpen = (): boolean =>
+    photoFolderBookKey() === bookId && !superseded()
   try {
     const { sourceRootId } = await bindPhotoFolder({
       directory,
