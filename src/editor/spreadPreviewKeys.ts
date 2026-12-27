@@ -80,7 +80,7 @@ export function frameEdgePx(
  * `devicePixelRatio` (the app has one size, D8).
  */
 export function positiveDevicePixelRatio(
-  ratio: number | undefined = window.devicePixelRatio,
+  ratio: number | undefined = globalThis.devicePixelRatio,
 ): number {
   return typeof ratio === 'number' && ratio > 0 ? ratio : 1
 }

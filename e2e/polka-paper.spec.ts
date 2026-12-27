@@ -111,16 +111,47 @@ async function sameShot(page: Page, frameId: string, inset = 0) {
   return after.equals(before)
 }
 
-/** The names `SpreadView.css` reads from outside (the old tree's tokens; its token file is gone). */
+/**
+ * The old token file's names (`styles/tokens.css`, gone with the old interface)
+ * that `SpreadView.css` reads, as they stood when the file went.
+ */
+const OLD_TOKEN_NAMES: readonly string[] = [
+  '--color-mark',
+  '--crop',
+  '--duration-fast',
+  '--field',
+  '--foreground',
+  '--hatch-missing-a',
+  '--hatch-missing-b',
+  '--ink',
+  '--ink-warning',
+  '--muted-foreground',
+  '--page-shadow',
+  '--paper',
+  '--parent',
+  '--parent-soft',
+  '--placeholder',
+  '--placeholder-fg',
+  '--radius-2xs',
+  '--radius-md',
+  '--radius-xs',
+  '--ring',
+  '--select',
+  '--shadow-ring-white',
+  '--shadow-sm',
+  '--spread-fold-ink',
+  '--text-2xs',
+  '--text-2xs--line-height',
+  '--thumb-spine',
+]
+
+/** The old token names `SpreadView.css` still reads. */
 function oldTokenNames(): string[] {
   const css = readFileSync('src/render/SpreadView.css', 'utf8')
-  const declared = new Set(
-    [...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]),
-  )
   const read = new Set(
     [...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1] ?? ''),
   )
-  return [...read].filter((name) => !declared.has(name)).sort()
+  return OLD_TOKEN_NAMES.filter((name) => read.has(name))
 }
 
 test.describe('polka paper', () => {
