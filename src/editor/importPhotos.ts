@@ -18,7 +18,7 @@ import {
   enqueueGalleryAssets,
   getAssetCacheKey,
   getBookStoreSnapshot,
-  getGalleryRelativePathIndex,
+  getGalleryScanMatcher,
   getPlacedAssetIdsSnapshot,
   mintAssetId,
   removeFailedImportAsset,
@@ -262,6 +262,29 @@ function importDecodeBatchOptions(
   }
 }
 
+/** The gallery id `file` already has: the same path, size and date, else the list-first pass's pairing. */
+function reusedAssetId(
+  file: File,
+  relativePath: string,
+  sourceRootId: string | undefined,
+  index: {
+    pathIndex: ReadonlyMap<string, string> | null
+    listed: ReturnType<typeof getGalleryScanMatcher> | null
+  },
+): string | undefined {
+  return (
+    index.pathIndex?.get(
+      reuseIdentityKey(relativePath, file.size, file.lastModified),
+    ) ??
+    index.listed?.match({
+      sourceRootId,
+      relativePath,
+      byteSize: file.size,
+      mtimeMs: file.lastModified,
+    })?.assetId
+  )
+}
+
 async function importPhotoFilesInner(
   files: readonly File[],
   options: ImportPhotoOptions,
@@ -317,18 +340,18 @@ async function importPhotoFilesInner(
       libraryBacked || listAlreadyEnqueued
         ? buildReuseIndex(book.gallery, book.assets)
         : null
-    const byRelativePath = listAlreadyEnqueued
-      ? getGalleryRelativePathIndex()
-      : null
+    // The list-first pass paired each file with its gallery id; the same
+    // pairing finds it (another file of the same name has its own id).
+    const listed = listAlreadyEnqueued ? getGalleryScanMatcher() : null
 
     const immediate: PreparedEntry[] = []
 
     for (const file of accepted) {
       const relativePath = relativePathFor(file)
-      const pathId =
-        pathIndex?.get(
-          reuseIdentityKey(relativePath, file.size, file.lastModified),
-        ) ?? byRelativePath?.get(relativePath)
+      const pathId = reusedAssetId(file, relativePath, batchRootId, {
+        pathIndex,
+        listed,
+      })
       if (pathId !== undefined) {
         retainAssetSource(pathId, file)
         immediate.push({
