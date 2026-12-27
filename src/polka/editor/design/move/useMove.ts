@@ -201,8 +201,9 @@ export function placesOf(
   ids: readonly string[],
 ): Map<string, { x: number; y: number }> {
   const spread = editableSpread(getBookStoreSnapshot().book, spreadId)?.spread
+  if (spread === undefined) return new Map()
   return new Map(
-    [...(spread?.frames ?? []), ...(spread?.parentOverrides?.frames ?? [])]
+    [...spread.frames, ...(spread.parentOverrides?.frames ?? [])]
       .filter((f) => ids.includes(f.id))
       .map((f) => [f.id, { x: f.rect.x, y: f.rect.y }]),
   )

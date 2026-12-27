@@ -131,6 +131,20 @@ describe('startMove', () => {
     expect(getBookStoreSnapshot().book).toBe(gone)
   })
 
+  it('a press on a spread the book does not have: a drag, nothing written', () => {
+    const was = getBookStoreSnapshot().book
+    const move = startMove({
+      spreadId: 's9',
+      ids: ['a'],
+      x: 100,
+      y: 100,
+      paper: PAPER,
+    })
+    move.move(140, 100)
+    expect(move.end()).toBe(true)
+    expect(getBookStoreSnapshot().book).toBe(was)
+  })
+
   it('reaches over the page edge into the bleed and stays there', () => {
     const move = grab()
     move.move(70, 70)
