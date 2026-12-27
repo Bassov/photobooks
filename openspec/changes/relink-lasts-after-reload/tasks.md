@@ -1,9 +1,9 @@
 ## Implementation
 
-- [x] 1. Spec delta `editor-shell`: photo folder plus relink folders; one Allow access asks for each withheld folder. (`specs/editor-shell/spec.md`)
-- [x] 2. Relink remembers the picked folder under its relink root (`rescan.ts`, `ReviewHost.tsx`, `photoRootSession.ts`). (rescan.test "Relink remembers the folder…")
-- [x] 3. Open restores granted relink roots (size+mtime match) and withholds `prompt` ones; inference skips relink roots. (photoRootSession.test "a folder photos were relinked from")
-- [x] 4. Allow access asks for withheld relink folders after the photo folder; detect skips withheld relink roots. (photoRootSession.test "Chrome asks again…", "a refused photo folder…")
+- [x] 1. Spec delta `editor-shell`: photo folder plus relink folders; one Allow access asks for each withheld folder. (`specs/editor-shell/spec.md`, da087a60)
+- [x] 2. Relink remembers the picked folder under its relink root (`rescan.ts`, `ReviewHost.tsx`, `photoRootSession.ts`). (`src/editor/relink/rescan.test.ts` "Relink remembers the folder…", 4698a564)
+- [x] 3. Open restores granted relink roots (size+mtime match) and withholds `prompt` ones; inference skips relink roots. (`src/editor/photoRootSession.test.ts` "a folder photos were relinked from", 4698a564)
+- [x] 4. Allow access asks for withheld relink folders after the photo folder; detect skips withheld relink roots. (`src/editor/photoRootSession.test.ts` "Chrome asks again…", "a refused photo folder…", 4698a564)
 - [x] 5. Unit tests and e2e X3 reload + X7 second folder gone. (`e2e/polka-missing-files.spec.ts`; red at :363 / :398 with the fix reverted)
 
 ## Manual test scenarios
