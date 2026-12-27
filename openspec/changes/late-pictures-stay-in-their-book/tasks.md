@@ -9,4 +9,4 @@
 
 ## Manual test scenarios
 
-1. Two books with the same file names; switch to B during A's import, back and forth: each shows its own photos (stage-9 walk).
+1. Two books with the same file names (24 photos each, equal ids); switch to B during A's import, back and forth: each shows its own photos (stage-9 walk). Walked with `e2e/polka-late-pictures-book-switch.spec.ts` (paint probe of every tray tile): the import was still running when B opened (4 of 4 runs); B's tiles painted blue only, never red; back in A all red, never blue; B again all blue. The walk also passed on unfixed `src/`: the browser did not reproduce the race, which the unit tests pin.
