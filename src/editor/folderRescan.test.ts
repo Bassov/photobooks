@@ -331,6 +331,53 @@ describe('startFolderRescan', () => {
     })
   })
 
+  it("a changed file of this folder never goes to another folder's photo of its path", async () => {
+    const tree = createMemoryAssetDirectory()
+    tree.putFile('shot.jpg', new Uint8Array([1, 2, 3]), 99)
+    const sourceRootId = 'root-changed-own'
+    registerAssetSource(
+      sourceRootId,
+      createFsaAssetSource({ rootId: sourceRootId, directory: tree.root }),
+    )
+    await putSourceRootEntryIndex(sourceRootId, {
+      version: 1,
+      entries: { 'shot.jpg': { byteSize: 2, mtimeMs: 10 } },
+    })
+    const other = {
+      sourceRootId: 'root-before',
+      relativePath: 'shot.jpg',
+      byteSize: 7,
+      mtimeMs: 7,
+    }
+    resetBookStore({
+      book: makeBook({
+        // the other folder's photo first: the pass took the first id per path
+        gallery: ['before', 'own'],
+        assets: {
+          before: other,
+          own: {
+            sourceRootId,
+            relativePath: 'shot.jpg',
+            byteSize: 2,
+            mtimeMs: 10,
+          },
+        },
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    const retainSpy = vi.spyOn(assetSources, 'retainAssetSource')
+
+    await startFolderRescan({ sourceRootId, runLazy: false })
+    await awaitFolderRescanForTests()
+
+    expect(retainSpy.mock.calls.map(([assetId]) => assetId)).toEqual(['own'])
+    const { assets } = getBookStoreSnapshot().book
+    expect(assets.before).toEqual(other)
+    expect(assets.own).toMatchObject({ sourceRootId, byteSize: 3, mtimeMs: 99 })
+  })
+
   it('always walks scanRoot even when a matching entry index already exists', async () => {
     const tree = createMemoryAssetDirectory()
     tree.putFile('shot.jpg', new Uint8Array([1, 2]), 10)
