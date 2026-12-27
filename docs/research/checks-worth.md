@@ -27,7 +27,7 @@ Terms. **Job min**: runner minutes (sum of job `completedAt − startedAt`, queu
 ## The #1297 list, one by one
 
 - **Lighthouse.** 15 red runs (13 PR, 2 main) [C3]. In 14 of them `checks` and/or `integration` were red on the same commit too. The one sole failure (run 39153274075, `feat/gate-values-file`, 18 Oct) is the check's own config: `Unexpected token 'i', "import fs "... is not valid JSON` [C7]. The two December PR reds (`dependabot/…/fast-check-5.0.1`) were a `tsc` failure that `checks` caught as well [C7]. **0 product findings in 3,829 runs**; a build that does not load also turns `integration / e2e` red, because it loads the built app on every push.
-- **stryker-full** (nightly, 15 shards, 506 job min a night). Red 37 of 79 runs [C2], 32 nights in a row from 20 Oct to 20 Nov and again 15–17 Dec [C2b]. Causes [C7]: 14 Oct, `Final mutation score 49.64 under breaking threshold 60`, a backlog score present from the first night, not a regression. The others (seen: 25 Oct, 10 Nov, 20 Nov, 15 Dec, 16 Dec): `There were failed tests in the initial test run` (unit tests that fail under Stryker's sandbox) or a shard `timed out`. So it found **1 real thing in 79 nights**, and a month of red went unread. Per-PR mutation is `stryker-diff`: 85 real, 53 sole.
+- **stryker-full** (nightly, 15 shards, 506 job min a night). Red 37 of 75 finished runs (79 with 4 cancelled) [C2], 32 nights in a row from 20 Oct to 20 Nov and again 15–17 Dec [C2b]. Causes [C7]: 14 Oct, `Final mutation score 49.64 under breaking threshold 60`, a backlog score present from the first night, not a regression. The others (seen: 25 Oct, 10 Nov, 20 Nov, 15 Dec, 16 Dec): `There were failed tests in the initial test run` (unit tests that fail under Stryker's sandbox) or a shard `timed out`. So it found **1 real thing in 79 nights**, and a month of red went unread. Per-PR mutation is `stryker-diff`: 85 real, 53 sole.
 - **e2e-flaky-resolve** (job in `integration`). 0.40 min/run, on 55 of 60 sampled runs [C5b]: ≈1,200 min over 3,063 runs. Its one red (run 41448813649) is a branch where all 7 workflows were red [C3]. `e2e-flaky`, the job it gates, was skipped in 55 of 55 sampled runs [C5b]: no quarantined spec was edited in the sample.
 - **CodeQL.** 0 red in 3,789 runs (230 cancelled) [C2]. Code-scanning alerts that do not fail the job need `gh api`, which this study could not use (denied), so they are not counted.
 - **dependency-review.** 0 red in 2,624 runs; 1 re-run green [C2]. `checks` runs `pnpm audit:ci` on every PR as well (`.github/workflows/checks.yml` "Dependency audit").
@@ -42,7 +42,7 @@ The workflow's `Build app for E2E` step (`pnpm build`, the same code on every ru
 | green (`Judge runs` success) | 57  | 19  | 26  | 33     | 42  | 53  | 5 (9 %)      |
 | red (`Judge runs` failure)   | 30  | 24  | 34  | 48     | 54  | 61  | 17 (57 %)    |
 
-The same build differs **2.8×** between machines (19 vs 53 s) and 1.6× from p10 to p90. Pairs where attempt 1 was red and a re-run of the **same commit** was green [C6]:
+Greens are a sample (mostly `main` push runs in the lane, plus the even sample); reds are every red run, so the two rows are not drawn the same way. The same build differs **2.8×** between machines (19 vs 53 s) and 1.6× from p10 to p90. Pairs where attempt 1 was red and a re-run of the **same commit** was green [C6]:
 
 | run         | build s (red → green) | frame-budget step s (red → green) |
 | ----------- | --------------------- | --------------------------------- |
