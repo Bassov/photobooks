@@ -971,12 +971,6 @@ export async function createBookInLibrary(
     setStatus({ kind: 'error', code: 'not-found', action: 'create book' })
     return failure
   }
-  // Like leaving: the open book's last edits reach the disk first, and a
-  // failed save keeps it open instead of the new book.
-  const flushed = await flushPendingSaveBeforeRelease()
-  if (!flushed.ok) {
-    return flushed
-  }
   const id = nowId()
   const normalized =
     title === undefined ? undefined : normalizeBookTitleInput(title)
@@ -990,6 +984,12 @@ export async function createBookInLibrary(
     meta.defaultPrintProfileId ?? DEFAULT_PRINT_PROFILE_ID,
     meta.printProfiles,
   )
+  // Like leaving: the open book's last edits reach the disk first, and a
+  // failed save keeps it open instead of the new book.
+  const flushed = await flushPendingSaveBeforeRelease()
+  if (!flushed.ok) {
+    return flushed
+  }
   const created = await liveStorage().createBook(book)
   if (!created.ok) {
     setStatus({ kind: 'error', code: created.code, action: 'create book' })
