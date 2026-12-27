@@ -171,6 +171,32 @@ describe('openExport', () => {
     ])
   })
 
+  it('fails with the code of a refused look-up and writes nothing', async () => {
+    const library = createMemorySiteDirectory()
+    const exports = await library.root.getDirectoryHandle('exports', {
+      create: true,
+    })
+    const root: ExportDirectoryHandle = {
+      ...library.root,
+      getDirectoryHandle: () =>
+        Promise.resolve({
+          ...exports,
+          getFileHandle: (name, options) =>
+            options?.create === true
+              ? exports.getFileHandle(name, options)
+              : Promise.reject(new DOMException('', 'NotAllowedError')),
+        }),
+    }
+
+    expect(await write(root, 'a.pdf', [PDF])).toEqual({
+      ok: false,
+      code: 'access',
+    })
+    expect(await snapshotSiteDirectory(library.root)).toEqual([
+      ['exports', 'dir'],
+    ])
+  })
+
   it('gives the write code when the new file cannot be removed', async () => {
     const library = createMemorySiteDirectory()
     const disk = fullDisk(library.root)
