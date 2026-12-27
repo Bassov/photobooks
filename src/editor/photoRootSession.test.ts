@@ -630,6 +630,7 @@ describe('photoRootSession bind/restore', () => {
       reading: 'making' | 'folder',
       permission: 'granted' | 'prompt' = 'granted',
     ) {
+      resetBookStore() // an earlier test's Trip holds another shot.jpg (another date): another photo
       const directory = createFakeBrowserDirectory({ name: 'Trip' })
       directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
       const { sourceRootId } = await bindPhotoFolder({

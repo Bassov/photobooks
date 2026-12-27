@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  enqueueGalleryAssets,
   getBookStoreSnapshot,
   getLatestAssetSessionMeta,
   resetBookStore,
@@ -107,6 +108,17 @@ describe('enqueueScannedGalleryList', () => {
     const { book } = getBookStoreSnapshot()
     expect(book.gallery).toEqual([id])
     expect(book.assets[id]?.sourceRootId).toBe('root-new')
+  })
+
+  it('an old row without folder, size or date keeps its id and gets no folder', () => {
+    enqueueGalleryAssets([{ assetId: 'row', asset: { relativePath: 'a.jpg' } }])
+    const result = enqueueScannedGalleryList('root-new', [
+      { relativePath: 'a.jpg', byteSize: 10, mtimeMs: 1 },
+    ])
+    expect(result.alreadyPresent).toHaveLength(1)
+    const { book } = getBookStoreSnapshot()
+    expect(book.gallery).toEqual(['row'])
+    expect(book.assets.row?.sourceRootId).toBeUndefined()
   })
 
   it('a second pass of the new folder finds the new photo, not the old one of the same path', () => {

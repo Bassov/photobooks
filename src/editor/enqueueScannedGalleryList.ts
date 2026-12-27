@@ -78,6 +78,33 @@ function shouldRestoreAspect(
   )
 }
 
+/** A scanned file the gallery already has: its folder and its aspect brought up to date. */
+function keepPresent(
+  existing: { assetId: string; sourceRootId: string | undefined },
+  sourceRootId: string,
+  relativePath: string,
+  dims: FolderManifestEntry | undefined,
+): void {
+  const existingId = existing.assetId
+  // The same file in another folder (moved, copied): it is read from this
+  // folder now, also after a reload. (A row without a folder is left to the
+  // rescan's own pass.)
+  if (
+    existing.sourceRootId !== undefined &&
+    existing.sourceRootId !== sourceRootId
+  ) {
+    patchAssetRecord(existingId, { sourceRootId })
+  }
+  // Restore aspect from manifest when sessionMeta was wiped on reload.
+  const existingMeta = getLatestAssetSessionMeta(existingId)
+  if (shouldRestoreAspect(existingMeta, dims)) {
+    setAssetSessionMeta(
+      existingId,
+      dimsMeta(existingMeta?.name ?? basename(relativePath), dims),
+    )
+  }
+}
+
 /**
  * List-first: enqueue gallery placeholders from cheap scan metadata before any
  * body/`getFile` work. Reuses the gallery id of the same file
@@ -130,21 +157,8 @@ export function enqueueScannedGalleryList(
     }
     const existing = gallery.match(file)
     if (existing !== undefined) {
-      const existingId = existing.assetId
       alreadyPresent.push(entry)
-      // The same file in another folder (moved, copied): it is read from
-      // this folder now, also after a reload.
-      if (existing.sourceRootId !== sourceRootId) {
-        patchAssetRecord(existingId, { sourceRootId })
-      }
-      // Restore aspect from manifest when sessionMeta was wiped on reload.
-      const existingMeta = getLatestAssetSessionMeta(existingId)
-      if (shouldRestoreAspect(existingMeta, dims)) {
-        setAssetSessionMeta(
-          existingId,
-          dimsMeta(existingMeta?.name ?? basename(entry.relativePath), dims),
-        )
-      }
+      keepPresent(existing, sourceRootId, entry.relativePath, dims)
       continue
     }
     const name = basename(entry.relativePath)
