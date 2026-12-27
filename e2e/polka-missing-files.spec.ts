@@ -368,6 +368,115 @@ test('X3 another folder holding one of the two: Relink leaves one row', async ({
   await expect(reviewRows(page).first()).toContainText(b.name)
 })
 
+const ASK = 'pk-test-ask'
+const REFUSE = 'pk-test-refuse'
+const ASKED = 'pk-test-asked'
+
+/** Chrome's double for the folders of `sessionStorage[ASK]` (asks again, then allows) and of
+ *  `sessionStorage[REFUSE]` (asks again, then refuses); every ask's folder lands in `ASKED`. */
+async function stubPermissions(page: Page) {
+  await page.addInitScript(
+    ({ askKey, refuseKey, askedKey }) => {
+      type Ask = (d?: unknown) => Promise<PermissionState>
+      const proto = FileSystemHandle.prototype as unknown as {
+        queryPermission?: Ask
+        requestPermission?: Ask
+      }
+      const query = proto.queryPermission
+      const request = proto.requestPermission
+      const list = (key: string) =>
+        JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[]
+      const named = (handle: FileSystemHandle, key: string) =>
+        handle.kind === 'directory' && list(key).includes(handle.name)
+      proto.queryPermission = function (this: FileSystemHandle, d) {
+        if (named(this, askKey) || named(this, refuseKey)) {
+          return Promise.resolve('prompt')
+        }
+        return query ? query.call(this, d) : Promise.resolve('granted')
+      }
+      proto.requestPermission = function (this: FileSystemHandle, d) {
+        if (this.kind === 'directory') {
+          sessionStorage.setItem(
+            askedKey,
+            JSON.stringify([...list(askedKey), this.name]),
+          )
+        }
+        if (named(this, refuseKey)) return Promise.resolve('denied')
+        if (named(this, askKey)) {
+          sessionStorage.setItem(
+            askKey,
+            JSON.stringify(list(askKey).filter((n) => n !== this.name)),
+          )
+          return Promise.resolve('granted')
+        }
+        return request ? request.call(this, d) : Promise.resolve('granted')
+      }
+    },
+    { askKey: ASK, refuseKey: REFUSE, askedKey: ASKED },
+  )
+}
+
+/** `sessionStorage[key]` holds the folder names `names`. */
+async function keep(page: Page, key: string, names: string[]) {
+  await page.evaluate(
+    ({ key, names }) => {
+      sessionStorage.setItem(key, JSON.stringify(names))
+    },
+    { key, names },
+  )
+}
+
+test('X8 the folder relinked from refused: its photo is missing, the tray and the other photos stay', async ({
+  page,
+}) => {
+  await makeBook(page, photos(6))
+  const { a } = await twoOnOneSpread(page)
+  await move(page, [a.name], 'Trip', 'Away')
+  await reopen(page)
+  await answerNext(page, ['Away'])
+  await link(page).click()
+  await review(page)
+    .getByRole('button', { name: 'Look in another folder…' })
+    .click()
+  await review(page).getByRole('button', { name: 'Relink 1 photo' }).click()
+  await expect(page.getByText('1 photo relinked')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(link(page)).toHaveCount(0)
+  await stubPermissions(page)
+  const others = photos(6)
+    .map(([name]) => name)
+    .filter((name) => name !== a.name)
+
+  // only Away asks again: no Allow access, its photo reads missing, every other tile paints
+  await keep(page, REFUSE, ['Away'])
+  await reopen(page)
+  await expect(
+    tray(page).getByRole('button', { name: /^Allow access/ }),
+  ).toHaveCount(0)
+  await expect(link(page)).toHaveText('1 missing')
+  for (const name of others) {
+    await expect.poll(() => paintsPhoto(page, name)).toBe(true)
+  }
+
+  // Trip asks again too: one Allow access asks Trip, then Away; Away refuses, the tray works
+  await keep(page, ASK, ['Trip'])
+  await reopen(page)
+  await page.getByRole('button', { name: 'Allow access to Trip' }).click()
+  await expect(
+    tray(page).getByRole('button', { name: /^Allow access/ }),
+  ).toHaveCount(0)
+  expect(
+    await page.evaluate(
+      ({ key }) => JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[],
+      { key: ASKED },
+    ),
+  ).toEqual(['Trip', 'Away'])
+  await expect(link(page)).toHaveText('1 missing')
+  for (const name of others) {
+    await expect.poll(() => paintsPhoto(page, name)).toBe(true)
+  }
+})
+
 test('X7 two folders relinked from, one of them gone: a reload says 1 missing, the other photo is there', async ({
   page,
 }) => {

@@ -24,7 +24,6 @@ import {
   type FolderRescanProgress,
   getFolderRescanProgress,
   getPhotoRootSessionSnapshot,
-  isWithheldPhotoRoot,
   persistBoundPhotoFolder,
   photoFolderActionLabel,
   registerBoundPhotoFolderSource,
@@ -37,7 +36,7 @@ import {
   setFolderRescanProgressForTests,
   setPhotoAccessPhaseForTests,
   withheldPhotoRootId,
-  withheldPhotoRootsKey,
+  withheldRelinkRootsForTests,
 } from './photoRootSession'
 import { detectMissingAssets } from './relink/detect'
 
@@ -729,10 +728,53 @@ describe('photoRootSession bind/restore', () => {
 
       expect(getAssetSource('a')?.name).toBe('a.jpg')
       expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
-      expect(withheldPhotoRootsKey()).toBeNull()
+      expect(withheldRelinkRootsForTests()).toEqual([])
     })
 
-    it('Chrome asks again: withheld, not missing; one Allow access asks the photo folder, then the relink folder', async () => {
+    it('only a relink folder Chrome asks again for: the tray stays as it is, its photos read missing, the handle stays', async () => {
+      const trip = await relinkFolder('Trip', ['t.jpg'])
+      const { sourceRootId } = await bindPhotoFolder({
+        directory: trip.directory,
+      })
+      const away = await relinkFolder('Away', ['a.jpg'], 'prompt')
+      await rememberRelinkFolder('relink-away', away.directory)
+      await reopenWith({
+        t: { sourceRootId, relativePath: 't.jpg', ...trip.meta['t.jpg'] },
+        a: {
+          sourceRootId: 'relink-away',
+          relativePath: 'a.jpg',
+          ...away.meta['a.jpg'],
+        },
+      })
+
+      expect(getPhotoRootSessionSnapshot()).toMatchObject({
+        photoAccessPhase: 'idle',
+        photoAccessRefused: false,
+        photoFolderLabel: 'Trip',
+      })
+      expect(withheldPhotoRootId()).toBeNull()
+      expect(getAssetSource('t')?.name).toBe('t.jpg')
+      expect(getAssetSource('a')).toBeUndefined()
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
+      expect(
+        (await sourceRootHandles.peekSourceRootHandle('relink-away')).ok,
+      ).toBe(true)
+
+      // the next opening with access there finds them
+      away.directory.setPermission('granted')
+      await reopenWith({
+        t: { sourceRootId, relativePath: 't.jpg', ...trip.meta['t.jpg'] },
+        a: {
+          sourceRootId: 'relink-away',
+          relativePath: 'a.jpg',
+          ...away.meta['a.jpg'],
+        },
+      })
+      expect(getAssetSource('a')?.name).toBe('a.jpg')
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(0)
+    })
+
+    it('Chrome asks again for both: one Allow access asks the photo folder, then the relink folder', async () => {
       const trip = await relinkFolder('Trip', ['t.jpg'], 'prompt')
       const { sourceRootId } = await bindPhotoFolder({
         directory: trip.directory,
@@ -753,11 +795,10 @@ describe('photoRootSession bind/restore', () => {
         photoAccessPhase: 'permission-required',
         photoFolderLabel: 'Trip',
       })
-      expect(isWithheldPhotoRoot('relink-away')).toBe(true)
-      expect(isWithheldPhotoRoot(sourceRootId)).toBe(true)
-      expect(isWithheldPhotoRoot(undefined)).toBe(false)
-      expect(withheldPhotoRootsKey()).toBe(`${sourceRootId}\0relink-away`)
-      expect(detectMissingAssets({ openDialog: false }).missing).toBe(0)
+      expect(withheldPhotoRootId()).toBe(sourceRootId)
+      expect(withheldRelinkRootsForTests()).toEqual(['relink-away'])
+      // the photo folder's photos wait for Allow access; the relink folder's read missing until then
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
 
       trip.directory.enqueueRequestResults('granted')
       away.directory.enqueueRequestResults('granted')
@@ -770,10 +811,11 @@ describe('photoRootSession bind/restore', () => {
       expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe('idle')
       expect(getAssetSource('a')?.name).toBe('a.jpg')
       expect(getAssetSource('t')?.name).toBe('t.jpg')
-      expect(withheldPhotoRootsKey()).toBeNull()
+      expect(withheldRelinkRootsForTests()).toEqual([])
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(0)
     })
 
-    it('a refused photo folder asks nothing after it; a refused relink folder stays withheld and asks again', async () => {
+    it('a refused photo folder asks nothing after it; a refused relink folder reads missing and is not asked again', async () => {
       const trip = await relinkFolder('Trip', ['t.jpg'], 'prompt')
       const { sourceRootId } = await bindPhotoFolder({
         directory: trip.directory,
@@ -798,41 +840,77 @@ describe('photoRootSession bind/restore', () => {
       trip.directory.enqueueRequestResults('granted')
       away.directory.enqueueRequestResults('denied')
       expect(await regrantPhotoFolder(asked)).toBe('granted')
-      expect(getPhotoRootSessionSnapshot()).toMatchObject({
-        photoAccessPhase: 'permission-required',
-        photoAccessRefused: true,
-      })
-      expect(withheldPhotoRootId()).toBeNull()
-      expect(isWithheldPhotoRoot('relink-away')).toBe(true)
-      expect(detectMissingAssets({ openDialog: false }).missing).toBe(0)
-
-      // only the relink folder is asked for now: the photo folder is read already
-      away.directory.enqueueRequestResults('granted')
-      asked.mockClear()
-      expect(await regrantPhotoFolder(asked)).toBe('granted')
-      expect(asked.mock.calls.map(([handle]) => handle.name)).toEqual(['Away'])
+      // the refusal is the relink folder's: the tray is the photo folder's and works
       expect(getPhotoRootSessionSnapshot()).toMatchObject({
         photoAccessPhase: 'idle',
         photoAccessRefused: false,
       })
-      expect(getAssetSource('a')?.name).toBe('a.jpg')
+      expect(getAssetSource('t')?.name).toBe('t.jpg')
+      expect(getAssetSource('a')).toBeUndefined()
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
+      // asked once: not again this session, the handle stays for the next opening
+      expect(withheldRelinkRootsForTests()).toEqual([])
+      expect(
+        (await sourceRootHandles.peekSourceRootHandle('relink-away')).ok,
+      ).toBe(true)
     })
 
-    it('a relink folder whose handle went while it was withheld: its photos are missing, not asked for', async () => {
+    it('a relink folder whose ask is unavailable reads missing; the photo folder is read', async () => {
+      const trip = await relinkFolder('Trip', ['t.jpg'], 'prompt')
+      const { sourceRootId } = await bindPhotoFolder({
+        directory: trip.directory,
+      })
+      trip.directory.setPermission('prompt')
       const away = await relinkFolder('Away', ['a.jpg'], 'prompt')
       await rememberRelinkFolder('relink-away', away.directory)
       await reopenWith({
+        t: { sourceRootId, relativePath: 't.jpg', ...trip.meta['t.jpg'] },
         a: {
           sourceRootId: 'relink-away',
           relativePath: 'a.jpg',
           ...away.meta['a.jpg'],
         },
       })
-      expect(isWithheldPhotoRoot('relink-away')).toBe(true)
+
+      const asked = vi.fn((handle: FileSystemDirectoryHandle) =>
+        handle.name === 'Trip'
+          ? Promise.resolve('granted' as const)
+          : Promise.resolve('unavailable' as const),
+      )
+      expect(await regrantPhotoFolder(asked)).toBe('granted')
+      expect(asked.mock.calls.map(([handle]) => handle.name)).toEqual([
+        'Trip',
+        'Away',
+      ])
+      expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe('idle')
+      expect(getAssetSource('a')).toBeUndefined()
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
+      expect(
+        (await sourceRootHandles.peekSourceRootHandle('relink-away')).ok,
+      ).toBe(true)
+    })
+
+    it('a relink folder whose handle went while it was withheld: its photos are missing, not asked for', async () => {
+      const trip = await relinkFolder('Trip', ['t.jpg'], 'prompt')
+      const { sourceRootId } = await bindPhotoFolder({
+        directory: trip.directory,
+      })
+      trip.directory.setPermission('prompt')
+      const away = await relinkFolder('Away', ['a.jpg'], 'prompt')
+      await rememberRelinkFolder('relink-away', away.directory)
+      await reopenWith({
+        t: { sourceRootId, relativePath: 't.jpg', ...trip.meta['t.jpg'] },
+        a: {
+          sourceRootId: 'relink-away',
+          relativePath: 'a.jpg',
+          ...away.meta['a.jpg'],
+        },
+      })
       await sourceRootHandles.clearSourceRootHandle('relink-away')
+      trip.directory.enqueueRequestResults('granted')
       const asked = vi.fn(ask)
       expect(await regrantPhotoFolder(asked)).toBe('granted')
-      expect(asked).not.toHaveBeenCalled()
+      expect(asked.mock.calls.map(([handle]) => handle.name)).toEqual(['Trip'])
       expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe('idle')
       expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
     })
