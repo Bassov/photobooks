@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { noteEmptiedOnLoad } from '../../core'
+import { restoredStatus } from '../editorStatus'
 import {
   makeBook,
   makeCustomPrintProfile,
@@ -541,6 +543,23 @@ describe('createLibraryActivation', () => {
       libraryId: 'lib-ok',
       bookId: 'activated',
     })
+  })
+
+  it('activateLoadedBook names the photos a damaged save lost', async () => {
+    t.libraryId = 'lib-ok'
+    const next = makeBook({ id: 'repaired', gallery: [] })
+    noteEmptiedOnLoad(next, 2)
+    await controller.activateLoadedBook(next)
+    expect(t.editorStatus).toBe(
+      'Book restored. 2 photos can’t be found; their places are empty',
+    )
+  })
+
+  it('restoredStatus counts one photo', () => {
+    expect(restoredStatus(0)).toBe('Book restored')
+    expect(restoredStatus(1)).toBe(
+      'Book restored. 1 photo can’t be found; its place is empty',
+    )
   })
 
   it('activateLoadedBook awaits onBookActivated when provided', async () => {

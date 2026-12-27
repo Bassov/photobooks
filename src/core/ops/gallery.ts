@@ -58,7 +58,15 @@ export function removeManyFromGallery(
     Object.entries(book.assets).filter(([id]) => !remove.has(id)),
   )
 
-  let next: Book = clearRemovedCoverAssets({ ...book, assets, gallery }, remove)
+  return unplaceAssets(
+    clearRemovedCoverAssets({ ...book, assets, gallery }, remove),
+    remove,
+  )
+}
+
+/** Frames (local copies too) showing a photo of `remove` come back empty. */
+export function unplaceAssets(book: Book, remove: ReadonlySet<string>): Book {
+  let next = book
   for (const spread of book.spreads) {
     next = updateSpread(next, spread.id, (current) => {
       const unplaced = new Map(

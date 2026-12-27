@@ -6,6 +6,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   defaultCover,
   defaultEndpapers,
+  dropDeadAssetRefs,
   bookHasAnyPlacement,
   PARENT_SPREAD_INDEX,
   parentAsSpread,
@@ -1077,7 +1078,9 @@ function moveHistory(move: HistoryMove | null): void {
     book.printProfile = move.snapshot.printProfile
   }
   setHistory(move.history)
-  publishBook(book)
+  // Snapshots keep no gallery: a photo removed since the step was recorded
+  // comes back as an empty frame, cover panel or endpaper (one book scan).
+  publishBook(dropDeadAssetRefs(book).book)
 }
 
 /** Step back one layout/title edit. No-op when there is nothing to undo. */

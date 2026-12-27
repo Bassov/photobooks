@@ -1,9 +1,11 @@
+import { dropDeadAssetRefs, noteEmptiedOnLoad } from './deadRefs'
 import { checkBookInvariants, type InvariantViolation } from './invariants'
 import { migrateToCurrent } from './migrate'
 import { bookSchema, type Book } from './schema'
 
 export type ParseResult =
-  | { ok: true; book: Book }
+  /** `emptied`: distinct dead photos dropped from frames, cover, endpapers. */
+  | { ok: true; book: Book; emptied?: number }
   | {
       ok: false
       code: 'newer-schema'
@@ -36,14 +38,22 @@ export function parseBook(input: unknown): ParseResult {
     }
   }
 
-  const invariants = checkBookInvariants(parsed.data)
+  // A photo removed while an older or redo step still showed it may have
+  // been saved: its frame, cover panel or endpaper opens empty.
+  const { book, emptied } = dropDeadAssetRefs(parsed.data)
+  const invariants = checkBookInvariants(book)
   if (!invariants.ok) {
     return { ok: false, code: 'invariant', violation: invariants.violation }
   }
 
-  return { ok: true, book: parsed.data }
+  if (emptied === 0) {
+    return { ok: true, book }
+  }
+  noteEmptiedOnLoad(book, emptied)
+  return { ok: true, book, emptied }
 }
 
+/** A plain copy to write; a photo no longer in `assets` is not written. */
 export function serializeBook(book: Book): unknown {
-  return structuredClone(book)
+  return structuredClone(dropDeadAssetRefs(book).book)
 }
