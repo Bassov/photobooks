@@ -331,6 +331,7 @@ export { setSpreadBackground, setSpreadParent } from './ops/spreadLook'
 
 export {
   addToGallery,
+  removedPhotoMatcher,
   removeFromGallery,
   removeManyFromGallery,
 } from './ops/gallery'

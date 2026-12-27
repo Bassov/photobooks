@@ -41,6 +41,7 @@ const LABELS: Record<OpType, string | null> = {
   addToGallery: null,
   removeFromGallery: null,
   removeManyFromGallery: null,
+  forgetRemovedPhotos: null,
   place: 'Place photo',
   replace: 'Replace photo',
   unplace: 'Remove photo',
@@ -140,8 +141,8 @@ const KEYS: Partial<Record<OpType, string>> = {
 }
 
 describe('op history table', () => {
-  it('covers all 83 op types', () => {
-    expect(types).toHaveLength(83)
+  it('covers all 84 op types', () => {
+    expect(types).toHaveLength(84)
   })
 
   it('keeps the history only for the master photos move among non-steps', () => {

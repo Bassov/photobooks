@@ -5,6 +5,7 @@ import {
 } from '../assets'
 import {
   placementCountByAsset,
+  removedPhotoMatcher,
   type Asset,
   type Book,
   type Spread,
@@ -54,6 +55,7 @@ import {
 } from './assetSourceRegistry'
 import {
   awaitPendingGalleryFlush,
+  dispatchBookOp,
   getBookStoreSnapshot,
   patchAssetRecord,
   removeFailedImportAssets,
@@ -482,7 +484,8 @@ function placedAnywhere(book: Book): Set<string> {
 /**
  * The tray lets go of `rootId`'s unplaced photos. A photo on a page, the
  * cover or an endpaper (master copies included) stays where it is: its file
- * is missing once the folder is gone.
+ * is missing once the folder is gone. The files the user removed from it are
+ * forgotten with it.
  */
 function clearGalleryAssetsForRoot(rootId: string): void {
   const { book } = getBookStoreSnapshot()
@@ -492,6 +495,12 @@ function clearGalleryAssetsForRoot(rootId: string): void {
       book.assets[assetId]?.sourceRootId === rootId && !placed.has(assetId),
   )
   removeFailedImportAssets(toRemove)
+  forgetRemovedPhotos(rootId)
+}
+
+/** Change photo folder…: the removed files of `rootId` may come back. */
+function forgetRemovedPhotos(rootId: string): void {
+  dispatchBookOp({ type: 'forgetRemovedPhotos', sourceRootId: rootId })
 }
 
 /**
@@ -789,6 +798,8 @@ export async function regrantSamePhotoFolder(
   if (left()) {
     return true
   }
+  // the folder chosen again: the photos removed from the tray come back
+  forgetRemovedPhotos(resolvedId)
   await grantAndRescan(resolvedId, directory, binding.ok ? binding.value : null)
   return true
 }
@@ -1217,12 +1228,20 @@ export async function startFolderRescan(options: {
         .filter(([, entry]) => entry.decodeFailed === true)
         .map(([path]) => path),
     )
+    // Files the user removed from this book stay out of every list below
+    // (the folder's entry index still lists them; another book may hold them).
+    const removedFromBook = removedPhotoMatcher(
+      getBookStoreSnapshot().book,
+      options.sourceRootId,
+    )
     if (priorManifest !== null) {
       enqueueManifestGalleryList(
         options.sourceRootId,
         Object.fromEntries(
           Object.entries(priorManifest.entries).filter(
-            ([path]) => !failedPaths.has(path),
+            ([relativePath, entry]) =>
+              !failedPaths.has(relativePath) &&
+              !removedFromBook({ relativePath, ...entry }),
           ),
         ),
         { markImportRunning: false },
@@ -1240,15 +1259,16 @@ export async function startFolderRescan(options: {
       emitProgress(null)
       return
     }
-    const scanned = scannedResult.value
-    const indexDiff = diffEntryIndex(priorManifest, scanned)
+    const folderEntries = scannedResult.value
+    const indexDiff = diffEntryIndex(priorManifest, folderEntries)
     // Re-read IDB inside persist so mid-session dim patches are not dropped.
-    await persistScannedEntryIndex(options.sourceRootId, scanned, {
+    await persistScannedEntryIndex(options.sourceRootId, folderEntries, {
       yieldFn: yieldForPaint,
     })
     if (stopped()) {
       return
     }
+    const scanned = folderEntries.filter((entry) => !removedFromBook(entry))
 
     const scannedByPath = new Map(
       scanned.map((entry) => [entry.relativePath, entry] as const),
@@ -1638,13 +1658,17 @@ export function supersedeFolderReads(): () => boolean {
 function batchedReadOwner(): {
   lost: () => boolean
   superseded: () => boolean
+  /** The read's book is still the open one. */
+  bookOpen: () => boolean
 } {
   const startBookId = bookKey()
   const startReadEpoch = folderReadEpoch
   const superseded = (): boolean => folderReadEpoch !== startReadEpoch
+  const bookOpen = (): boolean => bookKey() === startBookId
   return {
-    lost: () => bookKey() !== startBookId || superseded(),
+    lost: () => !bookOpen() || superseded(),
     superseded,
+    bookOpen,
   }
 }
 
@@ -1652,22 +1676,32 @@ function batchedReadOwner(): {
  * A read a newer folder read took over, once it stopped: the rows of its
  * folder that Change photo folder… could not clear (still queued for the
  * next frame, or added by a batch in flight) leave the tray too, placed ones
- * stay. Its folder is no longer the book's: they would show as missing.
+ * stay. Its folder is no longer the book's: they would show as missing. Only
+ * while the read's book is open: another book (a copy has the same folder id)
+ * keeps its photos.
  */
-async function dropTakenOverRead(sourceRootId: string): Promise<void> {
+async function dropTakenOverRead(
+  owner: ReturnType<typeof batchedReadOwner>,
+  sourceRootId: string,
+): Promise<void> {
   await awaitPendingGalleryFlush(yieldForPaint)
-  if (boundSourceRootId !== sourceRootId) {
+  if (owner.bookOpen() && boundSourceRootId !== sourceRootId) {
     clearGalleryAssetsForRoot(sourceRootId)
   }
 }
 
-/** A batched read that stopped short (or was taken over in its last batch). */
+/**
+ * A batched read that stopped short (or was taken over in its last batch).
+ * Its progress clears unless a newer read took over: that one's progress is
+ * on show now.
+ */
 async function endStoppedRead(
   owner: ReturnType<typeof batchedReadOwner>,
   options: FolderImportBatchOptions,
 ): Promise<void> {
   if (owner.superseded()) {
-    await dropTakenOverRead(options.sourceRootId)
+    await dropTakenOverRead(owner, options.sourceRootId)
+    return
   }
   options.onProgress(null)
 }

@@ -12,6 +12,7 @@ import {
   resetBookStore,
 } from '../bookStore'
 import { IMPORT_BODY_READ_CAP } from '../importBodyReads'
+import type { ImportProgress } from '../importPhotos'
 import { resetPendingHashesForTests } from '../pendingHashes'
 import {
   getPhotoRootSessionSnapshot,
@@ -302,6 +303,68 @@ describe('Change photo folder… again while the first folder is still read', ()
     expect(
       galleryAssets().every((asset) => asset?.relativePath?.startsWith('B-')),
     ).toBe(true)
+  })
+
+  it('the first folder’s read, taken over, leaves the second one’s progress up', async () => {
+    const a = folderOf('A', COUNT_A)
+    const b = folderOf('B', COUNT_A)
+    const heldA = gate()
+    const heldB = gate()
+    holdReads(
+      new Map([
+        [0, { batch: 1, at: heldA }],
+        [1, { batch: 1, at: heldB }],
+      ]),
+    )
+    // one progress line on show, as the editor has
+    let shown: ImportProgress | null = null
+    const onImportProgress = (progress: ImportProgress | null): void => {
+      shown = progress
+    }
+
+    const readA = changePhotoFolder(a, { onImportProgress })
+    await heldA.reached
+    const readB = changePhotoFolder(b, { onImportProgress })
+    await heldB.reached
+    const before = shown
+    heldA.release()
+    await readA
+
+    expect(before).not.toBeNull()
+    expect(shown).toBe(before)
+    heldB.release()
+    await readB
+    expect(shown).toBeNull()
+  })
+
+  it('a read taken over after another book opened leaves that book’s photos of its folder', async () => {
+    const a = folderOf('A', COUNT_A)
+    const b = folderOf('B', 3)
+    const heldA = gate()
+    holdReads(new Map([[0, { batch: 1, at: heldA }]]))
+
+    const readA = changePhotoFolder(a)
+    await heldA.reached
+    const rootA = await boundRoot()
+    await changePhotoFolder(b)
+    // a copy of the book, on the first folder, is opened now
+    const copy = getBookStoreSnapshot().book
+    resetBookStore({
+      book: {
+        ...copy,
+        id: 'copy-of-book',
+        gallery: ['copied'],
+        assets: { copied: { sourceRootId: rootA, relativePath: 'A-00.jpg' } },
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    heldA.release()
+    await readA
+    await settleGallery()
+
+    expect(getBookStoreSnapshot().book.gallery).toEqual(['copied'])
   })
 
   it('a batch of the first folder in flight as the second is chosen leaves nothing behind', async () => {

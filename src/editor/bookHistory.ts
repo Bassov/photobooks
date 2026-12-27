@@ -127,6 +127,7 @@ function opHistoryFacts(op: BookOp): OpHistoryFacts {
     addToGallery: notAStep,
     removeFromGallery: notAStep,
     removeManyFromGallery: notAStep,
+    forgetRemovedPhotos: notAStep,
     place: () => step('Place photo'),
     replace: () => step('Replace photo'),
     unplace: () => step('Remove photo'),

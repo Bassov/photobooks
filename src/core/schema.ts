@@ -77,6 +77,14 @@ const assetMetaSchema = z.object({
     .optional(),
 })
 
+/** One folder file the user removed from the book (see `removedPhotos`). */
+const removedPhotoSchema = z.object({
+  sourceRootId: nonEmptyString,
+  relativePath: nonEmptyString,
+  byteSize: z.number().int().nonnegative().optional(),
+  mtimeMs: z.number().optional(),
+})
+
 const assetSchema = z.object({
   sourceRootId: nonEmptyString.optional(),
   relativePath: nonEmptyString.optional(),
@@ -411,6 +419,11 @@ export const bookSchema = z.object({
   pageNumbering: atParseTime(makePageNumberingSchema).optional(),
   /** Absent → the built-in default profile, no overrides. */
   printProfile: atParseTime(makePrintProfileRefSchema).optional(),
+  /**
+   * Folder files the user removed from the tray: a rescan of their folder
+   * does not add them again (same size and date). Absent → none.
+   */
+  removedPhotos: z.array(removedPhotoSchema).optional(),
 })
 
 export type Asset = z.infer<typeof assetSchema>
@@ -441,3 +454,4 @@ export type FrameAdjust = NonNullable<Frame['adjust']>
 export type Endpapers = z.output<ReturnType<typeof makeEndpapersSchema>>
 export type Endpaper = Endpapers['front']
 export type Book = z.infer<typeof bookSchema>
+export type RemovedPhoto = NonNullable<Book['removedPhotos']>[number]

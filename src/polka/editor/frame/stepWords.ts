@@ -11,6 +11,7 @@ export const STEP_WORDS = {
   addToGallery: null,
   removeFromGallery: null,
   removeManyFromGallery: null,
+  forgetRemovedPhotos: null,
   place: 'Place photo',
   replace: 'Replace photo',
   unplace: 'Remove photo',
