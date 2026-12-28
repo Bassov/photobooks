@@ -17,6 +17,8 @@ export {
 export { bookSummaryFromBook } from './bookSummary'
 export {
   bookPublishStatus,
+  isBookOnlineAt,
+  markOnline,
   parsePublished,
   publishBook,
   serializePublished,

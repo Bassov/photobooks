@@ -3,7 +3,11 @@ import {
   createMemorySiteDirectory,
   snapshotSiteDirectory,
 } from '../../site/export/memorySiteDirectory.test-helpers'
-import { exportErrorCode, openExport } from './writeExport'
+import {
+  type ExportDirectoryHandle,
+  exportErrorCode,
+  openExport,
+} from './writeExport'
 
 const bytes = (text: string) => new TextEncoder().encode(text)
 const PDF = bytes('%PDF-1.7 first')
@@ -18,6 +22,32 @@ async function write(
   const stream = openExport(Promise.resolve(root), name)
   for (const chunk of chunks) stream.write(chunk)
   return stream.close()
+}
+
+/** `dir` whose file writes fail as a full disk does. */
+function fullDisk(dir: ExportDirectoryHandle): ExportDirectoryHandle {
+  return {
+    getDirectoryHandle: async (name, options) =>
+      fullDisk(await dir.getDirectoryHandle(name, options)),
+    getFileHandle: async (name, options) => {
+      const file = await dir.getFileHandle(name, options)
+      return {
+        kind: 'file',
+        name: file.name,
+        getFile: () => file.getFile(),
+        createWritable: async () => {
+          const writable = await file.createWritable()
+          return {
+            write: () =>
+              Promise.reject(new DOMException('', 'QuotaExceededError')),
+            close: () => writable.close(),
+            abort: () => writable.abort(),
+          }
+        },
+      }
+    },
+    removeEntry: (name) => dir.removeEntry(name),
+  }
 }
 
 describe('openExport', () => {
@@ -70,6 +100,135 @@ describe('openExport', () => {
     expect(library.ops).toEqual(['abort exports/lake-trip-A5.pdf'])
   })
 
+  it('aborts a first export: no file is left in exports/', async () => {
+    const library = createMemorySiteDirectory()
+
+    const stream = openExport(Promise.resolve(library.root), 'a.pdf')
+    stream.write(PDF)
+    await stream.abort()
+
+    expect(await snapshotSiteDirectory(library.root)).toEqual([
+      ['exports', 'dir'],
+    ])
+    expect(library.ops).toEqual([
+      'mkdir exports',
+      'abort exports/a.pdf',
+      'remove exports/a.pdf',
+    ])
+  })
+
+  it('keeps a written first export when aborted after its close', async () => {
+    const library = createMemorySiteDirectory()
+
+    const stream = openExport(Promise.resolve(library.root), 'a.pdf')
+    stream.write(PDF)
+    expect((await stream.close()).ok).toBe(true)
+    await stream.abort()
+
+    expect(await snapshotSiteDirectory(library.root)).toEqual([
+      ['exports', 'dir'],
+      ['exports/a.pdf', PDF],
+    ])
+  })
+
+  it('a failed write of a first export leaves no file in exports/', async () => {
+    const library = createMemorySiteDirectory()
+
+    const result = await write(fullDisk(library.root), 'a.pdf', [PDF])
+
+    expect(result).toEqual({ ok: false, code: 'full' })
+    expect(await snapshotSiteDirectory(library.root)).toEqual([
+      ['exports', 'dir'],
+    ])
+  })
+
+  it('a failed write over a same-name file keeps it as it was', async () => {
+    const library = createMemorySiteDirectory({
+      'exports/lake-trip-A5.pdf': PDF_2,
+    })
+
+    const result = await write(fullDisk(library.root), 'lake-trip-A5.pdf', [
+      PDF,
+    ])
+
+    expect(result).toEqual({ ok: false, code: 'full' })
+    expect(await snapshotSiteDirectory(library.root)).toEqual([
+      ['exports', 'dir'],
+      ['exports/lake-trip-A5.pdf', PDF_2],
+    ])
+    expect(library.ops).not.toContain('remove exports/lake-trip-A5.pdf')
+  })
+
+  it('a refused open of a first export leaves no file in exports/', async () => {
+    const library = createMemorySiteDirectory()
+    library.failNextWrite(new DOMException('', 'NotAllowedError'))
+
+    expect(await write(library.root, 'a.pdf', [PDF])).toEqual({
+      ok: false,
+      code: 'access',
+    })
+    expect(await snapshotSiteDirectory(library.root)).toEqual([
+      ['exports', 'dir'],
+    ])
+  })
+
+  it('fails with other and keeps a same-name folder', async () => {
+    const library = createMemorySiteDirectory({ 'exports/a.pdf/': '' })
+
+    expect(await write(library.root, 'a.pdf', [PDF])).toEqual({
+      ok: false,
+      code: 'other',
+    })
+    expect(await snapshotSiteDirectory(library.root)).toEqual([
+      ['exports', 'dir'],
+      ['exports/a.pdf', 'dir'],
+    ])
+  })
+
+  it('fails with the code of a refused look-up and writes nothing', async () => {
+    const library = createMemorySiteDirectory()
+    const exports = await library.root.getDirectoryHandle('exports', {
+      create: true,
+    })
+    const root: ExportDirectoryHandle = {
+      ...library.root,
+      getDirectoryHandle: () =>
+        Promise.resolve({
+          ...exports,
+          getFileHandle: (name, options) =>
+            options?.create === true
+              ? exports.getFileHandle(name, options)
+              : Promise.reject(new DOMException('', 'NotAllowedError')),
+        }),
+    }
+
+    expect(await write(root, 'a.pdf', [PDF])).toEqual({
+      ok: false,
+      code: 'access',
+    })
+    expect(await snapshotSiteDirectory(library.root)).toEqual([
+      ['exports', 'dir'],
+    ])
+  })
+
+  it('gives the write code when the new file cannot be removed', async () => {
+    const library = createMemorySiteDirectory()
+    const disk = fullDisk(library.root)
+    const root: ExportDirectoryHandle = {
+      ...disk,
+      getDirectoryHandle: async (name, options) => ({
+        ...(await disk.getDirectoryHandle(name, options)),
+        removeEntry: () =>
+          Promise.reject(new DOMException('', 'NotAllowedError')),
+      }),
+    }
+
+    expect(await write(root, 'a.pdf', [PDF])).toEqual({
+      ok: false,
+      code: 'full',
+    })
+  })
+
   it.each([
     ['NotAllowedError', 'access'],
     ['SecurityError', 'access'],
@@ -112,6 +271,7 @@ describe('openExport', () => {
     const library = {
       getDirectoryHandle: () => Promise.resolve(library),
       getFileHandle: () => Promise.resolve(file),
+      removeEntry: () => Promise.reject(new Error('the file was there')),
     }
 
     const result = await write(library, 'a.pdf', [
@@ -147,6 +307,7 @@ describe('openExport', () => {
     const library = {
       getDirectoryHandle: () => Promise.resolve(library),
       getFileHandle: () => Promise.resolve(file),
+      removeEntry: () => Promise.reject(new Error('the file was there')),
     }
 
     const result = await write(library, 'a.pdf', [PDF])

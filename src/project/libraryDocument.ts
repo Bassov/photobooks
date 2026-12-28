@@ -6,7 +6,7 @@ import {
   type PrintProfile,
   type SavedTemplate,
 } from '../core'
-import type { LibraryMeta, SiteSettings } from './types'
+import type { BookPublishEntry, LibraryMeta, SiteSettings } from './types'
 
 export const LIBRARY_SCHEMA_VERSION = 4
 
@@ -30,7 +30,14 @@ type LibraryMigrateFailure = Extract<
  * reachable by per-test mutant switching.
  */
 function makeLibrarySchema() {
-  const entry = z.object({ status: z.enum(['draft', 'published']) })
+  const entry = z
+    .object({
+      status: z.enum(['draft', 'published']),
+      onlineAt: z.string().min(1).optional(),
+    })
+    .transform(({ status, onlineAt }): BookPublishEntry =>
+      onlineAt === undefined ? { status } : { status, onlineAt },
+    )
   return z.object({ books: z.record(z.string().min(1), entry) })
 }
 

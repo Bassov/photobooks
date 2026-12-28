@@ -56,7 +56,7 @@ const h1 = (page: Page) => page.getByRole('heading', { level: 1 })
 
 async function openProduct(page: Page) {
   await noPrints(page)
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await expect(h1(page)).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
 }
@@ -201,7 +201,7 @@ test('F1 A01: the first run equals the kit; a closed dialog changes nothing; no 
   expect(root).toMatchObject({ x: 0, y: 0, w: 1440, h: 900 })
   expectParity(product, await measureKit(page, 'First run'))
 
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect.poll(() => pickerCalls(page)).toBe(1)
   await expect(
@@ -249,7 +249,7 @@ test('F2 A02: the library by name; Change calls the folder dialog at once', asyn
   const product = await measure(page)
   expectParity(product, await measureKit(page, 'Library chosen'))
 
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
   ).toBeVisible()
@@ -273,7 +273,7 @@ test('F3 A03: Chrome asks again, Allow access to <name>', async ({ page }) => {
 
   // Allow asks Chrome again (an OPFS folder is granted): the library is open
   // again and Chrome's question is gone.
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
   ).toBeVisible()
@@ -313,7 +313,7 @@ test('F4 A04: folder not found, Try again looks for it again', async ({
   await expect(h1(page)).toHaveText('Polka cannot find the folder Polka.')
   expectParity(await measure(page), await measureKit(page, 'Folder not found'))
 
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await expect(h1(page)).toHaveText('Polka cannot find the folder Polka.')
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
   // The drive is back: Try again finds it.
@@ -338,7 +338,7 @@ test('F5 880 × 900 and 390 × 844 match A06 / A07 with no sideways scroll', asy
     root: ['x', 'y'],
   })
 
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await chooseLibrary(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.locator('.pk-startbar')).toHaveCSS('height', '52px')
@@ -359,7 +359,7 @@ test('F6 while the session is restored: the bar alone, aria-busy', async ({
         removeEventListener: () => undefined,
       }) as unknown as IDBOpenDBRequest
   })
-  await page.goto('/?ui=polka')
+  await page.goto('/')
 
   await expect(start(page)).toHaveAttribute('aria-busy', 'true')
   await expect(page.locator('.pk-startbar')).toBeVisible()

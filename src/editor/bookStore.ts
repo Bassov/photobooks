@@ -6,10 +6,12 @@ import {
   CURRENT_SCHEMA_VERSION,
   defaultCover,
   defaultEndpapers,
+  dropDeadAssetRefs,
   bookHasAnyPlacement,
   PARENT_SPREAD_INDEX,
   parentAsSpread,
   placementCountByAsset,
+  refreshPrintProfile,
   resolveParentFrames,
   resolveSpread,
   spreadParent,
@@ -457,6 +459,111 @@ export function getGalleryRelativePathIndex(): Map<string, string> {
   return map
 }
 
+/** A file a folder read found: where it lies and its size and date. */
+export interface ScannedFileIdentity {
+  sourceRootId: string | undefined
+  relativePath: string
+  byteSize: number
+  mtimeMs: number
+}
+
+/**
+ * The gallery's asset for a scanned file (with the folder it was read from
+ * so far), `undefined` when the file is a new photo.
+ */
+export type GalleryScanMatch = (
+  file: ScannedFileIdentity,
+) => { assetId: string; sourceRootId: string | undefined } | undefined
+
+interface PathCandidate {
+  assetId: string
+  sourceRootId: string | undefined
+  byteSize: number | undefined
+  mtimeMs: number | undefined
+}
+
+/**
+ * Pairs scanned files with the gallery's assets (flushed and still pending).
+ * A file in the asset's own folder is that asset whatever its size and date
+ * (edited in place). A file at the same relative path in another folder is
+ * that asset only when its size and date are the asset's too (the folder moved
+ * or copied, relinked files back): another file of the same name is a new
+ * photo, never the placed one's source. `remember` adds a newly minted id.
+ */
+export function getGalleryScanMatcher(): {
+  match: GalleryScanMatch
+  remember: (assetId: string, file: ScannedFileIdentity) => void
+} {
+  const byPath = new Map<string, PathCandidate[]>()
+  const add = (
+    assetId: string,
+    asset:
+      | {
+          relativePath?: string | undefined
+          sourceRootId?: string | undefined
+          byteSize?: number | undefined
+          mtimeMs?: number | undefined
+        }
+      | undefined,
+  ): void => {
+    const path = asset?.relativePath
+    if (typeof path !== 'string' || path === '') {
+      return
+    }
+    const candidate: PathCandidate = {
+      assetId,
+      sourceRootId: asset?.sourceRootId,
+      byteSize: asset?.byteSize,
+      mtimeMs: asset?.mtimeMs,
+    }
+    const list = byPath.get(path)
+    if (list === undefined) {
+      byPath.set(path, [candidate])
+    } else {
+      list.push(candidate)
+    }
+  }
+  for (const assetId of state.book.gallery) {
+    if (!pendingAssetRecords.has(assetId)) {
+      add(assetId, state.book.assets[assetId])
+    }
+  }
+  for (const [assetId, asset] of pendingAssetRecords) {
+    add(assetId, asset)
+  }
+  const match: GalleryScanMatch = (file) => {
+    const list = byPath.get(file.relativePath)
+    if (list === undefined) {
+      return undefined
+    }
+    const sameRoot =
+      file.sourceRootId === undefined
+        ? undefined
+        : list.find((c) => c.sourceRootId === file.sourceRootId)
+    const sameFile = list.find(
+      (c) => c.byteSize === file.byteSize && c.mtimeMs === file.mtimeMs,
+    )
+    // An old record with neither folder nor size and date: nothing to tell
+    // it by but its path (never one of another folder).
+    const unknown = list.find(
+      (c) =>
+        c.sourceRootId === undefined &&
+        c.byteSize === undefined &&
+        c.mtimeMs === undefined,
+    )
+    const found = sameRoot ?? sameFile ?? unknown
+    return found === undefined
+      ? undefined
+      : { assetId: found.assetId, sourceRootId: found.sourceRootId }
+  }
+  return {
+    match,
+    remember: (assetId, file) => {
+      add(assetId, file)
+    },
+  }
+}
+
 export function getSpacerCountSnapshot(): number {
   return Math.max(state.book.gallery.length, state.importExpectedCount)
 }
@@ -550,13 +657,24 @@ export function patchAssetRecord(assetId: string, patch: Partial<Asset>): void {
   }
 }
 
-/** Filmstrip label: session file name when present, otherwise the asset id. */
+/** The file name on disk of an asset's path (`trip/IMG_1001.jpg` → `IMG_1001.jpg`); `''` without a path. */
+export function assetPathFileName(asset: Asset | undefined): string {
+  const path = asset?.relativePath ?? ''
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
+/**
+ * A photo's label: the session's file name; before it is known (a reloaded
+ * book has no session meta until the folder is read again, a missing file
+ * never gets one) the file name of the asset's path; the asset id only when
+ * it has neither. The id (`asset-1-IMG_1001.jpg`) is never a file name.
+ */
 export function getAssetDisplayName(assetId: string): string {
   const name = state.sessionMeta.get(assetId)?.name
-  if (name === undefined || name.length === 0) {
-    return assetId
+  if (name !== undefined && name.length > 0) {
+    return name
   }
-  return name
+  return assetPathFileName(state.book.assets[assetId]) || assetId
 }
 
 let placementCountsFor: Book | null = null
@@ -800,7 +918,12 @@ export function removeFailedImportAssets(assetIds: readonly string[]): void {
       state.book.gallery.includes(assetId) || assetId in state.book.assets,
   )
   if (inBook) {
-    dispatchBookOp({ type: 'removeManyFromGallery', assetIds: unique })
+    // the app's own clean-up: the files are not the user's removals
+    dispatchBookOp({
+      type: 'removeManyFromGallery',
+      assetIds: unique,
+      keepOut: false,
+    })
   }
 
   let metaChanged = false
@@ -851,7 +974,7 @@ export function enqueueGalleryAssets(
       pendingMeta.set(entry.assetId, entry.meta)
     } else {
       pendingMeta.set(entry.assetId, {
-        name: entry.assetId,
+        name: assetPathFileName(entry.asset) || entry.assetId,
         correctedWidth: 1,
         correctedHeight: 1,
         orientation: 1,
@@ -953,9 +1076,25 @@ function newestOf(of: History): BookStep | null {
   return of.past[of.past.length - 1] ?? null
 }
 
+/**
+ * Custom shops saved (`refreshPrintProfile`) while the history holds steps, by
+ * id. The refresh is not a step, so a snapshot that undo / redo puts back gets
+ * the saved shop again; the snapshots stay as they are (they are step tokens).
+ */
+const savedShops = new Map<string, PrintProfile>()
+
+function withSavedShop(book: Book): Book {
+  const id = book.printProfile?.id
+  const saved = id === undefined ? undefined : savedShops.get(id)
+  return saved === undefined ? book : refreshPrintProfile(book, saved)
+}
+
 function setHistory(next: History): void {
   const wasNewest = newestOf(history)
   history = next
+  if (next.past.length === 0 && next.future.length === 0) {
+    savedShops.clear()
+  }
   if (newestOf(next) !== wasNewest) {
     for (const listener of [...newestStepListeners]) listener()
   }
@@ -1066,7 +1205,9 @@ function moveHistory(move: HistoryMove | null): void {
     book.printProfile = move.snapshot.printProfile
   }
   setHistory(move.history)
-  publishBook(book)
+  // Snapshots keep no gallery: a photo removed since the step was recorded
+  // comes back as an empty frame, cover panel or endpaper (one book scan).
+  publishBook(withSavedShop(dropDeadAssetRefs(book).book))
 }
 
 /** Step back one layout/title edit. No-op when there is nothing to undo. */
@@ -1099,6 +1240,13 @@ export function dispatchBookOp(
   historyKey?: string,
   label?: string,
 ): void {
+  if (
+    op.type === 'refreshPrintProfile' &&
+    (canUndo(history) || canRedo(history))
+  ) {
+    // Also while the book is on another shop: undo may bring this one back.
+    savedShops.set(op.profile.id, op.profile)
+  }
   const book = applyBookOp(state.book, op)
   if (book === state.book) {
     return

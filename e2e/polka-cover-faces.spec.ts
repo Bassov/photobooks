@@ -40,7 +40,7 @@ interface Api {
   leaveEditorForLibrary: () => Promise<void>
 }
 
-/** `?ui=polka`, the library folder `Polka` chosen behind the dialog's double. */
+/** `/`, the library folder `Polka` chosen behind the dialog's double. */
 async function libraryChosen(page: Page) {
   await page.addInitScript(() => {
     window.__pickerCalls = 0
@@ -59,7 +59,7 @@ async function libraryChosen(page: Page) {
     })
   })
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

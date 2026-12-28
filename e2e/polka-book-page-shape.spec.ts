@@ -133,7 +133,7 @@ test('a book made from a folder: the whole book draws A5 portrait cells, before 
 }) => {
   await stubPicker(page, ['My books', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await folder(page, 'Trip', PHOTOS)
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()

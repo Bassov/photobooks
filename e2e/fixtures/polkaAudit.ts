@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect } from './coverage'
 
-// The audit's Polka specs (e2e-old-audit): the test library's book on `?ui=polka&testLibrary` at 1440 × 900, 20
+// The audit's Polka specs (e2e-old-audit): the test library's book on `/?testLibrary` at 1440 × 900, 20
 // pages of 280 × 210 mm, ten stand-in photos e2e-a … e2e-j in the tray; pages 2–3 hold only frames A, B and C (with
 // `photos`: e2e-a, e2e-b, e2e-c in them). The specs read the book itself (`getBookStoreSnapshot`), not the paint.
 
@@ -129,7 +129,7 @@ export async function ready(page: Page) {
 /** The book as the file header says; `photos`: e2e-a, e2e-b, e2e-c in A, B, C. Returns pages 2–3's spread id. */
 export async function openBook(page: Page, photos = true): Promise<string> {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await ready(page)
   await dispatch(page, { type: 'setTrim', widthMm: 280, heightMm: 210 })
   await dispatch(page, { type: 'setPageCount', pages: 20 })

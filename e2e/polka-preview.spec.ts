@@ -63,10 +63,10 @@ async function dispatch(page: Page, op: Record<string, unknown>) {
   }, op)
 }
 
-/** `?ui=polka&testLibrary`: the test library's book in the new editor, with the kit book's title and size. */
+/** `/?testLibrary`: the test library's book in the new editor, with the kit book's title and size. */
 async function openEditor(page: Page, size = { width: 1440, height: 900 }) {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',
@@ -468,7 +468,7 @@ async function bookFromFolder(page: Page) {
     'https://polka-demo-photos.photobooks-bassov.workers.dev/**',
     (route) => route.abort(),
   )
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

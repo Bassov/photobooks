@@ -19,7 +19,7 @@
 
 ## Manual test scenarios
 
-<!-- From tasks.md ## Manual test scenarios: scenario list + OK/problem lines from stage-9 manual-qa (or N/A). Not a Verification checklist. -->
+<!-- From tasks.md ## Manual test scenarios: scenario list + steps, what was seen and screenshot name from the stage-9 Playwright walk (or N/A). Not a Verification checklist. -->
 
 1.
 

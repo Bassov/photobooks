@@ -49,7 +49,7 @@ async function routeR2(page: Page) {
   )
 }
 
-/** `?ui=polka` on Start; with `folder`, the library folder `Polka` (OPFS) chosen. Cloudflare and R2 faked. */
+/** `/` on Start; with `folder`, the library folder `Polka` (OPFS) chosen. Cloudflare and R2 faked. */
 async function start(page: Page, folder: boolean) {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'showDirectoryPicker', {
@@ -64,7 +64,7 @@ async function start(page: Page, folder: boolean) {
   await routeR2(page)
   const cf = await routeCloudflare(page)
   cf.zones = [{ id: 'z1', name: 'example.com', status: 'active' }]
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await expect(startMore(page)).toBeVisible()
   if (!folder) return
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()

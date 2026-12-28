@@ -82,11 +82,11 @@ const undo = (page: Page) => page.getByRole('button', { name: 'Undo' })
 const tool = (page: Page, name: string) =>
   page.getByRole('radio', { name: new RegExp(`^${name}`) })
 
-/** `?ui=polka&testLibrary` at 1440 × 900: the 20-page book of 280 × 210 mm, pages 2–3 holding only `OWN`, opened in
+/** `/?testLibrary` at 1440 × 900: the 20-page book of 280 × 210 mm, pages 2–3 holding only `OWN`, opened in
  *  Design. T says `Hello world`, U is empty, L is locked. */
 async function openDesign(page: Page): Promise<string> {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

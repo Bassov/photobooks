@@ -85,7 +85,10 @@ export function useMakeBook(toasts: ToastQueue): MakeBook {
         return
       }
       if ('reason' in result) {
-        setNoPhotos({ folder: result.folder, files: result.files })
+        // `left`: another book opened while the folder was walked; it stays as it is
+        if (result.reason === 'no-photos') {
+          setNoPhotos({ folder: result.folder, files: result.files })
+        }
         return
       }
       sayFailure(

@@ -127,19 +127,32 @@ describe('spreadActions', () => {
         'one-per-page',
       )
       // a photo in each of the pair's frames
+      const spreads = plain.spreads.map((s) =>
+        s.id === neighbour
+          ? {
+              ...s,
+              frames: s.frames.map((f, i) => ({
+                ...f,
+                assetId: `p${String(i)}`,
+              })),
+            }
+          : s,
+      )
+      // every placed photo is the book's (Undo empties a photo the book does not hold)
+      const held = [
+        ...new Set(
+          spreads.flatMap((s) =>
+            s.frames
+              .map((f) => f.assetId)
+              .filter((id): id is string => id !== undefined),
+          ),
+        ),
+      ]
       const laid: Book = {
         ...plain,
-        spreads: plain.spreads.map((s) =>
-          s.id === neighbour
-            ? {
-                ...s,
-                frames: s.frames.map((f, i) => ({
-                  ...f,
-                  assetId: `p${String(i)}`,
-                })),
-              }
-            : s,
-        ),
+        assets: Object.fromEntries(held.map((id) => [id, {}])),
+        gallery: held,
+        spreads,
       }
       resetBookStore({
         book: laid,

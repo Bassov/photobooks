@@ -70,7 +70,7 @@ async function routeR2(page: Page): Promise<FakeR2> {
   return r2
 }
 
-/** `?ui=polka` (plus `query`) on Start with the library folder `Polka` (OPFS) chosen. */
+/** `/` (plus `query`) on Start with the library folder `Polka` (OPFS) chosen. */
 async function library(page: Page, query = ''): Promise<FakeR2> {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'showDirectoryPicker', {
@@ -83,7 +83,7 @@ async function library(page: Page, query = ''): Promise<FakeR2> {
   })
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
   const r2 = await routeR2(page)
-  await page.goto(`/?ui=polka${query}`)
+  await page.goto(`/${query.replace(/^&/, '?')}`)
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

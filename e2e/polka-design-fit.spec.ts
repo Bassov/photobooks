@@ -32,10 +32,10 @@ async function dispatch(page: Page, op: Record<string, unknown>) {
 const designTable = (page: Page) => page.locator('.pk-design-table')
 const paper = (page: Page) => designTable(page).locator('.pk-spread').first()
 
-/** `?ui=polka&testLibrary` at 1440 × 900: 280 × 210 mm (the kit's 4 : 3 page), pages 2–3 open in Design. */
+/** `/?testLibrary` at 1440 × 900: 280 × 210 mm (the kit's 4 : 3 page), pages 2–3 open in Design. */
 async function openDesign(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

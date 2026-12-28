@@ -122,7 +122,7 @@ async function openPages23(page: Page) {
 }
 
 /** The painter fixture's book: photos with pixels (the test library's stand-ins have none). */
-const PAINTER = '/?ui=polka&fixture=painter&spreads=13'
+const PAINTER = '/?fixture=painter&spreads=13'
 
 /** The book's gallery. */
 function gallery(page: Page): Promise<string[]> {
@@ -143,7 +143,7 @@ async function photoId(page: Page): Promise<string> {
   return first
 }
 
-/** `PAINTER` (`library`: `?ui=polka&testLibrary`, a saved book whose photo has no pixels) with pages 2–3 open,
+/** `PAINTER` (`library`: `/?testLibrary`, a saved book whose photo has no pixels) with pages 2–3 open,
  *  their frames gone: the first photo in a wide frame (`e2e-wide`, 200 × 80 mm) on page 2. */
 async function openSpread(
   page: Page,
@@ -152,7 +152,7 @@ async function openSpread(
 ) {
   await page.setViewportSize(size)
   if (library) {
-    await page.goto('/?ui=polka&testLibrary')
+    await page.goto('/?testLibrary')
     await ready(page)
     await dispatch(page, { type: 'setPageCount', pages: 20 })
     await dispatch(page, { type: 'addToGallery', assetIds: ['e2e-a'] })
@@ -217,6 +217,48 @@ async function frameBox(page: Page, id: string): Promise<Box> {
 const ring = (page: Page) => page.locator('.po-crop-ring')
 const line = (page: Page) => page.locator('.po-crop-line')
 const pale = (page: Page) => page.locator('.po-crop-pale .po-paper-photo-image')
+
+interface Drawn extends Box {
+  /** `currentSrc` of an image, else `''`. */
+  src: string
+  /** An image whose picture has loaded (`complete` with pixels). */
+  loaded: boolean
+}
+
+/** The pale photo, the frame's own photo and the extent's line, read in one task (one painted state); `null`
+ *  for one not drawn, or not once. */
+function oneRead(
+  page: Page,
+): Promise<{ pale: Drawn | null; own: Drawn | null; line: Drawn | null }> {
+  return page.evaluate(() => {
+    const read = (sel: string): Drawn | null => {
+      const all = document.querySelectorAll(sel)
+      const e = all[0]
+      if (all.length !== 1 || e === undefined) return null
+      const r = e.getBoundingClientRect()
+      const img = e instanceof HTMLImageElement ? e : null
+      return {
+        x: r.x,
+        y: r.y,
+        width: r.width,
+        height: r.height,
+        src: img?.currentSrc ?? '',
+        loaded: img !== null && img.complete && img.naturalWidth > 0,
+      }
+    }
+    return {
+      pale: read('.po-crop-pale .po-paper-photo-image'),
+      own: read(
+        '.po-paper-print [data-frame-id="e2e-wide"] img.spread-frame-image',
+      ),
+      line: read('.po-crop-line'),
+    }
+  })
+}
+function drawn(d: Drawn | null): Drawn {
+  if (d === null) throw new Error('not drawn')
+  return d
+}
 const photoBar = (page: Page) => page.getByRole('toolbar', { name: 'Photo' })
 const barZoom = (page: Page) => photoBar(page).locator('.pk-pbar-zoom')
 
@@ -411,38 +453,25 @@ for (const size of SIZES) {
   }) => {
     await openSpread(page, size)
     await pick(page, 'e2e-wide')
-    const own = page.locator(
-      '.po-paper-print [data-frame-id="e2e-wide"] img.spread-frame-image',
-    )
     for (const zoom of [1, 1.4, 4]) {
       await setZoom(page, 'e2e-wide', zoom)
       await expect(barZoom(page)).toContainText(barWord(zoom))
       await expect.poll(() => pale(page).count()).toBe(1)
-      const [a, b] = await Promise.all([
-        pale(page).evaluate((e) => {
-          const r = e.getBoundingClientRect()
-          return {
-            x: r.x,
-            y: r.y,
-            width: r.width,
-            height: r.height,
-            src: (e as HTMLImageElement).currentSrc,
-          }
-        }),
-        own.evaluate((e) => {
-          const r = e.getBoundingClientRect()
-          return {
-            x: r.x,
-            y: r.y,
-            width: r.width,
-            height: r.height,
-            src: (e as HTMLImageElement).currentSrc,
-          }
-        }),
-      ])
+      // the pale photo, the frame's photo and the line in one read: the tier's picture lands on both photos in
+      // one render (the frame's first), so two reads can straddle it; read again until the frame's own photo is
+      // the loaded blob (nothing about the pale one), then that same read must show the pale one with it
+      let both = await oneRead(page)
+      await expect
+        .poll(async () => {
+          both = await oneRead(page)
+          const b = both.own
+          return b?.loaded === true && b.src.startsWith('blob:')
+        })
+        .toBe(true)
+      const [a, b, l] = [drawn(both.pale), drawn(both.own), drawn(both.line)]
       expect(a.src).toBe(b.src)
       expect(edgesApart(a, b)).toBeLessThanOrEqual(0.01)
-      expect(edgesApart(await rect(line(page)), a)).toBeLessThanOrEqual(0.01)
+      expect(edgesApart(l, a)).toBeLessThanOrEqual(0.01)
     }
   })
 

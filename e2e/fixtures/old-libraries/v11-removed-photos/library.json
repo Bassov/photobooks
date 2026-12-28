@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 4,
+  "books": { "old-removed-book": { "status": "draft" } },
+  "templates": [],
+  "printProfiles": [],
+  "defaultPrintProfileId": "generic"
+}

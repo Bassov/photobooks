@@ -5,9 +5,10 @@ import { isAcceptedPhotoPath } from '../photo/pickPhotos'
 import {
   enqueueGalleryAssets,
   getBookStoreSnapshot,
-  getGalleryRelativePathIndex,
+  getGalleryScanMatcher,
   getLatestAssetSessionMeta,
   mintAssetId,
+  patchAssetRecord,
   setAssetSessionMeta,
   setImportRunning,
   type AssetSessionMeta,
@@ -77,9 +78,37 @@ function shouldRestoreAspect(
   )
 }
 
+/** A scanned file the gallery already has: its folder and its aspect brought up to date. */
+function keepPresent(
+  existing: { assetId: string; sourceRootId: string | undefined },
+  sourceRootId: string,
+  relativePath: string,
+  dims: FolderManifestEntry | undefined,
+): void {
+  const existingId = existing.assetId
+  // The same file in another folder (moved, copied): it is read from this
+  // folder now, also after a reload. (A row without a folder is left to the
+  // rescan's own pass.)
+  if (
+    existing.sourceRootId !== undefined &&
+    existing.sourceRootId !== sourceRootId
+  ) {
+    patchAssetRecord(existingId, { sourceRootId })
+  }
+  // Restore aspect from manifest when sessionMeta was wiped on reload.
+  const existingMeta = getLatestAssetSessionMeta(existingId)
+  if (shouldRestoreAspect(existingMeta, dims)) {
+    setAssetSessionMeta(
+      existingId,
+      dimsMeta(existingMeta?.name ?? basename(relativePath), dims),
+    )
+  }
+}
+
 /**
  * List-first: enqueue gallery placeholders from cheap scan metadata before any
- * body/`getFile` work. Reuses existing gallery ids that share relativePath.
+ * body/`getFile` work. Reuses the gallery id of the same file
+ * (`getGalleryScanMatcher`); another file of the same name is a new photo.
  * Optional `dimsByPath` (from folder manifest) seeds aspect slots immediately.
  */
 export function enqueueScannedGalleryList(
@@ -91,7 +120,7 @@ export function enqueueScannedGalleryList(
   },
 ): EnqueueScannedGalleryResult {
   const book = getBookStoreSnapshot().book
-  const byPath = getGalleryRelativePathIndex()
+  const gallery = getGalleryScanMatcher()
   const dimsByPath = options?.dimsByPath ?? null
 
   const enqueued: ScannedEntry[] = []
@@ -120,22 +149,21 @@ export function enqueueScannedGalleryList(
       continue
     }
     const dims = dimsByPath?.get(entry.relativePath)
-    const existingId = byPath.get(entry.relativePath)
-    if (existingId !== undefined) {
+    const file = {
+      sourceRootId,
+      relativePath: entry.relativePath,
+      byteSize: entry.byteSize,
+      mtimeMs: entry.mtimeMs,
+    }
+    const existing = gallery.match(file)
+    if (existing !== undefined) {
       alreadyPresent.push(entry)
-      // Restore aspect from manifest when sessionMeta was wiped on reload.
-      const existingMeta = getLatestAssetSessionMeta(existingId)
-      if (shouldRestoreAspect(existingMeta, dims)) {
-        setAssetSessionMeta(
-          existingId,
-          dimsMeta(existingMeta?.name ?? basename(entry.relativePath), dims),
-        )
-      }
+      keepPresent(existing, sourceRootId, entry.relativePath, dims)
       continue
     }
     const name = basename(entry.relativePath)
     const assetId = mintAssetId(name)
-    byPath.set(entry.relativePath, assetId)
+    gallery.remember(assetId, file)
     enqueued.push(entry)
     toFlush.push({
       assetId,

@@ -66,12 +66,12 @@ async function spreadAt(page: Page, index: number): Promise<Spread> {
 }
 
 /**
- * `?ui=polka&testLibrary`: 20 pages of 280 × 210 mm, ten photos (e2e-a … e2e-j). Pages 2–3: e2e-a in the left
+ * `/?testLibrary`: 20 pages of 280 × 210 mm, ten photos (e2e-a … e2e-j). Pages 2–3: e2e-a in the left
  * page's frame (`f0`), the right page three empty frames high up (`r1`–`r3`).
  */
 async function openBook(page: Page) {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

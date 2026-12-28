@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getThumbUrl, resetThumbCache } from '../../editor/thumbCache'
 import type { SampleWidth } from '../kitSample'
@@ -123,6 +124,38 @@ describe('warmSampleThumbs', () => {
 
     expect(host.readPhoto).toHaveBeenCalledTimes(4)
     for (const id of IDS) expect(getThumbUrl(assetIdOf(id))).toBeUndefined()
+  })
+
+  it('a body read that ends after the sample was left stores no thumb', async () => {
+    const host = heldHost()
+    let current = true
+    let release: (() => void) | undefined
+    const late = (id: string): Read => {
+      const photo = new File([`pixels of ${id}`], `${id}.webp`, {
+        type: 'image/webp',
+      })
+      const body = photo.arrayBuffer.bind(photo)
+      photo.arrayBuffer = () =>
+        new Promise<ArrayBuffer>((resolve) => {
+          release = () => {
+            void body().then(resolve)
+          }
+        })
+      return { ok: true, value: photo }
+    }
+
+    const done = warmSampleThumbs(host, {
+      ids: ['01'],
+      assetIdOf,
+      isCurrent: () => current,
+    })
+    await host.answer(late)
+    current = false
+    assert(release !== undefined)
+    release()
+    await done
+
+    expect(getThumbUrl('sample-01')).toBeUndefined()
   })
 
   it('reads nothing when the sample is already gone', async () => {

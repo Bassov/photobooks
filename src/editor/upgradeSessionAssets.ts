@@ -1,6 +1,6 @@
 import { createMemoryAssetSource, type AssetSource } from '../assets'
 import { cacheKeyFromIdentity } from '../assets/cacheKey'
-import { getAssetSource } from '../photo/assetSources'
+import { assetScope, getAssetSource } from '../photo/assetSources'
 import { putCachedTierForHash } from '../photo/tierCache'
 import { getBookStoreSnapshot, patchAssetRecord } from './bookStore'
 import {
@@ -44,7 +44,12 @@ export async function upgradeSessionAssetsForLibrary(
   const memorySource = createMemoryAssetSource()
   register(sourceRootId, memorySource)
 
+  // The book the upgrade is for: once another is open, its photos of equal ids are not patched or stored.
+  const scope = assetScope()
   await mapWithConcurrency(toUpgrade, IMPORT_BODY_READ_CAP, async (assetId) => {
+    if (assetScope() !== scope) {
+      return
+    }
     const file = getAssetSource(assetId)
     if (file === undefined) {
       return

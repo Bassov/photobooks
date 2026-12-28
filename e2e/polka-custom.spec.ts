@@ -133,10 +133,10 @@ async function offBy(page: Page, dx: number) {
   })
 }
 
-/** `?ui=polka&testLibrary`, 20 pages of 280 × 210 mm with the sample's grid; pages 18–19 hold two photos. */
+/** `/?testLibrary`, 20 pages of 280 × 210 mm with the sample's grid; pages 18–19 hold two photos. */
 async function openBook(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

@@ -35,10 +35,10 @@ async function dispatch(page: Page, op: Record<string, unknown>) {
   }, op)
 }
 
-/** `?ui=polka&testLibrary`: the test library's book in the new editor, 280 × 210, 20 pages, endpapers on, the
+/** `/?testLibrary`: the test library's book in the new editor, 280 × 210, 20 pages, endpapers on, the
  *  Cover open and the switch on Design. */
 async function openCoverInDesign(page: Page) {
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

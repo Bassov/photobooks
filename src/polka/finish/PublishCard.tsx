@@ -9,7 +9,7 @@ import {
 import { finishRuns } from '../../editor/finish/finishRuns'
 import { getOpenLibrary } from '../../editor/projectSession'
 import { startPublish } from '../../editor/publish/startPublish'
-import { bookPublishStatus } from '../../project'
+import { isBookOnlineAt } from '../../project'
 import type { HostingSummary } from '../../publish/credentials'
 import { Button } from '../kit'
 import {
@@ -29,24 +29,24 @@ function readRuns() {
   return finishRuns.getSnapshot()
 }
 
-/** The library's published record holds this book (the record `otherPublishedTitles` reads), read again when the
- *  run changes state: a publish just shown makes it so. */
-function usePublished(bookId: string, at: string): boolean {
-  const [published, setPublished] = useState(false)
+/** The library records this book online at the hosting's address (written only when an upload there ends; a folder
+ *  save never writes it), read again when the run changes state: a publish just shown makes it so. */
+function useOnline(bookId: string, address: string, at: string): boolean {
+  const [online, setOnline] = useState(false)
   useEffect(() => {
     const library = getOpenLibrary()
-    if (library === null) return
+    if (library === null || address === '') return
     // a read that ends after the card closed is set on nothing (React drops it)
     void library.storage.getLibrary().then(
       (meta) => {
         if (meta.ok) {
-          setPublished(bookPublishStatus(meta.value, bookId) === 'published')
+          setOnline(isBookOnlineAt(meta.value, bookId, address))
         }
       },
       () => undefined,
     )
-  }, [bookId, at])
-  return published
+  }, [bookId, address, at])
+  return online
 }
 
 /** A press of the copy link (a click, Enter or Space on it). */
@@ -102,7 +102,7 @@ export function PublishCard({
   const waits = runs.waits.publish
   const c = publishShownOf(run, hosting?.bucket ?? '')
   const W = publishWordsOf(title, hosting, run)
-  const online = usePublished(bookId, run.at)
+  const online = useOnline(bookId, hosting?.publicBaseUrl ?? '', run.at)
   const titleId = useId()
   const card = useFocusOnState(c.at)
   useCopiesWhole(card, run.at === 'done' ? run.bookUrl : '')

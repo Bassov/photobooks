@@ -14,14 +14,21 @@ import { startExportSite } from './startExportSite'
 vi.mock('./exportSiteRun', () => ({
   runExportSite: vi.fn(() => Promise.resolve()),
 }))
-vi.mock('../../photo/assetSources', () => ({ getAssetSource: vi.fn() }))
+vi.mock(import('../../photo/assetSources'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getAssetSource: vi.fn(),
+}))
 vi.mock('../assetSourceRegistry', () => ({ getRegisteredAssetSource: vi.fn() }))
 vi.mock('../../site/export/createSiteExportWorker', () => ({
   createSiteExportWorker: vi.fn(),
 }))
 
 const folder = { kind: 'directory', name: 'Site' } as FileSystemDirectoryHandle
-const book = makeBook({ id: 'b1', title: 'Lake' })
+const book = makeBook({
+  id: 'b1',
+  title: 'Lake',
+  assets: { a: { sourceRootId: 'root', relativePath: 'a.jpg' } },
+})
 
 /** Start an export and return what it hands to `runExportSite`. */
 function start(): ExportSiteRunDeps {
@@ -108,6 +115,26 @@ describe('startExportSite', () => {
 
     expect(blob).toBe(file)
     expect(getRegisteredAssetSource).not.toHaveBeenCalled()
+  })
+
+  it('never reads the open book’s session file for another book’s photo under an equal id', async () => {
+    vi.mocked(getAssetSource).mockReturnValue(new File(['x'], 'a.jpg'))
+    vi.mocked(getRegisteredAssetSource).mockReturnValue(undefined)
+    const { readSource } = start().derivatives
+
+    // another book (Export / Publish read every published one): its own folder
+    await expect(
+      readSource('a', { sourceRootId: 'other-root', relativePath: 'a.jpg' }),
+    ).rejects.toThrow('Photo source unavailable')
+    await expect(
+      readSource('a', { sourceRootId: 'root', relativePath: 'other/a.jpg' }),
+    ).rejects.toThrow('Photo source unavailable')
+    // an id the open book does not hold
+    await expect(
+      readSource('z', { sourceRootId: 'root', relativePath: 'a.jpg' }),
+    ).rejects.toThrow('Photo source unavailable')
+    vi.mocked(getAssetSource).mockReset()
+    vi.mocked(getRegisteredAssetSource).mockReset()
   })
 
   it('reads a photo from its registered folder, else fails', async () => {

@@ -74,7 +74,7 @@ const tryIt = (page: Page) =>
   page.getByRole('link', { name: 'Try the sample trip' })
 
 async function openStart(page: Page) {
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await expect(h1(page)).toHaveText(FIRST_RUN)
   await expect.poll(() => api(page)).toBe(true)
 }

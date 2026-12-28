@@ -172,9 +172,17 @@ describe('planBurnIn', () => {
   })
 
   it(`fails naming the size past ${String(MAX_BURN_IN_SHARDS)} machines`, () => {
-    expect(() => plan([s(6), s(7), s(8), s(9)], 10, 1)).toThrow(
-      'burn-in needs 40 machines (over 32) for 4 specs × 10: split the PR',
+    expect(() =>
+      plan([s(3), s(4), s(5), s(6), s(7), s(8), s(9)], 10, 1),
+    ).toThrow(
+      'burn-in needs 70 machines (over 64) for 7 specs × 10: split the PR',
     )
+  })
+
+  it('plans 40 machines, under the cap', () => {
+    const result = plan([s(6), s(7), s(8), s(9)], 10, 1)
+
+    expect(result.shards).toHaveLength(40)
   })
 
   it('runs every target count times in all, each machine within budget', () => {

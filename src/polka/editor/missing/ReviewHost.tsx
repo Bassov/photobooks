@@ -10,6 +10,8 @@ import {
   rescanPhotoFolderNow,
   subscribePhotoRootSession,
 } from '../../../editor/photoRootSession'
+import { regrantPhotoFolder } from '../../../editor/projectSession'
+import { assetScope } from '../../../photo/assetSources'
 import { installRelinkAutoDetect } from '../../../editor/relink/autoDetect'
 import { detectMissingAssets } from '../../../editor/relink/detect'
 import {
@@ -80,6 +82,17 @@ export function ReviewHost() {
 
   const check = async () => {
     const mine = ++run.current
+    // a folder Chrome withholds is asked for again, not read: refused, its files are not called missing
+    if (
+      getPhotoRootSessionSnapshot().photoAccessPhase === 'permission-required'
+    ) {
+      setLooking(null)
+      if ((await regrantPhotoFolder()) !== 'granted') return
+      if (mine !== run.current) return
+      detectMissingAssets({ openDialog: false })
+      closeWhenDone()
+      return
+    }
     setLooking(folder)
     await rescanPhotoFolderNow()
     if (mine !== run.current) return
@@ -94,10 +107,23 @@ export function ReviewHost() {
     setLooking(directory.name)
     // another folder only finds files: the photos it does not hold are not missing for that
     const before = getRelinkStatuses()
-    const staged = await rescanRelinkFiles(await folderFiles(directory))
-    replaceRelinkStatuses(before)
+    const scope = assetScope()
+    const picked = await folderFiles(directory)
+    // another book open as the folder is walked: its files are not matched against that book's photos
+    if (assetScope() !== scope) {
+      if (mine === run.current) setLooking(null)
+      return
+    }
+    const staged = await rescanRelinkFiles(picked, { directory })
+    // another book open meanwhile: the left book's statuses and toast stay out of it
+    const left = assetScope() !== scope
+    if (!left) replaceRelinkStatuses(before)
     if (mine !== run.current) {
       clearPendingRelinkMatches()
+      return
+    }
+    if (left) {
+      setLooking(null)
       return
     }
     setFoundIn(directory.name)

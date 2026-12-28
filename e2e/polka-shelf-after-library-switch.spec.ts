@@ -52,7 +52,7 @@ test('the library changed away and back, Books shows its shelf at once', async (
 }) => {
   await stubPicker(page, ['My books', 'Other library', 'My books'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in My books' }),

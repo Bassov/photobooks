@@ -69,10 +69,10 @@ async function turnTo(page: Page, index: number) {
   await expect(page.locator('.pk-ontable .pk-spread')).toBeVisible()
 }
 
-/** `?ui=polka&testLibrary` at 1440 × 900, 20 pages of 280 × 210; page 1 and pages 2–3 hold two photos each. */
+/** `/?testLibrary` at 1440 × 900, 20 pages of 280 × 210; page 1 and pages 2–3 hold two photos each. */
 async function openBook(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

@@ -52,7 +52,7 @@ const DURATIONS_PATH = join(
 )
 
 /** Most burn-in machines one PR may ask for. */
-export const MAX_BURN_IN_SHARDS = 32
+export const MAX_BURN_IN_SHARDS = 64
 
 /**
  * Seconds per spec file (testDir-relative) from per-location durations.

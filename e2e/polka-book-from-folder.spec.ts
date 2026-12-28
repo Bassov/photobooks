@@ -94,11 +94,11 @@ const toasts = (page: Page) => page.locator('.pk-toast:not([data-exiting])')
 const photoButton = (page: Page) =>
   page.getByRole('button', { name: 'Choose a photo folder…' })
 
-/** `?ui=polka`, the library folder `Polka` chosen (A02). */
+/** `/`, the library folder `Polka` chosen (A02). */
 async function libraryChosen(page: Page, answers: string[]) {
   await stubPicker(page, ['Polka', ...answers])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
@@ -447,7 +447,7 @@ test('M5 a dropped folder makes the book; a photo and a drop before a library ar
 }) => {
   await stubPicker(page, ['Polka'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
   // no library: the kit's refusal, no frame

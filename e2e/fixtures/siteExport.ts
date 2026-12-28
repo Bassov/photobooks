@@ -14,21 +14,11 @@ import {
 // Designer spec static-export Tests: the `?fixture=painter` editor exports
 // into an OPFS folder that stands in for the `showDirectoryPicker` folder.
 // Its photos have no `contentHash`, like a folder import: Export hashes them.
-// Polka forms: `openPolkaFixture`, `polkaExportToDone`, `polkaPublishToDone`
-// (the Finish sheet's cards); the rest is the old tree's, kept until `polka-only`.
-export const FIXTURE = '/?fixture=painter'
-export const POLKA_FIXTURE = polkaUrl('&fixture=painter')
+// Polka: `openPolkaFixture`, `polkaExportToDone`, `polkaPublishToDone` (the
+// Finish sheet's cards).
+const POLKA_FIXTURE = polkaUrl('&fixture=painter')
 
-export const pill = (page: Page) => page.getByTestId('export-site')
-export const dialog = (page: Page) => page.getByTestId('export-site-dialog')
-
-/** Old-tree form: the painter fixture in the old editor. Polka: `openPolkaFixture`. */
-export async function openFixture(page: Page): Promise<void> {
-  await page.goto(FIXTURE)
-  await expect(page.getByTestId('spread-view').first()).toBeVisible()
-}
-
-/** Polka form: the painter fixture in Polka's editor, adopted into a fresh OPFS library `library` (Polka's
+/** The painter fixture in Polka's editor, adopted into a fresh OPFS library `library` (Polka's
  *  Finish is off for a book with no library). */
 export async function openPolkaFixture(
   page: Page,
@@ -101,30 +91,4 @@ export async function useOpfsFolder(
     },
     { name, foreign },
   )
-}
-
-/** Open Options with a folder (picked when asked). */
-export async function openOptions(page: Page, pick: boolean): Promise<void> {
-  await pill(page).click()
-  await expect(dialog(page)).toHaveAttribute('data-step', 'opts')
-  if (pick) {
-    await page.getByTestId('export-site-choose').click()
-  }
-  await expect(page.getByTestId('export-site-folder')).toBeVisible()
-}
-
-/** Options → (pick when asked) → Export. */
-export async function startExport(page: Page, pick: boolean): Promise<void> {
-  await openOptions(page, pick)
-  await page.getByTestId('export-site-go').click()
-}
-
-/** Export and stay in the dialog until it shows Done, then close it. */
-export async function exportToDone(page: Page, pick: boolean): Promise<void> {
-  await startExport(page, pick)
-  await expect(dialog(page)).toHaveAttribute('data-step', 'done', {
-    timeout: 30_000,
-  })
-  await page.getByTestId('export-site-close').click()
-  await expect(dialog(page)).toHaveCount(0)
 }

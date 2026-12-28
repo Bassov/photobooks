@@ -833,10 +833,6 @@ describe('per-spread paint subscription', () => {
       previewBuffer: new Uint8Array([1]).buffer,
       previewMimeType: 'image/jpeg',
     })
-    retainAssetSource(
-      'a',
-      new File([new Uint8Array([1])], 'a.jpg', { type: 'image/jpeg' }),
-    )
     const book = twoSpreadBook()
     resetBookStore({
       book,
@@ -845,6 +841,11 @@ describe('per-spread paint subscription', () => {
       importRunning: false,
       importExpectedCount: 0,
     })
+    // the open book's file: a file retained before it opened belongs to the book before
+    retainAssetSource(
+      'a',
+      new File([new Uint8Array([1])], 'a.jpg', { type: 'image/jpeg' }),
+    )
 
     render(<ConnectedSpreadView spreadId="s0" />)
 

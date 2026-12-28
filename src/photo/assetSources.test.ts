@@ -2,11 +2,16 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { serializeBook } from '../core'
 import { makeBook } from '../core/testing/fixtures'
 import {
+  assetScope,
   assetSourceCovers,
+  bindAssetScope,
   getAssetSource,
+  noteAssetScope,
   releaseAssetSource,
   resetAssetSources,
   retainAssetSource,
+  scopedAssetKey,
+  subscribeAssetScope,
   subscribeAssetSourceRetains,
 } from './assetSources'
 
@@ -63,5 +68,58 @@ describe('assetSources', () => {
     retainAssetSource('asset-1', new File([new Uint8Array([1])], 'a.jpg'))
     releaseAssetSource('asset-1')
     expect(getAssetSource('asset-1')).toBeUndefined()
+  })
+})
+
+describe('asset scope (the open book)', () => {
+  let book = 'book-a'
+
+  afterEach(() => {
+    resetAssetSources()
+    bindAssetScope(() => '')
+  })
+
+  it('reads the empty scope until the editor binds the open book', () => {
+    expect(assetScope()).toBe('')
+    expect(scopedAssetKey('asset-1')).toBe('\nasset-1')
+  })
+
+  it('keeps each book’s files under its own scope', () => {
+    book = 'book-a'
+    bindAssetScope(() => book)
+    const fileA = new File([new Uint8Array([1])], 'a.jpg')
+    retainAssetSource('asset-1', fileA, { cover: true })
+    expect(scopedAssetKey('asset-1')).toBe('book-a\nasset-1')
+
+    book = 'book-b'
+    expect(getAssetSource('asset-1')).toBeUndefined()
+    expect(assetSourceCovers('asset-1')).toBe(false)
+    // nothing held for B: a release is a no-op
+    releaseAssetSource('asset-1')
+
+    book = 'book-a'
+    expect(getAssetSource('asset-1')).toBe(fileA)
+    expect(assetSourceCovers('asset-1')).toBe(true)
+  })
+
+  it('tells its scope listeners once per change, from the scope bound', () => {
+    book = 'book-a'
+    bindAssetScope(() => book)
+    const heard: string[] = []
+    const off = subscribeAssetScope((scope) => {
+      heard.push(scope)
+    })
+
+    noteAssetScope()
+    expect(heard).toEqual([])
+    book = 'book-b'
+    noteAssetScope()
+    noteAssetScope()
+    expect(heard).toEqual(['book-b'])
+
+    off()
+    book = 'book-a'
+    noteAssetScope()
+    expect(heard).toEqual(['book-b'])
   })
 })

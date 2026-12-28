@@ -39,12 +39,10 @@ export async function warmSampleThumbs(
     for (let id = ids[next]; id !== undefined && isCurrent(); id = ids[next]) {
       next += 1
       const read = await source.readPhoto(id, SAMPLE_THUMB_WIDTH)
-      if (read.ok && isCurrent()) {
-        setThumbUrl(
-          assetIdOf(id),
-          await read.value.arrayBuffer(),
-          read.value.type,
-        )
+      const bytes = read.ok ? await read.value.arrayBuffer() : undefined
+      // Asked after the last await: a book opened during the body read gets none of the sample's thumbs.
+      if (read.ok && bytes !== undefined && isCurrent()) {
+        setThumbUrl(assetIdOf(id), bytes, read.value.type)
       }
       onRead?.()
     }

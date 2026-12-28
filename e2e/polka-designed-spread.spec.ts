@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 // box, crops along its own axes and replaces; its caption field stays level under its level box. G3 a layout change
 // follows §10's rule: the turn resets, the styles stay, the text frames stay as they are, on top.
 
-const URL = '/?ui=polka&fixture=painter&designed=1&spreads=13'
+const URL = '/?fixture=painter&designed=1&spreads=13'
 const SPREAD = 'painter-spread-1'
 const FRAME = {
   mat: `${SPREAD}-f0`,

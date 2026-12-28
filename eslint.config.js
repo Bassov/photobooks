@@ -110,8 +110,6 @@ export default tseslint.config(
       'uikit/src/**/*.{test,spec,bench}.{ts,tsx}',
       'uikit/src/**/*.test-helpers.ts',
       'uikit/src/**/{testing,__tests__,__mocks__}/**',
-      // The old kit's source, frozen for the old-kit e2e specs (Q-40).
-      'e2e/fixtures/kit-archive-src/**',
     ],
   },
   {

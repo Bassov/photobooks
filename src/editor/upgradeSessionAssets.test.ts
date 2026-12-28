@@ -13,6 +13,9 @@ import {
   resetProjectSessionForTests,
 } from './projectSession'
 import { resetPendingHashesForTests } from './pendingHashes'
+import { makeBook } from '../core/testing/fixtures'
+import { IMPORT_BODY_READ_CAP } from './importBodyReads'
+import { upgradeSessionAssetsForLibrary } from './upgradeSessionAssets'
 
 describe('upgradeSessionAssetsForLibrary via adopt', () => {
   beforeEach(() => {
@@ -173,6 +176,43 @@ describe('upgradeSessionAssetsForLibrary via adopt', () => {
       'u-23.jpg',
     )
     expect(read?.ok && [...new Uint8Array(read.value)]).toEqual([23])
+  })
+
+  it("an upgrade still running when book B opens patches none of B's photos of the same ids", async () => {
+    const ids = Array.from(
+      { length: IMPORT_BODY_READ_CAP + 1 },
+      (_, i) => `asset-${String(i)}`,
+    )
+    const sessionBook = (id: string) => ({
+      book: makeBook({
+        id,
+        gallery: ids,
+        assets: Object.fromEntries(ids.map((assetId) => [assetId, {}])),
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    resetBookStore(sessionBook('book-a'))
+    for (const assetId of ids) {
+      retainAssetSource(assetId, new File(['a'], `${assetId}.jpg`))
+    }
+    const registered: string[] = []
+    const upgrading = upgradeSessionAssetsForLibrary((rootId) => {
+      registered.push(rootId)
+    })
+    // The first photos are patched before B opens; the last one waits for a slot.
+    resetBookStore(sessionBook('book-b'))
+    for (const assetId of ids) {
+      retainAssetSource(assetId, new File(['b'], `${assetId}.jpg`))
+    }
+    await upgrading
+
+    expect(registered).toHaveLength(1)
+    const { assets } = getBookStoreSnapshot().book
+    expect(ids.filter((id) => assets[id]?.sourceRootId !== undefined)).toEqual(
+      [],
+    )
   })
 
   it('skips gallery ids without a retained File', async () => {

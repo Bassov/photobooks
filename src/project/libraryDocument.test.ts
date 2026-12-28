@@ -126,6 +126,24 @@ describe('library document', () => {
     })
   })
 
+  it('keeps the online record of an uploaded book across a save and a reload', () => {
+    const books = {
+      lake: { status: 'published', onlineAt: 'https://photos.example.com' },
+      fog: { status: 'published' },
+    } as const
+    const reloaded = parseLibrary(
+      JSON.parse(JSON.stringify(serializeLibrary({ books }))),
+    )
+    assert.ok(reloaded.ok)
+    expect(reloaded.meta.books).toEqual(books)
+    expect(
+      parseLibrary({
+        schemaVersion: 4,
+        books: { a: { status: 'published', onlineAt: '' } },
+      }).ok,
+    ).toBe(false)
+  })
+
   it('keeps a v4 document as is', () => {
     const doc = {
       schemaVersion: 4,
