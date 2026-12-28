@@ -379,12 +379,12 @@ function publicIds(book: Book): PublicIds {
   return ids
 }
 
-/** `place` with its photo under the site id; a photo the site does not show is dropped. */
 /** A place a photo goes: a frame, a cover panel, an endpaper. */
 interface PhotoPlace {
   assetId?: string | undefined
 }
 
+/** `place` with its photo under the site id; a photo the site does not show is dropped. */
 function withPublicId<T extends PhotoPlace>(place: T, ids: PublicIds): T {
   if (place.assetId === undefined) {
     return place
