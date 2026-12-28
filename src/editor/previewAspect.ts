@@ -1,6 +1,7 @@
 import { processAsset } from '../photo/assetPool'
 import { readJpegSofSize } from '../photo/jpegSof'
 import {
+  assetPathFileName,
   getBookStoreSnapshot,
   getLatestAssetSessionMeta,
   setAssetSessionMeta,
@@ -16,8 +17,9 @@ import {
 function sessionNameOf(assetId: string): string {
   const name = getLatestAssetSessionMeta(assetId)?.name
   if (name !== undefined && name !== '') return name
-  const path = getBookStoreSnapshot().book.assets[assetId]?.relativePath ?? ''
-  return path.slice(path.lastIndexOf('/') + 1) || assetId
+  return (
+    assetPathFileName(getBookStoreSnapshot().book.assets[assetId]) || assetId
+  )
 }
 
 /**

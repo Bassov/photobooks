@@ -1,5 +1,5 @@
 import type { ScannedEntry } from '../../assets'
-import { retainAssetSource } from '../../photo/assetSources'
+import { assetScope, retainAssetSource } from '../../photo/assetSources'
 import { patchAssetRecord } from '../bookStore'
 import { registerAssetSource } from '../projectSession'
 import { memorySourceForRoot } from '../seedLibraryImport'
@@ -20,13 +20,15 @@ export interface RelinkApplyEntry {
  * Apply matched (or explicitly accepted modified) entries: patch identity,
  * reattach Files, register memory source root, mark status `ok`. No body
  * reads, so it settles synchronously; the Promise keeps callers unchanged.
+ * `scope` is the book (`assetScope()`) the entries were matched in: once
+ * another book is open nothing is written (an equal id there is another photo).
  */
 export function applyRelinkEntries(
   entries: readonly RelinkApplyEntry[],
-  options: { sourceRootId: string },
+  options: { sourceRootId: string; scope: string },
 ): Promise<void> {
   const { sourceRootId } = options
-  if (entries.length === 0) {
+  if (entries.length === 0 || assetScope() !== options.scope) {
     return Promise.resolve()
   }
   const memory = memorySourceForRoot(sourceRootId)

@@ -98,13 +98,13 @@ async function assetIn(page: Page, index: number, id: string) {
 }
 
 /**
- * `?ui=polka&testLibrary`: 20 pages of 280 × 210 mm, ten photos in the tray (e2e-a … e2e-j). Pages 2–3: e2e-a in
+ * `/?testLibrary`: 20 pages of 280 × 210 mm, ten photos in the tray (e2e-a … e2e-j). Pages 2–3: e2e-a in
  * the left page's frame (`f0`); the right page holds three empty frames high up (`r1`–`r3`), its lower half white.
  * Pages 4–5: eight empty frames, four on each page, a white band between their rows.
  */
 async function openBook(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

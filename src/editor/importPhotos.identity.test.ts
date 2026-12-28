@@ -14,7 +14,7 @@ import {
   resetBookStore,
   setImportRunning,
 } from './bookStore'
-import { resetAssetSources } from '../photo/assetSources'
+import { getAssetSource, resetAssetSources } from '../photo/assetSources'
 import {
   attachLibraryForTests,
   createBookInLibrary,
@@ -255,7 +255,11 @@ describe('importPhotoFiles library identity', () => {
 
     await importPhotoFiles(
       [tinyJpeg('existing.jpg', 1_700_000_000_000), tinyJpeg('brand-new.jpg')],
-      { libraryBacked: false, listAlreadyEnqueued: true },
+      {
+        libraryBacked: false,
+        sourceRootId: 'root-session',
+        listAlreadyEnqueued: true,
+      },
     )
     await vi.waitFor(() => {
       expect(getBookStoreSnapshot().book.gallery).toHaveLength(2)
@@ -303,8 +307,10 @@ describe('importPhotoFiles library identity', () => {
     const existingId = getBookStoreSnapshot().book.gallery[0]
     assert.ok(existingId)
 
+    // Every folder read passes its root: the placeholder of that root is the file's.
     await importPhotoFiles([tinyJpeg('shot.jpg', 1_700_000_000_000)], {
       libraryBacked: false,
+      sourceRootId: 'root-session',
       listAlreadyEnqueued: true,
     })
     await vi.waitFor(() => {
@@ -313,6 +319,57 @@ describe('importPhotoFiles library identity', () => {
       expect(book.gallery[0]).toBe(existingId)
     })
     expect(runImportBatch.mock.calls[0]?.[0]?.[0]?.assetId).toBe(existingId)
+  })
+
+  it('listAlreadyEnqueued never gives a placed photo of another folder the new folder file of its path', async () => {
+    const storage = createMemoryLibraryStorage()
+    await attachLibraryForTests({
+      storage,
+      session: createMemorySessionState(),
+    })
+    await createBookInLibrary()
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        cb(0)
+        return 1
+      },
+    )
+    const { enqueueScannedGalleryList } =
+      await import('./enqueueScannedGalleryList')
+    enqueueScannedGalleryList('root-old', [
+      { relativePath: 'shot.jpg', byteSize: 4, mtimeMs: 1 },
+    ])
+    const [oldId] = getBookStoreSnapshot().book.gallery
+    assert.ok(oldId)
+    const other = tinyJpeg('shot.jpg', 1_700_000_000_000)
+    // The new folder's read: list-first, then the files.
+    enqueueScannedGalleryList('root-new', [
+      {
+        relativePath: 'shot.jpg',
+        byteSize: other.size,
+        mtimeMs: other.lastModified,
+      },
+    ])
+    const newId = getBookStoreSnapshot().book.gallery.find((id) => id !== oldId)
+    assert.ok(newId)
+
+    await importPhotoFiles([other], {
+      libraryBacked: true,
+      sourceRootId: 'root-new',
+      listAlreadyEnqueued: true,
+    })
+    await vi.waitFor(() => {
+      expect(runImportBatch).toHaveBeenCalled()
+    })
+    const batch = runImportBatch.mock.calls[0]?.[0] as
+      readonly { assetId: string }[] | undefined
+    expect(batch?.map((e) => e.assetId)).toEqual([newId])
+    expect(getAssetSource(newId)).toBe(other)
+    expect(getAssetSource(oldId)).toBeUndefined()
+    const { book } = getBookStoreSnapshot()
+    expect(book.gallery).toHaveLength(2)
+    expect(book.assets[oldId]?.sourceRootId).toBe('root-old')
   })
 
   it('does not reuse by content when relativePath size or mtime differ', async () => {

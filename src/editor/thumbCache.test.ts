@@ -668,6 +668,61 @@ describe('thumbCache', () => {
     })
   })
 
+  it('another book opened: its own thumb under an equal id, mounted tiles hear it after the task', async () => {
+    mockObjectUrls('book')
+    const open = (id: string) => {
+      resetBookStore({
+        book: makeBook({ id }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+    open('book-a')
+    setThumbUrl('a1', bytes(1), 'image/jpeg')
+    const tile = listen('a1')
+    const anyPublish = vi.fn()
+    cleanups.push(subscribeThumbPublishes(anyPublish))
+    const before = getThumbPublishGeneration()
+    tile.mockClear()
+
+    open('book-b')
+    expect(getThumbUrl('a1')).toBeUndefined()
+    expect(hasThumbData('a1')).toBe(false)
+    expect(tile).not.toHaveBeenCalled()
+    await Promise.resolve()
+    expect(tile).toHaveBeenCalled()
+    expect(anyPublish).toHaveBeenCalled()
+    expect(getThumbPublishGeneration()).toBeGreaterThan(before)
+
+    open('book-a')
+    expect(getThumbUrl('a1')).toBe('blob:book-1')
+  })
+
+  it('a left book’s thumbs go first past the byte budget, even under an id mounted now', () => {
+    mockObjectUrls('left')
+    const open = (id: string) => {
+      resetBookStore({
+        book: makeBook({ id }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+    setThumbCacheByteBudgetForTests(4)
+    open('book-a')
+    setThumbUrl('a1', bytes(1, 1), 'image/jpeg')
+    open('book-b')
+    listen('a1')
+    setThumbUrl('b1', bytes(2, 2), 'image/jpeg')
+    setThumbUrl('a1', bytes(3, 3), 'image/jpeg')
+
+    expect(getThumbUrl('a1')).toBe('blob:left-3')
+    expect(getThumbUrl('b1')).toBe('blob:left-2')
+    open('book-a')
+    expect(getThumbUrl('a1')).toBeUndefined()
+  })
+
   it('a replaced thumb an img still shows is revoked only after the img updates', async () => {
     vi.useFakeTimers()
     const revoke = mockObjectUrls('shown')
@@ -942,6 +997,32 @@ describe('thumbCache', () => {
       mockObjectUrls('held')
       const { ids, readIds } = await cachedGallery(3)
       holdThumbBulkHydrateForTests()
+
+      const pass = hydrateGalleryThumbs()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(readIds()).toEqual([])
+      expect(getThumbBulkHydrateStatsForTests().state).toBe('idle')
+      releaseThumbBulkHydrateForTests()
+      await pass
+
+      expect(getThumbBulkHydrateStatsForTests()).toMatchObject({
+        state: 'done',
+        hydrated: 3,
+      })
+      expect(ids.every((id) => getThumbUrl(id) !== undefined)).toBe(true)
+    })
+
+    it('a held pass stays held after another book opens; only the release seam starts it', async () => {
+      mockObjectUrls('held-switch')
+      holdThumbBulkHydrateForTests()
+      resetBookStore({
+        book: makeBook({ id: 'held-other-book' }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      // Opens the gallery book: a second change of the open-book scope.
+      const { ids, readIds } = await cachedGallery(3)
 
       const pass = hydrateGalleryThumbs()
       await new Promise((resolve) => setTimeout(resolve, 0))

@@ -120,13 +120,13 @@ function coverStyle(page: Page): Promise<Record<string, unknown>> {
   })
 }
 
-/** `?ui=polka&testLibrary`: the test library's book in the new editor, 280 × 210, `pages` pages, its whole book. */
+/** `/?testLibrary`: the test library's book in the new editor, 280 × 210, `pages` pages, its whole book. */
 async function openBook(
   page: Page,
   { pages = 110, size = { width: 1440, height: 900 } } = {},
 ) {
   await page.setViewportSize(size)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

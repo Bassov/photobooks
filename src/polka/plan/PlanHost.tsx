@@ -130,11 +130,14 @@ function EndpaperPhoto({
 }
 
 /** Measures the grid: a pair's width that fits the cell's paper (the book's spread aspect in the kit's box) and the
- *  rows in view (`planWindow`), on resize and scroll. */
+ *  rows in view (`planWindow`), on resize and scroll, and when the number of cells changes: a spread added to a row
+ *  that stands (making a book, Add spread, Undo, Redo, remove) resizes nothing and scrolls nothing, yet moves the
+ *  window's end. That measure is one read at the commit that changed the count, never one per frame. */
 function useMeasure(
   host: RefObject<HTMLDivElement | null>,
   store: PlaceStore,
   pairAspect: number,
+  count: number,
 ) {
   useLayoutEffect(() => {
     const root = host.current
@@ -160,7 +163,8 @@ function useMeasure(
       const gridBox = grid.getBoundingClientRect()
       const style = getComputedStyle(grid)
       const window = planWindow({
-        count: grid.children.length,
+        // the kit's grid draws one child per cell
+        count,
         columns: columnCount(style.gridTemplateColumns),
         rowPx: cell.getBoundingClientRect().height,
         gapPx: gapPx(style.rowGap),
@@ -186,7 +190,7 @@ function useMeasure(
       watch.disconnect()
       scroller.removeEventListener('scroll', later)
     }
-  }, [host, store, pairAspect])
+  }, [host, store, pairAspect, count])
 }
 
 /**
@@ -222,7 +226,7 @@ export function PlanHost() {
     0,
     cells.findIndex((c) => c.kind === 'spread'),
   )
-  useMeasure(host, store, (2 * widthMm) / heightMm)
+  useMeasure(host, store, (2 * widthMm) / heightMm, cells.length)
   const cloth = book.cover.style.backFill
   const mode = useMode()
   // a spread carried by its label row, in Arrange (P11c)

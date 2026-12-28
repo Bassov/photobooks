@@ -82,7 +82,7 @@ export const releasePdf = (page: Page, n = Number.POSITIVE_INFINITY) =>
     ;(window as unknown as { __pdfGate: Gate }).__pdfGate.release(count)
   }, n)
 
-/** Polka form: the painter fixture in Polka's editor (`?ui=polka&fixture=painter`), adopted into a fresh OPFS
+/** The painter fixture in Polka's editor (`/?fixture=painter`), adopted into a fresh OPFS
  *  library folder `folder`, the PDF worker gated. */
 export async function openPolkaPrintFixture(
   page: Page,
@@ -110,20 +110,6 @@ export async function polkaPrint(page: Page): Promise<string[]> {
     .getByRole('list', { name: 'Files' })
     .locator('li code')
     .allTextContents()
-}
-
-/** Old-tree form (`/?fixture=painter`, the old editor's `spread-view`), kept until `polka-only`: the painter
- *  fixture adopted into a fresh OPFS library folder `folder`. Polka: `openPolkaPrintFixture`. */
-export async function openPrintFixture(
-  page: Page,
-  folder: string,
-  query = '',
-): Promise<void> {
-  await gatePdfWorker(page)
-  await page.goto(`/?fixture=painter${query}`)
-  await expect(page.getByTestId('spread-view').first()).toBeVisible()
-  await adoptIntoOpfsLibrary(page, folder)
-  await expect(page.getByTestId('book-size')).toContainText(/· (un)?saved$/)
 }
 
 /** Bytes and head of `<folder>/exports/<file>` (null when absent). */

@@ -56,10 +56,10 @@ async function openKit(page: Page, scenario: string): Promise<Rect> {
   return rectFrom(page, book(page))
 }
 
-/** `?ui=polka` opens the test library's book; the book is set to A5 portrait, then Finish. */
+/** `/?testLibrary` opens the test library's book; the book is set to A5 portrait, then Finish. */
 async function openProductA5(page: Page) {
   await page.setViewportSize(W900)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

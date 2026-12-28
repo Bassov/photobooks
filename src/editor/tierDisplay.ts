@@ -1,4 +1,5 @@
 import { holdObjectUrl } from '../lib/objectUrlRevoke'
+import { subscribeAssetScope } from '../photo/assetSources'
 import { restoreAspectFromImage } from './previewAspect'
 
 const notes = new Map<string, ReadonlyMap<string, number>>()
@@ -25,6 +26,22 @@ interface SwapJob {
 
 const decodeQueue: SwapJob[] = []
 let pumping = false
+/** Replaced when another book opens; a swap decoded for the book left never shows. */
+let scopeToken = {}
+
+/**
+ * `shown` is keyed by photo id, and two books can hold equal ids: on a book switch the left book's pictures go,
+ * its queued swaps drop, and the readers hear it after the current task (never inside a render).
+ */
+subscribeAssetScope(() => {
+  scopeToken = {}
+  shown.clear()
+  queued.clear()
+  for (const job of decodeQueue.splice(0)) {
+    job.release()
+  }
+  queueMicrotask(emit)
+})
 
 export function getTierDisplaySnapshot(): TierDisplaySnapshot {
   return snapshot
@@ -142,6 +159,7 @@ async function pumpSwaps(): Promise<void> {
 
 async function runSwap(job: SwapJob): Promise<void> {
   const key = swapKey(job.assetId, job.tier, job.url)
+  const token = scopeToken
   // Pre-decode gate: skip work when desired already moved; post-decode
   // re-check below is the authoritative publish guard.
   // Stryker disable next-line ConditionalExpression: redundant with post-decode acceptsSwap
@@ -159,7 +177,7 @@ async function runSwap(job: SwapJob): Promise<void> {
     return
   }
   queued.delete(key)
-  if (!acceptsSwap(job.assetId, job.tier)) {
+  if (token !== scopeToken || !acceptsSwap(job.assetId, job.tier)) {
     return
   }
   // The crop box is sized for the session aspect; a placeholder would stretch.

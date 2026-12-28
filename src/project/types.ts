@@ -13,6 +13,10 @@ export type PublishStatus = 'draft' | 'published'
 /** Per-book entry in `library.json`; a book without one is a draft. */
 export interface BookPublishEntry {
   status: PublishStatus
+  /** The hosting address (`publicBaseUrl`, no trailing slash) an upload last
+   *  brought the book to; written only when that upload ends, never by a
+   *  folder save. Absent: the book was never uploaded. */
+  onlineAt?: string
 }
 
 /**

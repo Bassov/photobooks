@@ -156,7 +156,7 @@ test('S1 before Trip is allowed again, every frame of the book paints its saved 
   test.setTimeout(180_000)
   await doubles(page)
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await answerNext(page, ['My books', 'Trip'])
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(

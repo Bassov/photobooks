@@ -4,7 +4,11 @@ import {
   isNowAssetId,
   processAsset,
 } from '../photo/assetPool'
-import { getAssetSource, retainAssetSource } from '../photo/assetSources'
+import {
+  assetScope,
+  getAssetSource,
+  retainAssetSource,
+} from '../photo/assetSources'
 import { getRegisteredAssetSource } from './assetSourceRegistry'
 import { getBookStoreSnapshot } from './bookStore'
 import { restoreAspectFromDecode } from './previewAspect'
@@ -35,8 +39,10 @@ export async function sourceFileFor(
   if (source === undefined) {
     return undefined
   }
+  const scope = assetScope()
   const resolved = await source.resolveFile(rootId, relativePath)
-  if (resolved.ok) {
+  // Left meanwhile: the file is the left book's; the open one never keeps it under an equal id.
+  if (resolved.ok && assetScope() === scope) {
     retainAssetSource(assetId, resolved.value)
     return resolved.value
   }
@@ -76,6 +82,8 @@ export async function decodeThumbOnCacheMiss(
       // A pool retry would decode with no owner and block that re-request.
       noPoolRetry: true,
     })
+    // Aborted (a book switch) after the decode ended: its result is stale.
+    signal.throwIfAborted()
     restoreAspectFromDecode(
       assetId,
       result.correctedWidth,

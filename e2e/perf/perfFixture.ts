@@ -1,7 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { type Page, type TestInfo } from '@playwright/test'
 import { installPhotoDirectoryPickerStub } from '../fixtures/photoDirectoryPicker'
-import { startSessionEditor } from '../fixtures/projectApi'
 import { OPEN_PHOTO_HANDLER_LABEL, PERF_BUDGETS } from './budgets'
 
 /** Mirrors `PhotobooksPerfApi` without importing app modules. */
@@ -380,15 +379,6 @@ export async function enablePerfScenario(
   await installPhotoDirectoryPickerStub(page)
   await page.goto(url)
   await page.waitForFunction(() => window.__photobooksPerf !== undefined)
-  const home = page.getByTestId('welcome-screen')
-  if (await home.isVisible()) {
-    await page
-      .getByTestId('welcome-loading')
-      .waitFor({ state: 'hidden' })
-      .catch(() => undefined)
-    await startSessionEditor(page)
-    await page.getByTestId('editor-shell').waitFor({ state: 'visible' })
-  }
   await applyCpuThrottling(page)
 }
 

@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { getAssetSource, resetAssetSources } from '../../photo/assetSources'
+import {
+  assetScope,
+  bindAssetScope,
+  getAssetSource,
+  resetAssetSources,
+} from '../../photo/assetSources'
 import { getBookStoreSnapshot, resetBookStore } from '../bookStore'
 import * as projectSession from '../projectSession'
 import { applyRelinkEntries, mergeMatchStatuses } from './apply'
@@ -20,7 +25,7 @@ describe('applyRelinkEntries', () => {
 
   it('is a no-op for an empty entry list', async () => {
     const register = vi.spyOn(projectSession, 'registerAssetSource')
-    await applyRelinkEntries([], { sourceRootId: 'root' })
+    await applyRelinkEntries([], { sourceRootId: 'root', scope: assetScope() })
     expect(register).not.toHaveBeenCalled()
     expect(getBookStoreSnapshot().book.gallery).toEqual([])
   })
@@ -56,7 +61,7 @@ describe('applyRelinkEntries', () => {
           file,
         },
       ],
-      { sourceRootId: 'root-new' },
+      { sourceRootId: 'root-new', scope: assetScope() },
     )
 
     expect(register).toHaveBeenCalledWith('root-new', expect.anything())
@@ -100,7 +105,7 @@ describe('applyRelinkEntries', () => {
           file,
         },
       ],
-      { sourceRootId: 'root-lazy' },
+      { sourceRootId: 'root-lazy', scope: assetScope() },
     )
 
     expect(bodyReads).not.toHaveBeenCalled()
@@ -139,11 +144,57 @@ describe('applyRelinkEntries', () => {
           file,
         },
       ],
-      { sourceRootId: 'root-new' },
+      { sourceRootId: 'root-new', scope: assetScope() },
     )
     expect(getBookStoreSnapshot().book.assets.a1?.contentHash).toBe(
       'ab'.repeat(32),
     )
+  })
+
+  it('entries matched in a book left meanwhile land nowhere: the open book’s photo of the same name keeps its own', async () => {
+    let open = 'book-a'
+    bindAssetScope(() => open)
+    try {
+      resetBookStore({
+        book: {
+          ...getBookStoreSnapshot().book,
+          gallery: ['a1'],
+          assets: { a1: { relativePath: 'n.jpg', byteSize: 7 } },
+        },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      replaceRelinkStatuses(new Map([['a1', 'missing']]))
+      const scope = assetScope()
+      // book B opens before the matches of book A apply
+      open = 'book-b'
+      const register = vi.spyOn(projectSession, 'registerAssetSource')
+      const file = new File([new Uint8Array([9])], 'n.jpg', {
+        lastModified: 42,
+      })
+
+      await applyRelinkEntries(
+        [
+          {
+            assetId: 'a1',
+            entry: { relativePath: 'n.jpg', byteSize: 1, mtimeMs: 42 },
+            file,
+          },
+        ],
+        { sourceRootId: 'root-a', scope },
+      )
+
+      expect(getAssetSource('a1')).toBeUndefined()
+      expect(getBookStoreSnapshot().book.assets.a1).toStrictEqual({
+        relativePath: 'n.jpg',
+        byteSize: 7,
+      })
+      expect(getRelinkStatus('a1')).toBe('missing')
+      expect(register).not.toHaveBeenCalled()
+    } finally {
+      bindAssetScope(() => '')
+    }
   })
 
   it('mergeMatchStatuses drops ok and keeps problems', () => {

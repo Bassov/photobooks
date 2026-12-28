@@ -18,7 +18,10 @@ import {
 import {
   cancelFolderRescan,
   rescanPhotoFolderNow,
+  resetPhotoRootSessionForTests,
+  setPhotoAccessPhaseForTests,
 } from '../../../editor/photoRootSession'
+import { regrantPhotoFolder } from '../../../editor/projectSession'
 import { installRelinkAutoDetect } from '../../../editor/relink/autoDetect'
 import { detectMissingAssets } from '../../../editor/relink/detect'
 import {
@@ -41,6 +44,10 @@ vi.mock('../../../editor/photoRootSession', async (load) => ({
   ...(await load<typeof import('../../../editor/photoRootSession')>()),
   rescanPhotoFolderNow: vi.fn(() => Promise.resolve(true)),
   cancelFolderRescan: vi.fn(),
+}))
+vi.mock('../../../editor/projectSession', async (load) => ({
+  ...(await load<typeof import('../../../editor/projectSession')>()),
+  regrantPhotoFolder: vi.fn(() => Promise.resolve('denied')),
 }))
 vi.mock('../../../editor/relink/rescan', () => ({
   rescanRelinkFiles: vi.fn(),
@@ -168,6 +175,27 @@ describe('ReviewHost', () => {
     expect(toasts()).toStrictEqual(['The files are still not in Trip'])
   })
 
+  it('Check the folder again while Chrome withholds the folder asks again, not reads; refused, nothing is called missing', async () => {
+    setPhotoAccessPhaseForTests('permission-required', 'Trip', true)
+    draw()
+    fireEvent.click(screen.getByText('Check the folder again'))
+    await flush()
+    expect(vi.mocked(regrantPhotoFolder)).toHaveBeenCalledOnce()
+    expect(vi.mocked(rescanPhotoFolderNow)).not.toHaveBeenCalled()
+    expect(vi.mocked(detectMissingAssets)).not.toHaveBeenCalled()
+    expect(toasts()).toStrictEqual([])
+
+    // allowed: the folder's photos are counted again
+    vi.mocked(regrantPhotoFolder).mockResolvedValueOnce('granted')
+    fireEvent.click(screen.getByText('Check the folder again'))
+    await flush()
+    expect(vi.mocked(detectMissingAssets)).toHaveBeenCalledWith({
+      openDialog: false,
+    })
+    expect(toasts()).toStrictEqual([])
+    resetPhotoRootSessionForTests()
+  })
+
   it('Check the folder again with every file back closes the review', async () => {
     setReviewOpen(true)
     vi.mocked(detectMissingAssets).mockImplementationOnce(() => {
@@ -222,6 +250,73 @@ describe('ReviewHost', () => {
     )
     await flush()
     expect(vi.mocked(rescanRelinkFiles)).toHaveBeenCalledOnce()
+  })
+
+  it('another book opened while another folder is read: the left book’s statuses and toast stay out of it', async () => {
+    picker('Away')
+    vi.mocked(rescanRelinkFiles).mockImplementationOnce(() => {
+      // book B opens (its relink rows start empty) before the read ends
+      const { book } = getBookStoreSnapshot()
+      resetBookStore({
+        book: { ...book, id: 'book-b' },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      resetRelinkStore()
+      return Promise.resolve(staged(0))
+    })
+    draw()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Look in another folder…' }),
+    )
+    await flush()
+    await flush()
+    expect(getRelinkStatuses().size).toBe(0)
+    expect(toasts()).toStrictEqual([])
+    expect(dialog().textContent).not.toContain('Looking through')
+  })
+
+  it('another book opened while the picked folder is walked: its files are not matched against that book', async () => {
+    const away = {
+      name: 'Away',
+      values: async function* () {
+        yield await Promise.resolve({
+          kind: 'file',
+          name: 'a.png',
+          getFile: () => {
+            // book B (same file names) opens while A's picked folder is still walked
+            const { book } = getBookStoreSnapshot()
+            resetBookStore({
+              book: { ...book, id: 'book-b' },
+              sessionMeta: new Map(),
+              importRunning: false,
+              importExpectedCount: 0,
+            })
+            resetRelinkStore()
+            return Promise.resolve(new File(['x'], 'a.png'))
+          },
+        })
+      },
+    }
+    vi.stubGlobal(
+      'showDirectoryPicker',
+      vi.fn(() => Promise.resolve(away)),
+    )
+    vi.mocked(rescanRelinkFiles).mockResolvedValueOnce(staged(1))
+    draw()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Look in another folder…' }),
+    )
+    await flush()
+    await flush()
+    await flush()
+    expect(vi.mocked(rescanRelinkFiles)).not.toHaveBeenCalled()
+    // the unused answer must not reach the next test
+    vi.mocked(rescanRelinkFiles).mockReset()
+    expect(getRelinkStatuses().size).toBe(0)
+    expect(toasts()).toStrictEqual([])
+    expect(dialog().textContent).not.toContain('Looking through')
   })
 
   it('Stop ends the search; what it finds later is dropped', async () => {

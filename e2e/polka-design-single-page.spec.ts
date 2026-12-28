@@ -49,7 +49,7 @@ const near = (a: number, b: number, by = 1) => Math.abs(a - b) <= by
 /** The test library's book, 20 A5 portrait pages, spread `index` holding one empty frame, open in Design. */
 async function openInDesign(page: Page, index: 'first' | 'last') {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

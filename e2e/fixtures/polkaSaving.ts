@@ -86,10 +86,10 @@ export async function editorOpen(page: Page): Promise<void> {
     .toBe(true)
 }
 
-/** `?ui=polka&testLibrary` at 1440 × 900: the test library's book in the editor. */
+/** `/?testLibrary` at 1440 × 900: the test library's book in the editor. */
 export async function openTestLibraryBook(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await editorOpen(page)
 }
 

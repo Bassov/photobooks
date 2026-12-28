@@ -181,6 +181,28 @@ Asset-source code SHALL live under `src/assets` and MUST NOT import React or DOM
 - **WHEN** dependency rules are evaluated
 - **THEN** no `src/core` module depends on `src/assets`
 
+### Requirement: Photo-id caches belong to the open book
+
+Everything the session keeps by photo id (session files, thumbs, tier pictures, shown pictures) SHALL belong to the open book only; a book holding an equal id MUST NOT read, show, print, publish or store it. Work that makes a picture or keeps a file for a photo (import, JPEG head pass, background warm, cache-miss file resolve, session-asset upgrade, sample thumbs) SHALL belong to the book open when it started: once another book is open it MUST store nothing, in memory or in DerivedCache.
+
+#### Scenario: Equal ids in two books
+
+- **GIVEN** book A is open with a retained file, thumb and tier picture for `asset-1-IMG_0001.jpg`
+- **WHEN** book B, holding the same id for another file, opens
+- **THEN** B finds none of them, and B's stored cache entry copies none of A's bytes; A opened again finds its own
+
+#### Scenario: B's folder not readable
+
+- **GIVEN** book B's photo folder is gone or waits for "Allow access", and book A was open before
+- **WHEN** B is printed
+- **THEN** B's photo under the shared id is missing in the PDF, never A's
+
+#### Scenario: Work finished after the book was left
+
+- **GIVEN** an import, head pass or thumb warm for `asset-1-IMG_0001.jpg` started in book A
+- **WHEN** book B, holding the same id, opens before that work ends
+- **THEN** B holds no file, thumb, tier picture, record change or stored cache entry from it
+
 ### Requirement: Visibility must not abort off-screen import jobs
 
 Filmstrip or viewport visibility MUST place on-screen and book-used assets on the **now** decode lane and MAY enqueue other gallery assets on the **background** lane only during idle time. When an asset leaves the now set (and is not book-used), the system MUST drop that asset's queued thumb/working decode jobs and abort its in-flight working-preview (1280) job. An in-flight thumb320 job MUST run to completion and its result MUST be published and stored. The system MUST re-enqueue at now when the asset re-enters without a hot thumb. Per-asset abort MUST NOT cancel the gallery import batch or list-first placeholder progress; aborted work that never retries MUST NOT leave permanent gray placeholders.
@@ -253,6 +275,15 @@ When a remembered photo root is restored with `read` permission, the system SHAL
 - **WHEN** a book was partially imported, persisted with some gallery ids, and reloads with a granted photo root whose scan lists additional image paths not in the gallery
 - **THEN** saved gallery tiles (especially book-used) are visible immediately and the missing scanned paths are list-enqueued, flushed into the gallery, and priority-verified (session `File` retained) so they are not left solely for a misclassified lazy import pass
 
+### Requirement: Photos removed from the book stay out
+
+The book SHALL keep an optional `removedPhotos` list (folder, path, size and date) of the folder files the user removed from the tray; a rescan of the folder (opening the book, Allow access, Check for new photos) SHALL NOT add such a file again, while the same path with another size or date is a new photo. Removals the app makes itself (vanished files, failed decodes, a folder change) add no row. Change photo folder… SHALL forget the rows of the folder it leaves or picks again. A book without the field reads as an empty list; Undo and Redo do not change the list.
+
+#### Scenario: Removed photo stays out on rescan
+
+- **WHEN** the user removes `b.jpg` from the tray and the book's folder, still holding `b.jpg`, is read again
+- **THEN** the gallery has no photo of `b.jpg`; choosing the same folder again by Change photo folder… brings it back
+
 ### Requirement: JPEG head pass for dims and EXIF thumb
 
 After list-first gallery enqueue for JPEG sources, the system SHALL read a bounded file head (≤64 KiB) with capped parallelism (same order as import body-read cap, with yields) to (1) publish an IFD1 embedded thumbnail as a temporary filmstrip thumb until thumb320 replaces it, (2) obtain width/height/orientation from JPEG SOF/EXIF for session aspect and the folder manifest, and (3) store `capturedAt` and `meta` (title / caption / camera / lens / keywords; `meta: {}` when the head has none, so it is read once) on the asset record. `meta.camera` SHALL be `Model` alone when it starts with the first word of `Make` (case-insensitive), else `Make Model`. Absent/corrupt thumbs MUST leave the placeholder. The head pass MUST NOT require a full-file decode; assets with real dims or hot thumb320 MAY skip it. During import, full-body decode for off-now JPEG waits until visible ∪ book-used (same lazy policy as HEIC); after import the idle background warm lane MAY decode it for thumb320.
@@ -289,3 +320,17 @@ When a full original body is read for import decode/encode, the system MUST reus
 
 - **WHEN** an asset whose root has a registered FSA source finishes import decode
 - **THEN** the worker result carries no source body and no memory seed runs
+
+### Requirement: Folder change keeps each placed photo's file
+
+When a folder is read (Change photo folder…, a restore), a file at an existing asset's relative path SHALL be that asset only when the asset belongs to the same folder, or records the same size and modification time; the asset is then read from the new folder, also after a reload. Any other file at that path MUST become a new gallery photo: the placed photo keeps its own source, or reads missing once its folder is no longer readable. Pairing MUST NOT require the same folder (a moved or copied folder reattaches).
+
+#### Scenario: Another file of the same name
+
+- **WHEN** Change photo folder… picks a folder whose file at a placed photo's path differs in size or date
+- **THEN** that file is a new tray photo, and the page and the PDF show the placed photo or report it missing, never the other file
+
+#### Scenario: The same folder elsewhere
+
+- **WHEN** Change photo folder… picks the same files (size and date) at another place
+- **THEN** every placed photo keeps its id, is read from the new folder, and none reads missing after a reload

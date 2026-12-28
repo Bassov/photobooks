@@ -31,7 +31,7 @@ test.describe('frame-budget gates', () => {
   }) => {
     await installReactCommitProbe(page)
     // the painter book (its photos placed and drawn) under Settings, the old spec's load
-    await page.goto('/?ui=polka&fixture=painter&perf=1')
+    await page.goto('/?fixture=painter&perf=1')
     await expect(page.locator('main.po-root')).toHaveAttribute(
       'data-surface',
       'editor',

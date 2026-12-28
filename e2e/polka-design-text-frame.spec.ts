@@ -65,11 +65,11 @@ const sectionOf = (page: Page, title: string) =>
 const caret = (page: Page) => page.locator('.pk-text-caret[data-over]')
 const field = (page: Page) => page.locator('textarea.pk-typing-field')
 
-/** `?ui=polka&testLibrary` at 1440 × 900: a 280 × 210 mm book, pages 2–3 holding one photo frame, opened in Design
+/** `/?testLibrary` at 1440 × 900: a 280 × 210 mm book, pages 2–3 holding one photo frame, opened in Design
  *  at Fit. */
 async function openDesign(page: Page): Promise<void> {
   await page.setViewportSize(SIZE)
-  await page.goto('/?ui=polka&testLibrary')
+  await page.goto('/?testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

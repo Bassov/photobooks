@@ -52,12 +52,12 @@ async function stubPicker(page: Page, answers: string[]) {
   }, answers)
 }
 
-/** `?ui=polka`, the library folder `Polka` chosen with three books; `stay`: in the last one made (the editor),
+/** `/`, the library folder `Polka` chosen with three books; `stay`: in the last one made (the editor),
  *  else back on Start. */
 async function libraryWith(page: Page, stay: 'editor' | 'start') {
   await stubPicker(page, ['Polka', 'Albums'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
@@ -503,7 +503,7 @@ const count = (page: Page) => settings(page).locator('.pk-set-count')
 
 /** The OPFS test library's book in the editor, Settings open on Site. */
 async function openSite(page: Page) {
-  await page.goto('/?ui=polka&testLibrary=1')
+  await page.goto('/?testLibrary=1')
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
     'editor',

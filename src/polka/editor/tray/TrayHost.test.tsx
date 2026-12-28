@@ -447,6 +447,33 @@ describe('TrayHost', () => {
     ).not.toBeNull()
   })
 
+  it('a refused ask says so and keeps Allow access; Check for new photos asks again instead of reading', async () => {
+    act(() => {
+      setPhotoAccessPhaseForTests('permission-required', 'Trip', true)
+    })
+    draw()
+    expect(screen.getByText('Access to Trip was refused.')).not.toBeNull()
+    expect(
+      screen.getByText('The files are still there. Allow access to read them.'),
+    ).not.toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Allow access to Trip' }),
+    ).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Trip' }))
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Check for new photos' }),
+    )
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(regrantPhotoFolder).toHaveBeenCalledTimes(1)
+    expect(checkForNewPhotos).not.toHaveBeenCalled()
+    expect(editorToasts.visible).toEqual([])
+    act(() => {
+      resetPhotoRootSessionForTests()
+    })
+  })
+
   it('Fill empty frames is off once every photo is placed', () => {
     resetBookStore({
       ...getBookStoreSnapshot(),

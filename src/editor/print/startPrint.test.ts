@@ -181,6 +181,10 @@ function memoryLibrary() {
   const library: ExportDirectoryHandle = {
     getDirectoryHandle: () => Promise.resolve(library),
     getFileHandle: (name) => Promise.resolve(fileHandle(name)),
+    removeEntry: (name) => {
+      files.delete(name)
+      return Promise.resolve()
+    },
   }
   return { library, files, log }
 }

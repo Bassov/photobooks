@@ -6,6 +6,7 @@ import {
   type ImportFileError,
 } from '../photo/assetPool'
 import {
+  assetScope,
   getAssetSource,
   releaseAssetSource,
   retainAssetSource,
@@ -18,7 +19,7 @@ import {
   enqueueGalleryAssets,
   getAssetCacheKey,
   getBookStoreSnapshot,
-  getGalleryRelativePathIndex,
+  getGalleryScanMatcher,
   getPlacedAssetIdsSnapshot,
   mintAssetId,
   removeFailedImportAsset,
@@ -240,6 +241,7 @@ function discardFailedImport(assetId: string): void {
 function importDecodeBatchOptions(
   report: (state: ImportBatchState) => void,
   onDecodeError: ((error: ImportFileError) => void) | undefined,
+  scope: string,
 ): {
   onProgress: (state: ImportBatchState) => void
   priority: 'prefetch'
@@ -249,12 +251,18 @@ function importDecodeBatchOptions(
   return {
     onProgress: report,
     priority: 'prefetch',
-    onResult: applyImportResult,
+    onResult: (result) => {
+      // A decode that ends after its book was left stores nothing for the open one (equal ids).
+      if (assetScope() === scope) {
+        applyImportResult(result)
+      }
+    },
     onError: (assetId, error) => {
       // HEIC placeholders stay in the gallery when decode is unsupported (the
       // pool names a known HEIC file's failure `heic`); the failure is still
-      // listed (a deferred one arrives after the batch).
-      if (error.reason !== 'heic') {
+      // listed (a deferred one arrives after the batch). A left book's failure
+      // never removes the open book's photo of an equal id.
+      if (error.reason !== 'heic' && assetScope() === scope) {
         discardFailedImport(assetId)
       }
       onDecodeError?.(error)
@@ -262,10 +270,35 @@ function importDecodeBatchOptions(
   }
 }
 
+/** The gallery id `file` already has: the same path, size and date, else the list-first pass's pairing. */
+function reusedAssetId(
+  file: File,
+  relativePath: string,
+  sourceRootId: string | undefined,
+  index: {
+    pathIndex: ReadonlyMap<string, string> | null
+    listed: ReturnType<typeof getGalleryScanMatcher> | null
+  },
+): string | undefined {
+  return (
+    index.pathIndex?.get(
+      reuseIdentityKey(relativePath, file.size, file.lastModified),
+    ) ??
+    index.listed?.match({
+      sourceRootId,
+      relativePath,
+      byteSize: file.size,
+      mtimeMs: file.lastModified,
+    })?.assetId
+  )
+}
+
 async function importPhotoFilesInner(
   files: readonly File[],
   options: ImportPhotoOptions,
 ): Promise<ImportPhotoResult> {
+  // The book this import is for: once another book is open, nothing more of it is kept or stored.
+  const scope = assetScope()
   const {
     accepted: partitionedAccepted,
     rejected: partitioned,
@@ -306,6 +339,10 @@ async function importPhotoFilesInner(
   const listAlreadyEnqueued = options.listAlreadyEnqueued === true
   const manageImportRunning = options.manageImportRunning !== false
 
+  // Left during the sniff: the open book gets no file, row or thumb of this import.
+  if (assetScope() !== scope) {
+    return { imported: 0, errors: earlyErrors, skipped: skippedCount }
+  }
   if (manageImportRunning) {
     setImportRunning(true, progressTotal)
   }
@@ -317,18 +354,18 @@ async function importPhotoFilesInner(
       libraryBacked || listAlreadyEnqueued
         ? buildReuseIndex(book.gallery, book.assets)
         : null
-    const byRelativePath = listAlreadyEnqueued
-      ? getGalleryRelativePathIndex()
-      : null
+    // The list-first pass paired each file with its gallery id; the same
+    // pairing finds it (another file of the same name has its own id).
+    const listed = listAlreadyEnqueued ? getGalleryScanMatcher() : null
 
     const immediate: PreparedEntry[] = []
 
     for (const file of accepted) {
       const relativePath = relativePathFor(file)
-      const pathId =
-        pathIndex?.get(
-          reuseIdentityKey(relativePath, file.size, file.lastModified),
-        ) ?? byRelativePath?.get(relativePath)
+      const pathId = reusedAssetId(file, relativePath, batchRootId, {
+        pathIndex,
+        listed,
+      })
       if (pathId !== undefined) {
         retainAssetSource(pathId, file)
         immediate.push({
@@ -422,7 +459,7 @@ async function importPhotoFilesInner(
       // Tracked so Save (and test teardown) can await the lazy chunk + pass.
       void trackHashJob(
         import('./jpegHeadPass').then(({ runJpegHeadPass }) =>
-          runJpegHeadPass(immediate),
+          runJpegHeadPass(immediate, { scope }),
         ),
       )
     }
@@ -435,7 +472,7 @@ async function importPhotoFilesInner(
         assetId: entry.assetId,
         file: entry.file,
       })),
-      importDecodeBatchOptions(report, options.onDecodeError),
+      importDecodeBatchOptions(report, options.onDecodeError, scope),
     )
 
     return {

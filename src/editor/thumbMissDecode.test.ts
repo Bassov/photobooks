@@ -37,6 +37,7 @@ import {
 } from './bookStore'
 import { awaitPendingHashes, resetPendingHashesForTests } from './pendingHashes'
 import { ensureThumb, getThumbUrl, resetThumbCache } from './thumbCache'
+import { decodeThumbOnCacheMiss, sourceFileFor } from './thumbMissDecode'
 
 const KEY = 'a'.repeat(64)
 const PREVIEW = [7, 8, 9]
@@ -554,6 +555,50 @@ describe('ensureThumb DerivedCache miss decode', () => {
       expect(getThumbUrl('a1')).toBe('blob:decoded')
     })
     expect(posted).toHaveLength(limit + 1)
+  })
+
+  it('a File resolved after book B opened is kept for neither book', async () => {
+    withAssets({ a1: { sourceRootId: 'root', relativePath: 'trip/a1.jpg' } })
+    const source = createMemoryAssetSource()
+    source.seedFile('root', 'trip/a1.jpg', new Uint8Array([1, 2]).buffer, 5)
+    const resolveFile = source.resolveFile.bind(source)
+    let release: (() => void) | undefined
+    vi.spyOn(source, 'resolveFile').mockImplementation(
+      (rootId, relativePath) =>
+        new Promise((resolve) => {
+          release = () => {
+            resolve(resolveFile(rootId, relativePath))
+          }
+        }),
+    )
+    registerAssetSource('root', source)
+
+    const resolving = sourceFileFor('a1')
+    assert(release !== undefined)
+    resetBookStore({
+      book: { ...getBookStoreSnapshot().book, id: 'book-b' },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    release()
+
+    expect(await resolving).toBeUndefined()
+    expect(getAssetSource('a1')).toBeUndefined()
+  })
+
+  it('a miss decode that ends as its book is left returns nothing', async () => {
+    setFilmstripVisibleAssetIds(['a1'])
+    retainAssetSource('a1', jpeg('a1.jpg'))
+    const controller = new AbortController()
+    const decoding = decodeThumbOnCacheMiss('a1', controller.signal)
+    await vi.waitFor(() => {
+      expect(posted).toHaveLength(1)
+    })
+    answer(0)
+    controller.abort()
+
+    expect(await decoding).toBeNull()
   })
 
   it('reset aborts an in-flight miss decode without publishing', async () => {

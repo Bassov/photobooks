@@ -111,7 +111,7 @@ function expectOneGate(traffic: Traffic, from: number): void {
 
 /** Start of the test library (its open book left); the number of its books. */
 async function libraryStart(page: Page): Promise<number> {
-  await page.goto('/?ui=polka&testLibrary=1')
+  await page.goto('/?testLibrary=1')
   await page.waitForFunction(() => {
     const w = window as unknown as SampleWindow
     return (
@@ -171,7 +171,7 @@ test('the sample opens with no library, writes nothing and ends on reload', asyn
   expect(traffic.violations).toEqual([])
 
   // S4: reload → no sample
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.waitForFunction(() => {
     const snapshot = (
       window as unknown as SampleWindow

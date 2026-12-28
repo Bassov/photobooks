@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { expectBookMade } from './fixtures/madeBook'
+import { pixelsAt } from './fixtures/paintProbe'
 import { standInPng } from './fixtures/samplePhotos'
 import { PERF_BUDGETS } from './perf/budgets'
 import {
@@ -173,11 +174,11 @@ async function settled(page: Page) {
   await page.evaluate(() => document.fonts.ready)
 }
 
-/** `?ui=polka`, the library `Polka`, a book from the OPFS folder `Trip` holding `files`. */
+/** `/`, the library `Polka`, a book from the OPFS folder `Trip` holding `files`. */
 async function makeBook(page: Page, files: readonly FileSpec[], query = '') {
   await stubPicker(page, ['Polka', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto(`/?ui=polka${query}`)
+  await page.goto(`/${query.replace(/^&/, '?')}`)
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
@@ -230,6 +231,24 @@ async function reopen(page: Page) {
   await page.keyboard.press('Control+s')
   await page.reload()
   await settled(page)
+}
+
+/** Paint: the tray's tile of photo `name` is not a missing one and shows its colour (`p03.png` → `GROUNDS[2]`)
+ *  at its middle. */
+async function paintsPhoto(page: Page, name: string): Promise<boolean> {
+  const ground = GROUNDS[Number(/\d+/.exec(name)?.[0] ?? '0') - 1]
+  if (ground === undefined) throw new Error(`no ground for ${name}`)
+  const want = [1, 3, 5].map((i) => parseInt(ground.slice(i, i + 2), 16))
+  const tile = tray(page).getByRole('row', { name, exact: true })
+  if ((await tile.getAttribute('data-status')) === 'missing') return false
+  const box = await tile.boundingBox()
+  if (box === null) return false
+  const [rgba] = await pixelsAt(tile, [{ x: box.width / 2, y: box.height / 2 }])
+  // a placed tile is drawn faded over white: each channel is the ground's by one same share
+  const share = want.map((v, c) => (255 - (rgba?.[c] ?? 255)) / (255 - v))
+  return (
+    Math.min(...share) > 0.2 && Math.max(...share) - Math.min(...share) < 0.15
+  )
 }
 
 /** What stands at the centre of `selector`'s first box is inside it. */
@@ -338,6 +357,159 @@ test('X3 another folder holding one of the two: Relink leaves one row', async ({
   await expect(reviewRows(page).first()).toContainText(b.name)
   await expect(link(page)).toHaveText('1 missing')
   await expect(triangles(page)).toHaveCount(1)
+
+  // the folder relinked from is the book's too: after a reload the photo is there, the other one still missing
+  await reopen(page)
+  await expect(link(page)).toHaveText('1 missing')
+  await expect(triangles(page)).toHaveCount(1)
+  await expect.poll(() => paintsPhoto(page, a.name)).toBe(true)
+  await link(page).click()
+  await expect(reviewRows(page)).toHaveCount(1)
+  await expect(reviewRows(page).first()).toContainText(b.name)
+})
+
+const ASK = 'pk-test-ask'
+const REFUSE = 'pk-test-refuse'
+const ASKED = 'pk-test-asked'
+
+/** Chrome's double for the folders of `sessionStorage[ASK]` (asks again, then allows) and of
+ *  `sessionStorage[REFUSE]` (asks again, then refuses); every ask's folder lands in `ASKED`. */
+async function stubPermissions(page: Page) {
+  await page.addInitScript(
+    ({ askKey, refuseKey, askedKey }) => {
+      type Ask = (d?: unknown) => Promise<PermissionState>
+      const proto = FileSystemHandle.prototype as unknown as {
+        queryPermission?: Ask
+        requestPermission?: Ask
+      }
+      const query = proto.queryPermission
+      const request = proto.requestPermission
+      const list = (key: string) =>
+        JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[]
+      const named = (handle: FileSystemHandle, key: string) =>
+        handle.kind === 'directory' && list(key).includes(handle.name)
+      proto.queryPermission = function (this: FileSystemHandle, d) {
+        if (named(this, askKey) || named(this, refuseKey)) {
+          return Promise.resolve('prompt')
+        }
+        return query ? query.call(this, d) : Promise.resolve('granted')
+      }
+      proto.requestPermission = function (this: FileSystemHandle, d) {
+        if (this.kind === 'directory') {
+          sessionStorage.setItem(
+            askedKey,
+            JSON.stringify([...list(askedKey), this.name]),
+          )
+        }
+        if (named(this, refuseKey)) return Promise.resolve('denied')
+        if (named(this, askKey)) {
+          sessionStorage.setItem(
+            askKey,
+            JSON.stringify(list(askKey).filter((n) => n !== this.name)),
+          )
+          return Promise.resolve('granted')
+        }
+        return request ? request.call(this, d) : Promise.resolve('granted')
+      }
+    },
+    { askKey: ASK, refuseKey: REFUSE, askedKey: ASKED },
+  )
+}
+
+/** `sessionStorage[key]` holds the folder names `names`. */
+async function keep(page: Page, key: string, names: string[]) {
+  await page.evaluate(
+    ({ key, names }) => {
+      sessionStorage.setItem(key, JSON.stringify(names))
+    },
+    { key, names },
+  )
+}
+
+test('X8 the folder relinked from refused: its photo is missing, the tray and the other photos stay', async ({
+  page,
+}) => {
+  await makeBook(page, photos(6))
+  const { a } = await twoOnOneSpread(page)
+  await move(page, [a.name], 'Trip', 'Away')
+  await reopen(page)
+  await answerNext(page, ['Away'])
+  await link(page).click()
+  await review(page)
+    .getByRole('button', { name: 'Look in another folder…' })
+    .click()
+  await review(page).getByRole('button', { name: 'Relink 1 photo' }).click()
+  await expect(page.getByText('1 photo relinked')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(link(page)).toHaveCount(0)
+  await stubPermissions(page)
+  const others = photos(6)
+    .map(([name]) => name)
+    .filter((name) => name !== a.name)
+
+  // only Away asks again: no Allow access, its photo reads missing, every other tile paints
+  await keep(page, REFUSE, ['Away'])
+  await reopen(page)
+  await expect(
+    tray(page).getByRole('button', { name: /^Allow access/ }),
+  ).toHaveCount(0)
+  await expect(link(page)).toHaveText('1 missing')
+  for (const name of others) {
+    await expect.poll(() => paintsPhoto(page, name)).toBe(true)
+  }
+
+  // Trip asks again too: one Allow access asks Trip, then Away; Away refuses, the tray works
+  await keep(page, ASK, ['Trip'])
+  await reopen(page)
+  await page.getByRole('button', { name: 'Allow access to Trip' }).click()
+  await expect(
+    tray(page).getByRole('button', { name: /^Allow access/ }),
+  ).toHaveCount(0)
+  expect(
+    await page.evaluate(
+      ({ key }) => JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[],
+      { key: ASKED },
+    ),
+  ).toEqual(['Trip', 'Away'])
+  await expect(link(page)).toHaveText('1 missing')
+  for (const name of others) {
+    await expect.poll(() => paintsPhoto(page, name)).toBe(true)
+  }
+})
+
+test('X7 two folders relinked from, one of them gone: a reload says 1 missing, the other photo is there', async ({
+  page,
+}) => {
+  await makeBook(page, photos(6))
+  const { a, b } = await twoOnOneSpread(page)
+  await move(page, [a.name], 'Trip', 'Away')
+  await move(page, [b.name], 'Trip', 'Gone')
+  await reopen(page)
+  await link(page).click()
+  for (const from of ['Away', 'Gone']) {
+    await answerNext(page, [from])
+    await review(page)
+      .getByRole('button', { name: 'Look in another folder…' })
+      .click()
+    await review(page).getByRole('button', { name: 'Relink 1 photo' }).click()
+    await expect(page.getByText('1 photo relinked')).toBeVisible()
+  }
+  await expect(link(page)).toHaveCount(0)
+
+  // the second folder goes while the book is closed
+  await page.keyboard.press('Control+s')
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory()
+    await root.removeEntry('Gone', { recursive: true })
+  })
+  await page.reload()
+  await settled(page)
+  await expect(link(page)).toHaveText('1 missing')
+  await expect(triangles(page)).toHaveCount(1)
+  await expect.poll(() => paintsPhoto(page, a.name)).toBe(true)
+  await link(page).click()
+  await expect(reviewRows(page)).toHaveCount(1)
+  await expect(reviewRows(page).first()).toContainText(b.name)
 })
 
 test('X4 a file on the cover and in a frame has one row saying cover', async ({

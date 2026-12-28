@@ -200,7 +200,7 @@ export async function dispatch(
   }, op)
 }
 
-/** The 40-spread painter book (`?ui=polka&fixture=painter&perf=1` + `query`) at 1440 × 900, listeners timed. */
+/** The 40-spread painter book (`/?fixture=painter&perf=1` + `query`) at 1440 × 900, listeners timed. */
 export async function openPainter(page: Page, query = ''): Promise<void> {
   await page.setViewportSize(SIZE)
   await timeListeners(page)

@@ -140,7 +140,7 @@ const tile = (page: Page, id: string) =>
 const counts = (page: Page) =>
   tray(page).locator('.pk-tray-l1 .pk-tray-mono').first()
 
-/** `?ui=polka`, the library `Polka`, then a book made from the OPFS folder `Trip` holding `files`. */
+/** `/`, the library `Polka`, then a book made from the OPFS folder `Trip` holding `files`. */
 async function makeBook(
   page: Page,
   files: readonly FileSpec[],
@@ -148,7 +148,7 @@ async function makeBook(
 ) {
   await stubPicker(page, ['Polka', 'Trip', ...more])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/?ui=polka')
+  await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),

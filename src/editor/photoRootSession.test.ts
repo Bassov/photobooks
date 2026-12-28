@@ -5,14 +5,20 @@ import { createFakeBrowserDirectory } from '../project/fsa/browserDirectory.test
 import type { SessionIdb, SessionIdbGetResult } from '../project/session/idb'
 import * as sourceRootHandles from '../project/session/browserSourceRootHandles'
 import { getAssetSource, resetAssetSources } from '../photo/assetSources'
+import type { AssetSource } from '../assets'
 import {
   clearRegisteredAssetSources,
   getRegisteredAssetSource,
+  registerAssetSource,
 } from './assetSourceRegistry'
 import type { Spread } from '../core'
 import { makeFrame, makeSpread } from '../core/testing/fixtures'
-import { getBookStoreSnapshot, resetBookStore } from './bookStore'
-import { placeResumedMaking } from './session/bookFromFolder'
+import {
+  dispatchBookOp,
+  getBookStoreSnapshot,
+  resetBookStore,
+} from './bookStore'
+import { checkForNewPhotos, placeResumedMaking } from './session/bookFromFolder'
 import {
   allowAccessPhotoFolderLabel,
   awaitFolderRescanForTests,
@@ -29,16 +35,23 @@ import {
   registerBoundPhotoFolderSource,
   regrantPhotoFolder,
   regrantSamePhotoFolder,
+  rememberRelinkFolder,
   rescanPhotoFolderNow,
   resetPhotoRootSessionForTests,
   restorePhotoFolderForActiveBook,
   setFolderRescanProgressForTests,
   setPhotoAccessPhaseForTests,
+  startFolderRescan,
+  withheldPhotoRootId,
+  withheldRelinkRootsForTests,
 } from './photoRootSession'
+import { detectMissingAssets } from './relink/detect'
 
 // the making's placing is bookFromFolder's (its own tests); here only whether the re-scan asks for it
-vi.mock('./session/bookFromFolder', () => ({
-  placeResumedMaking: vi.fn(() => Promise.resolve()),
+vi.mock('./session/bookFromFolder', async (original) => ({
+  // the real checkForNewPhotos counts over the real rescan
+  ...(await original<typeof import('./session/bookFromFolder')>()),
+  placeResumedMaking: vi.fn(() => Promise.resolve(true)),
 }))
 
 function createMemoryIdb(): SessionIdb {
@@ -461,6 +474,88 @@ describe('photoRootSession bind/restore', () => {
     await awaitFolderRescanForTests()
   })
 
+  describe('photos removed from the tray', () => {
+    function trayPaths(): (string | undefined)[] {
+      const { book } = getBookStoreSnapshot()
+      return book.gallery.map((id) => book.assets[id]?.relativePath).sort()
+    }
+
+    /** A bound folder of a.jpg and b.jpg, both read, then b.jpg removed from the tray. */
+    async function bookWithBRemoved(): Promise<{
+      directory: ReturnType<typeof createFakeBrowserDirectory>
+      sourceRootId: string
+    }> {
+      resetBookStore()
+      // the fake folder dates a file when it is read: one date for every read
+      vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
+      const directory = createFakeBrowserDirectory({ name: 'Trip' })
+      const { sourceRootId } = await bindPhotoFolder({ directory })
+      directory.writeFile('a.jpg', new Uint8Array([1, 2]))
+      directory.writeFile('b.jpg', new Uint8Array([3, 4, 5]))
+      await expect(rescanPhotoFolderNow()).resolves.toBe(true)
+      expect(trayPaths()).toEqual(['a.jpg', 'b.jpg'])
+      const { book } = getBookStoreSnapshot()
+      const bId = book.gallery.find(
+        (id) => book.assets[id]?.relativePath === 'b.jpg',
+      )
+      dispatchBookOp({
+        type: 'removeManyFromGallery',
+        assetIds: bId === undefined ? [] : [bId],
+      })
+      expect(trayPaths()).toEqual(['a.jpg'])
+      return { directory, sourceRootId }
+    }
+
+    it('Check for new photos neither brings one back nor counts it', async () => {
+      await bookWithBRemoved()
+
+      await expect(checkForNewPhotos()).resolves.toBe(0)
+
+      expect(trayPaths()).toEqual(['a.jpg'])
+    })
+
+    it('Check for new photos still counts a file new to the folder', async () => {
+      const { directory } = await bookWithBRemoved()
+      directory.writeFile('c.jpg', new Uint8Array([6]))
+
+      await expect(checkForNewPhotos()).resolves.toBe(1)
+
+      expect(trayPaths()).toEqual(['a.jpg', 'c.jpg'])
+    })
+
+    it('opening the book again does not bring one back', async () => {
+      await bookWithBRemoved()
+      clearRegisteredAssetSources()
+      resetPhotoRootSessionForTests()
+
+      await restorePhotoFolderForActiveBook()
+      await awaitFolderRescanForTests()
+
+      expect(getPhotoRootSessionSnapshot().photoFolderLabel).toBe('Trip')
+      expect(trayPaths()).toEqual(['a.jpg'])
+    })
+
+    it('the same folder chosen again by Change photo folder… brings them back and forgets the list', async () => {
+      const { directory } = await bookWithBRemoved()
+      expect(getBookStoreSnapshot().book.removedPhotos).toHaveLength(1)
+
+      await expect(regrantSamePhotoFolder(directory)).resolves.toBe(true)
+      await awaitFolderRescanForTests()
+
+      expect(trayPaths()).toEqual(['a.jpg', 'b.jpg'])
+      expect(getBookStoreSnapshot().book.removedPhotos).toBeUndefined()
+    })
+
+    it('another folder chosen by Change photo folder… forgets the old folder’s list', async () => {
+      await bookWithBRemoved()
+      const other = createFakeBrowserDirectory({ name: 'Other' })
+
+      await bindPhotoFolder({ directory: other, replace: true })
+
+      expect(getBookStoreSnapshot().book.removedPhotos).toBeUndefined()
+    })
+  })
+
   it('a stored folder that cannot compare entries is not the picked one', async () => {
     const directory = createFakeBrowserDirectory({ name: 'Trip' })
     await bindPhotoFolder({ directory })
@@ -559,6 +654,681 @@ describe('photoRootSession bind/restore', () => {
     expect(getAssetSource('asset-1')?.name).toBe('shot.jpg')
   })
 
+  it('a refused regrant keeps the folder withheld, says it was refused and can ask again', async () => {
+    const directory = createFakeBrowserDirectory({
+      name: 'Trip',
+      initialPermission: 'prompt',
+    })
+    directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    directory.setPermission('prompt')
+    clearRegisteredAssetSources()
+    resetPhotoRootSessionForTests()
+    await restorePhotoFolderForActiveBook()
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      photoAccessPhase: 'permission-required',
+      photoAccessRefused: false,
+    })
+
+    const ask = vi.fn(async (handle: FileSystemDirectoryHandle) => {
+      const state = await handle.requestPermission?.({ mode: 'read' })
+      return state === 'granted' ? ('granted' as const) : ('denied' as const)
+    })
+    directory.enqueueRequestResults('denied')
+    expect(await regrantPhotoFolder(ask)).toBe('denied')
+    // refused, not missing: the ask stands and its photos are withheld
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      photoAccessPhase: 'permission-required',
+      photoAccessRefused: true,
+      photoFolderLabel: 'Trip',
+    })
+    expect(withheldPhotoRootId()).toBe(sourceRootId)
+    expect(await rescanPhotoFolderNow()).toBe(false)
+
+    directory.enqueueRequestResults('granted')
+    expect(await regrantPhotoFolder(ask)).toBe('granted')
+    expect(ask).toHaveBeenCalledTimes(2)
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      photoAccessPhase: 'idle',
+      photoAccessRefused: false,
+    })
+    expect(withheldPhotoRootId()).toBeNull()
+  })
+
+  it('a refusal ends with the ask: a new restore asks afresh', async () => {
+    const directory = createFakeBrowserDirectory({
+      name: 'Trip',
+      initialPermission: 'prompt',
+    })
+    await bindPhotoFolder({ directory })
+    directory.setPermission('prompt')
+    resetPhotoRootSessionForTests()
+    await restorePhotoFolderForActiveBook()
+    directory.enqueueRequestResults('denied')
+    await regrantPhotoFolder(() => Promise.resolve('denied'))
+    expect(getPhotoRootSessionSnapshot().photoAccessRefused).toBe(true)
+
+    await restorePhotoFolderForActiveBook()
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      photoAccessPhase: 'permission-required',
+      photoAccessRefused: false,
+    })
+  })
+
+  describe('a folder photos were relinked from', () => {
+    // an earlier test's photo folder stays bound to the book in the shared IDB double
+    beforeEach(async () => {
+      // the fake folder dates a file when it is read: one clock keeps a file's date
+      vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
+      resetBookStore()
+      await sourceRootHandles.clearBookPhotoRoot(getBookStoreSnapshot().book.id)
+    })
+
+    /** `name` holding `files`; each file's size and date as the book keeps them. */
+    async function relinkFolder(
+      name: string,
+      files: string[],
+      permission: PermissionState = 'granted',
+    ) {
+      const directory = createFakeBrowserDirectory({
+        name,
+        initialPermission: permission,
+      })
+      const meta: Record<string, { byteSize: number; mtimeMs: number }> = {}
+      for (const file of files) {
+        directory.writeFile(file, new Uint8Array([1, 2, 3]))
+        const read = await (await directory.getFileHandle(file)).getFile()
+        meta[file] = { byteSize: read.size, mtimeMs: read.lastModified }
+      }
+      return { directory, meta }
+    }
+
+    /** The book opened again: its photos as `assets`, nothing in memory. */
+    async function reopenWith(assets: Record<string, object>) {
+      const book = getBookStoreSnapshot().book
+      resetBookStore({
+        book: { ...book, gallery: Object.keys(assets), assets },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      clearRegisteredAssetSources()
+      resetAssetSources()
+      resetPhotoRootSessionForTests()
+      await restorePhotoFolderForActiveBook()
+    }
+
+    const ask = (handle: FileSystemDirectoryHandle) =>
+      handle
+        .requestPermission?.({ mode: 'read' })
+        .then((state) =>
+          state === 'granted' ? ('granted' as const) : ('denied' as const),
+        ) ?? Promise.resolve('unavailable' as const)
+
+    it('a reload finds the relinked photos there; a changed or gone file stays missing', async () => {
+      const { directory, meta } = await relinkFolder('Away', ['a.jpg', 'b.jpg'])
+      expect(await rememberRelinkFolder('relink-1', directory)).toBe(true)
+
+      await reopenWith({
+        a: {
+          sourceRootId: 'relink-1',
+          relativePath: 'a.jpg',
+          ...meta['a.jpg'],
+        },
+        // another file of the same name: never stands in
+        b: {
+          sourceRootId: 'relink-1',
+          relativePath: 'b.jpg',
+          byteSize: 99,
+          mtimeMs: meta['b.jpg']?.mtimeMs,
+        },
+        c: { sourceRootId: 'relink-1', relativePath: 'c.jpg', byteSize: 3 },
+      })
+
+      expect(getAssetSource('a')?.name).toBe('a.jpg')
+      expect(getAssetSource('b')).toBeUndefined()
+      expect(getAssetSource('c')).toBeUndefined()
+      expect(getRegisteredAssetSource('relink-1')).toBeDefined()
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(2)
+      // a relink folder is not the photo folder: nothing is bound, nothing asks
+      expect(getPhotoRootSessionSnapshot()).toMatchObject({
+        photoAccessPhase: 'idle',
+        hasPhotoFolder: false,
+      })
+    })
+
+    it('a relink folder whose handle is gone leaves its photos missing, the other folder’s are there', async () => {
+      const away = await relinkFolder('Away', ['a.jpg'])
+      const gone = await relinkFolder('Gone', ['b.jpg'])
+      await rememberRelinkFolder('relink-away', away.directory)
+      await rememberRelinkFolder('relink-gone', gone.directory)
+      await sourceRootHandles.clearSourceRootHandle('relink-gone')
+
+      await reopenWith({
+        a: {
+          sourceRootId: 'relink-away',
+          relativePath: 'a.jpg',
+          ...away.meta['a.jpg'],
+        },
+        b: {
+          sourceRootId: 'relink-gone',
+          relativePath: 'b.jpg',
+          ...gone.meta['b.jpg'],
+        },
+      })
+
+      expect(getAssetSource('a')?.name).toBe('a.jpg')
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
+      expect(withheldRelinkRootsForTests()).toEqual([])
+    })
+
+    it('only a relink folder Chrome asks again for: the tray stays as it is, its photos read missing, the handle stays', async () => {
+      const trip = await relinkFolder('Trip', ['t.jpg'])
+      const { sourceRootId } = await bindPhotoFolder({
+        directory: trip.directory,
+      })
+      const away = await relinkFolder('Away', ['a.jpg'], 'prompt')
+      await rememberRelinkFolder('relink-away', away.directory)
+      await reopenWith({
+        t: { sourceRootId, relativePath: 't.jpg', ...trip.meta['t.jpg'] },
+        a: {
+          sourceRootId: 'relink-away',
+          relativePath: 'a.jpg',
+          ...away.meta['a.jpg'],
+        },
+      })
+
+      expect(getPhotoRootSessionSnapshot()).toMatchObject({
+        photoAccessPhase: 'idle',
+        photoAccessRefused: false,
+        photoFolderLabel: 'Trip',
+      })
+      expect(withheldPhotoRootId()).toBeNull()
+      expect(getAssetSource('t')?.name).toBe('t.jpg')
+      expect(getAssetSource('a')).toBeUndefined()
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
+      expect(
+        (await sourceRootHandles.peekSourceRootHandle('relink-away')).ok,
+      ).toBe(true)
+
+      // the next opening with access there finds them
+      away.directory.setPermission('granted')
+      await reopenWith({
+        t: { sourceRootId, relativePath: 't.jpg', ...trip.meta['t.jpg'] },
+        a: {
+          sourceRootId: 'relink-away',
+          relativePath: 'a.jpg',
+          ...away.meta['a.jpg'],
+        },
+      })
+      expect(getAssetSource('a')?.name).toBe('a.jpg')
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(0)
+    })
+
+    it('Chrome asks again for both: one Allow access asks the photo folder, then the relink folder', async () => {
+      const trip = await relinkFolder('Trip', ['t.jpg'], 'prompt')
+      const { sourceRootId } = await bindPhotoFolder({
+        directory: trip.directory,
+      })
+      trip.directory.setPermission('prompt')
+      const away = await relinkFolder('Away', ['a.jpg'], 'prompt')
+      await rememberRelinkFolder('relink-away', away.directory)
+
+      await reopenWith({
+        t: { sourceRootId, relativePath: 't.jpg', ...trip.meta['t.jpg'] },
+        a: {
+          sourceRootId: 'relink-away',
+          relativePath: 'a.jpg',
+          ...away.meta['a.jpg'],
+        },
+      })
+      expect(getPhotoRootSessionSnapshot()).toMatchObject({
+        photoAccessPhase: 'permission-required',
+        photoFolderLabel: 'Trip',
+      })
+      expect(withheldPhotoRootId()).toBe(sourceRootId)
+      expect(withheldRelinkRootsForTests()).toEqual(['relink-away'])
+      // the photo folder's photos wait for Allow access; the relink folder's read missing until then
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
+
+      trip.directory.enqueueRequestResults('granted')
+      away.directory.enqueueRequestResults('granted')
+      const asked = vi.fn(ask)
+      expect(await regrantPhotoFolder(asked)).toBe('granted')
+      expect(asked.mock.calls.map(([handle]) => handle.name)).toEqual([
+        'Trip',
+        'Away',
+      ])
+      expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe('idle')
+      expect(getAssetSource('a')?.name).toBe('a.jpg')
+      expect(getAssetSource('t')?.name).toBe('t.jpg')
+      expect(withheldRelinkRootsForTests()).toEqual([])
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(0)
+    })
+
+    it('a refused photo folder asks nothing after it; a refused relink folder reads missing and is not asked again', async () => {
+      const trip = await relinkFolder('Trip', ['t.jpg'], 'prompt')
+      const { sourceRootId } = await bindPhotoFolder({
+        directory: trip.directory,
+      })
+      trip.directory.setPermission('prompt')
+      const away = await relinkFolder('Away', ['a.jpg'], 'prompt')
+      await rememberRelinkFolder('relink-away', away.directory)
+      await reopenWith({
+        t: { sourceRootId, relativePath: 't.jpg', ...trip.meta['t.jpg'] },
+        a: {
+          sourceRootId: 'relink-away',
+          relativePath: 'a.jpg',
+          ...away.meta['a.jpg'],
+        },
+      })
+
+      const asked = vi.fn(ask)
+      trip.directory.enqueueRequestResults('denied')
+      expect(await regrantPhotoFolder(asked)).toBe('denied')
+      expect(asked).toHaveBeenCalledTimes(1)
+
+      trip.directory.enqueueRequestResults('granted')
+      away.directory.enqueueRequestResults('denied')
+      expect(await regrantPhotoFolder(asked)).toBe('granted')
+      // the refusal is the relink folder's: the tray is the photo folder's and works
+      expect(getPhotoRootSessionSnapshot()).toMatchObject({
+        photoAccessPhase: 'idle',
+        photoAccessRefused: false,
+      })
+      expect(getAssetSource('t')?.name).toBe('t.jpg')
+      expect(getAssetSource('a')).toBeUndefined()
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
+      // asked once: not again this session, the handle stays for the next opening
+      expect(withheldRelinkRootsForTests()).toEqual([])
+      expect(
+        (await sourceRootHandles.peekSourceRootHandle('relink-away')).ok,
+      ).toBe(true)
+    })
+
+    it('a relink folder whose ask is unavailable reads missing; the photo folder is read', async () => {
+      const trip = await relinkFolder('Trip', ['t.jpg'], 'prompt')
+      const { sourceRootId } = await bindPhotoFolder({
+        directory: trip.directory,
+      })
+      trip.directory.setPermission('prompt')
+      const away = await relinkFolder('Away', ['a.jpg'], 'prompt')
+      await rememberRelinkFolder('relink-away', away.directory)
+      await reopenWith({
+        t: { sourceRootId, relativePath: 't.jpg', ...trip.meta['t.jpg'] },
+        a: {
+          sourceRootId: 'relink-away',
+          relativePath: 'a.jpg',
+          ...away.meta['a.jpg'],
+        },
+      })
+
+      const asked = vi.fn((handle: FileSystemDirectoryHandle) =>
+        handle.name === 'Trip'
+          ? Promise.resolve('granted' as const)
+          : Promise.resolve('unavailable' as const),
+      )
+      expect(await regrantPhotoFolder(asked)).toBe('granted')
+      expect(asked.mock.calls.map(([handle]) => handle.name)).toEqual([
+        'Trip',
+        'Away',
+      ])
+      expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe('idle')
+      expect(getAssetSource('a')).toBeUndefined()
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
+      expect(
+        (await sourceRootHandles.peekSourceRootHandle('relink-away')).ok,
+      ).toBe(true)
+    })
+
+    it('a relink folder whose handle went while it was withheld: its photos are missing, not asked for', async () => {
+      const trip = await relinkFolder('Trip', ['t.jpg'], 'prompt')
+      const { sourceRootId } = await bindPhotoFolder({
+        directory: trip.directory,
+      })
+      trip.directory.setPermission('prompt')
+      const away = await relinkFolder('Away', ['a.jpg'], 'prompt')
+      await rememberRelinkFolder('relink-away', away.directory)
+      await reopenWith({
+        t: { sourceRootId, relativePath: 't.jpg', ...trip.meta['t.jpg'] },
+        a: {
+          sourceRootId: 'relink-away',
+          relativePath: 'a.jpg',
+          ...away.meta['a.jpg'],
+        },
+      })
+      await sourceRootHandles.clearSourceRootHandle('relink-away')
+      trip.directory.enqueueRequestResults('granted')
+      const asked = vi.fn(ask)
+      expect(await regrantPhotoFolder(asked)).toBe('granted')
+      expect(asked.mock.calls.map(([handle]) => handle.name)).toEqual(['Trip'])
+      expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe('idle')
+      expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
+    })
+
+    it('Change photo folder keeps the relink folder: its photos are there after a reload', async () => {
+      const trip = await relinkFolder('Trip', ['t.jpg'])
+      await bindPhotoFolder({ directory: trip.directory })
+      const away = await relinkFolder('Away', ['a.jpg'])
+      await rememberRelinkFolder('relink-away', away.directory)
+      const a = {
+        sourceRootId: 'relink-away',
+        relativePath: 'a.jpg',
+        ...away.meta['a.jpg'],
+      }
+      openBookWithAssets({ a })
+
+      const other = createFakeBrowserDirectory({ name: 'Other' })
+      await bindPhotoFolder({ directory: other, replace: true })
+      expect(getBookStoreSnapshot().book.gallery).toEqual(['a'])
+
+      await reopenWith({ a })
+      expect(getAssetSource('a')?.name).toBe('a.jpg')
+      expect(getPhotoRootSessionSnapshot().photoFolderLabel).toBe('Other')
+    })
+
+    it('a book bound to no folder never takes a relink folder for its photo folder', async () => {
+      const away = await relinkFolder('Away', ['a.jpg', 'new.jpg'])
+      await rememberRelinkFolder('relink-away', away.directory)
+      await reopenWith({
+        a: {
+          sourceRootId: 'relink-away',
+          relativePath: 'a.jpg',
+          ...away.meta['a.jpg'],
+        },
+      })
+      await awaitFolderRescanForTests()
+      expect(getBookStoreSnapshot().book.gallery).toEqual(['a'])
+      expect(getPhotoRootSessionSnapshot().hasPhotoFolder).toBe(false)
+    })
+  })
+
+  describe('book A left for book B while its folder work waits', () => {
+    function need<T>(value: T | undefined): T {
+      if (value === undefined) throw new Error('missing')
+      return value
+    }
+
+    function openBook(id: string, assets: Record<string, object> = {}): void {
+      resetBookStore({
+        book: {
+          ...getBookStoreSnapshot().book,
+          id,
+          gallery: Object.keys(assets),
+          assets,
+        },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+
+    /** Book B holds photo `a` from `a.jpg` too: an equal name, another file. */
+    const openBookB = (rootId = 'root-b'): void => {
+      openBook('book-b', {
+        a: { sourceRootId: rootId, relativePath: 'a.jpg', byteSize: 9 },
+      })
+    }
+
+    /** B holds nothing of A's: its one photo, no File, no folder. */
+    function expectBookBUntouched(): void {
+      const { book } = getBookStoreSnapshot()
+      expect(book.id).toBe('book-b')
+      expect(book.gallery).toStrictEqual(['a'])
+      expect(book.assets.a).toMatchObject({
+        relativePath: 'a.jpg',
+        byteSize: 9,
+      })
+      expect(getAssetSource('a')).toBeUndefined()
+      expect(getPhotoRootSessionSnapshot().hasPhotoFolder).toBe(false)
+    }
+
+    /** The next `call` opens book B before it answers. */
+    const openBDuring = {
+      getBookPhotoRoot: () => {
+        const spy = vi.mocked(sourceRootHandles.getBookPhotoRoot)
+        const impl = need(spy.getMockImplementation())
+        spy.mockImplementationOnce((...args) => {
+          openBookB()
+          return impl(...args)
+        })
+      },
+      recallSourceRootHandle: () => {
+        const spy = vi.mocked(sourceRootHandles.recallSourceRootHandle)
+        const impl = need(spy.getMockImplementation())
+        spy.mockImplementationOnce((...args) => {
+          openBookB()
+          return impl(...args)
+        })
+      },
+      peekSourceRootHandle: () => {
+        const spy = vi.mocked(sourceRootHandles.peekSourceRootHandle)
+        const impl = need(spy.getMockImplementation())
+        spy.mockImplementationOnce((...args) => {
+          openBookB()
+          return impl(...args)
+        })
+      },
+      rememberSourceRootHandle: () => {
+        const spy = vi.mocked(sourceRootHandles.rememberSourceRootHandle)
+        const impl = need(spy.getMockImplementation())
+        spy.mockImplementationOnce((...args) => {
+          openBookB()
+          return impl(...args)
+        })
+      },
+    }
+
+    /** Book A bound to `Trip` (holding `a.jpg`) after a reload: the binding remembered, nothing in memory. */
+    async function bookAWithFolder(permission: PermissionState = 'granted') {
+      openBook('book-a')
+      const directory = createFakeBrowserDirectory({
+        name: 'Trip',
+        initialPermission: permission,
+      })
+      directory.writeFile('a.jpg', new Uint8Array([1, 2, 3]))
+      const { sourceRootId } = await bindPhotoFolder({
+        directory,
+        persist: false,
+      })
+      await persistBoundPhotoFolder(sourceRootId, directory)
+      resetPhotoRootSessionForTests()
+      clearRegisteredAssetSources()
+      resetAssetSources()
+      return { directory, sourceRootId }
+    }
+
+    describe('a file the re-scan resolves (verifyRef)', () => {
+      const fileOfA = new File([new Uint8Array([1])], 'a.jpg', {
+        lastModified: 5,
+      })
+
+      /** Book A's photo `a` on `root-shared`, whose walk lists it without a File: the re-scan resolves it. */
+      function startReadOfA(meanwhile: () => void): Promise<void> {
+        openBook('book-a', {
+          a: {
+            sourceRootId: 'root-shared',
+            relativePath: 'a.jpg',
+            byteSize: 1,
+            mtimeMs: 5,
+          },
+        })
+        const source: AssetSource = {
+          scanRoot: () =>
+            Promise.resolve({
+              ok: true as const,
+              value: [{ relativePath: 'a.jpg', byteSize: 1, mtimeMs: 5 }],
+            }),
+          resolveFile: () => {
+            meanwhile()
+            return Promise.resolve({ ok: true as const, value: fileOfA })
+          },
+          readForHash: () =>
+            Promise.resolve({ ok: false as const, code: 'not-found' as const }),
+        }
+        registerAssetSource('root-shared', source)
+        return startFolderRescan({ sourceRootId: 'root-shared' })
+      }
+
+      it('B opened before the file comes: B keeps nothing of it; A reopened reads its own again', async () => {
+        await startReadOfA(() => {
+          openBookB('root-shared')
+        })
+        await awaitFolderRescanForTests()
+
+        expect(getAssetSource('a')).toBeUndefined()
+        expect(getBookStoreSnapshot().book.assets.a).toStrictEqual({
+          sourceRootId: 'root-shared',
+          relativePath: 'a.jpg',
+          byteSize: 9,
+        })
+
+        // back to A after a reload: its own folder gives its photo its file
+        resetAssetSources()
+        await startReadOfA(() => undefined)
+        await awaitFolderRescanForTests()
+        expect(getAssetSource('a')).toBe(fileOfA)
+      })
+
+      it('back to A at once: A keeps its own file, B nothing', async () => {
+        await startReadOfA(() => {
+          openBookB('root-shared')
+          openBook('book-a', {
+            a: {
+              sourceRootId: 'root-shared',
+              relativePath: 'a.jpg',
+              byteSize: 1,
+              mtimeMs: 5,
+            },
+          })
+        })
+        await awaitFolderRescanForTests()
+
+        expect(getAssetSource('a')).toBe(fileOfA)
+        openBookB('root-shared')
+        expect(getAssetSource('a')).toBeUndefined()
+      })
+    })
+
+    it('the folder chosen in A is bound to A, never to B (persistBoundPhotoFolder)', async () => {
+      openBook('book-a')
+      const directory = createFakeBrowserDirectory({ name: 'Trip' })
+      openBDuring.rememberSourceRootHandle()
+
+      await persistBoundPhotoFolder('root-a', directory)
+
+      const ofA = await sourceRootHandles.getBookPhotoRoot('book-a')
+      expect(ofA.ok && ofA.value.sourceRootId).toBe('root-a')
+      expect((await sourceRootHandles.getBookPhotoRoot('book-b')).ok).toBe(
+        false,
+      )
+      expectBookBUntouched()
+    })
+
+    it('Change folder in A takes no photo of the same folder out of B (clearBoundPhotoFolder)', async () => {
+      const { sourceRootId } = await bookAWithFolder()
+      openBook('book-a')
+      const spy = vi.mocked(sourceRootHandles.getBookPhotoRoot)
+      const impl = need(spy.getMockImplementation())
+      spy.mockImplementationOnce((...args) => {
+        // B shows a photo of the same folder
+        openBookB(sourceRootId)
+        return impl(...args)
+      })
+
+      await clearBoundPhotoFolderForReplace()
+
+      expect(getBookStoreSnapshot().book.gallery).toStrictEqual(['a'])
+      expect((await sourceRootHandles.getBookPhotoRoot('book-a')).ok).toBe(
+        false,
+      )
+    })
+
+    it.each(['getBookPhotoRoot', 'recallSourceRootHandle'] as const)(
+      'the opening of A reads nothing into B when B opens during %s (restore)',
+      async (call) => {
+        await bookAWithFolder()
+        openBook('book-a')
+        openBDuring[call]()
+
+        await restorePhotoFolderForActiveBook()
+        await awaitFolderRescanForTests()
+
+        expectBookBUntouched()
+        expect(withheldPhotoRootId()).toBeNull()
+      },
+    )
+
+    it('the opening of A shows no Allow access in B when B opens as Chrome withholds A’s folder (restore)', async () => {
+      await bookAWithFolder('prompt')
+      openBook('book-a')
+      openBDuring.peekSourceRootHandle()
+
+      await restorePhotoFolderForActiveBook()
+
+      expect(getPhotoRootSessionSnapshot()).toMatchObject({
+        photoAccessPhase: 'idle',
+        photoFolderLabel: null,
+      })
+    })
+
+    it('Check for new photos in A reads nothing into B (rescanPhotoFolderNow)', async () => {
+      openBook('book-a')
+      const directory = createFakeBrowserDirectory({ name: 'Trip' })
+      directory.writeFile('a.jpg', new Uint8Array([1, 2, 3]))
+      await bindPhotoFolder({ directory })
+      await awaitFolderRescanForTests()
+      openBDuring.getBookPhotoRoot()
+
+      await expect(rescanPhotoFolderNow()).resolves.toBe(false)
+      await awaitFolderRescanForTests()
+
+      const { book } = getBookStoreSnapshot()
+      expect(book.id).toBe('book-b')
+      expect(book.gallery).toStrictEqual(['a'])
+      expect(getAssetSource('a')).toBeUndefined()
+    })
+
+    it('Allow access granted in A after B opened reads nothing into B (regrantPhotoFolder)', async () => {
+      const { directory } = await bookAWithFolder('prompt')
+      openBook('book-a')
+      await restorePhotoFolderForActiveBook()
+      expect(withheldPhotoRootId()).not.toBeNull()
+      directory.enqueueRequestResults('granted')
+
+      const result = await regrantPhotoFolder(async (handle) => {
+        const state = await handle.requestPermission?.({ mode: 'read' })
+        // B opens while Chrome's prompt is up
+        openBookB()
+        return state === 'granted' ? 'granted' : 'denied'
+      })
+
+      expect(result).toBe('unavailable')
+      await awaitFolderRescanForTests()
+      const { book } = getBookStoreSnapshot()
+      expect(book.gallery).toStrictEqual(['a'])
+      expect(getAssetSource('a')).toBeUndefined()
+    })
+
+    it.each([
+      'getBookPhotoRoot',
+      'peekSourceRootHandle',
+      'rememberSourceRootHandle',
+    ] as const)(
+      'A’s own folder picked again reads nothing into B and asks for no import when B opens during %s (regrantSamePhotoFolder)',
+      async (call) => {
+        const { directory } = await bookAWithFolder()
+        openBook('book-a')
+        openBDuring[call]()
+
+        await expect(regrantSamePhotoFolder(directory)).resolves.toBe(true)
+        await awaitFolderRescanForTests()
+
+        expectBookBUntouched()
+      },
+    )
+  })
+
   describe('a read a reload cut short', () => {
     const binding = () =>
       sourceRootHandles.getBookPhotoRoot(getBookStoreSnapshot().book.id)
@@ -568,6 +1338,7 @@ describe('photoRootSession bind/restore', () => {
       reading: 'making' | 'folder',
       permission: 'granted' | 'prompt' = 'granted',
     ) {
+      resetBookStore() // an earlier test's Trip holds another shot.jpg (another date): another photo
       const directory = createFakeBrowserDirectory({ name: 'Trip' })
       directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
       const { sourceRootId } = await bindPhotoFolder({
@@ -645,6 +1416,7 @@ describe('photoRootSession bind/restore', () => {
       let markAtPlace: unknown = null
       vi.mocked(placeResumedMaking).mockImplementation(async () => {
         markAtPlace = (await binding()).ok && (await binding())
+        return true
       })
 
       await restorePhotoFolderForActiveBook()
@@ -658,6 +1430,19 @@ describe('photoRootSession bind/restore', () => {
       expect((await binding()).ok && (await binding())).not.toMatchObject({
         value: { reading: expect.anything() },
       })
+    })
+
+    it('a making left while its photos settle keeps its mark for the next opening', async () => {
+      await cutShort('making')
+      const before = getBookStoreSnapshot().book.id
+      vi.mocked(placeResumedMaking).mockResolvedValueOnce(false)
+
+      await restorePhotoFolderForActiveBook()
+      await awaitFolderRescanForTests()
+
+      expect(placeResumedMaking).toHaveBeenCalledOnce()
+      const kept = await sourceRootHandles.getBookPhotoRoot(before)
+      expect(kept).toMatchObject({ value: { reading: 'making' } })
     })
 
     it('a book opened elsewhere before the making is read on keeps it unplaced and marked', async () => {

@@ -260,7 +260,7 @@ When the book gallery is empty, the pasteboard SHALL show an EmptyState card tit
 
 ### Requirement: One durable photo folder per book
 
-A book SHALL have at most one photo source root. Choosing a folder MUST keep the `FileSystemDirectoryHandle`, persist it in IndexedDB keyed by `sourceRootId` (separate store from library handles) after the first yielded import batch (not only after the full folder finishes), register that root with the FSA asset-source adapter, and write `sourceRootId` + `relativePath` (and size/mtime/hash as available) on imported assets. If that IndexedDB write fails, the import MUST still attach every file of the folder, keep the root bound for the session, and show a status that the folder must be added again after reload. Change photo folder… MUST confirm, then replace the book's photo root (prior root association and gallery assets from that root are cleared) rather than adding a second root. Product UI MUST NOT use `showOpenFilePicker` or hidden file inputs for import.
+A book SHALL have at most one photo folder (its photo source root). Choosing a folder MUST keep the `FileSystemDirectoryHandle`, persist it in IndexedDB keyed by `sourceRootId` (separate store from library handles) after the first yielded import batch (not only after the full folder finishes), register that root with the FSA asset-source adapter, and write `sourceRootId` + `relativePath` (and size/mtime/hash as available) on imported assets. If that IndexedDB write fails, the import MUST still attach every file of the folder, keep the root bound for the session, and show a status that the folder must be added again after reload. Change photo folder… MUST confirm, then replace the book's photo root (prior root association and gallery assets from that root are cleared) rather than adding a second root. Product UI MUST NOT use `showOpenFilePicker` or hidden file inputs for import. Beside its photo folder a book MAY keep relink folders: Relink of photos found through Look in another folder… MUST persist that folder's handle in the same store under the relink's own `sourceRootId` (the relinked assets carry it); looking alone persists nothing. Opening the book MUST restore each relink folder its gallery's assets name: granted, a photo whose file by `relativePath` matches size and mtime is present; a gone handle or an unreadable or different file leaves that photo missing. A relink folder never becomes the photo folder, never imports its other files, and Change photo folder… keeps it.
 
 #### Scenario: Pick persists handle and identity
 
@@ -274,7 +274,7 @@ A book SHALL have at most one photo source root. Choosing a folder MUST keep the
 
 ### Requirement: Photo-folder permission re-grant
 
-After reload, the editor SHALL restore the book's photo-folder handle and call `queryPermission({ mode: 'read' })`. When granted, originals resolve with no picker. When the permission state is `prompt`, chrome MUST expose one activation control ("Allow access to \<folder\>") that calls `requestPermission({ mode: 'read' })` before offering a new directory picker. Denied or missing handles MUST fall through to the existing missing-assets / relink UX. This control is distinct from library `readwrite` re-grant.
+After reload, the editor SHALL restore the book's photo-folder handle and call `queryPermission({ mode: 'read' })`. When granted, originals resolve with no picker. When the permission state is `prompt`, chrome MUST expose one activation control ("Allow access to \<folder\>") that calls `requestPermission({ mode: 'read' })` before offering a new directory picker. When that request is refused, the folder MUST stay withheld, not missing: chrome says that access to \<folder\> was refused and the files are still there, keeps the control, counts none of its photos missing, and a folder check (check for new photos, check the folder again) asks again instead of reading. A missing handle MUST fall through to the existing missing-assets / relink UX. This control is distinct from library `readwrite` re-grant. Chrome's access state is the photo folder's only: a relink folder in `prompt` leaves its photos missing and every other photo as it is; the control, when the photo folder is withheld, asks for the photo folder first, then once for each such relink folder, and a refusal stops the asks after it. Its handle stays kept for the next opening.
 
 #### Scenario: Granted photo root needs no picker
 
@@ -323,15 +323,6 @@ While a photo-folder first import or post-reload prioritized re-scan is running,
 
 - **WHEN** a post-reload photo-root re-scan is running
 - **THEN** a progress indicator with a stable test id is visible until prioritized work finishes (lazy remainder MAY keep a quieter status or the same indicator)
-
-### Requirement: Kit v0.9 hard-no chrome parity
-
-Editor chrome SHALL enforce kit v0.9.x hard-nos: grayscale chrome; filmstrip / template / spreads-list selection tone `#CACACA` only; black outline reserved for canvas frame selection + handles (and primary Create); Space = pan only while held (panel hotkeys ignored; `data-panning` suppresses canvas focus ring); no Replace button or photo-picker modal; folder/filmstrip progress messages on the quiet status line (import-error Show-files toast MAY remain for failure panel entry); wheel zooms the pasteboard; quiet Preview/Print/Publish unchanged. No page-level H/V scroll.
-
-#### Scenario: Hard-nos hold on live editor
-
-- **WHEN** the editor surface is active with a library-backed book
-- **THEN** chrome selection is tone-only, Space pans without toggling panels, no Replace control is offered, and folder messages appear on the status line
 
 ### Requirement: Undo / redo of layout edits
 
@@ -397,3 +388,12 @@ The system SHALL let the user reorder spreads by dragging a thumbnail in the lef
 ### Requirement: Layout grid overlay and snap state
 
 The editor SHALL draw the effective layout grid (content box, columns, rows per page) as a non-interactive editor-only overlay when shown, toggled by a TopBar control and Ctrl+'; Shift+S flips a snap on/off flag (default on). The pure grid snap (16 px pull; off when hidden, snap off or Alt) is dormant until frame move/resize.
+
+### Requirement: The root opens Polka
+
+`/` SHALL mount Polka on every load, ignore a `ui` parameter, and remove a remembered `localStorage['photobooks.ui.tree.v1']` at start without reading it.
+
+#### Scenario: A clean profile, an old bookmark or a remembered old choice
+
+- **WHEN** `/` or `/?ui=old` is opened, with nothing stored or with `photobooks.ui.tree.v1` reading `old`
+- **THEN** Polka's Start is shown and `photobooks.ui.tree.v1` is not stored

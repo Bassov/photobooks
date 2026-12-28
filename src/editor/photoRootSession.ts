@@ -5,11 +5,16 @@ import {
 } from '../assets'
 import {
   placementCountByAsset,
+  removedPhotoMatcher,
   type Asset,
   type Book,
   type Spread,
 } from '../core'
-import { retainAssetSource } from '../photo/assetSources'
+import {
+  assetScope,
+  getAssetSource,
+  retainAssetSource,
+} from '../photo/assetSources'
 import { setCoverSelected } from './coverSelection'
 import { yieldForPaint } from './relink/yieldForPaint'
 import { resolveRelativeFile } from '../assets/resolveRelativeFile'
@@ -50,6 +55,7 @@ import {
 } from './assetSourceRegistry'
 import {
   awaitPendingGalleryFlush,
+  dispatchBookOp,
   getBookStoreSnapshot,
   patchAssetRecord,
   removeFailedImportAssets,
@@ -118,6 +124,8 @@ export function resetActiveSpreadIdForTests(): void {
 
 export interface PhotoRootSessionSnapshot {
   photoAccessPhase: PhotoAccessPhase
+  /** Chrome's last ask for the withheld folder was refused (the files are still there; it can ask again). */
+  photoAccessRefused: boolean
   photoFolderLabel: string | null
   hasPhotoFolder: boolean
 }
@@ -125,13 +133,24 @@ export interface PhotoRootSessionSnapshot {
 type Listener = () => void
 
 let photoAccessPhase: PhotoAccessPhase = 'idle'
+let photoAccessRefused = false
 let photoFolderLabel: string | null = null
 let boundSourceRootId: string | null = null
+/**
+ * Relink folders of the open book Chrome asks again for. Their photos read
+ * missing (the tray's access state is the photo folder's only); the photo
+ * folder's Allow access asks for them in the same click, once.
+ */
+const withheldRelinkRoots = new Set<string>()
 const listeners = new Set<Listener>()
+
+/** The root id prefix of a folder the user relinked photos from (Look in another folder… → Relink). */
+export const RELINK_ROOT_PREFIX = 'relink-'
 
 function buildPhotoRootSessionSnapshot(): PhotoRootSessionSnapshot {
   return {
     photoAccessPhase,
+    photoAccessRefused,
     photoFolderLabel,
     hasPhotoFolder: boundSourceRootId !== null || photoFolderLabel !== null,
   }
@@ -140,6 +159,8 @@ function buildPhotoRootSessionSnapshot(): PhotoRootSessionSnapshot {
 let snapshot: PhotoRootSessionSnapshot = buildPhotoRootSessionSnapshot()
 
 function emit(): void {
+  // a refusal belongs to the ask: it ends when the folder is no longer withheld
+  if (photoAccessPhase !== 'permission-required') photoAccessRefused = false
   snapshot = buildPhotoRootSessionSnapshot()
   for (const listener of listeners) {
     listener()
@@ -161,6 +182,7 @@ export function resetPhotoRootSessionForTests(): void {
   photoAccessPhase = 'idle'
   photoFolderLabel = null
   boundSourceRootId = null
+  withheldRelinkRoots.clear()
   emit()
 }
 
@@ -170,12 +192,129 @@ export function withheldPhotoRootId(): string | null {
   return photoAccessPhase === 'permission-required' ? boundSourceRootId : null
 }
 
+/** Test-only: the relink folders the photo folder's Allow access asks for next. */
+export function withheldRelinkRootsForTests(): string[] {
+  return [...withheldRelinkRoots]
+}
+
+/**
+ * The folder photos were relinked from is remembered under the relink's root
+ * (its photos carry that `sourceRootId` in the book), so a reload finds them
+ * there again. `false` when the handle could not be stored; never throws.
+ */
+export async function rememberRelinkFolder(
+  sourceRootId: string,
+  directory: FileSystemDirectoryHandle,
+): Promise<boolean> {
+  return (await rememberSourceRootHandle(sourceRootId, directory)).ok
+}
+
+/** The relink roots the open book's gallery names whose photos have no File yet. */
+function relinkRootsOfBook(): string[] {
+  const { book } = getBookStoreSnapshot()
+  const roots = new Set<string>()
+  for (const assetId of book.gallery) {
+    const rootId = book.assets[assetId]?.sourceRootId
+    if (
+      rootId?.startsWith(RELINK_ROOT_PREFIX) === true &&
+      getAssetSource(assetId) === undefined
+    ) {
+      roots.add(rootId)
+    }
+  }
+  return [...roots]
+}
+
+/**
+ * A readable relink folder: its source registers and each photo of the book
+ * from it gets the File at its path, only when size and date still match (a
+ * different file never stands in). One gone or unreadable stays missing.
+ */
+async function attachRelinkFolder(
+  rootId: string,
+  directory: FileSystemDirectoryHandle,
+  runBookId: string,
+): Promise<void> {
+  withheldRelinkRoots.delete(rootId)
+  const source = createFsaAssetSource({ rootId, directory })
+  registerAssetSource(rootId, source)
+  const { book } = getBookStoreSnapshot()
+  const ids = book.gallery.filter(
+    (assetId) => book.assets[assetId]?.sourceRootId === rootId,
+  )
+  await mapWithConcurrency(ids, IMPORT_BODY_READ_CAP, async (assetId) => {
+    const asset = getBookStoreSnapshot().book.assets[assetId]
+    const path = asset?.relativePath
+    if (asset === undefined || path === undefined || path === '') return
+    const resolved = await source.resolveFile(rootId, path)
+    if (!resolved.ok || bookKey() !== runBookId) return
+    const file = resolved.value
+    if (file.size !== asset.byteSize || file.lastModified !== asset.mtimeMs) {
+      return
+    }
+    retainAssetSource(assetId, file)
+  })
+}
+
+/** On opening: each relink folder of the book is read when granted; one Chrome asks again for waits for the photo folder's Allow access. */
+async function restoreRelinkFolders(): Promise<void> {
+  const runBookId = bookKey()
+  for (const rootId of relinkRootsOfBook()) {
+    const recalled = await recallSourceRootHandle(rootId)
+    if (bookKey() !== runBookId) return
+    if (recalled.ok) {
+      await attachRelinkFolder(
+        rootId,
+        recalled.value as FileSystemDirectoryHandle,
+        runBookId,
+      )
+    } else if (recalled.code === 'permission-required') {
+      withheldRelinkRoots.add(rootId)
+    }
+  }
+}
+
+/**
+ * In the photo folder's Allow access click: each withheld relink folder is
+ * asked for, once, in order; a refusal or an unavailable ask stops the asks
+ * after it. None is asked again this session (their photos read missing; the
+ * handles stay remembered for the next opening). The granted ones are read by
+ * the returned function, after every ask, so no read sits between two of
+ * Chrome's prompts.
+ */
+async function askRelinkFolders(
+  requestReadPermission: (
+    handle: FileSystemDirectoryHandle,
+  ) => Promise<'granted' | 'denied' | 'unavailable'>,
+): Promise<() => Promise<void>> {
+  const runBookId = bookKey()
+  const granted: [string, FileSystemDirectoryHandle][] = []
+  const asking = [...withheldRelinkRoots]
+  withheldRelinkRoots.clear()
+  for (const rootId of asking) {
+    const peeked = await peekSourceRootHandle(rootId)
+    // the handle is gone: its photos are missing
+    if (!peeked.ok) continue
+    const handle = peeked.value as FileSystemDirectoryHandle
+    if ((await requestReadPermission(handle)) !== 'granted') break
+    granted.push([rootId, handle])
+  }
+  return async (): Promise<void> => {
+    for (const [rootId, handle] of granted) {
+      if (bookKey() !== runBookId) return
+      await attachRelinkFolder(rootId, handle, runBookId)
+    }
+  }
+}
+
 /** Test-only: drive the Allow access photo-folder control. */
 export function setPhotoAccessPhaseForTests(
   phase: PhotoAccessPhase,
   label: string | null = 'Photos',
+  refused = false,
 ): void {
   photoAccessPhase = phase
+  photoAccessRefused = refused
   photoFolderLabel = label
   if (phase === 'permission-required') {
     boundSourceRootId = boundSourceRootId ?? 'root-test'
@@ -267,6 +406,8 @@ export async function persistBoundPhotoFolder(
   /** The folder's read about to start: a reload before it ends reads on. */
   reading?: UnfinishedRead,
 ): Promise<boolean> {
+  // the folder is bound to the book open at the start, never to one opened meanwhile
+  const bookId = bookKey()
   const remembered = await rememberSourceRootHandle(sourceRootId, directory)
   const binding: BookPhotoRoot = {
     sourceRootId,
@@ -274,8 +415,11 @@ export async function persistBoundPhotoFolder(
     ...(reading === undefined ? {} : { reading }),
   }
   const set = remembered.ok
-    ? await setBookPhotoRoot(bookKey(), binding)
+    ? await setBookPhotoRoot(bookId, binding)
     : remembered
+  if (bookKey() !== bookId) {
+    return set.ok
+  }
   boundSourceRootId = sourceRootId
   photoFolderLabel = directory.name
   photoAccessPhase = 'idle'
@@ -340,7 +484,8 @@ function placedAnywhere(book: Book): Set<string> {
 /**
  * The tray lets go of `rootId`'s unplaced photos. A photo on a page, the
  * cover or an endpaper (master copies included) stays where it is: its file
- * is missing once the folder is gone.
+ * is missing once the folder is gone. The files the user removed from it are
+ * forgotten with it.
  */
 function clearGalleryAssetsForRoot(rootId: string): void {
   const { book } = getBookStoreSnapshot()
@@ -350,6 +495,12 @@ function clearGalleryAssetsForRoot(rootId: string): void {
       book.assets[assetId]?.sourceRootId === rootId && !placed.has(assetId),
   )
   removeFailedImportAssets(toRemove)
+  forgetRemovedPhotos(rootId)
+}
+
+/** Change photo folder…: the removed files of `rootId` may come back. */
+function forgetRemovedPhotos(rootId: string): void {
+  dispatchBookOp({ type: 'forgetRemovedPhotos', sourceRootId: rootId })
 }
 
 /**
@@ -383,7 +534,10 @@ async function clearBoundPhotoFolder(options?: {
   }
 
   const existing = await getBookPhotoRoot(bookId)
+  // another book open meanwhile: the left book's binding goes, the open book's photos and state stay
+  const left = bookKey() !== bookId
   if (
+    !left &&
     options?.clearGalleryAssets === true &&
     memoryRootId === null &&
     existing.ok
@@ -404,7 +558,7 @@ async function clearBoundPhotoFolder(options?: {
     ])
   }
 
-  if (boundSourceRootId === null) {
+  if (bookKey() === bookId && boundSourceRootId === null) {
     photoFolderLabel = null
     photoAccessPhase = 'idle'
     emit()
@@ -416,8 +570,18 @@ async function clearBoundPhotoFolder(options?: {
  * or mark permission-required for one-click re-grant.
  */
 export async function restorePhotoFolderForActiveBook(): Promise<void> {
+  // the photo folder and the folders photos were relinked from open side by side
+  withheldRelinkRoots.clear()
+  await Promise.all([restoreBookPhotoFolder(), restoreRelinkFolders()])
+}
+
+async function restoreBookPhotoFolder(): Promise<void> {
   const bookId = bookKey()
   const binding = await getBookPhotoRoot(bookId)
+  // another book open meanwhile: its own opening restores its folder
+  if (bookKey() !== bookId) {
+    return
+  }
   if (!binding.ok) {
     const inferred = inferSourceRootFromAssets()
     if (inferred === null) {
@@ -444,7 +608,12 @@ function inferSourceRootFromAssets(): {
   const { book } = getBookStoreSnapshot()
   for (const assetId of book.gallery) {
     const rootId = book.assets[assetId]?.sourceRootId
-    if (typeof rootId === 'string' && rootId !== '') {
+    // a relink folder never becomes the photo folder (its other files are not the book's)
+    if (
+      typeof rootId === 'string' &&
+      rootId !== '' &&
+      !rootId.startsWith(RELINK_ROOT_PREFIX)
+    ) {
       return { sourceRootId: rootId, label: null }
     }
   }
@@ -509,9 +678,14 @@ async function restoreBySourceRootId(
   label: string | null,
   reading?: UnfinishedRead,
 ): Promise<void> {
+  const bookId = bookKey()
   boundSourceRootId = sourceRootId
   photoFolderLabel = label
   const recalled = await recallSourceRootHandle(sourceRootId)
+  // another book open meanwhile: the left book's folder is not read into it
+  if (bookKey() !== bookId) {
+    return
+  }
   if (recalled.ok) {
     const directory = recalled.value as FileSystemDirectoryHandle
     registerGrantedRoot(sourceRootId, directory, label ?? undefined)
@@ -528,11 +702,15 @@ async function restoreBySourceRootId(
   }
   if (recalled.code === 'permission-required') {
     const peeked = await peekSourceRootHandle(sourceRootId)
+    if (bookKey() !== bookId) {
+      return
+    }
     if (peeked.ok) {
       photoFolderLabel =
         label ?? (peeked.value as FileSystemDirectoryHandle).name
     }
     photoAccessPhase = 'permission-required'
+    photoAccessRefused = false
     emit()
     return
   }
@@ -591,23 +769,37 @@ async function isSameDirectory(
 export async function regrantSamePhotoFolder(
   directory: FileSystemDirectoryHandle,
 ): Promise<boolean> {
-  const binding = await getBookPhotoRoot(bookKey())
+  const bookId = bookKey()
+  // another book open meanwhile: the pick was the left book's, so `true` — nothing (no import either) goes into the open one
+  const left = (): boolean => bookKey() !== bookId
+  const binding = await getBookPhotoRoot(bookId)
+  if (left()) {
+    return true
+  }
   const resolvedId =
     boundSourceRootId ?? (binding.ok ? binding.value.sourceRootId : null)
   if (resolvedId === null) {
     return false
   }
   const peeked = await peekSourceRootHandle(resolvedId)
-  if (
-    !peeked.ok ||
-    !(await isSameDirectory(
+  const same =
+    peeked.ok &&
+    (await isSameDirectory(
       peeked.value as FileSystemDirectoryHandle,
       directory,
     ))
-  ) {
+  if (left()) {
+    return true
+  }
+  if (!same) {
     return false
   }
   await rememberSourceRootHandle(resolvedId, directory)
+  if (left()) {
+    return true
+  }
+  // the folder chosen again: the photos removed from the tray come back
+  forgetRemovedPhotos(resolvedId)
   await grantAndRescan(resolvedId, directory, binding.ok ? binding.value : null)
   return true
 }
@@ -618,13 +810,22 @@ export async function regrantPhotoFolder(
     handle: FileSystemDirectoryHandle,
   ) => Promise<'granted' | 'denied' | 'unavailable'>,
 ): Promise<'granted' | 'denied' | 'unavailable' | 'missing'> {
-  const binding = await getBookPhotoRoot(bookKey())
+  const bookId = bookKey()
+  // another book open meanwhile: no ask, read or state of the left book reaches the open one
+  const left = (): boolean => bookKey() !== bookId
+  const binding = await getBookPhotoRoot(bookId)
+  if (left()) {
+    return 'unavailable'
+  }
   const resolvedId =
     boundSourceRootId ?? (binding.ok ? binding.value.sourceRootId : null)
   if (resolvedId === null) {
     return 'missing'
   }
   const peeked = await peekSourceRootHandle(resolvedId)
+  if (left()) {
+    return 'unavailable'
+  }
   if (!peeked.ok) {
     photoAccessPhase = 'idle'
     emit()
@@ -632,12 +833,24 @@ export async function regrantPhotoFolder(
   }
   const handle = peeked.value as FileSystemDirectoryHandle
   const state = await requestReadPermission(handle)
+  if (left()) {
+    return 'unavailable'
+  }
   if (state === 'granted') {
-    await grantAndRescan(resolvedId, handle, binding.ok ? binding.value : null)
+    // the same click asks for each withheld relink folder next, before any folder is read
+    const readRelinkFolders = await askRelinkFolders(requestReadPermission)
+    if (left()) {
+      return 'unavailable'
+    }
+    await Promise.all([
+      grantAndRescan(resolvedId, handle, binding.ok ? binding.value : null),
+      readRelinkFolders(),
+    ])
     return 'granted'
   }
   if (state === 'denied') {
-    photoAccessPhase = 'idle'
+    // refused, not gone: the folder stays withheld (its photos are not missing) and Allow access can ask again
+    photoAccessRefused = true
     emit()
     return 'denied'
   }
@@ -910,8 +1123,10 @@ async function verifyRef(
   // belong to decode / import.
   let file = scanned?.file
   if (file === undefined) {
+    const scope = assetScope()
     const resolved = await source.resolveFile(sourceRootId, ref.relativePath)
-    if (!resolved.ok) {
+    // Left meanwhile: the file is the left book's; the open one never keeps it under an equal id.
+    if (!resolved.ok || assetScope() !== scope) {
       return
     }
     file = resolved.value
@@ -987,7 +1202,10 @@ export async function startFolderRescan(options: {
       if (bookKey() !== runBookId) {
         return
       }
-      await placeResumedMaking()
+      // another book opened while its photos settled: the mark stays for the next opening
+      if (!(await placeResumedMaking())) {
+        return
+      }
     }
     await endUnfinishedRead(runBookId, options.sourceRootId)
   }
@@ -1010,12 +1228,20 @@ export async function startFolderRescan(options: {
         .filter(([, entry]) => entry.decodeFailed === true)
         .map(([path]) => path),
     )
+    // Files the user removed from this book stay out of every list below
+    // (the folder's entry index still lists them; another book may hold them).
+    const removedFromBook = removedPhotoMatcher(
+      getBookStoreSnapshot().book,
+      options.sourceRootId,
+    )
     if (priorManifest !== null) {
       enqueueManifestGalleryList(
         options.sourceRootId,
         Object.fromEntries(
           Object.entries(priorManifest.entries).filter(
-            ([path]) => !failedPaths.has(path),
+            ([relativePath, entry]) =>
+              !failedPaths.has(relativePath) &&
+              !removedFromBook({ relativePath, ...entry }),
           ),
         ),
         { markImportRunning: false },
@@ -1033,15 +1259,16 @@ export async function startFolderRescan(options: {
       emitProgress(null)
       return
     }
-    const scanned = scannedResult.value
-    const indexDiff = diffEntryIndex(priorManifest, scanned)
+    const folderEntries = scannedResult.value
+    const indexDiff = diffEntryIndex(priorManifest, folderEntries)
     // Re-read IDB inside persist so mid-session dim patches are not dropped.
-    await persistScannedEntryIndex(options.sourceRootId, scanned, {
+    await persistScannedEntryIndex(options.sourceRootId, folderEntries, {
       yieldFn: yieldForPaint,
     })
     if (stopped()) {
       return
     }
+    const scanned = folderEntries.filter((entry) => !removedFromBook(entry))
 
     const scannedByPath = new Map(
       scanned.map((entry) => [entry.relativePath, entry] as const),
@@ -1131,6 +1358,11 @@ export async function startFolderRescan(options: {
     // Reversed so the first gallery id per path wins (as `find` did).
     const galleryIdByPath = new Map(
       book.gallery
+        .filter(
+          (id) =>
+            (book.assets[id]?.sourceRootId ?? options.sourceRootId) ===
+            options.sourceRootId,
+        ) // folder-change-keeps-the-photo: a changed file of this folder is never another folder's photo
         .map((id) => [book.assets[id]?.relativePath, id] as const)
         .reverse(),
     )
@@ -1363,13 +1595,18 @@ export async function rescanPhotoFolderNow(): Promise<boolean> {
   if (sourceRootId === null || photoAccessPhase !== 'idle') {
     return false
   }
+  const bookId = bookKey()
   const recalled = await recallSourceRootHandle(sourceRootId)
   if (!recalled.ok) {
     return false
   }
   const directory = recalled.value as FileSystemDirectoryHandle
   // a check while a cut-short read goes on is that read (it ends it, once)
-  const binding = await getBookPhotoRoot(bookKey())
+  const binding = await getBookPhotoRoot(bookId)
+  // another book open meanwhile: the left book's folder is not read into it
+  if (bookKey() !== bookId) {
+    return false
+  }
   const reading =
     binding.ok &&
     binding.value.sourceRootId === sourceRootId &&
@@ -1396,6 +1633,78 @@ export async function awaitFolderRescanForTests(): Promise<void> {
 }
 
 const FOLDER_IMPORT_BATCH_SIZE = IMPORT_BODY_READ_CAP
+
+/** Counts the folder reads that took the book's photos over (see {@link supersedeFolderReads}). */
+let folderReadEpoch = 0
+
+/**
+ * A new folder read takes the book's photos over (Change photo folder…, a
+ * made book's folder): every batched read begun before stops at its next
+ * batch and leaves the import flag to the new one. The result is true once a
+ * later read has taken over from this one.
+ */
+export function supersedeFolderReads(): () => boolean {
+  folderReadEpoch += 1
+  const epoch = folderReadEpoch
+  return () => folderReadEpoch !== epoch
+}
+
+/**
+ * Who a batched read writes for, taken at its start. `lost()` is true once
+ * another book is open (importPhotoFiles writes into whichever book is open
+ * when a batch runs) or a newer folder read owns the book's photos and the
+ * import flag.
+ */
+function batchedReadOwner(): {
+  lost: () => boolean
+  superseded: () => boolean
+  /** The read's book is still the open one. */
+  bookOpen: () => boolean
+} {
+  const startBookId = bookKey()
+  const startReadEpoch = folderReadEpoch
+  const superseded = (): boolean => folderReadEpoch !== startReadEpoch
+  const bookOpen = (): boolean => bookKey() === startBookId
+  return {
+    lost: () => !bookOpen() || superseded(),
+    superseded,
+    bookOpen,
+  }
+}
+
+/**
+ * A read a newer folder read took over, once it stopped: the rows of its
+ * folder that Change photo folder… could not clear (still queued for the
+ * next frame, or added by a batch in flight) leave the tray too, placed ones
+ * stay. Its folder is no longer the book's: they would show as missing. Only
+ * while the read's book is open: another book (a copy has the same folder id)
+ * keeps its photos.
+ */
+async function dropTakenOverRead(
+  owner: ReturnType<typeof batchedReadOwner>,
+  sourceRootId: string,
+): Promise<void> {
+  await awaitPendingGalleryFlush(yieldForPaint)
+  if (owner.bookOpen() && boundSourceRootId !== sourceRootId) {
+    clearGalleryAssetsForRoot(sourceRootId)
+  }
+}
+
+/**
+ * A batched read that stopped short (or was taken over in its last batch).
+ * Its progress clears unless a newer read took over: that one's progress is
+ * on show now.
+ */
+async function endStoppedRead(
+  owner: ReturnType<typeof batchedReadOwner>,
+  options: FolderImportBatchOptions,
+): Promise<void> {
+  if (owner.superseded()) {
+    await dropTakenOverRead(owner, options.sourceRootId)
+    return
+  }
+  options.onProgress(null)
+}
 
 export interface FolderImportBatchOptions {
   sourceRootId: string
@@ -1462,12 +1771,9 @@ export async function importScannedEntriesInBatches(
   if (entries.length === 0) {
     return { imported: 0, errors: [], skipped: 0 }
   }
-  // Batches belong to the book open at start: importPhotoFiles writes into
-  // whichever book is open when a batch runs, so stop once that changes.
-  const startBookId = bookKey()
-  const bookSwitched = (): boolean => bookKey() !== startBookId
+  const owner = batchedReadOwner()
   const shouldStop = (): boolean =>
-    bookSwitched() || options.isCancelled?.() === true
+    owner.lost() || options.isCancelled?.() === true
   options.onProgress({
     total: entries.length,
     completed: 0,
@@ -1564,13 +1870,13 @@ export async function importScannedEntriesInBatches(
       }
     }
   } finally {
-    // Another book's store owns its own importRunning flag.
-    if (!bookSwitched()) {
+    // Another book's store owns its own importRunning flag; a newer read owns this one's.
+    if (!owner.lost()) {
       setImportRunning(false)
     }
   }
-  if (interrupted) {
-    options.onProgress(null)
+  if (interrupted || owner.superseded()) {
+    await endStoppedRead(owner, options)
     return { imported, skipped, errors: [...errors] }
   }
   if (hookFailed !== null) {
@@ -1581,15 +1887,24 @@ export async function importScannedEntriesInBatches(
     options.onProgress(null)
     return { imported: 0, errors: [], skipped: 0 }
   }
-  if (errors.length === 0) {
-    options.onProgress(null)
-  } else {
-    options.onProgress({
-      total: entries.length,
-      completed: entries.length,
-      errors: [...errors],
-      running: false,
-    })
-  }
+  reportReadEnd(options.onProgress, entries.length, errors)
   return { imported, skipped, errors: [...errors] }
+}
+
+/** A read that went to its end: progress clears, or stays up with the files that failed. */
+function reportReadEnd(
+  onProgress: FolderImportBatchOptions['onProgress'],
+  total: number,
+  errors: readonly ImportFileError[],
+): void {
+  if (errors.length === 0) {
+    onProgress(null)
+    return
+  }
+  onProgress({
+    total,
+    completed: total,
+    errors: [...errors],
+    running: false,
+  })
 }

@@ -1571,6 +1571,47 @@ describe('bookStore', () => {
     expect(getGalleryDisplayNamesSnapshot()).toEqual(['a1'])
   })
 
+  it('names a reloaded photo by the file name of its path, not its asset id, before the session knows it', () => {
+    // Arrange: a reloaded book; the folder is not read again yet (no session meta)
+    const id = 'asset-1-IMG_1001.jpg'
+    resetBookStore({
+      book: makeBook({
+        assets: {
+          [id]: { sourceRootId: 'r1', relativePath: 'Trip/IMG_1001.jpg' },
+        },
+        gallery: [id],
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+
+    // Act + Assert
+    expect(getAssetDisplayName(id)).toBe('IMG_1001.jpg')
+    expect(getGalleryDisplayNamesSnapshot()).toEqual(['IMG_1001.jpg'])
+  })
+
+  it('queues a photo with no meta under the file name of its path, not its asset id', () => {
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        cb(0)
+        return 1
+      },
+    )
+    const id = 'asset-2-IMG_1002.jpg'
+    enqueueGalleryAssets([
+      {
+        assetId: id,
+        asset: { sourceRootId: 'r1', relativePath: 'IMG_1002.jpg' },
+      },
+      { assetId: 'bare' },
+    ])
+
+    expect(getAssetDisplayName(id)).toBe('IMG_1002.jpg')
+    expect(getAssetDisplayName('bare')).toBe('bare')
+  })
+
   it('exposes optional contentHash from the book asset record', () => {
     const hash =
       '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
