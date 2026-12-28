@@ -26,10 +26,6 @@
     "disableBudget": 10,
     "temporaryExcludes": [
       {
-        "path": "src/editor/usePasteboardCamera.ts",
-        "until": "mutation-reinclude-camera"
-      },
-      {
         "path": "src/editor/previewAspect.ts",
         "until": "mutation-reinclude-small"
       },
@@ -39,14 +35,6 @@
       },
       {
         "path": "src/editor/photoRootSession.ts",
-        "until": "photo-root-session-mutation"
-      },
-      {
-        "path": "src/editor/useChromeImport.tsx",
-        "until": "photo-root-session-mutation"
-      },
-      {
-        "path": "src/editor/EditorTopBar.tsx",
         "until": "photo-root-session-mutation"
       },
       {

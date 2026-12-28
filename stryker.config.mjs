@@ -22,10 +22,7 @@ const config = {
     '!src/project/fsa/bookLoad.worker.ts',
     '!src/editor/previewAspect.ts',
     '!src/editor/upgradeSessionAssets.ts',
-    '!src/editor/usePasteboardCamera.ts',
     '!src/editor/photoRootSession.ts',
-    '!src/editor/useChromeImport.tsx',
-    '!src/editor/EditorTopBar.tsx',
     // Browser FSA / e2e doubles: high NoCoverage dual-paths; locked by unit + e2e.
     '!src/assets/scanWalk.ts',
     '!src/photo/directoryHandleFromFiles.ts',

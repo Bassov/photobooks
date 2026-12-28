@@ -3,7 +3,7 @@
  * Tests install FSA stubs so this stays false under Playwright/Vitest doubles.
  */
 
-export type UnsupportedVariant = 'other' | 'no-api' | 'mobile'
+type UnsupportedVariant = 'other' | 'no-api' | 'mobile'
 
 export interface BrowserSupportSnapshot {
   supported: boolean

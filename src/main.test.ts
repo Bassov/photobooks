@@ -1,17 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mountPolka = vi.fn()
-const holdUiScaleAtOne = vi.fn()
 
 vi.mock('./polka/mountPolka', () => ({ mountPolka }))
-vi.mock('./ui/uiScale', () => ({ holdUiScaleAtOne }))
 
 const TREE_KEY = 'photobooks.ui.tree.v1'
 
 describe('main entry', () => {
   beforeEach(() => {
     mountPolka.mockClear()
-    holdUiScaleAtOne.mockClear()
     localStorage.removeItem(TREE_KEY)
     vi.resetModules()
   })
@@ -28,8 +25,8 @@ describe('main entry', () => {
     await vi.waitFor(() => {
       expect(mountPolka).toHaveBeenCalledOnce()
     })
-    expect(holdUiScaleAtOne).toHaveBeenCalledOnce()
     expect(document.documentElement.dataset.ui).toBeUndefined()
+    expect(document.documentElement.dataset.uiScale).toBeUndefined()
   })
 
   // `?ui=<tree>` is what an old bookmark carries; main no longer reads it.

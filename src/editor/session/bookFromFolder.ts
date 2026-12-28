@@ -72,8 +72,6 @@ export function folderSkippedStatusText(skipped: number): string {
     : `${String(skipped)} non-image files skipped`
 }
 
-export { PHOTO_FOLDER_NOT_REMEMBERED_STATUS }
-
 /** What the caller's UI hears from an import (all optional; no React here). */
 export interface FolderImportHooks {
   onImportProgress?: (progress: ImportProgress | null) => void

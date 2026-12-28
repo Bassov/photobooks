@@ -39,9 +39,6 @@ function notify(): void {
   }
 }
 
-export const STATUS_SELECTED =
-  'Photo selected to move. Activate another frame to swap or move it, or press Unplace.'
-
 export const STATUS_FRAME_LOCKED =
   'Frame is locked. Unlock it to move, resize or rotate.'
 
@@ -219,18 +216,6 @@ export function guideStatus(
   const side = offsetMm >= width ? 'right' : 'left'
   return `Vertical guide at ${String(roundTenth(local))} mm (${side} page)`
 }
-
-/** Plain press over a parent item (Designer PO2): a live-region hint, no pill. */
-export function parentItemStatus(parentName: string, mac: boolean): string {
-  const keys = mac ? '⌘⇧-click' : 'Ctrl+Shift+click'
-  return `Parent item from “${parentName}”. ${keys} to override it on this spread.`
-}
-
-export const STATUS_SWAPPED = 'Photos swapped'
-
-export const STATUS_MOVED = 'Photo moved'
-
-export const STATUS_UNPLACED = 'Photo unplaced'
 
 export function unplacedFromSpreadStatus(count: number): string {
   if (count === 1) {

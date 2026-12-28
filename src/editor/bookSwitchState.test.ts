@@ -37,12 +37,6 @@ import {
 } from './tierDisplay'
 import { getBookStoreSnapshot, resetBookStore } from './bookStore'
 import {
-  commitZoom,
-  getCommittedCamera,
-  getLiveZoom,
-  resetCameraStore,
-} from './cameraStore'
-import {
   getFilmstripAnchor,
   getFilmstripCurrentRow,
   noteFilmstripRowFocus,
@@ -162,7 +156,6 @@ function resetAll(): void {
   clearRegisteredAssetSources()
   resetGallerySelection()
   resetTextEditForTests()
-  resetCameraStore()
   resetImportErrorsStoreForTests()
   resetRelinkStore()
   resetFilmstripGridFocus()
@@ -210,20 +203,6 @@ describe('per-book editor state across a book switch', () => {
     await Promise.resolve()
 
     expect(getSelectedAssetIds()).toEqual([SHARED_ASSET])
-  })
-
-  it('a switch leaves the camera to the canvas, which fits it on mount', async () => {
-    const { bookB } = await openBookA()
-    commitZoom(2.5, 400, 300)
-
-    const opened = await openBookFromLibrary(bookB)
-    assert(opened.ok, 'expected book B open')
-
-    expect({
-      zoom: getCommittedCamera().zoom,
-      left: getCommittedCamera().scrollLeft,
-      live: getLiveZoom(),
-    }).toEqual({ zoom: 2.5, left: 400, live: 2.5 })
   })
 })
 

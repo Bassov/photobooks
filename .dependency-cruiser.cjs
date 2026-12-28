@@ -203,13 +203,6 @@ module.exports = {
       to: { path: '^uikit/src/', pathNot: '^uikit/src/(ui|core)/' },
     },
     {
-      name: 'polka-no-old-ui',
-      comment: 'The new tree does not import the old chrome (src/ui/).',
-      severity: 'error',
-      from: { path: '^src/polka/' },
-      to: { path: '^src/ui/' },
-    },
-    {
       name: 'polka-no-old-screens',
       comment:
         'The new tree imports no old screen (.tsx of src/editor/): they bring Tailwind classes. A wave Spec allows a file by name.',
@@ -231,16 +224,6 @@ module.exports = {
       severity: 'error',
       from: { path: ['^src/(ui|editor)/', '^src/App\\.tsx$'] },
       to: { path: '^src/polka/' },
-    },
-    {
-      name: 'ui-is-presentational',
-      comment:
-        'src/ui is presentational chrome: must not import domain/editor modules.',
-      severity: 'error',
-      from: { path: '^src/ui' },
-      to: {
-        path: '^src/(core|editor|project)(/|$)',
-      },
     },
   ],
   options: {

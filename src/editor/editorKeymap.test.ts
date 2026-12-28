@@ -14,7 +14,6 @@ import { suspendEditorKeys } from './editorKeysGate'
 import { installArrangeKeys } from './frameArrange'
 import { installEditorGridKeys } from './installEditorGridKeys'
 import { installEditorHistoryShortcut } from './installEditorHistoryShortcut'
-import { installEditorRotateKeys } from './installEditorRotateKeys'
 import { installLayoutCycleKeys } from './installLayoutCycleKeys'
 
 function press(init: KeyboardEventInit, target: EventTarget = window) {
@@ -179,7 +178,6 @@ describe('the editor keymap', () => {
   it('lists every moved shortcut with no two claiming one key in one mode', () => {
     for (const install of [
       installEditorGridKeys,
-      installEditorRotateKeys,
       () => installLayoutCycleKeys('run'),
       installArrangeKeys,
       installEditorHistoryShortcut,
@@ -192,7 +190,6 @@ describe('the editor keymap', () => {
       'guides',
       'snap',
       'rulers',
-      'rotate-photo',
       'cycle-layout-next',
       'cycle-layout-prev',
       'arrange-forward',

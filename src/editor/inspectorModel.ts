@@ -1,6 +1,4 @@
 import {
-  editableSpread,
-  findSpreadFrame,
   formatPageNumber,
   getSpreadPageCount,
   pageLabel,
@@ -86,21 +84,6 @@ export function inspectorView(
   return spread
     ? { kind: 'spread', spread, spreadIndex: at }
     : { kind: 'empty' }
-}
-
-/** A selected text frame opens the Text inspector, not the Photo one. */
-export function isTextFrameTarget(
-  book: Book,
-  target: FrameSource | null,
-): boolean {
-  if (target === null) {
-    return false
-  }
-  // A local text copy opens the Text inspector too.
-  const spread = editableSpread(book, target.spreadId)?.spread
-  const frame =
-    spread === undefined ? undefined : findSpreadFrame(spread, target.frameId)
-  return frame?.kind === 'text'
 }
 
 function multiView(

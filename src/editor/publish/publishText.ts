@@ -34,12 +34,6 @@ const PHASE_BANDS: Record<PublishPhase, readonly [number, number]> = {
   finish: [95, 100],
 }
 
-export const PUBLISH_NAME = 'Publish'
-export const PUBLISH_DONE_STATUS = 'Published'
-export const PUBLISH_FAILED_STATUS = "Publish didn't finish"
-export const PUBLISH_WAIT_TITLE = 'Wait until Publish finishes'
-export const EXPORT_WAIT_TITLE = 'Wait until the export finishes'
-
 /** One 0–100 integer across the phases; `total` 0 counts as done. */
 export function publishPercent(
   phase: PublishPhase,

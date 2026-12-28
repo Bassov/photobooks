@@ -270,7 +270,7 @@ export function pickerBuiltins(
 }
 
 /** My templates saved on this spread's page shape, in save order. */
-export function pickerSaved(
+function pickerSaved(
   book: Book,
   spreadIndex: number,
   mine: readonly SavedTemplate[],
