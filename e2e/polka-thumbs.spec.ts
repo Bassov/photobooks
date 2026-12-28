@@ -5,7 +5,7 @@ import {
   ensurePhotoFixtures,
   photoFixturePaths,
 } from './fixtures/ensurePhotoFixtures'
-import { bookOf, leftOutLink } from './fixtures/polkaImport'
+import { bookOf, leftOutLink, offSampleHost } from './fixtures/polkaImport'
 import {
   bandedJpeg,
   browserTrayFling,
@@ -13,6 +13,7 @@ import {
   derivedThumbCount,
   entries,
   folderWritten,
+  saveAll,
   saveAndOpen,
   settledWith,
   stageBook,
@@ -118,6 +119,32 @@ async function flingShowsNoPlaceholder(page: Page) {
   })
   expect(probe.frames).toBeGreaterThan(100)
   expect(probe).toMatchObject({ placeholderFrames: 0, maxPlaceholders: 0 })
+}
+
+/**
+ * Ctrl S, the import's tab closed, then `url` opened in a new tab of the same context (same storage), throttled from
+ * its first byte as the same-tab reopen was, `count` photos back. Returns the new tab.
+ *
+ * A measurement fix, not a loosening (perf-thumb-warm-slice, Owner Q-71): a reopen in the same tab keeps the same
+ * renderer and its V8 heap, which still holds about 90 MB of the 1000-photo import session's garbage (1.6–2 MB of
+ * it live) at `page.goto`. V8's major GC of that garbage, not the reopened book's work, was the one long frame left
+ * in the fling. A user who opens a saved book starts in a fresh tab or a fresh browser; the new tab measures that.
+ * The budget, the judgement, the fling, its frames and the throttle are the same.
+ */
+async function saveAndOpenInNewTab(
+  page: Page,
+  count: number,
+  url: string,
+): Promise<Page> {
+  await saveAll(page)
+  const context = page.context()
+  await page.close()
+  const reopened = await context.newPage()
+  await offSampleHost(reopened)
+  await applyCpuThrottling(reopened)
+  await reopened.goto(url)
+  await settledWith(reopened, count)
+  return reopened
 }
 
 /**
@@ -358,31 +385,35 @@ test.describe('frame-budget gates', () => {
     await book(page, [png()], entries(COUNT, 'bulk', 'png'), '&perf=1')
     await allCached(page, COUNT)
     await applyCpuThrottling(page)
-    // the read-back held at boot until the strip stands
-    await saveAndOpen(page, COUNT, '/?perf=1&holdBulkHydrate=1')
-    await applyCpuThrottling(page)
-    expect((await thumbStats(page)).state).toBe('idle')
-    await page.evaluate(() => {
+    // the read-back held at boot until the strip stands; the book reopened in a new tab (`saveAndOpenInNewTab`)
+    const reopened = await saveAndOpenInNewTab(
+      page,
+      COUNT,
+      '/?perf=1&holdBulkHydrate=1',
+    )
+    await applyCpuThrottling(reopened)
+    expect((await thumbStats(reopened)).state).toBe('idle')
+    await reopened.evaluate(() => {
       window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
     })
     await expect
-      .poll(async () => (await thumbStats(page)).state, {
+      .poll(async () => (await thumbStats(reopened)).state, {
         intervals: [16],
         timeout: 30_000,
       })
       .toBe('running')
-    const windowStart = await beginAttributedWindow(page)
+    const windowStart = await beginAttributedWindow(reopened)
     // held to a fling's worth of frames: under throttle each re-render of the tray is a long frame
-    const probe = await page.evaluate(browserTrayFling, {
+    const probe = await reopened.evaluate(browserTrayFling, {
       strip: STRIP,
       step: FLING_STEP_PX,
       maxFrames: 240,
     })
-    await logLongFrames(page, 'polka thumb-bulk-hydrate', windowStart)
+    await logLongFrames(reopened, 'polka thumb-bulk-hydrate', windowStart)
     expect(probe.frames).toBeGreaterThan(10)
-    await assertFlingLoafBudget(page)
+    await assertFlingLoafBudget(reopened)
     await expect
-      .poll(() => thumbStats(page), { timeout: 60_000 })
+      .poll(() => thumbStats(reopened), { timeout: 60_000 })
       .toMatchObject({ entries: COUNT, state: 'done' })
   })
 
@@ -394,23 +425,28 @@ test.describe('frame-budget gates', () => {
     await book(page, [png()], entries(COUNT, 'slice', 'png'), '&perf=1')
     await allCached(page, COUNT)
     await applyCpuThrottling(page)
-    await saveAndOpen(page, COUNT, '/?perf=1&holdBulkHydrate=1')
-    await applyCpuThrottling(page)
-    await page.evaluate(() => {
+    // the book reopened in a new tab (`saveAndOpenInNewTab`)
+    const reopened = await saveAndOpenInNewTab(
+      page,
+      COUNT,
+      '/?perf=1&holdBulkHydrate=1',
+    )
+    await applyCpuThrottling(reopened)
+    await reopened.evaluate(() => {
       window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
     })
-    const windowStart = await beginAttributedWindow(page)
+    const windowStart = await beginAttributedWindow(reopened)
     // the old in-file fling's 480 px per frame, held to its frames' worth of the strip
-    const probe = await page.evaluate(browserTrayFling, {
+    const probe = await reopened.evaluate(browserTrayFling, {
       strip: STRIP,
       step: 480,
       maxFrames: 240,
     })
-    await logLongFrames(page, 'polka thumb-warm-slice', windowStart)
+    await logLongFrames(reopened, 'polka thumb-warm-slice', windowStart)
     expect(probe.frames).toBeGreaterThan(10)
-    await assertFlingLoafBudget(page)
+    await assertFlingLoafBudget(reopened)
     await expect
-      .poll(() => thumbStats(page), { timeout: 240_000 })
+      .poll(() => thumbStats(reopened), { timeout: 240_000 })
       .toMatchObject({ entries: COUNT, pending: 0, state: 'done' })
   })
 })

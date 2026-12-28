@@ -145,8 +145,8 @@ export async function folderWritten(page: Page, count: number) {
   ).not.toHaveCount(0, { timeout: 120_000 })
 }
 
-/** Ctrl S, nothing left to write, then `url` (else a reload) on the same storage, `count` photos back. */
-export async function saveAndOpen(page: Page, count: number, url?: string) {
+/** Ctrl S, then nothing left to write. */
+export async function saveAll(page: Page) {
   await page.keyboard.press('Control+s')
   await expect
     .poll(
@@ -159,6 +159,11 @@ export async function saveAndOpen(page: Page, count: number, url?: string) {
       { timeout: 60_000 },
     )
     .toBe(true)
+}
+
+/** `saveAll`, then `url` (else a reload) on the same storage, `count` photos back. */
+export async function saveAndOpen(page: Page, count: number, url?: string) {
+  await saveAll(page)
   if (url === undefined) await page.reload()
   else await page.goto(url)
   await settledWith(page, count)
