@@ -136,13 +136,22 @@ export async function settledWith(
   await page.evaluate(() => document.fonts.ready)
 }
 
-/** The making's closing toast: the book's photo folder is written, a reload finds the photos (not missing). */
+/** The folder's read is over (a book made from a folder shows no making and no closing toast: new-book-starts-empty):
+ *  `count` photos in the book, no import runs, the tray's reading line gone; the book's photo folder is written
+ *  before the read starts, so a reload finds the photos (not missing). */
 export async function folderWritten(page: Page, count: number) {
+  await expect
+    .poll(
+      async () => {
+        const b = await bookOf(page).catch(() => null)
+        return b !== null && !b.importRunning ? b.gallery.length : -1
+      },
+      { timeout: 120_000 },
+    )
+    .toBe(count)
   await expect(
-    page.locator('.pk-toast').filter({
-      hasText: `${String(count)} ${count === 1 ? 'photo' : 'photos'} from Trip`,
-    }),
-  ).not.toHaveCount(0, { timeout: 120_000 })
+    tray(page).locator('.pk-tray-l2', { hasText: 'Reading photos' }),
+  ).toHaveCount(0, { timeout: 120_000 })
 }
 
 /** Ctrl S, nothing left to write, then `url` (else a reload) on the same storage, `count` photos back. */

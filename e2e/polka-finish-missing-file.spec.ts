@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { readExport } from './fixtures/printJob'
 import { standInPng } from './fixtures/samplePhotos'
 
@@ -132,11 +133,8 @@ async function makeBook(page: Page) {
     { timeout: 30_000 },
   )
   await expect.poll(() => importRunning(page), { timeout: 30_000 }).toBe(false)
-  // `importRunning` is false before the making's read starts too: the closing toast says the book is filled.
-  await expect(page.locator('.pk-toast:not([data-exiting])')).toContainText(
-    `${String(PHOTOS.length)} photos from Trip`,
-    { timeout: 30_000 },
-  )
+  // the new book starts empty: the tray's Fill empty frames lays it out
+  await fillMadeBook(page, PHOTOS.length)
 }
 
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Finish' })

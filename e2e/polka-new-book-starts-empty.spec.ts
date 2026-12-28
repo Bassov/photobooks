@@ -3,7 +3,7 @@ import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 import {
   bookNow,
-  carry,
+  dispatch,
   editorOpen,
   expectSaved,
   openSpread,
@@ -174,13 +174,19 @@ async function paintsAPhoto(page: Page, at: { x: number; y: number }) {
   )
 }
 
-/** Tray tile `id` carried onto `to` (page px). */
-async function carryTile(page: Page, id: string, to: { x: number; y: number }) {
-  const tile = trayTile(page, id)
-  await tile.scrollIntoViewIfNeeded()
-  const b = await tile.boundingBox()
-  if (b === null) throw new Error(`no tile ${id}`)
-  await carry(page, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, to)
+/** Photo `id` placed in the first frame of pages 2–3: one step of the book's history, as a drop is. */
+async function placeOnPages23(page: Page, id: string) {
+  await expect(trayTile(page, id)).toBeVisible()
+  const spread = (await bookNow(page)).spreads[1]
+  const frame = spread?.frames[0]
+  if (spread === undefined || frame === undefined)
+    throw new Error('pages 2–3 hold no frame')
+  await dispatch(page, {
+    type: 'place',
+    spreadId: spread.id,
+    frameId: frame.id,
+    assetId: id,
+  })
 }
 
 test('a book made from a folder of 40 photos starts empty: the tray holds 40, no frame a photo, Undo off', async ({
@@ -218,10 +224,11 @@ test('a photo placed during the read, then a reload: only that photo is placed w
     })
     .toBeGreaterThan(0)
 
-  // the person places one photo from the tray on pages 2–3 while the folder is read
+  // the person opens pages 2–3 while the folder is read and places one photo there (the kit's tray takes no carry
+  // while it reads, `uikit/src/frame/Tray/Tray.tsx` onCarry: the book's own place op stands in for the hand)
   await openSpread(page, 1)
   const id = (await bookRead(page)).gallery[0] ?? ''
-  await carryTile(page, id, await leftPageMiddle(page))
+  await placeOnPages23(page, id)
   await expect.poll(async () => (await bookRead(page)).placed).toEqual([id])
   await expectSaved(page)
 

@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import jpeg from 'jpeg-js'
 import { expect, test } from './fixtures/coverage'
-import { expectBookMade } from './fixtures/madeBook'
+import { fillMadeBook } from './fixtures/madeBook'
 import {
   type FolderFile,
   makeBook,
@@ -128,7 +128,7 @@ async function expectViewPainted(page: Page) {
 /** A book made from the first `photos` of the folder: every photo placed, the whole book in view at 1440 × 900. */
 async function made(page: Page, photos: number) {
   await makeBook(page, FILES.slice(0, photos))
-  await expectBookMade(page, photos)
+  await fillMadeBook(page, photos)
   await expect(scroller(page)).toBeVisible()
   await expect.poll(async () => (await placedIds(page)).length).toBe(photos)
   const cells = await spreadCells(page).count()

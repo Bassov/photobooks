@@ -15,6 +15,11 @@ import {
 } from '../bookStore'
 import type { ImportProgress } from '../importPhotos'
 import {
+  getImportProgress,
+  resetImportProgressForTests,
+  subscribeImportProgress,
+} from '../importProgressStore'
+import {
   getImportErrors,
   resetImportErrorsStoreForTests,
 } from '../importErrorsStore'
@@ -403,6 +408,31 @@ describe('a new book starts empty', () => {
     expect(onImportProgress).toHaveBeenCalledWith(
       expect.objectContaining({ completed: 2, total: 2 }),
     )
+  })
+
+  it('the tray’s reading line counts the read: the import progress lands in its store unless the caller hears it', async () => {
+    scanFinds('a.jpg', 'b.jpg')
+    const seen: (ImportProgress | null)[] = []
+    const stop = subscribeImportProgress(() => {
+      seen.push(getImportProgress())
+    })
+    importLands([
+      { id: 'a', name: 'a.jpg' },
+      { id: 'b', name: 'b.jpg' },
+    ])
+
+    await makeBookFromFolder(folder('Trip'))
+    const heard = vi.fn()
+    await makeBookFromFolder(folder('Trip'), { onImportProgress: heard })
+
+    stop()
+    expect(seen).toContainEqual(
+      expect.objectContaining({ completed: 0, total: 2, running: true }),
+    )
+    expect(heard).toHaveBeenCalledWith(
+      expect.objectContaining({ completed: 2, total: 2 }),
+    )
+    resetImportProgressForTests()
   })
 
   it('the files seam makes the book the same way: nothing placed, no making', async () => {

@@ -1,18 +1,60 @@
 import { expect, type Page } from '@playwright/test'
 
+interface StoreRead {
+  importRunning: boolean
+  gallery: number
+  placed: number
+}
+
+const storeRead = (page: Page): Promise<StoreRead> =>
+  page.evaluate(() => {
+    const api = window.__photobooksProject as unknown as {
+      getBookStoreSnapshot: () => {
+        importRunning: boolean
+        book: {
+          gallery: string[]
+          spreads: { frames: { assetId?: string }[] }[]
+        }
+      }
+    }
+    const { book, importRunning } = api.getBookStoreSnapshot()
+    return {
+      importRunning,
+      gallery: book.gallery.length,
+      placed: book.spreads
+        .flatMap((s) => s.frames)
+        .filter((f) => f.assetId !== undefined).length,
+    }
+  })
+
 /**
- * The book made from the folder `folder` is filled: the making's closing toast (`N photos from <folder>`) stands.
- * `importRunning` alone is false both before the making's read starts (the folder's binding is written first) and
- * after it ends, before the photos are placed; the toast comes only once the making is done. Call it after the
- * editor stands and `importRunning` is false, before reading the book.
+ * The book made from a folder of `photos` photos, read to its end and filled by the person (new-book-starts-empty:
+ * the app never lays out a folder's book): the tray holds every photo, its reading line is gone, then its
+ * `Fill empty frames` is pressed and frames hold photos. Call it once the editor stands on the new book. The fill is
+ * one step of the book's history (Undo takes it back).
  */
-export async function expectBookMade(
-  page: Page,
-  photos: number,
-  folder = 'Trip',
-) {
-  await expect(page.locator('.pk-toast:not([data-exiting])')).toContainText(
-    `${String(photos)} photos from ${folder}`,
+export async function fillMadeBook(page: Page, photos: number) {
+  const tray = page.locator('.pk-frame-tray > .pk-tray')
+  await expect
+    .poll(
+      async () => {
+        const now = await storeRead(page)
+        return now.importRunning ? -1 : now.gallery
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(photos)
+  await expect(tray.locator('.pk-tray-strip [data-photo]')).toHaveCount(
+    photos,
     { timeout: 30_000 },
   )
+  // a new book from a folder holds no photo of it on its pages
+  expect((await storeRead(page)).placed).toBe(0)
+  const fill = tray.locator('.pk-tray-fill')
+  await expect(fill).toBeEnabled({ timeout: 30_000 })
+  await expect(fill).not.toHaveAttribute('aria-disabled', 'true')
+  await fill.click()
+  await expect
+    .poll(async () => (await storeRead(page)).placed, { timeout: 30_000 })
+    .toBeGreaterThan(0)
 }

@@ -23,6 +23,7 @@ import {
 } from '../editorStatus'
 import { enqueueScannedGalleryList } from '../enqueueScannedGalleryList'
 import { importErrorsStatusText } from '../importErrorsStatus'
+import { setImportProgress } from '../importProgressStore'
 import { appendImportErrors } from '../importErrorsStore'
 import type { ImportPhotoResult, ImportProgress } from '../importPhotos'
 import { orderScannedForVisibleFirst } from '../orderScannedForVisibleFirst'
@@ -362,10 +363,17 @@ async function createAndImport(
     return { ok: false, code: created.code }
   }
   // The book opens with its empty pages; the folder's photos land in the tray
-  // as it is read (a plain folder read: a reload reads on). Nothing is placed:
-  // filling is the person's (the tray's fill button).
+  // as it is read, its reading line counting them (the tray's Change folder
+  // reports the same way); a reload reads on. Nothing is placed: filling is
+  // the person's (the tray's fill button).
   try {
-    await importFolderIntoBook(directory, knownFiles, false, hooks, scanned)
+    await importFolderIntoBook(
+      directory,
+      knownFiles,
+      false,
+      { onImportProgress: setImportProgress, ...hooks },
+      scanned,
+    )
   } catch (error) {
     await removeHalfMade(created.value.id)
     throw error

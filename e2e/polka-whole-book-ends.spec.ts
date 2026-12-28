@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { animationsSettled } from './fixtures/animationsSettled'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { dispatch, openProduct } from './fixtures/polkaBookSettings'
 import { resting } from './fixtures/restingBoxes'
@@ -139,9 +140,9 @@ async function settledEditor(page: Page) {
   await page.evaluate(() => document.fonts.ready)
 }
 
-/** `/`, the library `Polka`, a book from the OPFS folder `Trip` of six photos; the making's toast landed. */
+/** `/`, the library `Polka`, a book from the OPFS folder `Trip` of six photos, filled by the tray's button. */
 async function photoBook(page: Page) {
-  // the making from the folder takes its own time
+  // the folder's read takes its own time
   test.setTimeout(90_000)
   await page.addInitScript(
     (given) => {
@@ -179,8 +180,8 @@ async function photoBook(page: Page) {
   }, FILES)
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
   await settledEditor(page)
-  // the making's closing toast replaces any toast asserted before it lands
-  await expect(toast(page, /photos from Trip/)).toBeVisible({ timeout: 30_000 })
+  // the new book starts empty: the tray's Fill empty frames lays it out
+  await fillMadeBook(page, FILES.length)
 }
 
 /** The first `n` photos of the book's gallery. */
