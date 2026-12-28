@@ -98,6 +98,53 @@ describe('startMove', () => {
     expect(undo()).toBeNull()
   })
 
+  it('Undo while held puts the frame back; the next pointer move carries it from there to under the pointer', () => {
+    const move = grab()
+    move.move(140, 100)
+    expect(rectOf('a')).toMatchObject({ x: 30, y: 10 })
+    undoBook()
+    expect(rectOf('a')).toMatchObject({ x: 10, y: 10 })
+    move.move(144, 100)
+    expect(move.end()).toBe(true)
+    // 44 px at 2 px a millimetre from x 10, not 10 + 2 (the 4 px since the last event)
+    expect(rectOf('a')).toMatchObject({ x: 32, y: 10 })
+    expect(undo()).toBe('Move frame')
+    undoBook()
+    expect(rectOf('a')).toMatchObject({ x: 10, y: 10 })
+  })
+
+  it('Undo while held and no pointer move after: the frame stays where the undo put it', () => {
+    const move = grab()
+    move.move(140, 100)
+    undoBook()
+    move.end()
+    expect(rectOf('a')).toMatchObject({ x: 10, y: 10 })
+  })
+
+  it('the carried frame gone from the book while held: the next pointer move writes nothing', () => {
+    const move = grab()
+    move.move(140, 100)
+    reset([makeFrame({ id: 'b' })])
+    const gone = getBookStoreSnapshot().book
+    move.move(150, 100)
+    expect(move.end()).toBe(true)
+    expect(getBookStoreSnapshot().book).toBe(gone)
+  })
+
+  it('a press on a spread the book does not have: a drag, nothing written', () => {
+    const was = getBookStoreSnapshot().book
+    const move = startMove({
+      spreadId: 's9',
+      ids: ['a'],
+      x: 100,
+      y: 100,
+      paper: PAPER,
+    })
+    move.move(140, 100)
+    expect(move.end()).toBe(true)
+    expect(getBookStoreSnapshot().book).toBe(was)
+  })
+
   it('reaches over the page edge into the bleed and stays there', () => {
     const move = grab()
     move.move(70, 70)

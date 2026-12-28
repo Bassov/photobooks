@@ -3357,22 +3357,183 @@ describe('projectSession public paths', () => {
     })
   })
 
-  it('createBookInLibrary persists the new ids and clears a pending save', async () => {
-    const { ids, storage } = await bindLibrary()
-    const save = vi.spyOn(storage, 'saveBook')
+  it('createBookInLibrary saves the open book first, then persists the new ids', async () => {
+    const { ids, storage, bookId } = await bindLibrary()
     edit('2-up')
     expect(getProjectSessionSnapshot().savePhase).toBe('pending')
 
     const created = await createBookInLibrary('Next')
 
     assert(created.ok, 'expected create')
+    const left = await storage.loadBook(bookId)
+    assert(left.ok, 'expected the left book')
+    expect(left.value.spreads[0]?.templateId).toBe('2-up')
     expect(ids.getItem(ACTIVE_BOOK_KEY)).toBe(created.value.id)
     expect(getProjectSessionSnapshot()).toMatchObject({
       bookId: created.value.id,
       dirty: false,
       savePhase: 'idle',
     })
-    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('createBookInLibrary keeps the open book when its save fails', async () => {
+    const { storage, bookId } = await bindLibrary()
+    edit('2-up')
+    vi.spyOn(storage, 'saveBook').mockResolvedValueOnce({
+      ok: false,
+      code: 'corrupted',
+    })
+    const before = await storage.listBooks()
+    assert(before.ok, 'expected a listing')
+
+    const created = await createBookInLibrary('Next')
+
+    expect(created.ok).toBe(false)
+    expect(getProjectSessionSnapshot()).toMatchObject({ bookId, dirty: true })
+    expect(getBookStoreSnapshot().book.spreads[0]?.templateId).toBe('2-up')
+    const after = await storage.listBooks()
+    assert(after.ok, 'expected a listing')
+    expect(after.value).toHaveLength(before.value.length)
+  })
+
+  it('saves of one book land in order: a first save that ends last leaves the newest edit', async () => {
+    const { storage, bookId } = await bindLibrary()
+    const write = storage.saveBook.bind(storage)
+    let release = (): void => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const save = vi
+      .spyOn(storage, 'saveBook')
+      .mockImplementationOnce(async (book) => {
+        await gate
+        return write(book)
+      })
+    edit('2-up')
+    saveBookNow()
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+    edit('4-grid')
+
+    const left = leaveEditorForLibrary()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    release()
+    await left
+
+    const saved = await storage.loadBook(bookId)
+    assert(saved.ok, 'expected the saved book')
+    expect(saved.value.spreads[0]?.templateId).toBe('4-grid')
+  })
+
+  describe('a leave copy', () => {
+    function keepCopy(copies: Storage, title: string): void {
+      const book = getBookStoreSnapshot().book
+      const spreadId = book.spreads[0]?.id
+      assert(spreadId !== undefined, 'expected a spread')
+      copies.setItem(
+        `photobooks:leave-copy:${book.id}`,
+        JSON.stringify({
+          ...book,
+          title,
+          spreads: book.spreads.map((spread) =>
+            spread.id === spreadId ? { ...spread, templateId: '2-up' } : spread,
+          ),
+        }),
+      )
+    }
+
+    it('plus a shelf rename opens with the new title and the copy’s edits', async () => {
+      const copies = memoryStorage()
+      const { storage, bookId } = await bindLibrary({ debounceMs: 10 })
+      configureProjectSession({ leaveCopyStorage: copies })
+      keepCopy(copies, 'Title in the tab')
+      await leaveEditorForLibrary()
+
+      const renamed = await renameBookInLibrary(bookId, 'Shelf title')
+      assert(renamed.ok, 'expected rename')
+      await tryActivateLibraryBookForTests(bookId)
+
+      const opened = getBookStoreSnapshot().book
+      expect(opened.title).toBe('Shelf title')
+      expect(opened.spreads[0]?.templateId).toBe('2-up')
+      await vi.waitFor(() => {
+        expect(getProjectSessionSnapshot().dirty).toBe(false)
+      })
+      const saved = await storage.loadBook(bookId)
+      assert(saved.ok, 'expected the saved book')
+      expect(saved.value.title).toBe('Shelf title')
+      expect(saved.value.spreads[0]?.templateId).toBe('2-up')
+    })
+
+    it('takes a shelf rename to the title the file already has', async () => {
+      const copies = memoryStorage()
+      const { bookId } = await bindLibrary()
+      configureProjectSession({ leaveCopyStorage: copies })
+      keepCopy(copies, 'Title in the tab')
+      await leaveEditorForLibrary()
+
+      const renamed = await renameBookInLibrary(bookId, '')
+
+      assert(renamed.ok, 'expected rename')
+      expect(
+        JSON.parse(String(copies.getItem(`photobooks:leave-copy:${bookId}`))),
+      ).toMatchObject({ title: '' })
+    })
+
+    it('is what Duplicate copies', async () => {
+      const copies = memoryStorage()
+      const { bookId } = await bindLibrary()
+      configureProjectSession({ leaveCopyStorage: copies })
+      keepCopy(copies, 'Trip')
+      await leaveEditorForLibrary()
+
+      const duplicated = await duplicateBookInLibrary(bookId)
+
+      assert(duplicated.ok, 'expected duplicate')
+      expect(duplicated.value.title).toBe('Trip (copy)')
+      expect(duplicated.value.spreads[0]?.templateId).toBe('2-up')
+    })
+
+    it('plus access given later reaches the storage before Saved is shown', async () => {
+      const copies = memoryStorage()
+      const { storage, session, bookId } = await bindLibrary({
+        debounceMs: 10,
+      })
+      configureProjectSession({ leaveCopyStorage: copies })
+      keepCopy(copies, 'Trip')
+      configureProjectSession({
+        session: {
+          ...session,
+          recallLibraryHandle: () =>
+            Promise.resolve({ ok: false, code: 'permission-required' }),
+        },
+      })
+      await tryRestore()
+      expect(getProjectSessionSnapshot().accessPhase).toBe(
+        'permission-required',
+      )
+      configureProjectSession({ session })
+
+      const granted = await regrantLibraryWithHandleForTests({ name: 'Lib' })
+
+      assert(granted.ok, 'expected the grant')
+      expect(getProjectSessionSnapshot().bookId).toBe(bookId)
+      // The copy is not on the storage yet, so the bar must not say "Saved".
+      const onDisk = await storage.loadBook(bookId)
+      assert(onDisk.ok, 'expected the book')
+      expect(onDisk.value.spreads[0]?.templateId).not.toBe('2-up')
+      expect(getProjectSessionSnapshot().dirty).toBe(true)
+      await vi.waitFor(() => {
+        expect(getProjectSessionSnapshot()).toMatchObject({
+          dirty: false,
+          savePhase: 'idle',
+        })
+      })
+      const saved = await storage.loadBook(bookId)
+      assert(saved.ok, 'expected the saved book')
+      expect(saved.value.spreads[0]?.templateId).toBe('2-up')
+    })
   })
 
   it('createBookInLibrary without a library reports it', async () => {

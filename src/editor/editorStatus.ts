@@ -4,6 +4,21 @@ type Listener = () => void
 export const PHOTO_FOLDER_NOT_REMEMBERED_STATUS =
   'Photos added; the folder will need to be added again after reload'
 
+/** The open's sentence; a book saved with removed photos says so (preflight's words). */
+export function restoredStatus(emptied: number): string {
+  if (emptied === 0) {
+    return 'Book restored'
+  }
+  return emptied === 1
+    ? 'Book restored. 1 photo can’t be found; its place is empty'
+    : `Book restored. ${String(emptied)} photos can’t be found; their places are empty`
+}
+
+/** The open's sentence about photos a damaged save lost (shown on the table, not only announced). */
+export function isLostPhotosStatus(status: string): boolean {
+  return /^Book restored\. \d+ photos? can’t be found/.test(status)
+}
+
 let text = ''
 const listeners = new Set<Listener>()
 

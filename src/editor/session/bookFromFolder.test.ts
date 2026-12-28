@@ -7,12 +7,15 @@ import { createImportFileError } from '../../photo/assetPool'
 import { getEditorStatus, setEditorStatus } from '../editorStatus'
 import {
   applyBookOpWithoutHistory,
+  dispatchBookOp,
   getBookStoreSnapshot,
   getHistorySnapshot,
   resetBookStore,
   subscribeBookStore,
+  undoBook,
   type AssetSessionMeta,
 } from '../bookStore'
+import { resetPendingHashesForTests, trackHashJob } from '../pendingHashes'
 import type { ImportProgress } from '../importPhotos'
 import {
   getImportErrors,
@@ -33,6 +36,7 @@ import {
   placeResumedMaking,
 } from './bookFromFolder'
 import {
+  beginMaking,
   clearMaking,
   getMakingSnapshot,
   skipMaking,
@@ -58,6 +62,8 @@ const io = vi.hoisted(() => ({
   endRead: vi.fn<(bookId: string, rootId?: string) => Promise<void>>(),
   remove: vi.fn<(bookId: string) => Promise<unknown>>(),
   sources: [] as { options: unknown; scanRoot: () => Promise<unknown> }[],
+  /** Runs as the library's book list is read. */
+  onList: vi.fn<() => void>(),
 }))
 
 vi.mock('../../assets', async (original) => ({
@@ -76,15 +82,17 @@ vi.mock('../../project/session/sourceRootEntryIndex', () => ({
 vi.mock('../projectSession', async (original) => ({
   ...(await original<typeof import('../projectSession')>()),
   isLibraryBacked: () => true,
-  listLibraryBooks: () =>
-    Promise.resolve({
+  listLibraryBooks: () => {
+    io.onList()
+    return Promise.resolve({
       ok: !io.listFails,
       code: 'corrupted',
       value: io.titles.map((title, index) => ({
         id: `b${String(index)}`,
         title,
       })),
-    }),
+    })
+  },
   createBookInLibrary: io.create,
   deleteBookInLibrary: io.remove,
 }))
@@ -711,7 +719,8 @@ describe('placeResumedMaking on a spread half placed', () => {
       importExpectedCount: 0,
     })
 
-    await placeResumedMaking()
+    // the making is over all the same: its mark may go
+    expect(await placeResumedMaking()).toBe(true)
 
     expect(getBookStoreSnapshot().book).toBe(book)
   })
@@ -762,6 +771,275 @@ describe('a book switched while its folder is read', () => {
 
     expect(io.clearForReplace).not.toHaveBeenCalled()
     expect(io.remove).toHaveBeenCalledExactlyOnceWith(made)
+  })
+})
+
+describe('a making left for another book', () => {
+  afterEach(() => {
+    clearMaking()
+    resetPendingHashesForTests()
+  })
+
+  /** The other book, opened by the user: three unplaced photos and one placed by hand (a step to undo). */
+  function openOther(): Book {
+    resetBookStore({
+      book: {
+        ...makeBook({
+          assets: { x: {}, y: {}, z: {} },
+          gallery: ['x', 'y', 'z'],
+          spreads: [
+            makeSpread({
+              id: 'other-spread',
+              frames: [
+                makeFrame({ id: 'f1' }),
+                makeFrame({ id: 'f2' }),
+                makeFrame({ id: 'f3' }),
+              ],
+            }),
+          ],
+        }),
+        id: 'other-book',
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    dispatchBookOp({
+      type: 'place',
+      spreadId: 'other-spread',
+      frameId: 'f1',
+      assetId: 'x',
+    })
+    return getBookStoreSnapshot().book
+  }
+
+  /** The other book is as the user left it, and its own Undo takes their step back. */
+  function expectOtherUntouched(other: Book | undefined): void {
+    expect(other).toBeDefined()
+    expect(getBookStoreSnapshot().book).toBe(other)
+    expect(getHistorySnapshot()).toEqual(
+      expect.objectContaining({ canUndo: true }),
+    )
+    undoBook()
+    expect(placedOrder()).toEqual([])
+  }
+
+  /** A hash job the making waits on until `release`. */
+  function holdHashes(): () => void {
+    let release = (): void => undefined
+    void trackHashJob(
+      new Promise<void>((resolve) => {
+        release = resolve
+      }),
+    )
+    return () => {
+      release()
+    }
+  }
+
+  it('opened while the photos are read: the other book is unchanged, the show is gone at once and the mark stays', async () => {
+    scanFinds('a.jpg', 'b.jpg')
+    const made = makeBook({ title: 'Trip' })
+    io.create.mockImplementation(() => {
+      // the session opens the new book, as `createBookInLibrary` does
+      resetBookStore({
+        book: made,
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      return Promise.resolve({ ok: true, value: made })
+    })
+    const opened: { other?: Book } = {}
+    let shownOnSwitch: unknown = 'not switched'
+    io.importEntries.mockImplementation(() => {
+      opened.other = openOther()
+      shownOnSwitch = getMakingSnapshot()
+      return Promise.resolve({ imported: 0, skipped: 0, errors: [] })
+    })
+
+    const result = await makeBookFromFolder(folder('Trip'))
+
+    expect(result).toEqual({ ok: true, book: made })
+    expect(shownOnSwitch).toBeNull()
+    expect(getMakingSnapshot()).toBeNull()
+    // the made book stays marked as a making: opening it again reads on and places it
+    expect(io.persist).toHaveBeenCalledExactlyOnceWith(
+      'root-new',
+      folder('Trip'),
+      'making',
+    )
+    expect(io.endRead).not.toHaveBeenCalled()
+    expect(io.remove).not.toHaveBeenCalled()
+    expectOtherUntouched(opened.other)
+  })
+
+  it('opened while the photos are sorted: nothing lands in it and the mark stays', async () => {
+    scanFinds('a.jpg')
+    let release = (): void => undefined
+    importLands([{ id: 'a', name: 'a.jpg' }], () => {
+      release = holdHashes()
+    })
+
+    const making = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(getMakingSnapshot()?.phase).toBe('sorting')
+    })
+    const other = openOther()
+    expect(getMakingSnapshot()).toBeNull()
+    release()
+
+    expect((await making).ok).toBe(true)
+    expect(io.endRead).not.toHaveBeenCalled()
+    expectOtherUntouched(other)
+  })
+
+  it('opened while the folder is walked: nothing is made', async () => {
+    const opened: { other?: Book } = {}
+    io.scan.mockImplementation(() => {
+      opened.other = openOther()
+      return Promise.resolve({ ok: true, value: entries('a.jpg') })
+    })
+
+    const result = await makeBookFromFolder(folder('Trip'))
+
+    expect(result).toEqual({ ok: false, reason: 'left' })
+    expectNothingWritten()
+    expect(getMakingSnapshot()).toBeNull()
+    expectOtherUntouched(opened.other)
+  })
+
+  it('opened while the library’s books are listed: nothing is made', async () => {
+    scanFinds('a.jpg')
+    io.onList.mockImplementationOnce(() => {
+      openOther()
+    })
+
+    expect(await makeBookFromFolder(folder('Trip'))).toEqual({
+      ok: false,
+      reason: 'left',
+    })
+    expect(io.create).not.toHaveBeenCalled()
+  })
+
+  it('a making begun in the book opened since is that book’s own', async () => {
+    scanFinds('a.jpg')
+    io.importEntries.mockImplementation(() => {
+      openOther()
+      beginMaking(5)
+      return Promise.resolve({ imported: 0, skipped: 0, errors: [] })
+    })
+
+    await makeBookFromFolder(folder('Trip'))
+
+    expect(getMakingSnapshot()).toEqual(
+      expect.objectContaining({ phase: 'reading', read: 0, total: 5 }),
+    )
+  })
+
+  it('a left making that throws leaves the making of the book opened since', async () => {
+    scanFinds('a.jpg')
+    io.importEntries.mockImplementation(() => {
+      openOther()
+      beginMaking(5)
+      return Promise.reject(new Error('gone'))
+    })
+
+    await expect(makeBookFromFolder(folder('Trip'))).rejects.toThrow('gone')
+
+    expect(getMakingSnapshot()).toEqual(
+      expect.objectContaining({ phase: 'reading', total: 5 }),
+    )
+  })
+
+  it('a finished making lets go of the book: a later switch leaves the next making alone', async () => {
+    scanFinds('a.jpg')
+    importLands([{ id: 'a', name: 'a.jpg' }])
+    await makeBookFromFolder(folder('Trip'))
+    beginMaking(5)
+
+    openOther()
+
+    expect(getMakingSnapshot()).toEqual(
+      expect.objectContaining({ phase: 'reading', total: 5 }),
+    )
+  })
+
+  it('a chosen folder left while it is walked says nothing in the other book', async () => {
+    io.scan.mockImplementation(() => {
+      openOther()
+      return Promise.resolve({ ok: false, code: 'not-found' })
+    })
+
+    await changePhotoFolder(folder('Trip'))
+
+    expect(getEditorStatus()).toBe('')
+    expect(io.persistIndex).not.toHaveBeenCalled()
+  })
+
+  it('a chosen folder left while it is bound binds nothing to the other book', async () => {
+    io.bind.mockImplementation(() => {
+      openOther()
+      return Promise.resolve({ sourceRootId: 'root-new' })
+    })
+
+    await changePhotoFolder(folder('Trip'))
+
+    expect(io.persist).not.toHaveBeenCalled()
+  })
+
+  it('a chosen folder left while its list paints reads no photo into the other book', async () => {
+    scanFinds('a.jpg')
+    io.persistIndex.mockImplementation(() => {
+      // the user's click lands in the paint the read yields to
+      setTimeout(() => {
+        openOther()
+      }, 0)
+      return Promise.resolve()
+    })
+
+    await changePhotoFolder(folder('Trip'))
+
+    expect(io.importEntries).not.toHaveBeenCalled()
+  })
+
+  it('a resumed making left before its photos settle places nothing and says so', async () => {
+    importLands([
+      { id: 'a', name: 'a.jpg' },
+      { id: 'b', name: 'b.jpg' },
+    ])
+    await io.importEntries(null, [], { onProgress: () => undefined })
+    const release = holdHashes()
+
+    const placing = placeResumedMaking()
+    const other = openOther()
+    release()
+
+    expect(await placing).toBe(false)
+    expectOtherUntouched(other)
+  })
+
+  it('a resumed making in its own book says it is placed', async () => {
+    importLands([{ id: 'a', name: 'a.jpg' }])
+    await io.importEntries(null, [], { onProgress: () => undefined })
+
+    expect(await placeResumedMaking()).toBe(true)
+    expect(placedOrder()).toEqual(['a'])
+  })
+
+  it('a chosen folder left before its list lands imports nothing into the other book', async () => {
+    scanFinds('a.jpg')
+    const opened: { other?: Book } = {}
+    io.persistIndex.mockImplementation(() => {
+      opened.other = openOther()
+      return Promise.resolve()
+    })
+
+    await changePhotoFolder(folder('Trip'))
+
+    expect(io.importEntries).not.toHaveBeenCalled()
+    expect(io.endRead).not.toHaveBeenCalled()
+    expectOtherUntouched(opened.other)
   })
 })
 

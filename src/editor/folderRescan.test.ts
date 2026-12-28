@@ -331,6 +331,43 @@ describe('startFolderRescan', () => {
     })
   })
 
+  it("a changed file of this folder never goes to another folder's photo of its path", async () => {
+    // An extension-less HEIC name: the list-first pass skips it, so this
+    // folder has no photo of the path when the changed-path pass runs.
+    const tree = createMemoryAssetDirectory()
+    tree.putFile('IMG_1', new Uint8Array([1, 2, 3]), 99)
+    const sourceRootId = 'root-changed-own'
+    registerAssetSource(
+      sourceRootId,
+      createFsaAssetSource({ rootId: sourceRootId, directory: tree.root }),
+    )
+    await putSourceRootEntryIndex(sourceRootId, {
+      version: 1,
+      entries: { IMG_1: { byteSize: 2, mtimeMs: 10 } },
+    })
+    const other = {
+      sourceRootId: 'root-before',
+      relativePath: 'IMG_1',
+      byteSize: 7,
+      mtimeMs: 7,
+    }
+    resetBookStore({
+      book: makeBook({ gallery: ['before'], assets: { before: other } }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    const retainSpy = vi.spyOn(assetSources, 'retainAssetSource')
+
+    await startFolderRescan({ sourceRootId, runLazy: false })
+    await awaitFolderRescanForTests()
+
+    expect(retainSpy.mock.calls.map(([assetId]) => assetId)).not.toContain(
+      'before',
+    )
+    expect(getBookStoreSnapshot().book.assets.before).toEqual(other)
+  })
+
   it('always walks scanRoot even when a matching entry index already exists', async () => {
     const tree = createMemoryAssetDirectory()
     tree.putFile('shot.jpg', new Uint8Array([1, 2]), 10)

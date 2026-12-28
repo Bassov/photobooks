@@ -3,6 +3,7 @@ import {
   getDeferredRevokeCountForTests,
   revokeObjectUrlWhenUnused,
 } from '../lib/objectUrlRevoke'
+import { bindAssetScope, noteAssetScope } from '../photo/assetSources'
 import {
   clearSpreadTiers,
   clearStaleDisplayedPreview,
@@ -99,6 +100,56 @@ describe('tierDisplay', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(getDisplayedPreview('a')).toBeUndefined()
+  })
+
+  it('another book drops the shown pictures and the queued swaps; readers hear it after the task', async () => {
+    const decoded: (() => void)[] = []
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          decoded.push(resolve)
+        }),
+    )
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        cb(0)
+        return 1
+      },
+    )
+    let book = 'book-a'
+    bindAssetScope(() => book)
+    setSpreadTiers('s0', new Map([['a', 320]]))
+    queueTierSwap('a', 320, 'blob:a')
+    await Promise.resolve()
+    decoded.shift()?.()
+    for (let step = 0; step < 4; step += 1) await Promise.resolve()
+    expect(getDisplayedPreview('a')).toBe('blob:a')
+    // one swap decoding, one queued behind it: both are the left book's
+    queueTierSwap('a', 320, 'blob:a2')
+    queueTierSwap('a', 320, 'blob:a3')
+    await Promise.resolve()
+    const heard = vi.fn()
+    const off = subscribeTierDisplay(heard)
+
+    book = 'book-b'
+    noteAssetScope()
+    expect(heard).not.toHaveBeenCalled()
+    await Promise.resolve()
+    expect(heard).toHaveBeenCalled()
+    expect(getDisplayedPreview('a')).toBeUndefined()
+    expect(getTierDisplaySnapshot().urls.size).toBe(0)
+    decoded.shift()?.()
+    for (let step = 0; step < 4; step += 1) await Promise.resolve()
+    expect(getDisplayedPreview('a')).toBeUndefined()
+    // B's own swap of the same URL is queued again, not taken for A's
+    queueTierSwap('a', 320, 'blob:a3')
+    await Promise.resolve()
+    decoded.shift()?.()
+    for (let step = 0; step < 4; step += 1) await Promise.resolve()
+    expect(getDisplayedPreview('a')).toBe('blob:a3')
+    off()
+    bindAssetScope(() => '')
   })
 
   it('replaces the covering display URL at the same tier', async () => {

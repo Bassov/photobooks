@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../core'
 import { makeBook, makeBookWithAsset } from '../../core/testing/fixtures'
 import {
+  bookPublishStatus,
   createMemoryLibraryStorage,
+  isBookOnlineAt,
   publishBook,
   type LibraryStorage,
   type PublishedRevision,
@@ -16,8 +18,15 @@ import {
 } from '../siteSettingsStore'
 import type { SiteExportMessage } from '../../site/export/site-export.worker'
 import type { SiteViewerBundle } from '../../site/export/types'
+import type {
+  PublishMessage,
+  PublishRequest,
+} from '../../publish/publish.worker'
+import type { PublishEvent } from '../publish/publishStore'
+import { runPublishBook } from '../publish/startPublish'
 import {
   collectSiteDerivatives,
+  commitFreeze,
   freezeForExport,
   otherPublishedTitles,
   runExportSite,
@@ -273,10 +282,17 @@ describe('freezeForExport', () => {
       ok: true,
       value: { publishedAtMs: 9 },
     })
+    expect(frozen.meta.books?.open).toEqual({ status: 'published' })
+    // library.json gets the status only when the run commits it.
+    const before = await storage.getLibrary()
+    assert.ok(before.ok)
+    expect(bookPublishStatus(before.value, 'open')).toBe('draft')
+    expect(await commitFreeze(frozen)).toBe(true)
     expect(await storage.getLibrary()).toMatchObject({
       ok: true,
       value: { books: { open: { status: 'published' } } },
     })
+    expect(await commitFreeze(frozen)).toBe(true)
     expect(await otherPublishedTitles(storage, 'open')).toEqual([
       'Summer',
       'Fog',
@@ -299,7 +315,7 @@ describe('freezeForExport', () => {
     expect(await otherPublishedTitles(storage, 'open')).toEqual([])
   })
 
-  it('throws when library.json cannot be written', async () => {
+  it('reports false when library.json cannot be written on commit', async () => {
     const storage = createMemoryLibraryStorage()
     const book = makeBook({ id: 'open' })
     await storage.createBook(book)
@@ -309,9 +325,24 @@ describe('freezeForExport', () => {
         Promise.resolve({ ok: false, code: 'locked-elsewhere' }),
     }
 
-    await expect(freezeForExport(book, readOnly, 1)).rejects.toThrow(
-      'library.json not saved: locked-elsewhere',
-    )
+    const frozen = await freezeForExport(book, readOnly, 1)
+
+    expect(await commitFreeze(frozen)).toBe(false)
+    expect(await commitFreeze(await freezeForExport(book, null, 1))).toBe(true)
+  })
+
+  it('reports false, never rejects, when the library.json write throws', async () => {
+    const storage = createMemoryLibraryStorage()
+    const book = makeBook({ id: 'open' })
+    await storage.createBook(book)
+    const throwing: LibraryStorage = {
+      ...storage,
+      updateLibrary: () => Promise.reject(new Error('quota')),
+    }
+
+    const frozen = await freezeForExport(book, throwing, 1)
+
+    await expect(commitFreeze(frozen)).resolves.toBe(false)
   })
 })
 
@@ -482,6 +513,55 @@ describe('runExportSite', () => {
     expect(run.state()).toMatchObject({ kind: 'failed', code: 'unknown' })
   })
 
+  it('leaves the book a draft in library.json when the worker fails', async () => {
+    const storage = createMemoryLibraryStorage()
+    const book = bookWithHash('open', HASH_A, 'Lake')
+    await storage.createBook(book)
+    const run = runDeps([{ failed: { code: 'not-our-export' } }], {
+      book,
+      storage,
+    })
+
+    await runExportSite(run.deps)
+
+    expect(run.state()).toMatchObject({ kind: 'failed' })
+    const library = await storage.getLibrary()
+    assert.ok(library.ok)
+    expect(bookPublishStatus(library.value, 'open')).toBe('draft')
+  })
+
+  it('marks the book published in library.json before it reports done', async () => {
+    const storage = createMemoryLibraryStorage()
+    const book = bookWithHash('open', HASH_A, 'Lake')
+    await storage.createBook(book)
+    const order: string[] = []
+    const watched: LibraryStorage = {
+      ...storage,
+      updateLibrary: async (update) => {
+        const saved = await storage.updateLibrary(update)
+        order.push('library.json')
+        return saved
+      },
+    }
+    const run = runDeps([{ done: { books: 1, files: 1, bytes: 1 } }], {
+      book,
+      storage: watched,
+    })
+    const dispatch = run.deps.dispatch
+    run.deps.dispatch = (event) => {
+      order.push(event.type)
+      return dispatch(event)
+    }
+
+    await runExportSite(run.deps)
+
+    expect(run.state()).toMatchObject({ kind: 'done' })
+    expect(order.slice(-2)).toEqual(['library.json', 'done'])
+    const library = await storage.getLibrary()
+    assert.ok(library.ok)
+    expect(bookPublishStatus(library.value, 'open')).toBe('published')
+  })
+
   it('does nothing while another export runs', async () => {
     const requestWrite = vi.fn(() => Promise.resolve(true))
     const run = runDeps([], { requestWrite, dispatch: () => false })
@@ -489,5 +569,261 @@ describe('runExportSite', () => {
     await runExportSite(run.deps)
 
     expect(requestWrite).not.toHaveBeenCalled()
+  })
+})
+
+describe('runPublishBook with the library freeze', () => {
+  async function publishWith(
+    answer: PublishMessage,
+    wrap: (storage: LibraryStorage) => LibraryStorage = (s) => s,
+  ) {
+    const storage = createMemoryLibraryStorage()
+    const book = bookWithHash('open', HASH_A, 'Lake')
+    await storage.createBook(book)
+    const freezeStorage = wrap(storage)
+    const events: PublishEvent[] = []
+    const frozen: Awaited<ReturnType<typeof freezeForExport>>[] = []
+    await runPublishBook({
+      bookId: book.id,
+      loadHosting: () =>
+        Promise.resolve({
+          accountId: 'acc',
+          bucket: 'books',
+          accessKeyTail: '9f2c',
+          publicBaseUrl: 'https://photos.example.com',
+          status: null,
+        }),
+      freeze: async () => {
+        const freeze = await freezeForExport(book, freezeStorage, 4)
+        frozen.push(freeze)
+        return freeze
+      },
+      derivatives: derivativeDeps(() => webp(2, 2)),
+      loadViewer: () => Promise.resolve(viewerBundle()),
+      runWorker: (_request, _transfer, onMessage) => {
+        onMessage(answer)
+      },
+      guardUnload: () => () => undefined,
+      dispatch: (event) => {
+        events.push(event)
+        return true
+      },
+    })
+    await vi.waitFor(() => {
+      expect(events.at(-1)?.type).toMatch(/^(done|failed)$/)
+    })
+    const library = await storage.getLibrary()
+    assert.ok(library.ok)
+    return { status: bookPublishStatus(library.value, 'open'), frozen, events }
+  }
+
+  const uploaded: PublishMessage = {
+    done: {
+      uploaded: 1,
+      bytes: 1,
+      removed: 0,
+      removedFrom: '',
+      unchanged: 0,
+      bookUrl: 'https://photos.example.com/books/open/',
+    },
+  }
+
+  it('ends failed with Try again when the library.json write throws after the upload', async () => {
+    const { status, events } = await publishWith(uploaded, (storage) => ({
+      ...storage,
+      updateLibrary: () => Promise.reject(new Error('quota')),
+    }))
+
+    expect(events.at(-1)).toEqual({
+      type: 'failed',
+      failure: { code: 'other', message: '', sent: 0, total: 0 },
+    })
+    expect(status).toBe('draft')
+  })
+
+  it('leaves the book a draft when the upload fails', async () => {
+    const { status, frozen } = await publishWith({
+      failed: { code: 'offline', message: '', sent: 0, total: 3 },
+    })
+
+    expect(status).toBe('draft')
+    // The frozen meta still carries the book, so the site shows it.
+    expect(frozen.map((f) => f.meta.books)).toEqual([
+      { open: { status: 'published' } },
+    ])
+  })
+
+  it('marks the book published once the upload is done', async () => {
+    const { status } = await publishWith(uploaded)
+
+    expect(status).toBe('published')
+  })
+})
+
+describe('the online record of an upload', () => {
+  const SITE = 'https://photos.example.com'
+  const hostingAt = (publicBaseUrl: string) => ({
+    accountId: 'acc',
+    bucket: 'books',
+    accessKeyTail: '9f2c',
+    publicBaseUrl,
+    status: null,
+  })
+  const doneAt = (bookId: string): PublishMessage => ({
+    done: {
+      uploaded: 1,
+      bytes: 1,
+      removed: 0,
+      removedFrom: '',
+      unchanged: 0,
+      bookUrl: `${SITE}/books/${bookId}/`,
+    },
+  })
+
+  /** One library whose `library.json` write can be refused for a while. */
+  async function library() {
+    const storage = createMemoryLibraryStorage()
+    const lake = bookWithHash('lake', HASH_A, 'Lake')
+    const fog = bookWithHash('fog', HASH_B, 'Fog')
+    await storage.createBook(lake)
+    await storage.createBook(fog)
+    const io = { locked: false }
+    const lockable: LibraryStorage = {
+      ...storage,
+      updateLibrary: (update) =>
+        io.locked
+          ? Promise.resolve({ ok: false, code: 'locked-elsewhere' })
+          : storage.updateLibrary(update),
+    }
+    const online = async (bookId: string, at = SITE) => {
+      const meta = await storage.getLibrary()
+      assert.ok(meta.ok)
+      return isBookOnlineAt(meta.value, bookId, at)
+    }
+    return { storage: lockable, lake, fog, io, online }
+  }
+
+  function publish(
+    frozen: Promise<Awaited<ReturnType<typeof freezeForExport>>>,
+    bookId: string,
+    at = SITE,
+  ) {
+    const events: PublishEvent[] = []
+    const uploads: PublishRequest[] = []
+    const run = runPublishBook({
+      bookId,
+      loadHosting: () => Promise.resolve(hostingAt(at)),
+      freeze: () => frozen,
+      derivatives: derivativeDeps(() => webp(2, 2)),
+      loadViewer: () => Promise.resolve(viewerBundle()),
+      runWorker: (request, _transfer, onMessage) => {
+        uploads.push(request)
+        onMessage(doneAt(bookId))
+      },
+      guardUnload: () => () => undefined,
+      dispatch: (event) => {
+        events.push(event)
+        return true
+      },
+    })
+    return run.then(() => ({ events, uploads }))
+  }
+
+  it('a folder save leaves the book without the online record', async () => {
+    const lib = await library()
+    const run = runDeps([{ done: { books: 1, files: 1, bytes: 1 } }], {
+      book: lib.lake,
+      storage: lib.storage,
+    })
+
+    await runExportSite(run.deps)
+
+    expect(run.state()).toMatchObject({ kind: 'done' })
+    expect(await lib.online('lake')).toBe(false)
+  })
+
+  it('an upload records the book online at that address only', async () => {
+    const lib = await library()
+
+    const { events } = await publish(
+      freezeForExport(lib.lake, lib.storage, 1),
+      'lake',
+      `${SITE}/`,
+    )
+
+    expect(events.at(-1)?.type).toBe('done')
+    expect(await lib.online('lake')).toBe(true)
+    expect(await lib.online('lake', 'https://other.example.com')).toBe(false)
+    expect(await lib.online('fog')).toBe(false)
+  })
+
+  it('a folder save after an upload keeps the book online', async () => {
+    const lib = await library()
+    await publish(freezeForExport(lib.lake, lib.storage, 1), 'lake')
+    const run = runDeps([{ done: { books: 1, files: 1, bytes: 1 } }], {
+      book: lib.lake,
+      storage: lib.storage,
+    })
+
+    await runExportSite(run.deps)
+
+    expect(await lib.online('lake')).toBe(true)
+  })
+
+  it('a record refused after the upload fails; Try again writes it without uploading again', async () => {
+    const lib = await library()
+    lib.io.locked = true
+    const frozen = freezeForExport(lib.lake, lib.storage, 1)
+
+    const first = await publish(frozen, 'lake')
+
+    expect(first.uploads).toHaveLength(1)
+    expect(first.events.at(-1)?.type).toBe('failed')
+    expect(await lib.online('lake')).toBe(false)
+
+    lib.io.locked = false
+    const again = await publish(frozen, 'lake')
+
+    expect(again.uploads).toHaveLength(0)
+    expect(again.events.at(-1)).toMatchObject({
+      type: 'done',
+      bookUrl: `${SITE}/books/lake/`,
+      homeUrl: `${SITE}/`,
+    })
+    expect(await lib.online('lake')).toBe(true)
+  })
+
+  it('Try again to another address uploads there', async () => {
+    const lib = await library()
+    lib.io.locked = true
+    const frozen = freezeForExport(lib.lake, lib.storage, 1)
+    await publish(frozen, 'lake')
+    lib.io.locked = false
+
+    const again = await publish(frozen, 'lake', 'https://other.example.com')
+
+    expect(again.uploads).toHaveLength(1)
+    expect(await lib.online('lake', 'https://other.example.com')).toBe(true)
+    expect(await lib.online('lake')).toBe(false)
+  })
+
+  it('a second book published after a repaired record keeps the first in the site', async () => {
+    const lib = await library()
+    lib.io.locked = true
+    const frozen = freezeForExport(lib.lake, lib.storage, 1)
+    await publish(frozen, 'lake')
+    lib.io.locked = false
+    await publish(frozen, 'lake')
+
+    const second = await publish(
+      freezeForExport(lib.fog, lib.storage, 2),
+      'fog',
+    )
+
+    const sent = second.uploads[0]
+    assert.ok(sent)
+    expect(sent.input.revisions.map((r) => r.bookId)).toEqual(['fog', 'lake'])
+    expect(await lib.online('lake')).toBe(true)
+    expect(await lib.online('fog')).toBe(true)
   })
 })

@@ -32,6 +32,7 @@ import {
   type MasterItemData,
   type MasterItemLive,
 } from '../../../kitDesign'
+import { carriedBy, placesOf, round } from '../../design/move/useMove'
 import { choose, currentPicks, pickedOn } from '../../design/select/usePress'
 import { startTyping } from '../../design/text/useTextTool'
 import { useView } from '../../state/view'
@@ -112,7 +113,7 @@ function dragCopy(
 ): void {
   drags += 1
   const key = `master-item-move:${String(drags)}`
-  let applied = { x: 0, y: 0 }
+  const pressed = placesOf(spreadId, [id])
   let dragged = false
   const move = (e: PointerEvent) => {
     const sx = e.clientX - x0
@@ -123,14 +124,16 @@ function dragCopy(
       x: Math.round((sx / pxPerMm) * 100) / 100,
       y: Math.round((sy / pxPerMm) * 100) / 100,
     }
-    const dx = want.x - applied.x
-    const dy = want.y - applied.y
+    // the book's place, not a remembered one: an Undo while held has put the copy back (read-261227-1)
+    const applied = carriedBy(spreadId, pressed)
+    if (applied === null) return
+    const dx = round(want.x - applied.x)
+    const dy = round(want.y - applied.y)
     if (dx === 0 && dy === 0) return
     dispatchBookOp(
       { type: 'moveFrames', spreadId, frameIds: [id], dx, dy },
       key,
     )
-    applied = want
   }
   const up = () => {
     window.removeEventListener('pointermove', move)

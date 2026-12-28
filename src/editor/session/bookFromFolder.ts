@@ -19,6 +19,7 @@ import {
   getBookStoreSnapshot,
   getGalleryRelativePathIndex,
   setImportRunning,
+  subscribeBookStore,
 } from '../bookStore'
 import { applyChromeImportHint } from '../chromeImportHint'
 import {
@@ -46,6 +47,7 @@ import {
   regrantSamePhotoFolder,
   registerBoundPhotoFolderSource,
   rescanPhotoFolderNow,
+  supersedeFolderReads,
 } from '../photoRootSession'
 import {
   createBookInLibrary,
@@ -93,7 +95,8 @@ function reportImportErrors(next: readonly ImportFileError[]): void {
 /**
  * Read the photos of `directory` (bound as `sourceRootId`) into the open book:
  * `knownFiles` when the caller has them, else the folder's walk (`scanned`
- * reuses one). `null`: the folder could not be read.
+ * reuses one). `null`: the folder could not be read, or the book is no longer
+ * open (`stillOpen`), so nothing more of the folder lands in the one open now.
  */
 async function readFolderPhotos(
   directory: FileSystemDirectoryHandle,
@@ -103,9 +106,10 @@ async function readFolderPhotos(
     scanned: readonly ScannedEntry[] | null
     onImportProgress: (progress: ImportProgress | null) => void
     onErrors: (errors: readonly ImportFileError[]) => void
+    stillOpen: () => boolean
   },
 ): Promise<ImportPhotoResult | null> {
-  const { knownFiles, scanned, onImportProgress, onErrors } = read
+  const { knownFiles, scanned, onImportProgress, onErrors, stillOpen } = read
   if (knownFiles !== null) {
     return importFilesInBatches(knownFiles, {
       sourceRootId,
@@ -132,6 +136,9 @@ async function readFolderPhotos(
     scanned === null
       ? await source.scanRoot(sourceRootId)
       : { ok: true as const, value: [...scanned] }
+  if (!stillOpen()) {
+    return null
+  }
   if (!walked.ok) {
     onImportProgress(null)
     setEditorStatus('Could not read photo folder')
@@ -139,6 +146,9 @@ async function readFolderPhotos(
   }
   // Always-walk result: persist entry index, then list-first placeholders.
   await persistScannedEntryIndex(sourceRootId, walked.value)
+  if (!stillOpen()) {
+    return null
+  }
   enqueueScannedGalleryList(sourceRootId, walked.value)
   const folderSkipped = walked.value.filter((entry) =>
     isClearFolderSkipPath(entry.relativePath),
@@ -156,6 +166,10 @@ async function readFolderPhotos(
   // Let filmstrip mount so visible ids prefer first-window 320 decode.
   await yieldForPaint()
   await yieldForPaint()
+  // the batches below note the book open when they start
+  if (!stillOpen()) {
+    return null
+  }
   const visibleIds = new Set(getVisibleAssetIds())
   const visiblePaths = new Set<string>()
   for (const [path, id] of getGalleryRelativePathIndex()) {
@@ -172,6 +186,20 @@ async function readFolderPhotos(
     onErrors,
   })
   return { ...imported, skipped: imported.skipped + folderSkipped }
+}
+
+/** A read that ended in its book: the skipped non-images, then the browser's import hint. */
+function sayFolderRead(
+  result: ImportPhotoResult,
+  knownFiles: readonly File[] | null,
+): void {
+  if (result.skipped > 0 && result.errors.length === 0) {
+    setEditorStatus(folderSkippedStatusText(result.skipped))
+  }
+  applyChromeImportHint(
+    result.imported,
+    knownFiles?.length ?? result.imported + result.skipped,
+  )
 }
 
 /**
@@ -197,6 +225,9 @@ export async function importFolderIntoBook(
       paint()
     })
   cancelFolderRescan()
+  // This read takes the book's photos over: one begun before (Change photo
+  // folder… picked again while it reads) stops and keeps nothing of its own.
+  const superseded = supersedeFolderReads()
   const earlyProgress =
     replace && (knownFiles === null || knownFiles.length > 0)
   const priorRootCleared = replace
@@ -214,6 +245,12 @@ export async function importFolderIntoBook(
     })
   }
   setBusy(true)
+  // The read belongs to the book open now: once another book opens, or a
+  // newer folder read takes over, nothing more of it lands there (no
+  // binding, list, photo, status or mark).
+  const bookId = photoFolderBookKey()
+  const stillOpen = (): boolean =>
+    photoFolderBookKey() === bookId && !superseded()
   try {
     const { sourceRootId } = await bindPhotoFolder({
       directory,
@@ -229,8 +266,10 @@ export async function importFolderIntoBook(
     // The book's binding to the folder, marked as an unfinished read, before a
     // photo is read: no saved state points at photos without a folder, and a
     // reload in the read reads on.
-    const bookId = photoFolderBookKey()
     await priorRootCleared
+    if (!stillOpen()) {
+      return
+    }
     const remembered = await persistBoundPhotoFolder(
       sourceRootId,
       directory,
@@ -243,20 +282,15 @@ export async function importFolderIntoBook(
         scanned,
         onImportProgress,
         onErrors,
+        stillOpen,
       })
-      if (result === null) {
+      // a book switched in the read stopped it short: its mark stays
+      if (result === null || !stillOpen()) {
         return
       }
-      if (result.skipped > 0 && result.errors.length === 0) {
-        setEditorStatus(folderSkippedStatusText(result.skipped))
-      }
-      applyChromeImportHint(
-        result.imported,
-        knownFiles?.length ?? result.imported + result.skipped,
-      )
-      // A making's read is over once its photos are placed (its caller ends
-      // it); a book switched in the read stopped it short.
-      if (reading === 'folder' && photoFolderBookKey() === bookId) {
+      sayFolderRead(result, knownFiles)
+      // A making's read is over once its photos are placed (its caller ends it).
+      if (reading === 'folder') {
         await endUnfinishedRead(bookId, sourceRootId)
       }
     } finally {
@@ -284,6 +318,8 @@ export type MakeBookResult =
       files: { count: number; heic: number } | null
     }
   | { ok: false; code: StorageFailureCode }
+  /** Another book opened while the folder was walked: nothing was made. */
+  | { ok: false; reason: 'left' }
 
 /** A5 portrait (148 × 210 mm), what the Create book dialog gives untouched. */
 const DEFAULT_BOOK_TRIM = { widthMm: 148, heightMm: 210 } as const
@@ -333,8 +369,13 @@ async function createAndImport(
   hooks: FolderImportHooks,
   /** Files the making starts reading (the import's progress refines it). */
   total: number,
+  /** The book open when the making was asked for: another one opened since, nothing is made. */
+  openedFrom: string = photoFolderBookKey(),
 ): Promise<MakeBookResult> {
   const listed = await listLibraryBooks()
+  if (photoFolderBookKey() !== openedFrom) {
+    return MAKING_LEFT
+  }
   const title = freeFolderTitle(
     directory.name.trim(),
     new Set(listed.ok ? listed.value.map((book) => book.title.trim()) : []),
@@ -343,7 +384,8 @@ async function createAndImport(
   if (!created.ok) {
     return { ok: false, code: created.code }
   }
-  beginMaking(total)
+  const made = { ok: true as const, book: created.value }
+  const making = followMaking(total)
   try {
     await importFolderIntoBook(
       directory,
@@ -361,18 +403,64 @@ async function createAndImport(
       scanned,
       'making',
     )
+    // a making begun in the book opened since is that book's own
+    if (making.left()) {
+      return made
+    }
     enterMakingSorting()
     // The JPEG head pass (tracked) is what lands `capturedAt`.
     await awaitPendingHashes()
     await awaitPendingGalleryFlush(yieldForPaint)
+    if (making.left()) {
+      return made
+    }
     placeMadeBook()
     await endUnfinishedRead(created.value.id)
   } catch (error) {
-    clearMaking()
+    if (!making.left()) {
+      clearMaking()
+    }
     await removeHalfMade(created.value.id)
     throw error
+  } finally {
+    making.stop()
   }
-  return { ok: true, book: created.value }
+  return made
+}
+
+/** Another book opened while the making was asked for: nothing was made. */
+const MAKING_LEFT = { ok: false, reason: 'left' } as const
+
+/**
+ * The making of the book open now (the one just made) begins; it goes on only
+ * while that book stays open. Once another opens (or the library's empty
+ * book), the show ends at once, so the other book opens as itself: no
+ * progress, no `Skip`, its Undo on. The making's steps after that place and
+ * end nothing; its binding keeps the `making` mark, so opening the book again
+ * reads on and places it as a reload does.
+ */
+function followMaking(total: number): {
+  left: () => boolean
+  stop: () => void
+} {
+  const bookId = photoFolderBookKey()
+  let left = false
+  let stop = (): void => undefined
+  const check = (): void => {
+    if (left || photoFolderBookKey() === bookId) {
+      return
+    }
+    left = true
+    clearMaking()
+  }
+  stop = subscribeBookStore(check)
+  beginMaking(total)
+  return {
+    left: () => left,
+    stop: () => {
+      stop()
+    },
+  }
 }
 
 /** A making that failed leaves nothing behind: its folder binding, then its book. */
@@ -391,16 +479,22 @@ async function removeHalfMade(bookId: string): Promise<void> {
  * A making a reload cut short, its photos now all read (the re-scan read on):
  * they land in the book in the making's order, as {@link placeMadeBook} would
  * have placed them. Nothing once any photo is placed (the user went on).
+ * `false`: another book opened in the wait, so nothing landed and the making
+ * is not over (its mark stays for the next opening).
  */
-export async function placeResumedMaking(): Promise<void> {
+export async function placeResumedMaking(): Promise<boolean> {
+  const bookId = photoFolderBookKey()
   await awaitPendingHashes()
   await awaitPendingGalleryFlush(yieldForPaint)
+  if (photoFolderBookKey() !== bookId) {
+    return false
+  }
   const book = getBookStoreSnapshot().book
   const placed = book.spreads.some((spread) =>
     spread.frames.some((frame) => frame.assetId !== undefined),
   )
   if (placed) {
-    return
+    return true
   }
   applyBookOpWithoutHistory({
     type: 'fillBook',
@@ -408,6 +502,7 @@ export async function placeResumedMaking(): Promise<void> {
     templates: getSavedTemplates(),
     maxPages: pageCountRange(bookPrintProfile(book)).max,
   })
+  return true
 }
 
 /**
@@ -465,6 +560,7 @@ export async function makeBookFromFolder(
   hooks: FolderImportHooks = {},
 ): Promise<MakeBookResult> {
   const scanRootId = 'book-from-folder-scan'
+  const openedFrom = photoFolderBookKey()
   const walked = await createFsaAssetSource({
     rootId: scanRootId,
     directory,
@@ -485,6 +581,7 @@ export async function makeBookFromFolder(
     walked.value,
     hooks,
     walked.value.length,
+    openedFrom,
   )
 }
 

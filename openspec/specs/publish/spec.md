@@ -101,7 +101,7 @@ A publish worker SHALL build and hash the site, read the R2 credentials from Ind
 
 ### Requirement: Publish from the editor
 
-The editor top bar SHALL end with a "Publish" pill (after Export site) that keeps its label and its rest width in every state: idle "Publish", running `NN%` over a fill, a check for 4 s when done, a warning until opened when failed; its accessible name stays "Publish" and a status region announces progress at most every 10 %. Only one site job runs at a time: Publish is disabled while Export site runs and Export site while Publish runs. The pill opens a dialog: with no stored hosting it only offers "Open Settings → Hosting", which opens Settings on the Hosting section; otherwise Publish freezes the open book with `publishBook` and runs the publish worker. The running dialog can be hidden (Hide, Esc, outside click) and editing goes on. Done shows the book URL, a changed-files summary and "Open site" (the site home, `noopener`); failed shows the cause, "s of t files went up" when retryable, and "Try again" re-runs the same frozen revisions, or "Open Settings → Hosting" for `cors` / `key` / `denied` / `bucket`. A tab close during a run asks first.
+The editor top bar SHALL end with a "Publish" pill (after Export site) that keeps its label and its rest width in every state: idle "Publish", running `NN%` over a fill, a check for 4 s when done, a warning until opened when failed; its accessible name stays "Publish" and a status region announces progress at most every 10 %. Only one site job runs at a time: Publish is disabled while Export site runs and Export site while Publish runs. The pill opens a dialog: with no stored hosting it only offers "Open Settings → Hosting", which opens Settings on the Hosting section; otherwise Publish freezes the open book with `publishBook` (library-backed: `published.json` saved then) and runs the publish worker. Once the worker reports the upload done, one `library.json` write marks the book `published` and records every still-published book of the uploaded site online at the hosting `publicBaseUrl`, before Done shows; a failed upload writes neither. The Publish card says the book "is at" the hosting address only while that record names the hosting's current address. A record that is not saved after the upload (the library locked elsewhere, quota, a revoked permission) SHALL end the run failed ("Something went wrong.", Try again); that Try again writes the record without uploading again while the hosting address is unchanged. The running dialog can be hidden (Hide, Esc, outside click) and editing goes on. Done shows the book URL, a changed-files summary and "Open site" (the site home, `noopener`); failed shows the cause, "s of t files went up" when retryable, and "Try again" re-runs the same frozen revisions, or "Open Settings → Hosting" for `cors` / `key` / `denied` / `bucket`. A tab close during a run asks first.
 
 #### Scenario: Republish sends only the change
 
@@ -112,6 +112,16 @@ The editor top bar SHALL end with a "Publish" pill (after Export site) that keep
 
 - **WHEN** one asset PUT answers 503 three times
 - **THEN** the dialog shows "s of t files went up", and Try again PUTs only the keys not yet on R2
+
+#### Scenario: Online only after an upload
+
+- **WHEN** a book saved only to a folder is published and the library is reloaded
+- **THEN** before the publish the card says the book goes to the hosting address, and after it, also after the reload, that the book is there
+
+#### Scenario: Record refused after the upload
+
+- **WHEN** the upload ends but `library.json` refuses the write, the user presses Try again once it accepts writes, then publishes a second book
+- **THEN** the first run ends failed with Try again, Try again runs no upload and ends Done with the first book online, and the second book's site still carries the first book
 
 ### Requirement: Guided setup discovery
 
@@ -138,7 +148,7 @@ Setup SHALL run six idempotent rows (bucket `pb-<host>`, CORS, custom domain, a 
 
 ### Requirement: Finish runs keep each end until the sheet shows it
 
-The editor SHALL keep one Finish-runs store over the Print, Export site and Publish job stores: each run (`pdf`, `publish`, `site`) is `rest`, `run` (percent and the store's counters; Publish also its phase, done and total), `done` or `fail`, moved only on the stores' changes. An end MUST stay after the old store expires it; a state standing in an old store before the Finish-runs store existed reads as `rest`. With the sheet closed an end is `unseen` and raises one hidden-end event; opening the sheet clears `unseen`; closing it sends every end to `rest`. Publish waits while the website is saved and the website while the book is published; a PDF runs beside either. The PDF options (`single` / `2up` / `4up`, bleed, open) SHALL be kept per book in `localStorage` key `photobooks.finish.pdf.v1` (default single, bleed on, closed; broken or blocked storage reads as the default); writing them is not an undo step and does not make the book unsaved, and a book no longer in the library loses its entry at the next write.
+The editor SHALL keep one Finish-runs store over the Print, Export site and Publish job stores: each run (`pdf`, `publish`, `site`) is `rest`, `run` (percent and the store's counters; Publish also its phase, done and total), `done` or `fail`, moved only on the stores' changes. An end MUST stay after the old store expires it; a state standing in an old store before the Finish-runs store existed reads as `rest`. With the sheet closed an end is `unseen` and raises one hidden-end event; opening the sheet clears `unseen`; closing it sends every end to `rest`. Publish waits while the website is saved and the website while the book is published; a PDF runs beside either. The PDF options (`single` / `2up` / `4up`, bleed, open) SHALL be kept per book in `localStorage` key `photobooks.finish.pdf.v1` (default single, bleed on, closed; broken or blocked storage reads as the default); writing them is not an undo step and does not make the book unsaved, and a write MUST keep every other book's entry, books of another library included.
 
 #### Scenario: A hidden end outlives the pill
 
@@ -149,3 +159,8 @@ The editor SHALL keep one Finish-runs store over the Print, Export site and Publ
 
 - **WHEN** a PDF ends with the sheet open and the sheet closes
 - **THEN** the PDF run is `rest` and no hidden-end event was raised
+
+#### Scenario: PDF options of another library's book survive
+
+- **WHEN** book `x` of library A keeps `4up` and, with library B open, book `y` writes `single`
+- **THEN** book `x` still reads `4up`

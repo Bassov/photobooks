@@ -458,6 +458,31 @@ describe('ItemsLayer: the press', () => {
     expect(copyRect().x).toBe(NOTE.x)
   })
 
+  it('Undo while a copy is held puts it back; the next pointer move carries it from there to under the pointer', () => {
+    const { table } = mount()
+    fireEvent.pointerDown(table, { ...forced, ...at(NOTE.x + 5, NOTE.y + 5) })
+    fireEvent.pointerMove(window, at(NOTE.x + 25, NOTE.y + 5))
+    expect(copyRect().x).toBe(NOTE.x + 20)
+    undoBook()
+    expect(copyRect().x).toBe(NOTE.x)
+    fireEvent.pointerMove(window, at(NOTE.x + 27, NOTE.y + 5))
+    fireEvent.pointerUp(window)
+    // 22 mm from the press, not 2 mm (the step since the last event)
+    expect(copyRect()).toMatchObject({ x: NOTE.x + 22, y: NOTE.y })
+  })
+
+  it('Undo right after a Ctrl Shift press takes the copy back; the drag then writes nothing', () => {
+    const { table } = mount()
+    fireEvent.pointerDown(table, { ...forced, ...at(NOTE.x + 5, NOTE.y + 5) })
+    expect(copies()).toHaveLength(1)
+    undoBook()
+    expect(copies()).toHaveLength(0)
+    const gone = book()
+    fireEvent.pointerMove(window, at(NOTE.x + 25, NOTE.y + 5))
+    fireEvent.pointerUp(window)
+    expect(book()).toBe(gone)
+  })
+
   it('a move of exactly 3 px is a drag', () => {
     const { table } = mount()
     fireEvent.pointerDown(table, { ...forced, ...at(NOTE.x + 5, NOTE.y + 5) })

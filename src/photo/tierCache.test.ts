@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryDerivedCache, setDerivedCacheForTests } from '../assets'
 import { resetAssetPool, runImportBatch } from './assetPool'
-import { resetAssetSources, retainAssetSource } from './assetSources'
+import {
+  bindAssetScope,
+  noteAssetScope,
+  resetAssetSources,
+  retainAssetSource,
+} from './assetSources'
 import { mockWorkerSuccess } from './photo.test-helpers'
 import {
   TIER_CACHE_CAPACITY,
@@ -155,6 +160,53 @@ describe('tierCache', () => {
     requestTier('a', 640)
     await Promise.resolve()
     expect(posts).toBe(1)
+  })
+
+  it('another book’s scope aborts the left book’s jobs and wakes the readers after the task', async () => {
+    const posted: unknown[] = []
+    class SilentWorker {
+      addEventListener(): void {
+        return undefined
+      }
+      removeEventListener(): void {
+        return undefined
+      }
+      postMessage(data: unknown): void {
+        posted.push(data)
+      }
+      terminate(): void {
+        return undefined
+      }
+    }
+    vi.stubGlobal('Worker', SilentWorker)
+    let book = 'book-a'
+    bindAssetScope(() => book)
+    const heard = vi.fn()
+    subscribeTier('x', 640, heard)
+    retainAssetSource('x', jpeg('a.jpg'))
+    requestTier('x', 640)
+    await Promise.resolve()
+    const jobs = (): number =>
+      posted.filter((data) => (data as { type?: string }).type !== 'cancel')
+        .length
+    expect(jobs()).toBe(1)
+
+    // B's reader notes the switch itself: A's job stops, B's starts.
+    book = 'book-b'
+    retainAssetSource('x', jpeg('b.jpg'))
+    requestTier('x', 640)
+    expect(heard).not.toHaveBeenCalled()
+    await Promise.resolve()
+    expect(heard).toHaveBeenCalledTimes(1)
+    expect(jobs()).toBe(2)
+
+    // Back to A: its job was aborted, so a request starts it again.
+    book = 'book-a'
+    noteAssetScope()
+    requestTier('x', 640)
+    await Promise.resolve()
+    expect(jobs()).toBe(3)
+    bindAssetScope(() => '')
   })
 
   it('publishes a tier requested again after the last subscriber cancels', async () => {

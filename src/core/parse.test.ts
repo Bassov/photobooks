@@ -121,12 +121,16 @@ describe('parseBook', () => {
   it('rejects invariant violations', () => {
     const result = parseBook(
       makeBook({
-        assets: {},
+        assets: { x: {} },
         gallery: [],
         spreads: [makeSpread({ frames: [makeFrame({ assetId: 'x' })] })],
       }),
     )
-    expect(result).toMatchObject({ ok: false, code: 'invariant' })
+    expect(result).toMatchObject({
+      ok: false,
+      code: 'invariant',
+      violation: { code: 'placed-not-in-gallery' },
+    })
   })
 
   it('round-trips serialize then parse', () => {

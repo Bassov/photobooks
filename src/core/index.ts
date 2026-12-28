@@ -222,6 +222,13 @@ export {
   type InvariantsResult,
 } from './invariants'
 export { parseBook, serializeBook, type ParseResult } from './parse'
+export {
+  deadAssetIds,
+  dropDeadAssetRefs,
+  emptiedOnLoad,
+  noteEmptiedOnLoad,
+  type DeadRefsResult,
+} from './deadRefs'
 export { updateFrame, updateSpread } from './update'
 export {
   GRID_COUNT_MAX,
@@ -324,6 +331,7 @@ export { setSpreadBackground, setSpreadParent } from './ops/spreadLook'
 
 export {
   addToGallery,
+  removedPhotoMatcher,
   removeFromGallery,
   removeManyFromGallery,
 } from './ops/gallery'

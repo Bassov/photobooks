@@ -10,7 +10,7 @@ Headless workers read this section only (it ends at `## Reference`). The rest is
 - **1–2 Plan:** artifacts via `pnpm -s agent instructions <artifact>`; `openspec-planning-reviewer` once. `[lite]`: no change dir, no plan review, no archive; item + PR body are the plan; past ~200 lines or a spec delta → re-tag `[feature]`. A cfix/bug item with ≤3 source files and no spec delta is `[lite]` by default: re-tag it right after the code map (item `Tag:` + its own index line; Stage 1 "Lite by default").
 - **3–4 Apply:** loop **A** (`pnpm check:fast`) to green, no commit; then **B** once (`pnpm test:e2e:changed:quiet`, then `pnpm stryker:diff` on `src/` changes, ≤2 runs → `## Stryker C-session`).
 - **5** phase commit. **6** `openspec-implementation-reviewer` once (lite and docs-only too); rework via A, +1 delta review if code changed. **7–8** B again only if prod/tests/e2e/UI changed since 5; commit.
-- **9 QA:** UI in scope → `pnpm agent manual-qa` + skill `ui-review`; security surface → Security Review.
+- **9 QA:** UI in scope → Playwright walk of the scenarios + skill `ui-review`; security surface → Security Review.
 - **10–11:** `pnpm -s agent finalize <slug>` (lite too); fix what it prints, re-run, commit.
 - **12:** `pnpm -s agent finish --title "…" --body-file …`, print the PR URL, exit. CI wait and merge belong to the orchestrator.
 
@@ -52,7 +52,7 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 ### 3–4 · Apply, first B
 
-- Loop **A** until green (patch base = `origin/main`); no commit, reviewers or manual-qa yet. Then **B** once vs `origin/main` (full current diff): fix, re-run the failed slice, re-A if code changed (still no phase commit). In-scope once: `audit:ci` / `test:lhci`.
+- Loop **A** until green (patch base = `origin/main`); no commit, reviewers or manual walk yet. Then **B** once vs `origin/main` (full current diff): fix, re-run the failed slice, re-A if code changed (still no phase commit). In-scope once: `audit:ci` / `test:lhci`.
 - e2e: a visual Done-when / bug asserts paint with `e2e/fixtures/paintProbe.ts` (`topAt` stack, `pixelsAt`), not only DOM presence; motion is off by default, a spec that tests motion opts in with `test.use({ reducedMotion: 'no-preference' })` and waits with `e2e/fixtures/animationsSettled.ts`; negative timing checks use `page.clock` (install + `runFor`), never `page.waitForTimeout` (lint error).
 
 ### 5–8 · Phase commits, review
@@ -61,7 +61,7 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 ### 9 · Browser / security QA (if needed)
 
-- `pnpm agent manual-qa` (N/A non-UI): scenarios from the task's Browser/Perf lines + `tasks.md` `## Manual test scenarios`; paste OK/problem lines back into that section (not an Implementation checkbox). Rework via A (patch vs `origin/main`); re-B only if UI/e2e/tests changed (B base = stage 8).
+- Walk (N/A non-UI): each Browser/Perf line + `## Manual test scenarios` line, with Playwright (`.cache/agent/` script or kept e2e spec): act, screenshot, Read it, edges that apply (empty/one/many/portrait/spread); write steps, what was seen, screenshot name into that section. Problem → e2e spec + fix before push. Rework via A (patch vs `origin/main`); re-B only if UI/e2e/tests changed (B base = stage 8).
 - An item whose output is a file the Owner opens (PDF, image) renders ≥3 pages with `pnpm pdf:pages <file.pdf> --pages 1-4` and Reads them before exit.
 
 ### 10–11 · Finalize

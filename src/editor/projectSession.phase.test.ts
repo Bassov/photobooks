@@ -510,7 +510,7 @@ const ROWS: readonly Row[] = [
   },
   {
     entry: 'createBookInLibrary',
-    branch: 'unsaved edit, next save fails (no flush on this path)',
+    branch: 'unsaved edit, its save fails (the open book stays)',
     arrange: dirtyEditorSaveFails,
     steps: [['createBookInLibrary', (w) => createBook(w)]],
   },
@@ -1026,10 +1026,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   'createBookInLibrary: permission denied': [
     `createBookInLibrary → permission-required | ${HOME_ERROR}`,
   ],
-  'createBookInLibrary: unsaved edit, next save fails (no flush on this path)':
-    [
-      `createBookInLibrary → ok | ${LIB} book=id-2 idle blocked=- editor open restore=0 missing=0`,
-    ],
+  // last-edits-reach-the-disk: the open book is saved first; a failed save keeps it.
+  'createBookInLibrary: unsaved edit, its save fails (the open book stays)': [
+    `createBookInLibrary → not-found | ${EDITOR_ERROR}`,
+  ],
   // Book adopted and open, surface stays 'library'.
   'adoptCurrentBookInLibrary: ok': [
     `adoptCurrentBookInLibrary → ok | ${LIB} book=session-book idle blocked=- library open restore=0 missing=0`,

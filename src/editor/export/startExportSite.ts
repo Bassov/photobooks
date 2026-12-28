@@ -26,14 +26,32 @@ function readable(file: Blob): Promise<Blob | undefined> {
 }
 
 /**
- * Session file, else the registered photo folder; any book's asset record (Export, Publish, Print and its
- * check). Throws when neither holds a readable file: the photo is missing.
+ * The session files are the open book's. Photo ids are unique inside one book only, so another book's record
+ * (Export and Publish read every published book) under an equal id is a different photo: it reads its folder.
+ */
+function openBookOwns(
+  assetId: string,
+  asset: Parameters<SiteDerivativeDeps['readSource']>[1],
+): boolean {
+  const own = getBookStoreSnapshot().book.assets[assetId]
+  return (
+    own !== undefined &&
+    own.sourceRootId === asset.sourceRootId &&
+    own.relativePath === asset.relativePath
+  )
+}
+
+/**
+ * The open book's session file, else the registered photo folder; any book's asset record (Export, Publish,
+ * Print and its check). Throws when neither holds a readable file: the photo is missing.
  */
 export const readSource: SiteDerivativeDeps['readSource'] = async (
   assetId,
   asset,
 ) => {
-  const retained = getAssetSource(assetId)
+  const retained = openBookOwns(assetId, asset)
+    ? getAssetSource(assetId)
+    : undefined
   const session = retained === undefined ? undefined : await readable(retained)
   if (session !== undefined) {
     return session

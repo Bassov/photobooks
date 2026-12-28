@@ -395,6 +395,99 @@ describe('bookStore history: page numbers', () => {
     redoBook()
     expect(getBookStoreSnapshot().book.printProfile?.id).toBe(custom.id)
   })
+
+  it('a saved shop survives undo and redo of a step recorded before it', () => {
+    resetBookStore()
+    const custom = makeCustomPrintProfile()
+    dispatchBookOp({
+      type: 'setPrintProfile',
+      id: custom.id,
+      customs: [custom],
+    })
+    dispatchBookOp({ type: 'addSpread', id: 'a' })
+    const saved = { ...custom, safeMarginMm: 9 }
+    dispatchBookOp({ type: 'refreshPrintProfile', profile: saved })
+    expect(getBookStoreSnapshot().book.settings.safeMarginMm).toBe(9)
+
+    undoBook()
+    expect(getHistorySnapshot().undoLabel).toBe('Printer')
+    expect(getBookStoreSnapshot().book.settings.safeMarginMm).toBe(9)
+    expect(getBookStoreSnapshot().book.printProfile?.snapshot).toEqual(saved)
+    redoBook()
+    expect(getBookStoreSnapshot().book.settings.safeMarginMm).toBe(9)
+    expect(getBookStoreSnapshot().book.printProfile?.snapshot).toEqual(saved)
+    expect(
+      getBookStoreSnapshot().book.spreads.some((spread) => spread.id === 'a'),
+    ).toBe(true)
+
+    undoBook()
+    undoBook()
+    expect(getBookStoreSnapshot().book.printProfile?.id).not.toBe(custom.id)
+    redoBook()
+    expect(getBookStoreSnapshot().book.settings.safeMarginMm).toBe(9)
+    expect(getBookStoreSnapshot().book.printProfile?.snapshot).toEqual(saved)
+  })
+
+  it('a saved shop leaves the snapshots of another shop as they are', () => {
+    resetBookStore()
+    const custom = makeCustomPrintProfile()
+    dispatchBookOp({ type: 'addSpread', id: 'a' })
+    dispatchBookOp({
+      type: 'setPrintProfile',
+      id: custom.id,
+      customs: [custom],
+    })
+    const step = need(newestStep())
+    dispatchBookOp({
+      type: 'refreshPrintProfile',
+      profile: { ...custom, id: 'other', safeMarginMm: 9 },
+    })
+    expect(newestStep()).toBe(step)
+    undoBook()
+    expect(getBookStoreSnapshot().book.settings.safeMarginMm).not.toBe(9)
+    redoBook()
+    expect(getBookStoreSnapshot().book.settings.safeMarginMm).toBe(12.7)
+  })
+
+  it('a shop saved while the book is on another one comes back saved', () => {
+    resetBookStore()
+    const custom = makeCustomPrintProfile()
+    dispatchBookOp({
+      type: 'setPrintProfile',
+      id: custom.id,
+      customs: [custom],
+    })
+    dispatchBookOp({ type: 'setPrintProfile', id: 'generic' })
+    expect(getBookStoreSnapshot().book.printProfile?.id).toBe('generic')
+    const step = need(newestStep())
+    dispatchBookOp({
+      type: 'refreshPrintProfile',
+      profile: { ...custom, safeMarginMm: 9 },
+    })
+    expect(newestStep()).toBe(step)
+    expect(undoStepIfNewest(step)).toBe(true)
+    expect(getBookStoreSnapshot().book.printProfile?.id).toBe(custom.id)
+    expect(getBookStoreSnapshot().book.settings.safeMarginMm).toBe(9)
+  })
+
+  it('a book loaded anew forgets the shops saved in the last one', () => {
+    resetBookStore()
+    const custom = makeCustomPrintProfile()
+    dispatchBookOp({ type: 'addSpread', id: 'a' })
+    dispatchBookOp({
+      type: 'refreshPrintProfile',
+      profile: { ...custom, safeMarginMm: 9 },
+    })
+    resetBookStore()
+    dispatchBookOp({
+      type: 'setPrintProfile',
+      id: custom.id,
+      customs: [custom],
+    })
+    dispatchBookOp({ type: 'addSpread', id: 'b' })
+    undoBook()
+    expect(getBookStoreSnapshot().book.settings.safeMarginMm).toBe(12.7)
+  })
 })
 
 describe('applyBookOpWithoutHistory', () => {

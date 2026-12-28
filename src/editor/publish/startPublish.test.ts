@@ -42,6 +42,7 @@ vi.mock('../export/siteViewerBundle', () => ({
 }))
 vi.mock('../export/exportSiteRun', () => ({
   collectSiteDerivatives: vi.fn(),
+  commitFreeze: vi.fn(() => Promise.resolve(true)),
   freezeForExport: vi.fn(),
 }))
 
@@ -410,5 +411,49 @@ describe('startPublish', () => {
     })
     expect(freezeForExport).toHaveBeenCalledTimes(2)
     second.send(doneMessage)
+  })
+
+  it('Try again after a failed freeze sends the current book, not an earlier publish', async () => {
+    const first = nextWorker()
+    startPublish()
+    await vi.waitFor(() => {
+      expect(first.postMessage).toHaveBeenCalled()
+    })
+    first.send(doneMessage)
+    await vi.waitFor(() => {
+      expect(publishStore.getSnapshot().kind).toBe('done')
+    })
+    publishStore.dispatch({ type: 'seen' })
+    publishStore.dispatch({ type: 'expire' })
+
+    vi.mocked(freezeForExport).mockRejectedValueOnce(new Error('save failed'))
+    startPublish()
+    await vi.waitFor(() => {
+      expect(publishStore.getSnapshot()).toEqual({
+        kind: 'failed',
+        failure: { code: 'build', message: '', sent: 0, total: 0 },
+      })
+    })
+    publishStore.dispatch({ type: 'seen' })
+
+    const edited = {
+      book: makeBook({ id: 'b1', title: 'Lake, edited' }),
+      publishedAtMs: 2,
+    } as unknown as PublishedRevision
+    vi.mocked(freezeForExport).mockResolvedValueOnce({
+      meta,
+      revisions: [edited],
+    })
+    const retry = nextWorker()
+    startPublish(true)
+    await vi.waitFor(() => {
+      expect(retry.postMessage).toHaveBeenCalled()
+    })
+
+    expect(freezeForExport).toHaveBeenCalledTimes(3)
+    expect(vi.mocked(collectSiteDerivatives).mock.lastCall?.[0]).toEqual([
+      edited,
+    ])
+    retry.send(doneMessage)
   })
 })
