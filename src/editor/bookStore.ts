@@ -218,32 +218,28 @@ function emit(): void {
   }
 }
 
-/** Merge the waiting patches into `assets` (a copy the caller owns) and drop them. */
+/**
+ * Merge the waiting patches into `assets` (a copy the caller owns) and drop
+ * them. Every path that takes a record out of the book applies or drops the
+ * waiting patches first, so each one still has its record here.
+ */
 function mergeWaitingAssetPatches(assets: Record<string, Asset>): void {
   for (const [assetId, patch] of waitingAssetPatches) {
-    const current = assets[assetId]
-    // A record gone since its patch (removed, another book) stays gone.
-    if (current !== undefined) {
-      assets[assetId] = { ...current, ...patch }
-    }
+    assets[assetId] = { ...assets[assetId], ...patch }
   }
   waitingAssetPatches.clear()
 }
 
-/**
- * Publish the waiting patches as one new `assets` object; no emit (the
- * caller emits). False when nothing waited.
- */
-function applyWaitingAssetPatches(): boolean {
+/** Publish the waiting patches as one new `assets` object; the caller emits. */
+function applyWaitingAssetPatches(): void {
   if (waitingAssetPatches.size === 0) {
-    return false
+    return
   }
   const assets = { ...state.book.assets }
   mergeWaitingAssetPatches(assets)
   const prev = state
   state = { ...state, book: { ...state.book, assets } }
   notifyAffectedSpreads(prev, state)
-  return true
 }
 
 /**
@@ -263,15 +259,15 @@ function scheduleEmit(): void {
   })
 }
 
+/** Every waiting patch scheduled this frame's emit: none waits without it. */
 function flushScheduledEmit(): void {
-  const scheduled = emitCoalesceRaf !== null
-  if (emitCoalesceRaf !== null) {
-    cancelAnimationFrame(emitCoalesceRaf)
-    emitCoalesceRaf = null
+  if (emitCoalesceRaf === null) {
+    return
   }
-  if (applyWaitingAssetPatches() || scheduled) {
-    emit()
-  }
+  cancelAnimationFrame(emitCoalesceRaf)
+  emitCoalesceRaf = null
+  applyWaitingAssetPatches()
+  emit()
 }
 
 /**
@@ -654,9 +650,8 @@ export function getAssetPixelSizeSnapshot(
 export function getAssetRecord(assetId: string): Asset | undefined {
   const asset = state.book.assets[assetId]
   const waiting = waitingAssetPatches.get(assetId)
-  return asset === undefined || waiting === undefined
-    ? asset
-    : { ...asset, ...waiting }
+  // A patch waits only for a record in the book.
+  return waiting === undefined ? asset : { ...asset, ...waiting }
 }
 
 /** Optional content hash from the book asset record; undefined when unset. */
@@ -708,12 +703,7 @@ export function patchAssetRecord(assetId: string, patch: Partial<Asset>): void {
     return
   }
   const waiting = waitingAssetPatches.get(assetId)
-  if (
-    assetPatchNoOp(
-      waiting === undefined ? existing : { ...existing, ...waiting },
-      patch,
-    )
-  ) {
+  if (assetPatchNoOp({ ...existing, ...waiting }, patch)) {
     return
   }
   waitingAssetPatches.set(assetId, { ...waiting, ...patch })
@@ -980,7 +970,6 @@ export function removeFailedImportAssets(assetIds: readonly string[]): void {
     pendingMeta.delete(assetId)
     pendingAssetRecords.delete(assetId)
     pendingAssetPatches.delete(assetId)
-    waitingAssetPatches.delete(assetId)
   }
   pendingGalleryIds = pendingGalleryIds.filter((id) => !remove.has(id))
 

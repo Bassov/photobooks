@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cacheKeyFromIdentity } from '../assets/cacheKey'
 import type { Asset } from '../core'
+import { makePlacedTemplateBook } from '../core/testing/fixtures'
 import {
+  applyBookOpWithoutHistory,
   awaitPendingGalleryFlush,
   dispatchBookOp,
   enqueueGalleryAssets,
@@ -14,6 +16,7 @@ import {
   getBookStoreSnapshot,
   getGalleryRelativePathIndex,
   getGalleryScanMatcher,
+  getSpreadPaintSnapshot,
   patchAssetRecord,
   redoBook,
   removeFailedImportAssets,
@@ -21,6 +24,8 @@ import {
   setImportRunning,
   settleAssetPatches,
   subscribeBookStore,
+  subscribeGallery,
+  subscribeSpread,
   undoBook,
 } from './bookStore'
 
@@ -150,6 +155,84 @@ describe('asset patches during an import', () => {
     expect(frames).toHaveLength(1)
   })
 
+  it('a record with nothing waiting is the book record itself; an unknown id has none', () => {
+    startImportWith(1)
+    expect(getAssetRecord('p0')).toBe(getBookStoreSnapshot().book.assets.p0)
+    expect(getAssetRecord('missing')).toBeUndefined()
+  })
+
+  it('a patch back to the book value replaces the one still waiting', () => {
+    startImportWith(1)
+    patchAssetRecord('p0', { mtimeMs: 5 })
+    patchAssetRecord('p0', { mtimeMs: 1_000 })
+    expect(getAssetTimeMs('p0')).toBe(1_000)
+    runFrame()
+    expect(getBookStoreSnapshot().book.assets.p0?.mtimeMs).toBe(1_000)
+  })
+
+  it('a placed photo repaints its spread on the frame its patch lands', () => {
+    resetBookStore()
+    const base = getBookStoreSnapshot().book
+    const placed = makePlacedTemplateBook('2-up', ['p0'])
+    const spreadId = need(placed.spreads[0]?.id)
+    resetBookStore({
+      book: { ...base, ...placed, assets: { p0: record(0) } },
+      sessionMeta: new Map(),
+      importRunning: true,
+      importExpectedCount: 1,
+    })
+    const paintBefore = getSpreadPaintSnapshot(spreadId)
+    const repaint = vi.fn()
+    subscribeSpread(spreadId, repaint)
+    patchAssetRecord('p0', { widthPx: 4000, heightPx: 3000 })
+    expect(repaint).not.toHaveBeenCalled()
+    runFrame()
+    expect(repaint).toHaveBeenCalled()
+    expect(getSpreadPaintSnapshot(spreadId)).not.toBe(paintBefore)
+  })
+
+  it('a gallery flush of a bare id keeps every other record', () => {
+    startImportWith(2)
+    patchAssetRecord('p0', { contentHash: HASH })
+    const galleryListener = vi.fn()
+    subscribeGallery(galleryListener)
+    enqueueGalleryAssets([{ assetId: 'bare' }])
+    need(frames[1])(0)
+    expect(galleryListener).toHaveBeenCalledOnce()
+    const assets = getBookStoreSnapshot().book.assets
+    expect(assets.p0).toEqual({ ...record(0), contentHash: HASH })
+    expect(assets.p1).toEqual(record(1))
+    expect(getBookStoreSnapshot().book.gallery).toContain('bare')
+  })
+
+  it('a photo queued again does not take back an early patch it already used', () => {
+    resetBookStore()
+    enqueueGalleryAssets([{ assetId: 'x' }])
+    patchAssetRecord('x', { contentHash: 'b'.repeat(64) })
+    need(frames[0])(0)
+    expect(getBookStoreSnapshot().book.assets.x?.contentHash).toBe(
+      'b'.repeat(64),
+    )
+    patchAssetRecord('x', { contentHash: HASH })
+    enqueueGalleryAssets([{ assetId: 'x', asset: record(3) }])
+    runFrame()
+    expect(getBookStoreSnapshot().book.assets.x?.contentHash).toBe(HASH)
+  })
+
+  it('a path index skips a gallery id without a record', () => {
+    startImportWith(1)
+    const book = getBookStoreSnapshot().book
+    resetBookStore({
+      book: { ...book, gallery: [...book.gallery, 'ghost'] },
+      sessionMeta: new Map(),
+      importRunning: true,
+      importExpectedCount: 2,
+    })
+    expect([...getGalleryRelativePathIndex()]).toEqual([
+      ['trip/IMG_0.jpg', 'p0'],
+    ])
+  })
+
   it('a time read falls back to the waiting mtime before a capture date', () => {
     startImportWith(1)
     patchAssetRecord('p0', { mtimeMs: 42 })
@@ -229,6 +312,15 @@ describe('asset patches during an import', () => {
     patchAssetRecord('p0', { contentHash: HASH })
     dispatchBookOp({ type: 'addSpread', id: 'extra' })
     expect(getBookStoreSnapshot().book.assets.p0?.contentHash).toBe(HASH)
+  })
+
+  it('a change nothing can undo applies to the patched records', () => {
+    startImportWith(1)
+    patchAssetRecord('p0', { contentHash: HASH })
+    applyBookOpWithoutHistory({ type: 'addSpread', id: 'fill' })
+    const book = getBookStoreSnapshot().book
+    expect(book.spreads.some((s) => s.id === 'fill')).toBe(true)
+    expect(book.assets.p0?.contentHash).toBe(HASH)
   })
 
   it('a book switched with patches waiting never gets them', () => {

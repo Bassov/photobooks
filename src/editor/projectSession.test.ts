@@ -3229,6 +3229,38 @@ describe('projectSession public paths', () => {
     expect(save).toHaveBeenCalledTimes(1)
   })
 
+  it('a leave copy in the middle of an import holds the asset patches still waiting for a frame', async () => {
+    const copies = memoryStorage()
+    const { bookId } = await bindLibrary()
+    configureProjectSession({ leaveCopyStorage: copies })
+    enqueueGalleryAssets([
+      {
+        assetId: 'mid',
+        asset: {
+          sourceRootId: 'root',
+          relativePath: 'mid.jpg',
+          byteSize: 1,
+          mtimeMs: 1,
+        },
+      },
+    ])
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+    vi.stubGlobal('requestAnimationFrame', () => 1)
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    setImportRunning(true, 10)
+    edit('2-up')
+    const hash = 'c'.repeat(64)
+    patchAssetRecord('mid', { contentHash: hash })
+
+    saveBeforePageLeave()
+    const copy = JSON.parse(
+      String(copies.getItem(`photobooks:leave-copy:${bookId}`)),
+    ) as { assets: Record<string, { contentHash?: string }> }
+    expect(copy.assets.mid?.contentHash).toBe(hash)
+    setImportRunning(false)
+    vi.unstubAllGlobals()
+  })
+
   it('leaving re-reads the library label and clears the access phase', async () => {
     const { session } = await bindLibrary()
     await session.rememberLibraryHandle('library', { name: 'Lib' }, 'Renamed')
