@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { openShelfBook, openTestLibrary } from './fixtures/testLibrary'
 
 // Bug shelf-after-library-switch: the library folder changed away (Settings → Library → Change folder…) and
-// back to the first one, Books shows that library's shelf at once, not the first-run page.
+// back to the first one, Books shows that library's shelf at once, not the first-run page. The library is the
+// test library `one` (scripts/test-library.mjs): one finished book.
 
 declare global {
   interface Window {
@@ -18,12 +20,13 @@ const SAMPLE_HOST = 'https://polka-demo-photos.photobooks-bassov.workers.dev/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-/** The folder dialog double: each call takes the next OPFS folder by name. */
+/** The folder dialog double from now on: each call takes the next OPFS folder by name. */
 async function stubPicker(page: Page, answers: string[]) {
-  await page.addInitScript((given) => {
+  await page.evaluate((given) => {
     window.__pickerCalls = 0
     Object.defineProperty(window, 'showDirectoryPicker', {
       configurable: true,
+      writable: true,
       value: async () => {
         const answer = given[window.__pickerCalls ?? 0]
         window.__pickerCalls = (window.__pickerCalls ?? 0) + 1
@@ -50,27 +53,19 @@ async function changeFolder(page: Page, to: string) {
 test('the library changed away and back, Books shows its shelf at once', async ({
   page,
 }) => {
-  await stubPicker(page, ['My books', 'Other library', 'My books'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Choose the library folder…' }).click()
-  await expect(
-    page.getByRole('heading', { name: 'Books are kept in My books' }),
-  ).toBeVisible()
-  await page.evaluate(async () => {
-    const api = window.__photobooksProject
-    if (!api) throw new Error('no test api')
-    const made = await api.createBookInLibrary('Trip')
-    if (!made.ok) throw new Error(made.code)
-  })
+  const { manifest } = await openTestLibrary(page, 'one')
+  const title = manifest.books[0]?.title ?? ''
+  await openShelfBook(page, title)
   await expect(page.locator('header.pk-topbar')).toBeVisible()
+  await stubPicker(page, ['Other library', manifest.folder])
 
   await page.evaluate(() => {
     window.__polkaSettings?.open(undefined, 'book')
   })
   await expect(settings(page)).toBeVisible()
   await changeFolder(page, 'Other library')
-  await changeFolder(page, 'My books')
+  await changeFolder(page, manifest.folder)
   await expect(settings(page).locator('.pk-set-value').first()).toHaveText('1')
 
   const back = settings(page).locator('.pk-set-bar .pk-back')
@@ -78,7 +73,7 @@ test('the library changed away and back, Books shows its shelf at once', async (
   await back.click()
   await expect(settings(page)).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Your books' })).toBeVisible()
-  const open = page.getByRole('button', { name: 'Open Trip', exact: true })
+  const open = page.getByRole('button', { name: `Open ${title}`, exact: true })
   await expect(open).toBeVisible()
   await expect(page.getByText('Give it a folder of photos')).toHaveCount(0)
   // painted on top: the topmost element at the tile's centre is its own
