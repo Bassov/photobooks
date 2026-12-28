@@ -7,6 +7,7 @@ import {
   editorOpen,
   expectSaved,
   openSpread,
+  snapshot,
   topBar,
   trayTile,
 } from './fixtures/polkaSaving'
@@ -189,6 +190,49 @@ async function placeOnPages23(page: Page, id: string) {
   })
 }
 
+/** The open book's folder binding in the session's IndexedDB (`photobooks-session` / `book-photo-roots`); `reading`
+ *  given, its unfinished-read mark is written over first (what an earlier version wrote in the middle of a making). */
+async function photoRootMark(
+  page: Page,
+  bookId: string,
+  reading?: 'making' | 'folder',
+): Promise<string | null> {
+  return page.evaluate(
+    async ({ bookId, reading }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open('photobooks-session')
+        open.onsuccess = () => {
+          resolve(open.result)
+        }
+        open.onerror = () => {
+          reject(new Error('no session db'))
+        }
+      })
+      const tx = db.transaction('book-photo-roots', 'readwrite')
+      const store = tx.objectStore('book-photo-roots')
+      const value = await new Promise<Record<string, unknown> | undefined>(
+        (resolve) => {
+          const got = store.get(bookId)
+          got.onsuccess = () => {
+            resolve(got.result as Record<string, unknown> | undefined)
+          }
+        },
+      )
+      if (value === undefined) throw new Error('no binding for the book')
+      if (reading !== undefined) store.put({ ...value, reading }, bookId)
+      await new Promise<void>((resolve) => {
+        tx.oncomplete = () => {
+          resolve()
+        }
+      })
+      db.close()
+      const mark = reading ?? value.reading
+      return typeof mark === 'string' ? mark : null
+    },
+    { bookId, reading },
+  )
+}
+
 test('a book made from a folder of 40 photos starts empty: the tray holds 40, no frame a photo, Undo off', async ({
   page,
 }) => {
@@ -241,4 +285,31 @@ test('a photo placed during the read, then a reload: only that photo is placed w
   expect(
     (await bookNow(page)).spreads[1]?.frames.map((f) => f.assetId),
   ).toContain(id)
+})
+
+test('a book an earlier version saved in the middle of its making opens, reads on and stays unfilled', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await chooseTrip(page, N, 1)
+  await expect
+    .poll(() => page.evaluate(() => window.__pbHeldAt), { timeout: 60_000 })
+    .toBe(1)
+  const bookId = (await snapshot(page)).bookId ?? ''
+  expect(bookId).not.toBe('')
+  // this version marks the read as a plain one; the earlier one marked it `making` (and filled the book once read)
+  expect(await photoRootMark(page, bookId)).toBe('folder')
+  await photoRootMark(page, bookId, 'making')
+  await expectSaved(page)
+
+  await page.reload()
+  await editorOpen(page)
+  expect((await snapshot(page)).bookId).toBe(bookId)
+  await readToAll(page, N)
+
+  expect((await bookRead(page)).placed).toEqual([])
+  await expect(undo(page)).toHaveAttribute('aria-disabled', 'true')
+  // the read is over: the mark is gone, so the next opening only checks the folder
+  await expect.poll(() => photoRootMark(page, bookId)).toBeNull()
+  expect((await bookRead(page)).placed).toEqual([])
 })
