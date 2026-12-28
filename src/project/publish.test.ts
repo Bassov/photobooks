@@ -11,6 +11,8 @@ import {
 import {
   PUBLISHED_SCHEMA_VERSION,
   bookPublishStatus,
+  isBookOnlineAt,
+  markOnline,
   parsePublished,
   publishBook,
   serializePublished,
@@ -174,6 +176,38 @@ describe('publish status', () => {
       ...other,
       'book-1': { status: 'draft' },
     })
+  })
+})
+
+describe('online record', () => {
+  const SITE = 'https://photos.example.com'
+
+  it('only an upload marks a published book online, at that address', () => {
+    const lake = makeBook({ id: 'lake' })
+    const folderSaved = publishBook({}, lake, 1).meta
+    expect(isBookOnlineAt(folderSaved, 'lake', SITE)).toBe(false)
+
+    const uploaded = markOnline(folderSaved, ['lake', 'draft'], `${SITE}/`)
+    expect(uploaded.books).toEqual({
+      lake: { status: 'published', onlineAt: SITE },
+    })
+    expect(isBookOnlineAt(uploaded, 'lake', SITE)).toBe(true)
+    expect(isBookOnlineAt(uploaded, 'lake', `${SITE}/`)).toBe(true)
+    expect(isBookOnlineAt(uploaded, 'lake', 'https://other.example.com')).toBe(
+      false,
+    )
+  })
+
+  it('publishing again keeps the record; unpublishing drops it', () => {
+    const lake = makeBook({ id: 'lake' })
+    const uploaded = markOnline(publishBook({}, lake, 1).meta, ['lake'], SITE)
+
+    const again = publishBook(uploaded, lake, 2).meta
+    expect(isBookOnlineAt(again, 'lake', SITE)).toBe(true)
+
+    const draft = unpublishBook(again, 'lake')
+    expect(draft.books).toEqual({ lake: { status: 'draft' } })
+    expect(isBookOnlineAt(draft, 'lake', SITE)).toBe(false)
   })
 })
 

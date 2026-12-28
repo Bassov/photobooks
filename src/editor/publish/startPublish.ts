@@ -26,7 +26,11 @@ import { loadSiteViewerBundle } from '../export/siteViewerBundle'
 import { readSource } from '../export/startExportSite'
 import { getOpenLibrary } from '../projectSession'
 import { publishStore, type PublishEvent } from './publishStore'
-import { publishPercent, type PublishFailure } from './publishText'
+import {
+  publishPercent,
+  type PublishFailure,
+  type PublishSummary,
+} from './publishText'
 
 interface PublishFreeze {
   meta: LibraryMeta
@@ -65,6 +69,44 @@ function toFailure(message: Extract<PublishMessage, { failed: unknown }>) {
   return failure
 }
 
+/** An upload that ended: where to, and what the worker reported. */
+interface Upload {
+  publicBaseUrl: string
+  summary: PublishSummary
+  bookUrl: string
+}
+
+/** The finished upload of each freeze, kept for Try again. */
+const uploadedOf = new WeakMap<object, Upload>()
+
+/**
+ * After the upload: `library.json` records the books online at the hosting
+ * address, then Done shows. A record that is not saved (the library locked
+ * elsewhere, quota, a revoked permission) ends the run failed with Try
+ * again, which writes the record without uploading again.
+ */
+async function record(
+  frozen: PublishFreeze,
+  upload: Upload,
+  homeUrl: string,
+  deps: PublishRunDeps,
+): Promise<void> {
+  if (await commitFreeze(frozen, upload.publicBaseUrl)) {
+    uploadedOf.delete(frozen)
+    deps.dispatch({
+      type: 'done',
+      summary: upload.summary,
+      bookUrl: upload.bookUrl,
+      homeUrl,
+    })
+  } else {
+    deps.dispatch({
+      type: 'failed',
+      failure: { code: 'other', message: '', sent: 0, total: 0 },
+    })
+  }
+}
+
 /**
  * One Publish: hosting summary, freeze, web derivatives, then build + upload
  * in the publish worker (which loads the credentials itself, P8). Every
@@ -88,6 +130,13 @@ export async function runPublishBook(deps: PublishRunDeps): Promise<void> {
     }
     const homeUrl = siteHomeUrl(hosting.publicBaseUrl)
     const frozen = await deps.freeze()
+    // Try again after an upload that ended but whose record was not
+    // written: the files are there, only the record is owed.
+    const sent = uploadedOf.get(frozen)
+    if (sent?.publicBaseUrl === hosting.publicBaseUrl) {
+      await record(frozen, sent, homeUrl, deps)
+      return
+    }
     const { revisions, derivatives } = await collectSiteDerivatives(
       frozen.revisions,
       deps.derivatives,
@@ -113,28 +162,34 @@ export async function runPublishBook(deps: PublishRunDeps): Promise<void> {
     const transfer = [...derivatives, ...viewer.files].map(
       (file) => file.bytes.buffer as ArrayBuffer,
     )
-    await new Promise<void>((resolve) => {
-      deps.runWorker(request, transfer, (message) => {
-        if ('phase' in message) {
-          const { phase, done, total } = message
-          deps.dispatch({
-            type: 'progress',
-            percent: publishPercent(phase, done, total),
-            step: { phase, done, total },
-          })
-          return
-        }
-        if ('failed' in message) {
-          deps.dispatch({ type: 'failed', failure: toFailure(message) })
-        } else {
-          const { bookUrl, ...summary } = message.done
-          void commitFreeze(frozen).then(() =>
-            deps.dispatch({ type: 'done', summary, bookUrl, homeUrl }),
-          )
-        }
-        resolve()
-      })
-    })
+    const last = await new Promise<Exclude<PublishMessage, { phase: unknown }>>(
+      (resolve) => {
+        deps.runWorker(request, transfer, (message) => {
+          if ('phase' in message) {
+            const { phase, done, total } = message
+            deps.dispatch({
+              type: 'progress',
+              percent: publishPercent(phase, done, total),
+              step: { phase, done, total },
+            })
+            return
+          }
+          resolve(message)
+        })
+      },
+    )
+    if ('failed' in last) {
+      deps.dispatch({ type: 'failed', failure: toFailure(last) })
+      return
+    }
+    const { bookUrl, ...summary } = last.done
+    const upload: Upload = {
+      publicBaseUrl: hosting.publicBaseUrl,
+      summary,
+      bookUrl,
+    }
+    uploadedOf.set(frozen, upload)
+    await record(frozen, upload, homeUrl, deps)
   } catch {
     fail('build')
   } finally {

@@ -13,6 +13,8 @@ import type { HostingSummary } from '../../publish/credentials'
 const io = vi.hoisted(() => ({
   start: vi.fn<(retry?: boolean) => void>(),
   status: null as string | null,
+  /** Where an upload brought b1 (`library.json`'s online record). */
+  onlineAt: undefined as string | undefined,
   metaOk: true,
 }))
 vi.mock('../../editor/publish/startPublish', () => ({
@@ -28,7 +30,14 @@ vi.mock('../../editor/projectSession', () => ({
             getLibrary: () =>
               Promise.resolve({
                 ok: io.metaOk,
-                value: { books: { b1: { status: io.status } } },
+                value: {
+                  books: {
+                    b1:
+                      io.onlineAt === undefined
+                        ? { status: io.status }
+                        : { status: io.status, onlineAt: io.onlineAt },
+                  },
+                },
               }),
           },
         },
@@ -94,6 +103,7 @@ afterEach(() => {
     finishRuns.sheetClosed()
   })
   io.status = null
+  io.onlineAt = undefined
   io.metaOk = true
   vi.clearAllMocks()
 })
@@ -144,6 +154,7 @@ describe('PublishCard', () => {
     await settle()
     failWith({ code: 'offline' })
     io.status = 'published'
+    io.onlineAt = 'https://photos.example.com'
     act(() => {
       finishRuns.sheetClosed()
     })
@@ -156,8 +167,28 @@ describe('PublishCard', () => {
     })
   })
 
-  it('a book already published says where it is (IP03)', async () => {
+  it('a book only saved to a folder is not online', async () => {
     io.status = 'published'
+    card(HOSTING)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.getByText('“Lake” goes to photos.example.com')).toBeTruthy()
+  })
+
+  it('a book uploaded to another address is not online at this one', async () => {
+    io.status = 'published'
+    io.onlineAt = 'https://old.example.com'
+    card(HOSTING)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.getByText('“Lake” goes to photos.example.com')).toBeTruthy()
+  })
+
+  it('a book already uploaded says where it is (IP03)', async () => {
+    io.status = 'published'
+    io.onlineAt = 'https://photos.example.com'
     card(HOSTING)
     await waitFor(() => {
       expect(
