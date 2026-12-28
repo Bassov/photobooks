@@ -3,7 +3,7 @@
 - [x] 1. `patchAssetRecord` during an import keeps live-asset patches in a waiting map, applied once per frame as one new `assets` object (also folded into a gallery flush's copy). Evidence: `src/editor/bookStore.waitingPatches.test.ts` "applies 1,000 patches of one frame as one new assets object" (1,000 objects on main), "a gallery flush carries the waiting patches in its own copy"; fcfdb3d1.
 - [x] 2. Readers (`getAssetContentHash`, `getAssetCacheKey`, `getAssetTimeMs`, pixel size, display name, path index, scan matcher, new `getAssetRecord` for the head pass and the import-path readers) see a waiting patch. Evidence: "every reader sees a patch right after it is made"; `seedLibraryImport.test.ts` "keys the caches by a root patch still waiting for its frame"; b23e263c.
 - [x] 3. Book ops, Undo / Redo, the end of an import, `awaitPendingGalleryFlush`, a save and the leave copy apply what waits; `resetBookStore` drops it. Evidence: waitingPatches tests "Undo and Redo…", "a book op…", "a change nothing can undo…", "the end of an import…", "a save in the middle…", "a book switched with patches waiting…"; `projectSession.test.ts` "a save in the middle of an import…", "a leave copy in the middle of an import…"; b32dab8d.
-- [x] 4. Unit tests for the Done-when list (1,000 patches → one new `assets` object; read right after a patch; save in the middle; Undo; book switched with patches waiting). Evidence: the tests named above.
+- [x] 4. Unit tests for the Done-when list (1,000 patches → one new `assets` object; read right after a patch; save in the middle; Undo; book switched with patches waiting). Evidence: `src/editor/bookStore.waitingPatches.test.ts`, `src/editor/projectSession.test.ts`; fcfdb3d1, b32dab8d.
 
 ## Manual test scenarios
 
