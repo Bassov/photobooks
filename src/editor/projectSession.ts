@@ -38,6 +38,7 @@ import {
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
+  settleAssetPatches,
   subscribeBookStore,
 } from './bookStore'
 import { resetOpenBookState } from './session/openBookState'
@@ -1151,6 +1152,8 @@ async function persistBookSnapshot(
   ) {
     return
   }
+  // Mid-import asset patches wait for the next frame: the save holds them.
+  settleAssetPatches()
   const bookSnapshot = getBookStoreSnapshot().book
   if (bookSnapshot.id !== current().bookId) {
     return
@@ -1239,6 +1242,7 @@ export function saveBeforePageLeave(): boolean {
   ) {
     return false
   }
+  settleAssetPatches()
   const kept =
     leaveCopyStore !== null &&
     writeLeaveCopy(leaveCopyStore, getBookStoreSnapshot().book)

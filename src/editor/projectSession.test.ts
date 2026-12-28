@@ -10,7 +10,9 @@ import {
   type StorageResult,
 } from '../project'
 import {
+  awaitPendingGalleryFlush,
   dispatchBookOp,
+  enqueueGalleryAssets,
   getBookStoreSnapshot,
   getAssetCacheKey,
   getAssetContentHash,
@@ -445,6 +447,45 @@ describe('projectSession', () => {
     expect(getProjectSessionSnapshot().saving).toBe(false)
     resolveHash('x'.repeat(64))
     setImportRunning(false)
+  })
+
+  it('a save in the middle of an import holds the asset patches still waiting for a frame', async () => {
+    const storage = createMemoryLibraryStorage()
+    const session = createMemorySessionState()
+    await attachLibraryForTests({ storage, session })
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    enqueueGalleryAssets([
+      {
+        assetId: 'mid',
+        asset: {
+          sourceRootId: 'root',
+          relativePath: 'mid.jpg',
+          byteSize: 1,
+          mtimeMs: 1,
+        },
+      },
+    ])
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+    setImportRunning(true, 10)
+    const hash = 'a'.repeat(64)
+    patchAssetRecord('mid', { contentHash: hash })
+    // Waiting for the next frame: the published book has no hash yet.
+    expect(getBookStoreSnapshot().book.assets.mid?.contentHash).toBeUndefined()
+
+    saveBookNow()
+    await vi.waitFor(() => {
+      expect(getEditorStatus()).toBe('Book saved')
+    })
+    const saved = await storage.loadBook(getBookStoreSnapshot().book.id)
+    assert(saved.ok, 'expected the saved book')
+    expect(saved.value.assets.mid?.contentHash).toBe(hash)
+    setImportRunning(false)
+    vi.unstubAllGlobals()
   })
 
   it('getOpenLibraryHandle returns the bound library folder only', async () => {

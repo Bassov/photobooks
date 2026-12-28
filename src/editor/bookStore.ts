@@ -161,6 +161,13 @@ let flushScale = 1
 let pendingAssetRecords = new Map<string, Asset>()
 /** Patches that arrived before enqueueGalleryAssets (hash-before-flush race). */
 let pendingAssetPatches = new Map<string, Partial<Asset>>()
+/**
+ * Patches of records already in `book.assets`, waiting while an import runs:
+ * one copy of the map per frame instead of one per photo (8,333 copies of
+ * an 8,333-record map took 34–45 s). Readers merge them in
+ * ({@link getAssetRecord}); see {@link applyWaitingAssetPatches}.
+ */
+const waitingAssetPatches = new Map<string, Partial<Asset>>()
 /** Ids removed after a failed decode — late hash patches must not resurrect them. */
 const droppedImportIds = new Set<string>()
 
@@ -211,7 +218,38 @@ function emit(): void {
   }
 }
 
-/** Coalesce bookStore emits onto rAF while import is running (hash patches). */
+/** Merge the waiting patches into `assets` (a copy the caller owns) and drop them. */
+function mergeWaitingAssetPatches(assets: Record<string, Asset>): void {
+  for (const [assetId, patch] of waitingAssetPatches) {
+    const current = assets[assetId]
+    // A record gone since its patch (removed, another book) stays gone.
+    if (current !== undefined) {
+      assets[assetId] = { ...current, ...patch }
+    }
+  }
+  waitingAssetPatches.clear()
+}
+
+/**
+ * Publish the waiting patches as one new `assets` object; no emit (the
+ * caller emits). False when nothing waited.
+ */
+function applyWaitingAssetPatches(): boolean {
+  if (waitingAssetPatches.size === 0) {
+    return false
+  }
+  const assets = { ...state.book.assets }
+  mergeWaitingAssetPatches(assets)
+  const prev = state
+  state = { ...state, book: { ...state.book, assets } }
+  notifyAffectedSpreads(prev, state)
+  return true
+}
+
+/**
+ * Coalesce bookStore emits onto rAF while import is running (hash patches);
+ * the same frame applies the waiting asset patches.
+ */
 let emitCoalesceRaf: number | null = null
 
 function scheduleEmit(): void {
@@ -220,17 +258,28 @@ function scheduleEmit(): void {
   }
   emitCoalesceRaf = requestAnimationFrame(() => {
     emitCoalesceRaf = null
+    applyWaitingAssetPatches()
     emit()
   })
 }
 
 function flushScheduledEmit(): void {
-  if (emitCoalesceRaf === null) {
-    return
+  const scheduled = emitCoalesceRaf !== null
+  if (emitCoalesceRaf !== null) {
+    cancelAnimationFrame(emitCoalesceRaf)
+    emitCoalesceRaf = null
   }
-  cancelAnimationFrame(emitCoalesceRaf)
-  emitCoalesceRaf = null
-  emit()
+  if (applyWaitingAssetPatches() || scheduled) {
+    emit()
+  }
+}
+
+/**
+ * Apply the asset patches waiting for the next frame now, e.g. before a save
+ * snapshots `book`: the saved book holds every patch made so far.
+ */
+export function settleAssetPatches(): void {
+  flushScheduledEmit()
 }
 
 function emitGallery(): void {
@@ -297,6 +346,31 @@ function scheduleFlushAfterQuiet(delayMs: number): void {
   )
 }
 
+/**
+ * `book` with the records of the flushed `ids` and the patches waiting for
+ * this frame, in one copy of `assets` (batches grow to hundreds of ids).
+ */
+function withFlushedAssetRecords(book: Book, ids: readonly string[]): Book {
+  let assets: Record<string, Asset> | null = null
+  for (const id of ids) {
+    const record = pendingAssetRecords.get(id)
+    // A patch made after the enqueue (head-pass EXIF) waits here too.
+    const patch = pendingAssetPatches.get(id)
+    if (record === undefined && patch === undefined) {
+      continue
+    }
+    pendingAssetRecords.delete(id)
+    pendingAssetPatches.delete(id)
+    assets ??= { ...book.assets }
+    assets[id] = { ...assets[id], ...record, ...patch }
+  }
+  if (waitingAssetPatches.size > 0) {
+    assets ??= { ...book.assets }
+    mergeWaitingAssetPatches(assets)
+  }
+  return assets === null ? book : { ...book, assets }
+}
+
 function flushPendingGalleryAndMeta(): void {
   // Meta-only publishes rebuild filmstrip aspects/prefix; defer them while the
   // strip is scrolling so decode ticks do not LoAF scroll-during-import.
@@ -321,24 +395,10 @@ function flushPendingGalleryAndMeta(): void {
   let book = state.book
   let galleryChanged = false
   if (ids.length > 0) {
-    book = applyBookOp(book, { type: 'addToGallery', assetIds: ids })
-    let assets: Record<string, Asset> | null = null
-    for (const id of ids) {
-      const record = pendingAssetRecords.get(id)
-      // A patch made after the enqueue (head-pass EXIF) waits here too.
-      const patch = pendingAssetPatches.get(id)
-      if (record === undefined && patch === undefined) {
-        continue
-      }
-      pendingAssetRecords.delete(id)
-      pendingAssetPatches.delete(id)
-      // One copy per flush: batches grow to hundreds of ids.
-      assets ??= { ...book.assets }
-      assets[id] = { ...assets[id], ...record, ...patch }
-    }
-    if (assets !== null) {
-      book = { ...book, assets }
-    }
+    book = withFlushedAssetRecords(
+      applyBookOp(book, { type: 'addToGallery', assetIds: ids }),
+      ids,
+    )
     galleryChanged = book.gallery !== state.book.gallery
   }
   let sessionMeta = state.sessionMeta
@@ -445,7 +505,7 @@ export function getGalleryIdsSnapshot(): readonly string[] {
 export function getGalleryRelativePathIndex(): Map<string, string> {
   const map = new Map<string, string>()
   for (const assetId of state.book.gallery) {
-    const path = state.book.assets[assetId]?.relativePath
+    const path = getAssetRecord(assetId)?.relativePath
     if (typeof path === 'string' && path !== '') {
       map.set(path, assetId)
     }
@@ -525,7 +585,7 @@ export function getGalleryScanMatcher(): {
   }
   for (const assetId of state.book.gallery) {
     if (!pendingAssetRecords.has(assetId)) {
-      add(assetId, state.book.assets[assetId])
+      add(assetId, getAssetRecord(assetId))
     }
   }
   for (const [assetId, asset] of pendingAssetRecords) {
@@ -581,16 +641,28 @@ export function getAssetPixelSizeSnapshot(
   if (session !== undefined) {
     return session
   }
-  const asset = state.book.assets[assetId]
+  const asset = getAssetRecord(assetId)
   return asset?.widthPx === undefined || asset.heightPx === undefined
     ? undefined
     : { widthPx: asset.widthPx, heightPx: asset.heightPx }
 }
 
+/**
+ * An asset's record in the book with any patch still waiting for the next
+ * frame merged in; undefined while it is only queued (or gone).
+ */
+export function getAssetRecord(assetId: string): Asset | undefined {
+  const asset = state.book.assets[assetId]
+  const waiting = waitingAssetPatches.get(assetId)
+  return asset === undefined || waiting === undefined
+    ? asset
+    : { ...asset, ...waiting }
+}
+
 /** Optional content hash from the book asset record; undefined when unset. */
 export function getAssetContentHash(assetId: string): string | undefined {
   return (
-    state.book.assets[assetId]?.contentHash ??
+    getAssetRecord(assetId)?.contentHash ??
     pendingAssetRecords.get(assetId)?.contentHash ??
     pendingAssetPatches.get(assetId)?.contentHash
   )
@@ -601,7 +673,7 @@ export function getAssetContentHash(assetId: string): string | undefined {
  * Undefined until identity is complete — not file-byte contentHash.
  */
 export function getAssetCacheKey(assetId: string): string | undefined {
-  const book = state.book.assets[assetId]
+  const book = getAssetRecord(assetId)
   const pending = pendingAssetRecords.get(assetId)
   const patch = pendingAssetPatches.get(assetId)
   if (book !== undefined && pending === undefined && patch === undefined) {
@@ -635,26 +707,24 @@ export function patchAssetRecord(assetId: string, patch: Partial<Asset>): void {
     pendingAssetPatches.set(assetId, { ...early, ...patch })
     return
   }
-  if (assetPatchNoOp(existing, patch)) {
+  const waiting = waitingAssetPatches.get(assetId)
+  if (
+    assetPatchNoOp(
+      waiting === undefined ? existing : { ...existing, ...waiting },
+      patch,
+    )
+  ) {
     return
   }
-  const nextAsset: Asset = { ...existing, ...patch }
-  const prev = state
-  state = {
-    ...state,
-    book: {
-      ...state.book,
-      assets: { ...state.book.assets, [assetId]: nextAsset },
-    },
-  }
-  notifyAffectedSpreads(prev, state)
-  // Library seed/hash can finish dozens of assets per turn; notify once per
-  // frame while import runs so scroll-during-import stays within the LoAF gate.
+  waitingAssetPatches.set(assetId, { ...waiting, ...patch })
+  // Library seed/hash/head pass finish thousands of assets while an import
+  // runs: copy `assets` and notify once per frame (LoAF gate, 8,333 photos).
   if (state.importRunning) {
     scheduleEmit()
-  } else {
-    emit()
+    return
   }
+  applyWaitingAssetPatches()
+  emit()
 }
 
 /** The file name on disk of an asset's path (`trip/IMG_1001.jpg` → `IMG_1001.jpg`); `''` without a path. */
@@ -674,7 +744,7 @@ export function getAssetDisplayName(assetId: string): string {
   if (name !== undefined && name.length > 0) {
     return name
   }
-  return assetPathFileName(state.book.assets[assetId]) || assetId
+  return assetPathFileName(getAssetRecord(assetId)) || assetId
 }
 
 let placementCountsFor: Book | null = null
@@ -725,7 +795,7 @@ export function getPlacedAssetIdsSnapshot(): ReadonlySet<string> {
 
 /** Epoch ms for sort-by-capture: `capturedAt`, else file mtime, else null. */
 export function getAssetTimeMs(assetId: string): number | null {
-  const asset = state.book.assets[assetId]
+  const asset = getAssetRecord(assetId)
   return (
     parseCapturedAtMs(asset?.capturedAt) ??
     (typeof asset?.mtimeMs === 'number' ? asset.mtimeMs : null)
@@ -910,6 +980,7 @@ export function removeFailedImportAssets(assetIds: readonly string[]): void {
     pendingMeta.delete(assetId)
     pendingAssetRecords.delete(assetId)
     pendingAssetPatches.delete(assetId)
+    waitingAssetPatches.delete(assetId)
   }
   pendingGalleryIds = pendingGalleryIds.filter((id) => !remove.has(id))
 
@@ -1009,6 +1080,8 @@ export async function awaitPendingGalleryFlush(
   if (pendingMeta.size > 0) {
     scheduleFlush()
   }
+  // Callers snapshot `book` next (a new book's save): no patch may wait.
+  settleAssetPatches()
 }
 
 export function setAssetSessionMeta(
@@ -1169,6 +1242,8 @@ function moveHistory(move: HistoryMove | null): void {
   if (move === null) {
     return
   }
+  // The restored book starts from the patched assets (emit below).
+  applyWaitingAssetPatches()
   const book: Book = {
     ...state.book,
     spreads: move.snapshot.spreads,
@@ -1247,6 +1322,8 @@ export function dispatchBookOp(
     // Also while the book is on another shop: undo may bring this one back.
     savedShops.set(op.profile.id, op.profile)
   }
+  // An op applies to the patched assets; its publish emits them too.
+  applyWaitingAssetPatches()
   const book = applyBookOp(state.book, op)
   if (book === state.book) {
     return
@@ -1281,6 +1358,7 @@ export function dispatchBookOp(
  * is published and the history is emptied, so no older step can drop it.
  */
 export function applyBookOpWithoutHistory(op: BookOp): void {
+  applyWaitingAssetPatches()
   const book = applyBookOp(state.book, op)
   if (book === state.book) {
     return
@@ -1622,6 +1700,8 @@ export function resetBookStore(next?: BookStoreInit): void {
   flushScale = 1
   pendingAssetRecords = new Map()
   pendingAssetPatches = new Map()
+  // Patches of the book left behind never land in the next one.
+  waitingAssetPatches.clear()
   droppedImportIds.clear()
   flushScheduled = false
   if (emitCoalesceRaf !== null) {
