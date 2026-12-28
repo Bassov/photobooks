@@ -4,7 +4,7 @@ import {
   type ScannedEntry,
 } from '../../assets'
 import { assetScope } from '../../photo/assetSources'
-import { getBookStoreSnapshot } from '../bookStore'
+import { getAssetRecord, getBookStoreSnapshot } from '../bookStore'
 import { relativePathFor } from '../importBodyReads'
 import { RELINK_ROOT_PREFIX, rememberRelinkFolder } from '../photoRootSession'
 import { registerAssetSource } from '../projectSession'
@@ -182,7 +182,7 @@ export async function locateMissingAsset(
   assetId: string,
   file: File,
 ): Promise<'ok' | 'hash-mismatch' | 'no-hash'> {
-  const asset = getBookStoreSnapshot().book.assets[assetId]
+  const asset = getAssetRecord(assetId)
   const expectedSize = asset?.byteSize
   const expectedMtime = asset?.mtimeMs
   if (expectedSize === undefined || expectedMtime === undefined) {

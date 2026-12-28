@@ -2,7 +2,11 @@ import { createMemoryAssetSource, type AssetSource } from '../assets'
 import { cacheKeyFromIdentity } from '../assets/cacheKey'
 import { assetScope, getAssetSource } from '../photo/assetSources'
 import { putCachedTierForHash } from '../photo/tierCache'
-import { getBookStoreSnapshot, patchAssetRecord } from './bookStore'
+import {
+  getAssetRecord,
+  getBookStoreSnapshot,
+  patchAssetRecord,
+} from './bookStore'
 import {
   IMPORT_BODY_READ_CAP,
   mapWithConcurrency,
@@ -12,7 +16,7 @@ import { trackHashJob } from './pendingHashes'
 import { putCachedThumbForHash } from './thumbCache'
 
 function needsIdentity(assetId: string): boolean {
-  const asset = getBookStoreSnapshot().book.assets[assetId]
+  const asset = getAssetRecord(assetId)
   if (asset === undefined) {
     return false
   }
