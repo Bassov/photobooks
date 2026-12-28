@@ -15,11 +15,6 @@ export function compareFileNames(a: string, b: string): number {
   return nameCollator().compare(a, b)
 }
 
-/** Build the collator and run one compare so ICU data loads off the sort path. */
-export function warmNameCollator(): void {
-  nameCollator().compare('a', 'b')
-}
-
 /** Per-asset sort inputs; keep lookups cheap (called once per id). */
 export interface GalleryViewSource {
   name(assetId: string): string

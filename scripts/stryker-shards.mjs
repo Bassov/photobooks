@@ -6,7 +6,7 @@
  * Sizes are balanced by mutant count and CI rate (2026-12-18: 2.5k–8.1k
  * mutants; CI runs ~32–130 mutants/min, so the 7–8k shards are the fast ones
  * at ≤ 2 h 40 min and every new shard holds ≤ ~6.7k). The
- * `src/editor/` files are flat and split by first letter, case-sensitive; its
+ * `src/editor/` files are flat and split by first letter (no screens are left); its
  * subdirs are one shard. `src/core/` is split in three: its PBT-heavy tests
  * make each mutant slow (~32/min: 6k core mutants took 3 h 4 min). `src/polka/`
  * is split by subdir (the catch-all held polka + shelf, 28k mutants, and was
@@ -39,9 +39,7 @@ export const SHARDS = Object.freeze([
       'src/assets/**/*.{ts,tsx}',
     ],
   },
-  { name: 'editor-A-G', include: ['src/editor/[A-G]*.{ts,tsx}'] },
   { name: 'editor-a-f', include: ['src/editor/[a-f]*.{ts,tsx}'] },
-  { name: 'editor-H-Z', include: ['src/editor/[H-Z]*.{ts,tsx}'] },
   { name: 'editor-g-p', include: ['src/editor/[g-p]*.{ts,tsx}'] },
   { name: 'editor-q-z', include: ['src/editor/[q-z]*.{ts,tsx}'] },
   { name: 'editor-subdirs', include: ['src/editor/*/**/*.{ts,tsx}'] },

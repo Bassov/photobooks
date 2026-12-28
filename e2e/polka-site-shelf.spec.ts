@@ -1012,11 +1012,10 @@ const THREE =
   /\/three(?:\.module)?(?:\.min)?\.js$|\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?three\//
 const FACES = '/src/shelf/faces/'
 /**
- * The one `src/ui` file allowed, and only in the lazy faces' chunks: pure icon path data with no
- * imports, reached only through `src/render/SpreadView.tsx` (R3 of P48a requires the product face;
- * P46b forbids editing `src/render`). Never in a chunk loaded up front.
+ * The icon path data, allowed only in the lazy faces' chunks: no imports, reached only through
+ * `src/render/SpreadView.tsx` (R3 of P48a requires the product face). Never in a chunk loaded up front.
  */
-const GLYPHS = '/src/ui/icons/glyphs.ts'
+const GLYPHS = '/src/render/iconGlyphs.ts'
 
 /** `vite.config.ts` reads these at load: no Istanbul (e2e coverage), no Codecov bundle upload */
 async function withCleanEnv<T>(run: () => Promise<T>): Promise<T> {

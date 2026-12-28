@@ -26,8 +26,8 @@ export const DRAFT_NUMBERS = [
   'dpiMin',
 ] as const
 
-export type DraftNumber = (typeof DRAFT_NUMBERS)[number]
-export type DraftKey = 'name' | DraftNumber
+type DraftNumber = (typeof DRAFT_NUMBERS)[number]
+type DraftKey = 'name' | DraftNumber
 export type ProfileDraft = { name: string } & Record<DraftNumber, string>
 export type DraftIssues = Partial<Record<DraftKey, string>>
 

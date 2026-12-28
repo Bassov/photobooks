@@ -215,11 +215,6 @@ export function printFailText(
   }
 }
 
-/** D1 pill titles and status-region texts. */
-export const PRINT_NAME = 'Print'
-export const PRINT_DONE_STATUS = 'PDF ready'
-export const PRINT_FAILED_STATUS = 'PDF not exported'
-
 export function printRunningTitle(percent: number): string {
   return `Exporting PDF · ${String(percent)}%`
 }

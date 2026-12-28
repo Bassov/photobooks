@@ -112,7 +112,7 @@ export function setupRowTexts(bucket: string, host: string): string[] {
   ]
 }
 
-export type RowView = 'pending' | 'running' | 'done' | 'failed' | 'warn'
+type RowView = 'pending' | 'running' | 'done' | 'failed' | 'warn'
 
 export interface ProgressView {
   rows: readonly RowView[]

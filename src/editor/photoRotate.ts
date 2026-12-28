@@ -14,7 +14,7 @@ import type { CropTarget } from './cropMode'
 
 type Crop = NonNullable<Frame['crop']>
 
-export const STRAIGHTEN_LIMIT_DEG = 45
+const STRAIGHTEN_LIMIT_DEG = 45
 
 /** Quarter turn: zoom and pan reset (the turned photo recovers); angle stays. */
 export function turnedCrop(

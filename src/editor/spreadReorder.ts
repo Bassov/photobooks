@@ -1,5 +1,3 @@
-export const SPREAD_DRAG_MIME = 'application/x-photobooks-spread'
-
 export interface ItemSpan {
   /** Offset from the top of the list content (scroll-independent). */
   top: number

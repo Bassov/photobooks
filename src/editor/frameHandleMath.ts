@@ -1,19 +1,6 @@
 import { MIN_FRAME_EDGE_MM, type RectMm } from '../core'
 
-export const RESIZE_HANDLES = [
-  'nw',
-  'n',
-  'ne',
-  'w',
-  'e',
-  'sw',
-  's',
-  'se',
-] as const
-
-export type ResizeHandle = (typeof RESIZE_HANDLES)[number]
-
-export const ROTATE_HANDLE = 'rotate'
+export type ResizeHandle = 'nw' | 'n' | 'ne' | 'w' | 'e' | 'sw' | 's' | 'se'
 
 /** Shift while rotating snaps to this step (degrees). */
 const ROTATE_STEP_DEG = 15

@@ -190,7 +190,7 @@ function CoverSheet({
  * or the parent width; `edit` draws the printed sheet with the editor chrome.
  * Memoised on its props: a Pages change re-renders only the cover views.
  */
-export const CoverPainter = memo(function CoverPainter({
+const CoverPainter = memo(function CoverPainter({
   cover,
   geometry,
   frontUrl,

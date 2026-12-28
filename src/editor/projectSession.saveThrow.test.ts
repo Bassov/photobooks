@@ -20,7 +20,6 @@ import {
   resetProjectSessionForTests,
   saveBookNow,
 } from './projectSession'
-import { saveIndicatorLabel } from './saveIndicatorLabel'
 
 const LEAVE_REFUSED =
   'Could not save changes. Fix the save error before leaving the editor.'
@@ -48,9 +47,12 @@ async function openEditedBook() {
   return { storage, spreadId }
 }
 
+/** The save state as words: a failure, a write under way, unsaved edits, or saved. */
 function indicator(): string {
   const { savePhase, dirty } = getProjectSessionSnapshot()
-  return saveIndicatorLabel(savePhase, dirty)
+  if (savePhase === 'saving') return 'Saving…'
+  if (savePhase === 'error') return 'Save failed'
+  return savePhase === 'pending' || dirty ? 'Unsaved' : 'Saved'
 }
 
 describe('projectSession: a save that throws', () => {

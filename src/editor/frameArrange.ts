@@ -9,7 +9,6 @@ import {
   type Frame,
   type ZMove,
 } from '../core'
-import type { IconProps } from '../ui/Icon'
 import { dispatchBookOp, getBookStoreSnapshot } from './bookStore'
 import type { FrameDragSource } from './dropTargets'
 import { EDITOR_SHORTCUT, registerKeymap, type KeyChord } from './editorKeymap'
@@ -23,35 +22,10 @@ export type FrameTarget = FrameDragSource
 
 export type ArrangeAction = { kind: 'z'; move: ZMove } | { kind: 'lock' }
 
-/** `keys` in the kit's wording (`uikit/src/sandbox/inspector.tsx` Arrange). */
-export const Z_MOVES: readonly {
-  move: ZMove
-  label: string
-  icon: IconProps['name']
-  keys: string
-}[] = [
-  {
-    move: 'front',
-    label: 'Bring to front',
-    icon: 'bringToFront',
-    keys: 'Shift+Ctrl+]',
-  },
-  { move: 'forward', label: 'Bring forward', icon: 'arrowUp', keys: 'Ctrl+]' },
-  {
-    move: 'backward',
-    label: 'Send backward',
-    icon: 'arrowDown',
-    keys: 'Ctrl+[',
-  },
-  {
-    move: 'back',
-    label: 'Send to back',
-    icon: 'sendToBack',
-    keys: 'Shift+Ctrl+[',
-  },
-]
-
-export const LOCK_KEYS = 'Ctrl+Shift+L'
+/** The z moves in the kit's Arrange order (`uikit/src/sandbox/inspector.tsx`). */
+function zMoves(): ZMove[] {
+  return ['front', 'forward', 'backward', 'back']
+}
 
 export function zOrderOp(target: FrameTarget, move: ZMove): BookOp {
   return {
@@ -75,10 +49,7 @@ export function lockOp(target: FrameTarget, locked: boolean): BookOp {
  * The frame (own or a local copy) on its book or parent spread (both take the
  * same frame ops). A copy has no z-order moves: it keeps the parent slot.
  */
-export function findTargetFrame(
-  book: Book,
-  target: FrameTarget,
-): Frame | undefined {
+function findTargetFrame(book: Book, target: FrameTarget): Frame | undefined {
   const found = editableSpread(book, target.spreadId)
   return found === undefined
     ? undefined
@@ -118,7 +89,7 @@ export function zMovesFor(book: Book, target: FrameTarget): ZMove[] {
   if (layer === null) {
     return []
   }
-  return Z_MOVES.map((entry) => entry.move).filter((move) =>
+  return zMoves().filter((move) =>
     move === 'front' || move === 'forward'
       ? layer.layer < layer.count
       : layer.layer > 1,
@@ -163,7 +134,7 @@ export interface FrameSetTarget {
 }
 
 /** The set's frames on its book or parent spread, in spread order. */
-export function findSetFrames(book: Book, set: FrameSetTarget): Frame[] {
+function findSetFrames(book: Book, set: FrameSetTarget): Frame[] {
   const found = editableSpread(book, set.spreadId)
   return found === undefined
     ? []
@@ -183,7 +154,7 @@ function setZOrderOp(set: FrameSetTarget, move: ZMove): BookOp {
 
 /** Z moves that change the set's place in the stack, front first. */
 export function setZMovesFor(book: Book, set: FrameSetTarget): ZMove[] {
-  return Z_MOVES.map((entry) => entry.move).filter(
+  return zMoves().filter(
     (move) => applyBookOp(book, setZOrderOp(set, move)) !== book,
   )
 }
@@ -246,7 +217,7 @@ export function setLayerRange(
 }
 
 /** The selection as a set when 2 or more frames are selected, else null. */
-export function selectedSet(): FrameSetTarget | null {
+function selectedSet(): FrameSetTarget | null {
   const selection = getFrameSelection()
   return selection !== null && selection.frameIds.length > 1 ? selection : null
 }

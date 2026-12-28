@@ -13,10 +13,7 @@ import { TS_COLOUR_BASELINE } from './check-css-tokens.baseline.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-const ALLOWED_FILES = new Set([
-  path.join(ROOT, 'styles', 'tokens.css'),
-  path.join(ROOT, 'public', 'fonts', 'fonts.css'),
-])
+const ALLOWED_FILES = new Set([path.join(ROOT, 'public', 'fonts', 'fonts.css')])
 
 const COLOR_RE =
   /(?:^|[^-\w])(?:#[0-9a-fA-F]{3,8}\b|(?:rgb|rgba|hsl|hsla|oklch|oklab)\s*\()/g
@@ -94,7 +91,6 @@ export const TS_COLOUR_EXEMPT = [
     reason: 'frame looks are page content the user picks',
   },
   { path: 'src/render/', reason: 'spread painter draws book pages' },
-  { path: 'src/site/book/', reason: 'site book reader paints the pages' },
   { path: 'src/site/export/', reason: 'site export writes the published book' },
   {
     path: 'src/site/renderSitePage.tsx',
@@ -241,60 +237,6 @@ export function staleTsColourBaseline(root, baseline) {
 }
 
 /**
- * Light-theme `--muted-foreground` must stay ≥ WCAG AA on kit `--muted` (`#dcdcdc`).
- * Locked to kit v0.9.3 hex in `styles/tokens.css` / axe contrast gate.
- */
-export const MUTED_FOREGROUND_LIGHT_AA = '#535152'
-
-/**
- * Read the first `--muted-foreground:` hex from a CSS string (Theme B light block).
- * @param {string} css
- * @returns {string | null}
- */
-export function readMutedForegroundLight(css) {
-  const body = stripComments(css)
-  const m = /--muted-foreground\s*:\s*(#[0-9a-fA-F]{3,8})\b/.exec(body)
-  return m ? m[1].toLowerCase() : null
-}
-
-/**
- * @param {string} [root]
- * @returns {{ file: string, rule: string, match: string }[]}
- */
-export function checkMutedForegroundAa(root = ROOT) {
-  const tokensPath = path.join(root, 'styles', 'tokens.css')
-  if (!fs.existsSync(tokensPath)) {
-    return [
-      {
-        file: 'styles/tokens.css',
-        rule: 'muted-foreground-aa',
-        match: 'missing tokens.css',
-      },
-    ]
-  }
-  const hex = readMutedForegroundLight(fs.readFileSync(tokensPath, 'utf8'))
-  if (hex == null) {
-    return [
-      {
-        file: 'styles/tokens.css',
-        rule: 'muted-foreground-aa',
-        match: 'missing --muted-foreground',
-      },
-    ]
-  }
-  if (hex !== MUTED_FOREGROUND_LIGHT_AA) {
-    return [
-      {
-        file: 'styles/tokens.css',
-        rule: 'muted-foreground-aa',
-        match: `expected ${MUTED_FOREGROUND_LIGHT_AA}, got ${hex}`,
-      },
-    ]
-  }
-  return []
-}
-
-/**
  * @param {string} [root]
  * @param {Readonly<Record<string, number>>} [baseline] TS colour ceilings
  */
@@ -312,7 +254,6 @@ export function checkCssTokens(root = ROOT, baseline = TS_COLOUR_BASELINE) {
       })
     }
   }
-  violations.push(...checkMutedForegroundAa(root))
   violations.push(...checkTsColours(root, baseline))
   return violations
 }

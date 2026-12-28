@@ -15,8 +15,8 @@ import { holdDisplayTiers } from '../../../editor/holdDisplayTiers'
 import {
   getProblemRevisionSnapshot,
   missingAssetChecker,
-  subscribeRelink,
-} from '../../../editor/relink'
+} from '../../../editor/relink/hatch'
+import { subscribeRelink } from '../../../editor/relink/statusStore'
 import {
   assetIdsOnSpread,
   desiredTiersForItems,

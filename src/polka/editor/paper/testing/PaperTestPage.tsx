@@ -3,7 +3,7 @@ import { getSpreadPaintSnapshot } from '../../../../editor/bookStore'
 import {
   getProblemRevisionSnapshot,
   missingAssetChecker,
-} from '../../../../editor/relink'
+} from '../../../../editor/relink/hatch'
 import { SpreadView } from '../../../../render/SpreadView'
 import {
   Paper,

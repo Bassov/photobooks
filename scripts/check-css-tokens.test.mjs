@@ -5,21 +5,18 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { TS_COLOUR_BASELINE } from './check-css-tokens.baseline.mjs'
 import {
-  MUTED_FOREGROUND_LIGHT_AA,
   TS_COLOUR_EXEMPT,
   checkCssTokens,
-  checkMutedForegroundAa,
   checkTsColours,
   findCssTokenViolations,
   findTsColourHits,
   isProductTsSource,
   isTsColourExempt,
-  readMutedForegroundLight,
   staleTsColourBaseline,
 } from './check-css-tokens.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const chrome = path.join(ROOT, 'src', 'editor', 'EditorShell.css')
+const chrome = path.join(ROOT, 'src', 'polka', 'chrome.css')
 
 describe('findCssTokenViolations', () => {
   it('allows token references', () => {
@@ -34,8 +31,8 @@ describe('findCssTokenViolations', () => {
     expect(hits.some((h) => h.rule === 'font-size')).toBe(true)
   })
 
-  it('skips token file path', () => {
-    const tokens = path.join(ROOT, 'styles', 'tokens.css')
+  it('skips the font faces file', () => {
+    const tokens = path.join(ROOT, 'public', 'fonts', 'fonts.css')
     const css = `:root { --x: #fff; font-size: 12px; }`
     expect(findCssTokenViolations(tokens, css)).toEqual([])
   })
@@ -151,54 +148,5 @@ describe('TS colour scan', () => {
         checkCssTokens(tmp, { 'src/editor/chrome.ts': 2 }).map((v) => v.rule),
       ).not.toContain('ts-colour')
     })
-  })
-})
-
-describe('muted-foreground AA lock', () => {
-  it('reads the first --muted-foreground hex', () => {
-    expect(
-      readMutedForegroundLight(
-        ':root { --muted-foreground: #535152; } .other { --muted-foreground: #9a968f; }',
-      ),
-    ).toBe('#535152')
-    expect(readMutedForegroundLight('.x { color: red; }')).toBeNull()
-  })
-
-  it('accepts the product tokens.css light muted-foreground', () => {
-    expect(checkMutedForegroundAa(ROOT)).toEqual([])
-    expect(MUTED_FOREGROUND_LIGHT_AA).toBe('#535152')
-  })
-
-  it('flags a lighter muted-foreground that would break AA', () => {
-    const tmp = path.join(ROOT, '.cache', 'muted-fg-aa-fixture')
-    fs.mkdirSync(path.join(tmp, 'styles'), { recursive: true })
-    fs.writeFileSync(
-      path.join(tmp, 'styles', 'tokens.css'),
-      ':root { --muted-foreground: #74716b; }\n',
-      'utf8',
-    )
-    const hits = checkMutedForegroundAa(tmp)
-    expect(hits).toHaveLength(1)
-    expect(hits[0]?.rule).toBe('muted-foreground-aa')
-  })
-
-  it('flags a missing tokens.css tree', () => {
-    const tmp = path.join(ROOT, '.cache', 'muted-fg-aa-missing')
-    fs.rmSync(tmp, { recursive: true, force: true })
-    fs.mkdirSync(tmp, { recursive: true })
-    const hits = checkMutedForegroundAa(tmp)
-    expect(hits[0]?.match).toBe('missing tokens.css')
-  })
-
-  it('flags tokens.css without --muted-foreground', () => {
-    const tmp = path.join(ROOT, '.cache', 'muted-fg-aa-empty')
-    fs.mkdirSync(path.join(tmp, 'styles'), { recursive: true })
-    fs.writeFileSync(
-      path.join(tmp, 'styles', 'tokens.css'),
-      ':root { --foreground: #1f1e1c; }\n',
-      'utf8',
-    )
-    const hits = checkMutedForegroundAa(tmp)
-    expect(hits[0]?.match).toBe('missing --muted-foreground')
   })
 })
