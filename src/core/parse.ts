@@ -1,6 +1,7 @@
 import { dropDeadAssetRefs, noteEmptiedOnLoad } from './deadRefs'
 import { checkBookInvariants, type InvariantViolation } from './invariants'
 import { migrateToCurrent } from './migrate'
+import { withOwnAssetsOnly } from './ownAssets'
 import { bookSchema, type Book } from './schema'
 
 export type ParseResult =
@@ -53,7 +54,10 @@ export function parseBook(input: unknown): ParseResult {
   return { ok: true, book, emptied }
 }
 
-/** A plain copy to write; a photo no longer in `assets` is not written. */
+/**
+ * A plain copy to write: a photo no longer in `assets` is not written, and
+ * neither is an `assets` entry the book does not use or keep in its tray.
+ */
 export function serializeBook(book: Book): unknown {
-  return structuredClone(dropDeadAssetRefs(book).book)
+  return structuredClone(withOwnAssetsOnly(dropDeadAssetRefs(book).book))
 }

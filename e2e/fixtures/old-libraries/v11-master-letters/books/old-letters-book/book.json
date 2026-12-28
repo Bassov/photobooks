@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 11,
+  "id": "old-letters-book",
+  "title": "Summer by the sea",
+  "settings": {
+    "trim": { "widthMm": 280, "heightMm": 210 },
+    "bleedMm": 3,
+    "safeMarginMm": 5,
+    "endpapers": { "enabled": true, "same": false }
+  },
+  "cover": {
+    "front": {
+      "text": "Summer by the sea",
+      "assetId": "asset-1-beach.jpg",
+      "crop": { "zoom": 1.4, "center": { "x": 0.45, "y": 0.35 } }
+    },
+    "spine": { "text": "Summer 2026" },
+    "back": { "text": "Printed at home" },
+    "style": {
+      "titleFont": "serif",
+      "spineWidthMm": 10,
+      "spineDirection": "top-to-bottom",
+      "backFill": "#3e3c3b",
+      "material": "linen",
+      "finish": "matte"
+    },
+    "print": { "spineWidthSource": "profile" }
+  },
+  "endpapers": {
+    "front": { "assetId": "asset-4-sand.jpg" },
+    "back": {}
+  },
+  "layoutGrid": {
+    "columns": 2,
+    "rows": 2,
+    "columnGutterMm": 5,
+    "rowGutterMm": 5,
+    "margins": { "top": 15, "bottom": 15, "inside": 15, "outside": 15 }
+  },
+  "guides": [],
+  "frameStyles": {},
+  "assets": {
+    "asset-1-beach.jpg": {
+      "sourceRootId": "root-sea",
+      "relativePath": "beach.jpg",
+      "byteSize": 120400,
+      "mtimeMs": 1780000000000,
+      "widthPx": 4000,
+      "heightPx": 3000,
+      "capturedAt": "2026-07-02T09:30:00.000Z",
+      "meta": { "camera": "Fujifilm X-T5" }
+    },
+    "asset-2-boat.jpg": {
+      "sourceRootId": "root-sea",
+      "relativePath": "boat.jpg",
+      "byteSize": 98000,
+      "mtimeMs": 1780000001000
+    },
+    "asset-3-gull.jpg": {
+      "sourceRootId": "root-sea",
+      "relativePath": "gull.jpg",
+      "byteSize": 77000,
+      "mtimeMs": 1780000002000
+    },
+    "asset-4-sand.jpg": {
+      "sourceRootId": "root-sea",
+      "relativePath": "sand.jpg",
+      "byteSize": 51000,
+      "mtimeMs": 1780000003000
+    },
+    "asset-9-anna-birthday.jpg": {
+      "sourceRootId": "root-birthday",
+      "relativePath": "anna-birthday.jpg",
+      "byteSize": 64000,
+      "mtimeMs": 1780000009000
+    }
+  },
+  "gallery": ["asset-1-beach.jpg", "asset-2-boat.jpg", "asset-3-gull.jpg"],
+  "spreads": [
+    {
+      "id": "spread-1",
+      "templateId": "one-per-page",
+      "parentId": "parent-2",
+      "frames": [
+        {
+          "id": "spread-1-f0",
+          "rect": { "x": 15, "y": 15, "width": 250, "height": 150 },
+          "z": 0,
+          "assetId": "asset-2-boat.jpg",
+          "crop": { "zoom": 2, "center": { "x": 0.7, "y": 0.4 } },
+          "caption": "The boat at noon"
+        },
+        {
+          "id": "spread-1-t0",
+          "rect": { "x": 15, "y": 170, "width": 250, "height": 20 },
+          "z": 1,
+          "kind": "text",
+          "content": { "type": "static", "text": "Day one: the harbour" },
+          "styleId": "title",
+          "align": "left"
+        },
+        {
+          "id": "spread-1-f1",
+          "rect": { "x": 295, "y": 15, "width": 250, "height": 180 },
+          "z": 2,
+          "assetId": "asset-1-beach.jpg",
+          "rotationDeg": 3
+        }
+      ]
+    },
+    {
+      "id": "spread-2",
+      "frames": [
+        {
+          "id": "spread-2-t0",
+          "rect": { "x": 40, "y": 40, "width": 200, "height": 40 },
+          "z": 0,
+          "kind": "text",
+          "content": { "type": "template", "template": "{title} · {spread}" },
+          "styleId": "caption",
+          "align": "center"
+        }
+      ]
+    }
+  ],
+  "parents": [
+    {
+      "id": "parent-1",
+      "name": "Master A",
+      "letter": "A",
+      "frames": [],
+      "guides": []
+    },
+    {
+      "id": "parent-2",
+      "name": "Photo pages",
+      "letter": "B",
+      "frames": [],
+      "guides": []
+    }
+  ],
+  "defaultParentId": "parent-1",
+  "printProfile": { "id": "generic", "overrides": {} }
+}

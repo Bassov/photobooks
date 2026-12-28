@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 11,
+  "id": "old-dead-refs-book",
+  "title": "Mountains",
+  "settings": {
+    "trim": { "widthMm": 200, "heightMm": 200 },
+    "bleedMm": 3,
+    "safeMarginMm": 5,
+    "endpapers": { "enabled": false, "same": true }
+  },
+  "cover": {
+    "front": { "text": "Mountains" },
+    "spine": { "text": "Mountains" },
+    "back": { "text": "", "assetId": "asset-5-removed.jpg" },
+    "style": {
+      "titleFont": "sans",
+      "spineWidthMm": 12,
+      "spineDirection": "bottom-to-top",
+      "backFill": "#3e3c3b",
+      "material": "printed",
+      "finish": "gloss"
+    },
+    "print": { "spineWidthSource": "profile" }
+  },
+  "endpapers": { "front": {}, "back": {} },
+  "layoutGrid": {
+    "columns": 2,
+    "rows": 2,
+    "columnGutterMm": 5,
+    "rowGutterMm": 5,
+    "margins": { "top": 15, "bottom": 15, "inside": 15, "outside": 15 }
+  },
+  "guides": [],
+  "frameStyles": {},
+  "assets": {
+    "asset-1-peak.jpg": {
+      "sourceRootId": "root-alps",
+      "relativePath": "day1/peak.jpg",
+      "byteSize": 200100,
+      "mtimeMs": 1781000000000
+    },
+    "asset-2-hut.jpg": {
+      "sourceRootId": "root-alps",
+      "relativePath": "day2/hut.jpg",
+      "byteSize": 150200,
+      "mtimeMs": 1781000001000
+    },
+    "asset-7-office-party.jpg": {
+      "sourceRootId": "root-work",
+      "relativePath": "office-party.jpg",
+      "byteSize": 90300,
+      "mtimeMs": 1781000007000
+    }
+  },
+  "gallery": ["asset-1-peak.jpg", "asset-2-hut.jpg"],
+  "spreads": [
+    {
+      "id": "spread-1",
+      "templateId": "one-per-page",
+      "frames": [
+        {
+          "id": "spread-1-f0",
+          "rect": { "x": 15, "y": 15, "width": 170, "height": 170 },
+          "z": 0,
+          "assetId": "asset-1-peak.jpg",
+          "crop": { "zoom": 1.1, "center": { "x": 0.5, "y": 0.2 } }
+        },
+        {
+          "id": "spread-1-f1",
+          "rect": { "x": 215, "y": 15, "width": 170, "height": 170 },
+          "z": 1,
+          "assetId": "asset-5-removed.jpg",
+          "crop": { "zoom": 1.3, "center": { "x": 0.5, "y": 0.5 } }
+        }
+      ]
+    },
+    {
+      "id": "spread-2",
+      "frames": [
+        {
+          "id": "spread-2-t0",
+          "rect": { "x": 20, "y": 20, "width": 160, "height": 30 },
+          "z": 0,
+          "kind": "text",
+          "content": { "type": "static", "text": "The hut on day two" }
+        }
+      ]
+    }
+  ],
+  "parents": [
+    { "id": "parent-1", "name": "Master A", "frames": [], "guides": [] }
+  ],
+  "defaultParentId": "parent-1",
+  "printProfile": { "id": "generic", "overrides": {} }
+}
