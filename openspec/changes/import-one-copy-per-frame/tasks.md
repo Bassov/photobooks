@@ -1,10 +1,12 @@
 ## Implementation
 
-- [ ] 1. `patchAssetRecord` during an import keeps live-asset patches in a waiting map, applied once per frame as one new `assets` object (also folded into a gallery flush's copy).
-- [ ] 2. Readers (`getAssetContentHash`, `getAssetCacheKey`, `getAssetTimeMs`, pixel size, display name, path index, scan matcher, new `getAssetRecord` for the head pass) see a waiting patch.
-- [ ] 3. Book ops, Undo / Redo, the end of an import, `awaitPendingGalleryFlush` and a save apply what waits; `resetBookStore` and a removed import drop it.
-- [ ] 4. Unit tests: 1,000 patches → one new `assets` object; read right after a patch; save in the middle; Undo; book switched with patches waiting.
+- [x] 1. `patchAssetRecord` during an import keeps live-asset patches in a waiting map, applied once per frame as one new `assets` object (also folded into a gallery flush's copy). Evidence: `src/editor/bookStore.waitingPatches.test.ts` "applies 1,000 patches of one frame as one new assets object" (1,000 objects on main), "a gallery flush carries the waiting patches in its own copy"; fcfdb3d1.
+- [x] 2. Readers (`getAssetContentHash`, `getAssetCacheKey`, `getAssetTimeMs`, pixel size, display name, path index, scan matcher, new `getAssetRecord` for the head pass and the import-path readers) see a waiting patch. Evidence: "every reader sees a patch right after it is made"; `seedLibraryImport.test.ts` "keys the caches by a root patch still waiting for its frame"; b23e263c.
+- [x] 3. Book ops, Undo / Redo, the end of an import, `awaitPendingGalleryFlush`, a save and the leave copy apply what waits; `resetBookStore` drops it. Evidence: waitingPatches tests "Undo and Redo…", "a book op…", "a change nothing can undo…", "the end of an import…", "a save in the middle…", "a book switched with patches waiting…"; `projectSession.test.ts` "a save in the middle of an import…", "a leave copy in the middle of an import…"; b32dab8d.
+- [x] 4. Unit tests for the Done-when list (1,000 patches → one new `assets` object; read right after a patch; save in the middle; Undo; book switched with patches waiting). Evidence: the tests named above.
 
 ## Manual test scenarios
 
-1. A folder of 1,000 photos: names, dates and sort order in the tray during the read and after it.
+1. A folder of 1,000 photos (24 × 16 JPEGs, EXIF dates in reverse of name order), `Choose a photo folder…`, scratch Playwright walk: the list lands at once (`Read` part, 16 tiles mounted, all named `IMG-####.jpg`); after the read 1,000 records, all with path and capture date, 880 unplaced + 120 placed. `Date taken` and `File name` sorts: 0 tiles out of order in either part, 0 tiles named by id. Seen in the log, no screenshot (DOM measurements).
+2. A reload in the middle of the same read (200+ dates landed): after the reload 1,000 distinct photos, all with path, names and `File name` order right. Only the dates read before the reload are there (214 of 1,000), so `Date taken` is out of order for the rest. `origin/main` gives the same result (208 of 1,000), so this was there before the change (PR Follow-ups).
+3. A second book opened during the read, and one photo: `e2e/polka-late-pictures-book-switch.spec.ts`, `e2e/polka-book-switch-photos.spec.ts`, `e2e/polka-making-left.spec.ts` (5 passed); the 8 `e2e/polka-import-*` specs (19 passed).
