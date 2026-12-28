@@ -122,8 +122,8 @@ async function flingShowsNoPlaceholder(page: Page) {
 }
 
 /**
- * Ctrl S, the import's tab closed, then `url` opened in a new tab of the same context (same storage), throttled from
- * its first byte as the same-tab reopen was, `count` photos back. Returns the new tab.
+ * Ctrl S, the import's tab closed, then `url` opened in a new tab of the same context (same storage, the closed tab's
+ * session state), throttled from its first byte as the same-tab reopen was, `count` photos back. Returns the new tab.
  *
  * A measurement fix, not a loosening (perf-thumb-warm-slice, Owner Q-71): a reopen in the same tab keeps the same
  * renderer and its V8 heap, which still holds about 90 MB of the 1000-photo import session's garbage (1.6–2 MB of
@@ -137,9 +137,19 @@ async function saveAndOpenInNewTab(
   url: string,
 ): Promise<Page> {
   await saveAll(page)
+  // the open book is the tab's own (`sessionStorage`): the new tab starts with the closed tab's, as a reload would
+  const tabState = await page.evaluate(() =>
+    Array.from({ length: sessionStorage.length }, (_, i) => {
+      const key = sessionStorage.key(i) ?? ''
+      return [key, sessionStorage.getItem(key) ?? ''] as const
+    }),
+  )
   const context = page.context()
   await page.close()
   const reopened = await context.newPage()
+  await reopened.addInitScript((entries) => {
+    for (const [key, value] of entries) sessionStorage.setItem(key, value)
+  }, tabState)
   await offSampleHost(reopened)
   await applyCpuThrottling(reopened)
   await reopened.goto(url)
