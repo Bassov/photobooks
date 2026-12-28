@@ -14,6 +14,10 @@ import {
   runCli,
   withPageMtimes,
 } from './test-library-open.mjs'
+import {
+  BOOK_PHOTO_ROOTS_STORE,
+  SOURCE_ROOT_HANDLES_STORE,
+} from '../src/project/session/idb.ts'
 import { buildLibrary, libraryPlan } from './test-library.mjs'
 
 let cache
@@ -187,7 +191,8 @@ describe('openTestLibrary', () => {
       folder: 'Test library shelf',
       photos: 'Test library shelf photos',
       db: 'photobooks-session',
-      stores: ['source-root-handles', 'book-photo-roots'],
+      // the app's own store names: a rename in idb.ts fails here first
+      stores: [SOURCE_ROOT_HANDLES_STORE, BOOK_PHOTO_ROOTS_STORE],
     })
     expect(library.roots).toHaveLength(100)
     expect(library.roots[0]).toEqual({

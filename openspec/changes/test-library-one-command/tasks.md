@@ -7,5 +7,6 @@
 
 ## Manual test scenarios
 
-1. `pnpm agent library shelf`: Polka opens on 100 books; scroll the shelf to the end and back; open a book.
-2. `pnpm agent library folder`: open the book of 5000 photos; scroll the tray to the end and back.
+1. `pnpm agent library shelf --url <preview>`: Polka opens on 100 books in 2.5–3.1 s; the shelf (`.po-books-scroll`, 5200 px) wheel-scrolled down and back at 4× CPU: p50 17 ms, p95 33 ms, one long frame (~400 ms). Every cover is blank (the generated cover sets a photo but no photo design).
+2. `pnpm agent library folder --url <preview>`: the shelf in 5.8–7.9 s; the book opens to its tray in 9.5 s, `2 of 5000 placed`, `5000 low-res`, no `missing`; all 5000 tiles mounted; tray wheel-scrolled at 4× CPU: p95 517 ms, 37 frames over 50 ms, longest frame 607 ms.
+3. Dev server (`pnpm exec vite`): Polka does not start (two copies of React: `Invalid hook call` in `useFolderDrop`), so the command's default URL fails until #1488 lands.

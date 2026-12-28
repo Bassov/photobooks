@@ -24,7 +24,8 @@ export interface OpenedTestLibrary {
   openMs: number
 }
 
-/** Polka open on the test library `name`, its shelf listed with every book. */
+/** Polka open on the test library `name`, its shelf listed with every book. Needs a fresh browser context (a
+ *  Playwright test's own): a context that remembers a library skips the welcome screen it answers. */
 export function openTestLibrary(
   page: Page,
   name: TestLibraryName,
