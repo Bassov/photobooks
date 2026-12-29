@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { openDemo } from './fixtures/demoWindow'
 import {
   chooseFolder,
   entries,
@@ -208,22 +209,11 @@ test('photos still being read: the wheel moves the strip, and again once the rea
 test('#/demo: the kit`s strip takes the wheel as the product`s does (one handler)', async ({
   page,
 }) => {
-  test.setTimeout(180_000)
-  await page.goto('/uikit/#/demo')
-  const part = page.locator(
-    '.pk-demo-product > .pk-demo-part:not([data-leaving])',
-  )
-  // the sample trip (91 photos), its making skipped: the editor with its tray
-  await page.getByRole('link', { name: 'Try the sample trip' }).click()
-  await expect(part).toContainText('Laying out', { timeout: 90_000 })
-  await part
-    .locator('header.pk-topbar')
-    .getByRole('button', { name: 'Skip', exact: true })
-    .click()
-  const strip =
-    '.pk-demo-product > .pk-demo-part:not([data-leaving]) .pk-tray-strip'
+  // the sample trip's whole book (91 photos in its tray), still: no cross-fade between the demo's parts, so the
+  // one part on screen is the editor itself
+  await openDemo(page, 'Whole book')
+  const strip = '.pk-demo-product > .pk-demo-part .pk-tray-strip'
   await expect(page.locator(strip)).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
 
   await wheelsSideways(page, strip, 300)
 })
