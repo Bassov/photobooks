@@ -1,3 +1,4 @@
+// old-code-guard: its blank frame shows only under CI load; Picture.test.ts (M321 swap) fails on the old kit code
 import type { Locator, Page } from '@playwright/test'
 import { SAMPLE_FULL_WIDTH } from '../src/polka/sample/sampleSource'
 import { photoOf, photoSrc } from '../uikit/src/sample/photos'
