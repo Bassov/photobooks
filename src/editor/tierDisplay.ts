@@ -26,6 +26,67 @@ interface SwapJob {
 
 const decodeQueue: SwapJob[] = []
 let pumping = false
+
+/** How often, and how long at most, a published swap's decoded `Image` waits for the document to draw its URL. */
+const KEEP_CHECK_MS = 50
+const KEEP_MAX_CHECKS = 40
+
+interface Keeper {
+  url: string
+  /** Referenced only to stay alive: the decoded picture stays in the browser's memory cache while it lives. */
+  image: HTMLImageElement
+  release: () => void
+  checks: number
+}
+
+/**
+ * A published swap's decoded `Image` and URL hold, until an `<img>` in the document has drawn that URL. Dropped
+ * earlier, the browser may forget the decoded file, and an `<img>` React commits (or mounts) after that starts
+ * with no picture for a frame: the shown photo blinks to the ground (Chromium 161).
+ */
+const keepers: Keeper[] = []
+let keepTimer: ReturnType<typeof setTimeout> | undefined
+
+function keepUntilDrawn(job: SwapJob, image: HTMLImageElement): void {
+  keepers.push({ url: job.url, image, release: job.release, checks: 0 })
+  keepTimer ??= setTimeout(checkKeepers, KEEP_CHECK_MS)
+}
+
+function drawnInDocument(url: string): boolean {
+  for (const img of document.querySelectorAll('img')) {
+    if (
+      img.getAttribute('src') === url &&
+      img.complete &&
+      img.naturalWidth > 0
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+function checkKeepers(): void {
+  keepTimer = undefined
+  for (const keeper of keepers.splice(0)) {
+    keeper.checks += 1
+    if (drawnInDocument(keeper.url) || keeper.checks >= KEEP_MAX_CHECKS) {
+      keeper.release()
+    } else {
+      keepers.push(keeper)
+    }
+  }
+  if (keepers.length > 0) {
+    keepTimer = setTimeout(checkKeepers, KEEP_CHECK_MS)
+  }
+}
+
+function dropKeepers(): void {
+  clearTimeout(keepTimer)
+  keepTimer = undefined
+  for (const keeper of keepers.splice(0)) {
+    keeper.release()
+  }
+}
 /** Replaced when another book opens; a swap decoded for the book left never shows. */
 let scopeToken = {}
 
@@ -40,6 +101,7 @@ subscribeAssetScope(() => {
   for (const job of decodeQueue.splice(0)) {
     job.release()
   }
+  dropKeepers()
   queueMicrotask(emit)
 })
 
@@ -125,6 +187,7 @@ export function resetTierDisplay(): void {
   for (const job of decodeQueue.splice(0)) {
     job.release()
   }
+  dropKeepers()
   pumping = false
   emit()
 }
@@ -147,17 +210,21 @@ async function pumpSwaps(): Promise<void> {
     if (job === undefined) {
       break
     }
+    let kept = false
     try {
-      await runSwap(job)
+      kept = await runSwap(job)
     } finally {
-      // After the publish frame: React has put a shown URL in the DOM.
-      job.release()
+      // A published swap's hold goes with its keeper, once the document drew the URL.
+      if (!kept) {
+        job.release()
+      }
     }
   }
   pumping = false
 }
 
-async function runSwap(job: SwapJob): Promise<void> {
+/** Decodes and publishes `job`; true when published (its hold then goes with a keeper). */
+async function runSwap(job: SwapJob): Promise<boolean> {
   const key = swapKey(job.assetId, job.tier, job.url)
   const token = scopeToken
   // Pre-decode gate: skip work when desired already moved; post-decode
@@ -165,7 +232,7 @@ async function runSwap(job: SwapJob): Promise<void> {
   // Stryker disable next-line ConditionalExpression: redundant with post-decode acceptsSwap
   if (!acceptsSwap(job.assetId, job.tier)) {
     queued.delete(key)
-    return
+    return false
   }
   const image = new Image()
   image.decoding = 'async'
@@ -174,21 +241,23 @@ async function runSwap(job: SwapJob): Promise<void> {
     await image.decode()
   } catch {
     queued.delete(key)
-    return
+    return false
   }
   queued.delete(key)
   if (token !== scopeToken || !acceptsSwap(job.assetId, job.tier)) {
-    return
+    return false
   }
   // The crop box is sized for the session aspect; a placeholder would stretch.
   restoreAspectFromImage(job.assetId, image.naturalWidth, image.naturalHeight)
   shown.set(job.assetId, { url: job.url, tier: job.tier })
+  keepUntilDrawn(job, image)
   emit()
   await new Promise<void>((resolve) => {
     requestAnimationFrame(() => {
       resolve()
     })
   })
+  return true
 }
 
 /**
