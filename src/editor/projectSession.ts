@@ -489,7 +489,6 @@ async function flushManifestBeforeRelease(): Promise<StorageResult<void>> {
   }
   if (!flushed.ok) {
     setEditorStatus(MANIFEST_FLUSH_FAILED_MESSAGE)
-    emit()
   }
   return flushed
 }

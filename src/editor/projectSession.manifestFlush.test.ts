@@ -141,7 +141,13 @@ interface LeavePath {
   run: (bookId: string) => Promise<unknown>
   /** What changes once the path is through (book left or replaced). */
   done: (bookId: string) => boolean
+  /** Where this path's screen shows a failure. */
+  shown: () => string | null
 }
+
+const MESSAGE = 'Could not save the photo list. Try again.'
+const inEditorStatus = () => getEditorStatus()
+const onShelf = () => snap().homeError
 
 const paths: LeavePath[] = [
   {
@@ -149,24 +155,28 @@ const paths: LeavePath[] = [
     arrange: inEditor,
     run: () => leaveEditorForLibrary(),
     done: () => snap().bookId === null,
+    shown: inEditorStatus,
   },
   {
     name: 'createBookInLibrary (a new book replaces the open one)',
     arrange: inEditor,
     run: () => createBookInLibrary('Two'),
     done: (bookId) => snap().bookId !== bookId,
+    shown: inEditorStatus,
   },
   {
     name: 'chooseLibraryFolder (create a library)',
     arrange: inEditor,
     run: () => chooseLibraryFolder(),
     done: (bookId) => snap().bookId !== bookId,
+    shown: inEditorStatus,
   },
   {
     name: 'changeLibraryFolder (open another library)',
     arrange: inEditor,
     run: () => changeLibraryFolder(),
     done: (bookId) => snap().bookId !== bookId,
+    shown: inEditorStatus,
   },
   {
     name: 'switchBackLibrary',
@@ -181,6 +191,7 @@ const paths: LeavePath[] = [
     },
     run: () => switchBackLibrary(),
     done: (bookId) => snap().bookId !== bookId,
+    shown: inEditorStatus,
   },
   {
     name: 'openBookFromLibrary',
@@ -191,6 +202,7 @@ const paths: LeavePath[] = [
     },
     run: (bookId) => openBookFromLibrary(bookId),
     done: (bookId) => snap().bookId === bookId,
+    shown: onShelf,
   },
   {
     name: 'openBookFromHome',
@@ -201,6 +213,7 @@ const paths: LeavePath[] = [
     },
     run: (bookId) => openBookFromHome(snap().libraryId ?? '-', bookId),
     done: (bookId) => snap().bookId === bookId,
+    shown: onShelf,
   },
 ]
 
@@ -237,6 +250,8 @@ describe('projectSession: manifest patches flush before the book goes', () => {
     release(OK)
     await running
     expect(path.done(bookId)).toBe(true)
+    expect(getEditorStatus()).not.toBe(MESSAGE)
+    expect(snap().homeError).not.toBe(MESSAGE)
   })
 
   it.each(paths)('$name stops on a failed flush and says so', async (path) => {
@@ -244,8 +259,7 @@ describe('projectSession: manifest patches flush before the book goes', () => {
     flush.mockResolvedValueOnce({ ok: false, code: 'storage-unavailable' })
     await path.run(bookId)
     expect(path.done(bookId)).toBe(false)
-    const shown = [getEditorStatus(), snap().homeError]
-    expect(shown).toContain('Could not save the photo list. Try again.')
+    expect(path.shown()).toBe(MESSAGE)
   })
 
   it('flushBeforeReload awaits the flush and is false when it fails', async () => {
@@ -267,6 +281,8 @@ describe('projectSession: manifest patches flush before the book goes', () => {
 
     flush.mockResolvedValueOnce({ ok: false, code: 'storage-unavailable' })
     expect(await flushBeforeReload()).toBe(false)
+    flush.mockRejectedValueOnce(new Error('idb gone'))
+    expect(await flushBeforeReload()).toBe(false)
   })
 
   it('saveBeforePageLeave with unsaved edits starts the flush', async () => {
@@ -284,6 +300,6 @@ describe('projectSession: manifest patches flush before the book goes', () => {
     flush.mockRejectedValueOnce(new Error('idb gone'))
     await leaveEditorForLibrary()
     expect(snap().bookId).toBe(bookId)
-    expect(getEditorStatus()).toBe('Could not save the photo list. Try again.')
+    expect(getEditorStatus()).toBe(MESSAGE)
   })
 })
