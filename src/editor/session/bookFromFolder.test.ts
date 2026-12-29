@@ -3,6 +3,7 @@ import { isImportablePhotoPath, type ScannedEntry } from '../../assets'
 import type { PortionHooks } from '../../assets/scanClient'
 import type { Book } from '../../core'
 import { makeBook, makeFrame, makeSpread } from '../../core/testing/fixtures'
+import { createFakeBrowserDirectory } from '../../project/fsa/browserDirectory.test-helpers'
 import type { StorageResult } from '../../project/types'
 import { createImportFileError } from '../../photo/assetPool'
 import { getEditorStatus, setEditorStatus } from '../editorStatus'
@@ -896,29 +897,78 @@ describe('a book made at the folder’s first photo', () => {
     expect(getEditorStatus()).toBe('1 non-image file skipped')
   })
 
-  it('counts the read’s batches across portions: each portion reads on from the batches before it', async () => {
+  it('the portions walked while the read is busy are read in one run: the read is set up once per run, not per portion, and counts its batches on', async () => {
     const walk = drivenWalk()
     const photos = (from: number, count: number) =>
       Array.from({ length: count }, (_, i) => `p${String(from + i)}.jpg`)
+    let release: () => void = () => undefined
+    io.importEntries.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => {
+            resolve({ imported: 17, skipped: 0, errors: [] })
+          }
+        }),
+    )
 
     const result = makeBookFromFolder(folder('Trip'))
     await vi.waitFor(() => {
       expect(io.walk).toHaveBeenCalled()
     })
     walk.first()
-    // 17 photos are two batches of 16, 16 one, an empty portion none
     walk.portion(...photos(0, 17))
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledTimes(1)
+    })
+    // four portions come while the first run reads
     walk.portion('notes.txt')
     walk.portion(...photos(17, 16))
     walk.portion(...photos(33, 1))
+    walk.portion(...photos(34, 2))
+    walk.end()
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    release()
+    await result
+
+    const runs = io.importEntries.mock.calls
+    expect(runs.map((call) => (call[1] as ScannedEntry[]).length)).toEqual([
+      17, 19,
+    ])
+    // 17 photos are two batches of 16: the second run's batches count on from them (the read-hold seam)
+    expect(
+      runs.map((call) => (call[2] as { batchOffset?: number }).batchOffset),
+    ).toEqual([0, 2])
+  })
+
+  it('the read takes each photo’s File, looked up in the folder as its portion comes (the walk hands names only)', async () => {
+    const walk = drivenWalk()
+    const trip = createFakeBrowserDirectory({ name: 'Trip' })
+    trip.writeFile('a.jpg', new Uint8Array([1, 2, 3]))
+    trip.writeFile('notes.txt', new Uint8Array([4]))
+
+    const result = makeBookFromFolder(trip)
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    // names, sizes and times only; gone.jpg is no longer in the folder
+    walk.portion('a.jpg', 'gone.jpg', 'notes.txt')
     walk.end()
     await result
 
-    expect(
-      io.importEntries.mock.calls.map(
-        (call) => (call[2] as { batchOffset?: number }).batchOffset,
-      ),
-    ).toEqual([0, 2, 2, 3])
+    const read = io.importEntries.mock.calls[0]?.[1] as ScannedEntry[]
+    expect(read.map((entry) => entry.relativePath)).toEqual([
+      'a.jpg',
+      'gone.jpg',
+    ])
+    expect(read[0]?.file?.size).toBe(3)
+    // a file that cannot be looked up now is left to the read (it resolves the path itself)
+    expect(read[1]?.file).toBeUndefined()
+    // the index keeps names, sizes and times: no File in it
+    const kept = io.persistIndex.mock.calls[0] as unknown[] | undefined
+    expect(kept?.[1]).toEqual(entries('a.jpg', 'gone.jpg', 'notes.txt'))
   })
 
   it('a walk that fails after the book opened keeps what was read and the read’s mark', async () => {

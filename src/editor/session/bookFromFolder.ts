@@ -52,7 +52,7 @@ import {
   isLibraryBacked,
   listLibraryBooks,
 } from '../projectSession'
-import { IMPORT_BODY_READ_CAP } from '../importBodyReads'
+import { IMPORT_BODY_READ_CAP, withWalkedFiles } from '../importBodyReads'
 import { yieldForPaint } from '../relink/yieldForPaint'
 
 /** Folder non-image skips → editor status line (never toast). */
@@ -202,7 +202,10 @@ async function readFolderPhotos(
 
 /** A walk of a folder going on behind the open book: its portions as they come, then its end. */
 export interface FolderWalk {
-  /** The next portion of walked files; `null` once the walk ended (`ended` says how). */
+  /**
+   * Every portion of walked files handed over since the last call, in one list (its photos carry their `File`
+   * where it could be looked up); `null` once the walk ended (`ended` says how).
+   */
   next: () => Promise<readonly ScannedEntry[] | null>
   ended: Promise<AssetSourceResult<undefined>>
   /** Every file walked so far. */
@@ -221,8 +224,10 @@ function startFolderWalk(directory: FileSystemDirectoryHandle): {
   first: Promise<boolean>
   walk: FolderWalk
 } {
+  // portions whose photos' Files are looked up, in the walk's order
   const waiting: (readonly ScannedEntry[])[] = []
   const all: ScannedEntry[] = []
+  let looking: Promise<void> = Promise.resolve()
   let done = false
   let wake: () => void = () => undefined
   let found: (met: boolean) => void = () => undefined
@@ -241,12 +246,24 @@ function startFolderWalk(directory: FileSystemDirectoryHandle): {
         return held
       },
       onPortion: (entries) => {
-        waiting.push(entries)
         all.push(...entries)
-        wake()
+        // The worker hands names, sizes and times over, no Files: each photo's File is looked up here as its
+        // portion comes, while the portions before it are read, so the read does not resolve its paths one by one.
+        looking = looking.then(async () => {
+          waiting.push(
+            await withWalkedFiles(
+              directory,
+              entries,
+              (entry) => !isClearFolderSkipPath(entry.relativePath),
+            ),
+          )
+          wake()
+        })
       },
     })
-    .then((result) => {
+    .then(async (result) => {
+      // the walk is over once every portion it handed over is looked up
+      await looking
       done = true
       found(false)
       wake()
@@ -254,9 +271,9 @@ function startFolderWalk(directory: FileSystemDirectoryHandle): {
     })
   const next = async (): Promise<readonly ScannedEntry[] | null> => {
     for (;;) {
-      const portion = waiting.shift()
-      if (portion !== undefined) {
-        return portion
+      // every portion ready since the last call: the read takes them in one run, not one run each
+      if (waiting.length > 0) {
+        return waiting.splice(0).flat()
       }
       if (done) {
         return null
@@ -270,8 +287,10 @@ function startFolderWalk(directory: FileSystemDirectoryHandle): {
 }
 
 /**
- * Read a folder whose walk goes on (a book made at its first photo): each
- * portion's photos are listed, then read, as the walk hands them over. The
+ * Read a folder whose walk goes on (a book made at its first photo): the
+ * portions walked while the read was busy are listed, then read in one run
+ * (one set-up of the batched read, not one per portion), as the walk hands
+ * them over. The
  * count told is the photos to read found so far (never all files) and only
  * rises; the read is over, and told so, once the walk ends. A walk that fails
  * keeps what was read and the read's mark (a reload reads on).

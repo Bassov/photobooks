@@ -1,3 +1,6 @@
+import type { ScannedEntry } from '../assets'
+import type { AssetDirectoryHandle } from '../assets/fsa/handles'
+import { resolveRelativeFile } from '../assets/resolveRelativeFile'
 import type { Asset } from '../core'
 
 /** Matches `runImportBatch` START_CHUNK — max in-flight body reads for seed/hash. */
@@ -84,6 +87,37 @@ export async function mapWithConcurrency<T>(
       }
     }),
   )
+}
+
+/**
+ * `entries` with the `File` each path names now, looked up with at most
+ * `concurrency` in flight: a walk that hands over names, sizes and times only
+ * (the scan worker's portions) gives the read its Files as a whole-folder walk
+ * does, instead of the read resolving each path in turn. An entry whose file
+ * cannot be read now keeps none (the read resolves its path again, as for any
+ * entry without a File), and one that `wanted` declines is not looked up.
+ */
+export async function withWalkedFiles(
+  directory: AssetDirectoryHandle | FileSystemDirectoryHandle,
+  entries: readonly ScannedEntry[],
+  wanted: (entry: ScannedEntry) => boolean,
+  concurrency: number = IMPORT_BODY_READ_CAP,
+): Promise<ScannedEntry[]> {
+  const looked = [...entries]
+  await mapWithConcurrency(
+    looked.map((entry, index) => ({ entry, index })),
+    concurrency,
+    async ({ entry, index }) => {
+      if (entry.file !== undefined || !wanted(entry)) {
+        return
+      }
+      const file = await resolveRelativeFile(directory, entry.relativePath)
+      if (file !== null) {
+        looked[index] = { ...entry, file }
+      }
+    },
+  )
+  return looked
 }
 
 /** Shared body-read gate so seed + hash-fallback never exceed the cap together. */

@@ -8,7 +8,10 @@ import {
   mapWithConcurrency,
   relativePathFor,
   reuseIdentityKey,
+  withWalkedFiles,
 } from './importBodyReads'
+import type { ScannedEntry } from '../assets'
+import type { AssetDirectoryHandle } from '../assets/fsa/handles'
 
 describe('relativePathFor', () => {
   it('prefers non-empty webkitRelativePath', () => {
@@ -165,5 +168,84 @@ describe('mapWithConcurrency', () => {
       return Promise.resolve()
     })
     expect(seen).toEqual([7, 8])
+  })
+})
+
+describe('withWalkedFiles', () => {
+  const walked = (...paths: string[]): ScannedEntry[] =>
+    paths.map((relativePath) => ({ relativePath, byteSize: 1, mtimeMs: 1 }))
+
+  /** A folder of `names` whose lookups count how many are in flight at once. */
+  function folderOf(names: readonly string[]) {
+    const looked: string[] = []
+    let inFlight = 0
+    let most = 0
+    const directory = {
+      getFile: async (name: string) => {
+        looked.push(name)
+        inFlight += 1
+        most = Math.max(most, inFlight)
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0)
+        })
+        inFlight -= 1
+        if (!names.includes(name)) {
+          throw new DOMException('gone', 'NotFoundError')
+        }
+        return {
+          getFile: () => Promise.resolve(new File([new Uint8Array(2)], name)),
+        }
+      },
+      getDirectory: () => Promise.reject(new Error('flat folder')),
+    } as unknown as AssetDirectoryHandle
+    return { directory, looked, most: () => most }
+  }
+
+  it('gives each wanted entry the File its path names now, in the walk’s order, a few lookups at a time', async () => {
+    const names = Array.from({ length: 40 }, (_, i) => `p${String(i)}.jpg`)
+    const folder = folderOf(names)
+
+    const looked = await withWalkedFiles(
+      folder.directory,
+      walked(...names),
+      () => true,
+      4,
+    )
+
+    expect(looked.map((entry) => entry.relativePath)).toEqual(names)
+    expect(looked.map((entry) => entry.file?.name)).toEqual(names)
+    expect(looked[0]?.file?.size).toBe(2)
+    expect(folder.most()).toBe(4)
+  })
+
+  it('leaves an unwanted entry, one gone from the folder and one with a File as they are', async () => {
+    const folder = folderOf(['a.jpg', 'notes.txt'])
+    const own = new File([new Uint8Array(5)], 'b.jpg')
+    const entries = [
+      ...walked('a.jpg', 'notes.txt', 'gone.jpg'),
+      { relativePath: 'b.jpg', byteSize: 5, mtimeMs: 1, file: own },
+    ]
+
+    const looked = await withWalkedFiles(
+      folder.directory,
+      entries,
+      (entry) => entry.relativePath !== 'notes.txt',
+    )
+
+    expect(folder.looked).toEqual(['a.jpg', 'gone.jpg'])
+    expect(looked[0]?.file?.name).toBe('a.jpg')
+    expect(looked.slice(1, 3)).toEqual(walked('notes.txt', 'gone.jpg'))
+    expect(looked[3]?.file).toBe(own)
+    // the walk's own entries are not changed
+    expect(entries[0]?.file).toBeUndefined()
+  })
+
+  it('looks up IMPORT_BODY_READ_CAP at a time by default', async () => {
+    const names = Array.from({ length: 40 }, (_, i) => `p${String(i)}.jpg`)
+    const folder = folderOf(names)
+
+    await withWalkedFiles(folder.directory, walked(...names), () => true)
+
+    expect(folder.most()).toBe(IMPORT_BODY_READ_CAP)
   })
 })
