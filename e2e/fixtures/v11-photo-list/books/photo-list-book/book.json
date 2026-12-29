@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 11,
+  "id": "photo-list-book",
+  "title": "Pond",
+  "settings": {
+    "trim": { "widthMm": 148, "heightMm": 210 },
+    "bleedMm": 3,
+    "safeMarginMm": 5,
+    "endpapers": { "enabled": true, "same": true },
+    "pageColor": "#f4efe6"
+  },
+  "cover": {
+    "front": {
+      "text": "Pond",
+      "assetId": "asset-2-bench.jpg",
+      "crop": { "zoom": 1.2, "center": { "x": 0.5, "y": 0.45 } }
+    },
+    "spine": { "text": "Pond" },
+    "back": { "text": "Pond" },
+    "style": {
+      "titleFont": "serif-italic",
+      "spineWidthMm": 12,
+      "spineDirection": "top-to-bottom",
+      "backFill": "#3e3c3b",
+      "material": "printed",
+      "finish": "matte"
+    },
+    "print": { "spineWidthSource": "profile" }
+  },
+  "endpapers": { "front": {}, "back": {} },
+  "layoutGrid": {
+    "columns": 2,
+    "rows": 2,
+    "columnGutterMm": 5,
+    "rowGutterMm": 5,
+    "margins": { "top": 15, "bottom": 15, "inside": 15, "outside": 15 }
+  },
+  "guides": [],
+  "frameStyles": {},
+  "assets": {
+    "asset-1-rose.jpg": {
+      "sourceRootId": "root-pond",
+      "relativePath": "rose.jpg",
+      "byteSize": 833,
+      "mtimeMs": 1798387643482,
+      "capturedAt": "2026-05-12T04:35:00.000Z",
+      "meta": { "title": "The first rose", "camera": "Canon EOS R5" }
+    },
+    "asset-2-bench.jpg": {
+      "sourceRootId": "root-pond",
+      "relativePath": "bench.jpg",
+      "byteSize": 88,
+      "mtimeMs": 1798387643479
+    }
+  },
+  "gallery": ["asset-1-rose.jpg", "asset-2-bench.jpg"],
+  "spreads": [
+    {
+      "id": "spread-1",
+      "templateId": "one-per-page",
+      "frames": [
+        {
+          "id": "spread-1-f0",
+          "rect": { "x": 15, "y": 15, "width": 118, "height": 180 },
+          "z": 0,
+          "assetId": "asset-1-rose.jpg",
+          "crop": { "zoom": 1.6, "center": { "x": 0.4, "y": 0.55 } }
+        },
+        {
+          "id": "spread-1-t0",
+          "rect": { "x": 163, "y": 15, "width": 118, "height": 40 },
+          "z": 1,
+          "kind": "text",
+          "content": { "type": "template", "template": "{bookTitle}" },
+          "styleId": "title"
+        }
+      ]
+    }
+  ],
+  "printProfile": { "id": "generic", "overrides": {} },
+  "photoList": { "count": 5 }
+}

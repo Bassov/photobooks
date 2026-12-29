@@ -4,9 +4,13 @@ import {
   type BookLoadRequest,
   type BookLoadResponse,
 } from './bookLoad'
+import type { PhotoListText } from '../photoList'
 
 export interface BookLoadWorker {
-  loadBookText: (text: string) => Promise<BookLoadResponse>
+  loadBookText: (
+    text: string,
+    photoList?: PhotoListText,
+  ) => Promise<BookLoadResponse>
   terminate: () => void
 }
 
@@ -89,11 +93,15 @@ export function createBookLoadWorker(
   ensureWorker()
 
   return {
-    loadBookText(text: string) {
+    loadBookText(text: string, photoList?: PhotoListText) {
       const target = ensureWorker()
       requestCounter += 1
       const id = `book-load-${String(requestCounter)}`
-      const request: BookLoadRequest = { id, text }
+      const request: BookLoadRequest = {
+        id,
+        text,
+        ...(photoList === undefined ? {} : { photoList }),
+      }
       return new Promise<BookLoadResponse>((resolve, reject) => {
         const timer = setTimeout(() => {
           fail('Book load worker timed out')
@@ -125,19 +133,27 @@ let sharedWorkerFactory: (() => Worker) | undefined
 export function loadBookTextViaWorker(
   text: string,
   workerFactory: () => Worker = defaultWorkerFactory,
+  photoList?: PhotoListText,
 ): Promise<BookLoadResponse> {
   if (sharedWorker === undefined || sharedWorkerFactory !== workerFactory) {
     sharedWorker?.terminate()
     sharedWorker = createBookLoadWorker(workerFactory)
     sharedWorkerFactory = workerFactory
   }
-  return sharedWorker.loadBookText(text)
+  return sharedWorker.loadBookText(text, photoList)
 }
 
 /** Sync mapping used by tests and injectable adapters without spawning a Worker. */
-export function loadBookTextSync(text: string): Promise<BookLoadResponse> {
+export function loadBookTextSync(
+  text: string,
+  photoList?: PhotoListText,
+): Promise<BookLoadResponse> {
   requestCounter += 1
   return Promise.resolve(
-    processBookLoadRequest({ id: `sync-${String(requestCounter)}`, text }),
+    processBookLoadRequest({
+      id: `sync-${String(requestCounter)}`,
+      text,
+      ...(photoList === undefined ? {} : { photoList }),
+    }),
   )
 }
