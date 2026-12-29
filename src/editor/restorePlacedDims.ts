@@ -7,9 +7,14 @@ import {
   getLatestAssetSessionMeta,
 } from './bookStore'
 import { tryPatchManifestFromAsset } from './folderManifestWrite'
+import { IMPORT_BODY_READ_CAP } from './importBodyReads'
 import { runJpegHeadPass, type JpegHeadPassEntry } from './jpegHeadPass'
 import { restoreAspectFromDecode } from './previewAspect'
+import { yieldForPaint } from './relink/yieldForPaint'
 import { sourceFileFor } from './thumbMissDecode'
+
+/** Photos one slice measures before it hands the main thread back (one import batch). */
+export const SIZE_SLICE = IMPORT_BODY_READ_CAP
 
 function lacksRealDims(assetId: string): boolean {
   const meta = getLatestAssetSessionMeta(assetId)
@@ -42,34 +47,65 @@ async function decodeRealDims(assetId: string, file: File): Promise<void> {
 }
 
 /**
- * After a restore rescan: a placed photo whose real pixel size is still
- * unknown (no manifest entry yet, e.g. saved before the debounced manifest
- * patch flushed; the cached thumb only gives an aspect) reads it from the
- * original file. JPEG: header pass; other formats: a small worker decode.
- * Only placed photos, so large folders do not pay a pass per gallery file.
+ * The open book's photos (placed first, then the tray's) whose real pixel
+ * size is still unknown: the folder manifest has none for them (its size
+ * patches wait a few seconds before they are written, so a reload or a quick
+ * save-and-reopen loses the last ones; the cached thumb only gives an
+ * aspect). `readLater` are the files the rescan's own read takes up next:
+ * that read measures them.
  */
-export async function restorePlacedPixelSizes(
-  isCancelled: () => boolean,
-): Promise<void> {
+export function photosWithoutSize(
+  readLater: readonly { relativePath: string }[] = [],
+): string[] {
   const { book } = getBookStoreSnapshot()
-  const missing = [...placementCountByAsset(book).keys()].filter(
-    (assetId) => book.assets[assetId] !== undefined && lacksRealDims(assetId),
-  )
-  const reachable: JpegHeadPassEntry[] = []
-  for (const assetId of missing) {
-    const file = await sourceFileFor(assetId)
+  const later = new Set(readLater.map((entry) => entry.relativePath))
+  const ids = new Set([...placementCountByAsset(book).keys(), ...book.gallery])
+  return [...ids].filter((assetId) => {
+    const asset = book.assets[assetId]
+    return (
+      asset !== undefined &&
+      !later.has(asset.relativePath ?? '') &&
+      lacksRealDims(assetId)
+    )
+  })
+}
+
+/**
+ * After a restore rescan (its priority phase only re-attaches the files of
+ * the photos it has): every photo of {@link photosWithoutSize} reads its size
+ * from the original file. JPEG: header pass; other formats: a small worker
+ * decode. In slices of {@link SIZE_SLICE} with a paint between them; a book
+ * whose sizes are all known reads no file. Stops at the next slice once the
+ * run is cancelled.
+ */
+export async function restoreMissingPixelSizes(
+  isCancelled: () => boolean,
+  readLater?: readonly { relativePath: string }[],
+): Promise<void> {
+  const missing = photosWithoutSize(readLater)
+  for (let at = 0; at < missing.length; at += SIZE_SLICE) {
+    if (at > 0) {
+      await yieldForPaint()
+    }
     if (isCancelled()) {
       return
     }
-    if (file !== undefined) {
-      reachable.push({ assetId, file })
+    const reachable: JpegHeadPassEntry[] = []
+    for (const assetId of missing.slice(at, at + SIZE_SLICE)) {
+      const file = await sourceFileFor(assetId)
+      if (isCancelled()) {
+        return
+      }
+      if (file !== undefined) {
+        reachable.push({ assetId, file })
+      }
     }
+    // The head pass reads only the JPEGs; other formats decode in the worker.
+    await Promise.all([
+      runJpegHeadPass(reachable),
+      ...reachable
+        .filter((entry) => !isJpegLikeFile(entry.file))
+        .map((entry) => decodeRealDims(entry.assetId, entry.file)),
+    ])
   }
-  // The head pass reads only the JPEGs; other formats decode in the worker.
-  await Promise.all([
-    runJpegHeadPass(reachable),
-    ...reachable
-      .filter((entry) => !isJpegLikeFile(entry.file))
-      .map((entry) => decodeRealDims(entry.assetId, entry.file)),
-  ])
 }
