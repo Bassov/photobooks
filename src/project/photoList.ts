@@ -11,6 +11,18 @@ import { assetSchema } from '../core/schema'
  */
 const PHOTO_LIST_VERSION = 1
 
+const listLostAtLoad = new WeakSet<Book>()
+
+/** Remember that `book` names a photo list the load could not use (gone, not JSON, of another version or book). */
+export function noteListLostOnLoad(book: Book): void {
+  listLostAtLoad.add(book)
+}
+
+/** Whether `book` came out of a load whose photo list was lost: the book opened from `book.json` alone. */
+export function listLostOnLoad(book: Book): boolean {
+  return listLostAtLoad.has(book)
+}
+
 /** `photos.json` as the load found it: its text, not there, or a read that failed. */
 export type PhotoListText =
   { kind: 'read'; text: string } | { kind: 'gone' } | { kind: 'unread' }

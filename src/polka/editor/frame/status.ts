@@ -5,6 +5,7 @@ import {
   isStatusPillVisible,
   subscribeEditorStatus,
   PHOTO_FOLDER_NOT_REMEMBERED_STATUS,
+  PHOTO_LIST_LOST_STATUS,
 } from '../../../editor/editorStatus'
 
 /** Today's sentences in the new tree's words (Spec rd-prod-w2 §6, Designer decision): the filmstrip is the tray. */
@@ -38,7 +39,9 @@ export function tableStatus(status: string): string | null {
     // photos in, the folder not kept: the user adds it again after a reload
     status === PHOTO_FOLDER_NOT_REMEMBERED_STATUS ||
     // a book saved with photos it no longer holds opened with those places empty
-    isLostPhotosStatus(status)
+    isLostPhotosStatus(status) ||
+    // a book whose photo list could not be read opened from book.json; the tray fills again from the folder
+    status === PHOTO_LIST_LOST_STATUS
     ? trayWords(status)
     : null
 }

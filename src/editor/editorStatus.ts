@@ -14,6 +14,15 @@ export function restoredStatus(emptied: number): string {
     : `Book restored. ${String(emptied)} photos can’t be found; their places are empty`
 }
 
+/** The open's sentence when the book's photo list could not be read: the tray fills again from the folder. */
+export const PHOTO_LIST_LOST_STATUS =
+  'The photo list could not be read. Photos on your pages are safe.'
+
+/** The open's sentence for a loaded book: a lost photo list first, else {@link restoredStatus}. */
+export function openedStatus(emptied: number, listLost: boolean): string {
+  return listLost ? PHOTO_LIST_LOST_STATUS : restoredStatus(emptied)
+}
+
 /** The open's sentence about photos a damaged save lost (shown on the table, not only announced). */
 export function isLostPhotosStatus(status: string): boolean {
   return /^Book restored\. \d+ photos? can’t be found/.test(status)

@@ -23,6 +23,7 @@ import {
   checkPhotoList,
   hasPhotoList,
   joinPhotoList,
+  listLostOnLoad,
   mayHavePhotoList,
 } from './photoList'
 import { splitPhotoList } from './photoList.test-helpers'
@@ -144,6 +145,7 @@ describe('a book whose tray is in photos.json', () => {
   it('opens with its full tray in the list order, pages and records of book.json kept', async () => {
     const book = await open(await library())
     expect(book.gallery).toEqual(FULL_TRAY)
+    expect(listLostOnLoad(book)).toBe(false)
     expect(Object.keys(book.assets).sort()).toEqual([...FULL_TRAY].sort())
     // book.json wins for a photo in both: the list's rose has no meta.
     expect(book.assets[ROSE]?.meta).toEqual({
@@ -195,6 +197,9 @@ describe('a book whose tray is in photos.json', () => {
     const whole = await open(await library())
     const book = await open(await library({ list: () => undefined }))
     expect(book.gallery).toEqual([ROSE, BENCH])
+    // the open says the list is lost (interrupted-import-dates)
+    expect(listLostOnLoad(book)).toBe(true)
+    expect(listLostOnLoad(whole)).toBe(false)
     expect(pagesOf(book)).toEqual(pagesOf(whole))
   })
 
@@ -213,6 +218,7 @@ describe('a book whose tray is in photos.json', () => {
       const book = await open(await library({ list }))
       expect(book.gallery).toEqual([ROSE, BENCH])
       expect(pagesOf(book)).toEqual(pagesOf(whole))
+      expect(listLostOnLoad(book)).toBe(true)
     }
   })
 
@@ -302,6 +308,12 @@ describe('a book whose tray is in photos.json', () => {
       photoList: { kind: 'unread' },
     })
     expect(loaded.ok && loaded.book.gallery).toEqual([ROSE, BENCH])
+    // A book without the field has no list to lose.
+    expect(loaded.ok && listLostOnLoad(loaded.book)).toBe(false)
+    expect('listLost' in loaded).toBe(false)
+    expect(
+      processBookLoadRequest({ id: 'r4', text, photoList: { kind: 'gone' } }),
+    ).toMatchObject({ ok: true, listLost: true })
     // A bad book.json stays corrupted whatever the list says.
     expect(
       processBookLoadRequest({
