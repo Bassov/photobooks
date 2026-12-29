@@ -263,6 +263,8 @@ jobs:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
           read -r -a SCOPE <<< "$SCOPE_SPECS"
+          # The still-screen pictures run in every scoped run (a full run lists them already): a shift no related spec measures still shows.
+          if [ "${#SCOPE[@]}" -gt 0 ]; then SCOPE+=(e2e/polka-screen-pictures.spec.ts); fi
           pnpm exec playwright test --project=chromium --grep-invert "frame-budget gates" --list --reporter=json "${SCOPE[@]}" > /dev/null
           node scripts/e2e-shard.mjs pick --list e2e-shard/list.json --shard "$SHARD" > e2e-shard/files.txt
           cat e2e-shard/files.txt
