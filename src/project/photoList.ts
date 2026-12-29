@@ -98,19 +98,23 @@ export function checkPhotoList(
  */
 export function joinPhotoList(book: Book, rows: readonly PhotoListRow[]): Book {
   const roots = new Set((book.removedPhotos ?? []).map((r) => r.sourceRootId))
-  const byRoot = new Map<
-    string | undefined,
-    ReturnType<typeof removedPhotoMatcher>
-  >([...roots].map((root) => [root, removedPhotoMatcher(book, root)]))
+  // The matcher is picked by comparing roots, never looked up by a key the
+  // list supplies (a list row's `sourceRootId` must not choose what is called).
+  const matchers = [...roots].map((root) => ({
+    root,
+    match: removedPhotoMatcher(book, root),
+  }))
   const removed = (asset: Asset): boolean => {
     // No removed row has an empty path: a photo without a file matches none.
     const relativePath = asset.relativePath ?? ''
-    return (
-      byRoot.get(asset.sourceRootId)?.({
-        relativePath,
-        byteSize: asset.byteSize,
-        mtimeMs: asset.mtimeMs,
-      }) === true
+    return matchers.some(
+      ({ root, match }) =>
+        root === asset.sourceRootId &&
+        match({
+          relativePath,
+          byteSize: asset.byteSize,
+          mtimeMs: asset.mtimeMs,
+        }),
     )
   }
 
