@@ -48,16 +48,25 @@ const inView = (page: Page) =>
       .map((el) => el.getAttribute('data-photo') ?? '')
   })
 
-/** The strip flung to its end, one big step a frame (the fling a hand gives a long tray). */
+/** The strip flung to its end, one big step a frame (the fling a hand gives a long tray). It ends on the strip's
+ *  `scroll` event at the end, not on the last write of `scrollLeft`: the virtualizer draws the tiles of a scroll
+ *  position on that event, which the browser fires at the next frame; until then no tile stands in the end's view. */
 const flingToEnd = (page: Page) =>
   page.locator(STRIP).evaluate(
     (strip) =>
       new Promise<void>((done) => {
+        const atEnd = () =>
+          strip.scrollLeft >= strip.scrollWidth - strip.clientWidth - 1
+        const onScroll = () => {
+          if (!atEnd()) return
+          strip.removeEventListener('scroll', onScroll)
+          done()
+        }
+        strip.addEventListener('scroll', onScroll)
         const step = () => {
           const end = strip.scrollWidth - strip.clientWidth
           strip.scrollLeft = Math.min(end, strip.scrollLeft + 4000)
-          if (strip.scrollLeft >= end - 1) done()
-          else requestAnimationFrame(step)
+          if (!atEnd()) requestAnimationFrame(step)
         }
         requestAnimationFrame(step)
       }),
