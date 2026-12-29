@@ -116,6 +116,7 @@ import {
   resetPhotoRootSessionForTests,
   restorePhotoFolderForActiveBook,
 } from './photoRootSession'
+import { flushFolderManifestPatches } from '../project/session/sourceRootEntryIndex'
 import {
   createLibraryActivation,
   humanMessageForCode,
@@ -470,6 +471,37 @@ function withActionBusy<T>(task: () => Promise<T>): Promise<T | undefined> {
   return sessionStore.busy(task)
 }
 
+const MANIFEST_FLUSH_FAILED_MESSAGE =
+  'Could not save the photo list. Try again.'
+
+/**
+ * Write the folder manifest patches still waiting for their timer (photo
+ * sizes, unreadable marks) before the book goes: the next book must not
+ * race them. A failed write is shown and stops this leave; the patches are
+ * spent, so the next try goes through.
+ */
+async function flushManifestBeforeRelease(): Promise<StorageResult<void>> {
+  let flushed: StorageResult<void>
+  try {
+    flushed = await flushFolderManifestPatches()
+  } catch {
+    flushed = { ok: false, code: 'storage-unavailable' }
+  }
+  if (!flushed.ok) {
+    setEditorStatus(MANIFEST_FLUSH_FAILED_MESSAGE)
+  }
+  return flushed
+}
+
+/** Opening a book from the shelf replaces whatever was open: flush first. */
+async function flushManifestBeforeOpen(): Promise<StorageResult<void>> {
+  const flushed = await flushManifestBeforeRelease()
+  if (!flushed.ok) {
+    setHomeError(MANIFEST_FLUSH_FAILED_MESSAGE)
+  }
+  return flushed
+}
+
 async function flushPendingSaveBeforeRelease(): Promise<StorageResult<void>> {
   const phase = autosave.getSavePhase()
   if (phase === 'error') {
@@ -478,6 +510,10 @@ async function flushPendingSaveBeforeRelease(): Promise<StorageResult<void>> {
     )
     emit()
     return { ok: false, code: 'not-found' }
+  }
+  const manifest = await flushManifestBeforeRelease()
+  if (!manifest.ok) {
+    return manifest
   }
   const { storage } = current()
   if (
@@ -1670,6 +1706,10 @@ export async function selectRecentLibrary(
 export async function openBookFromLibrary(
   nextBookId: string,
 ): Promise<StorageResult<Book>> {
+  const flushed = await flushManifestBeforeOpen()
+  if (!flushed.ok) {
+    return flushed
+  }
   return libraryActivation.openBookFromHome(
     current().libraryId ?? DEFAULT_LIBRARY_ID,
     nextBookId,
@@ -1854,6 +1894,10 @@ export async function openBookFromHome(
   recentLibraryId: string,
   nextBookId: string,
 ): Promise<StorageResult<Book>> {
+  const flushed = await flushManifestBeforeOpen()
+  if (!flushed.ok) {
+    return flushed
+  }
   return libraryActivation.openBookFromHome(recentLibraryId, nextBookId)
 }
 
