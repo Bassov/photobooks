@@ -33,6 +33,12 @@ export function FirstRunDemo({ scenario }: { scenario: string }) {
   return <FirstRunStart key={s?.name ?? ""} first={s?.state ?? FIRST_RUN} />
 }
 
+/** The hidden page `start-looking` (A08): Start while a chosen folder is looked through, live. */
+export function LookingDemo({ scenario }: { scenario: string }) {
+  const s = scenarioOf("start-looking", scenario)
+  return <FirstRunStart key={s?.name ?? ""} first={s?.state ?? FIRST_RUN} />
+}
+
 export interface FirstRunStartProps {
   first: StartState
   /** The toasts of the screen this one replaces (the books screen after its last book was removed). */

@@ -1,5 +1,5 @@
 import { BooksDemo } from "../start/demo/BooksDemo"
-import { FirstRunDemo } from "../start/demo/FirstRunDemo"
+import { FirstRunDemo, LookingDemo } from "../start/demo/FirstRunDemo"
 import { UnsupportedDemo } from "../start/demo/UnsupportedDemo"
 import { scenariosOf } from "../start/scenarios"
 import type { KitScreen } from "./types"
@@ -96,6 +96,33 @@ export const screens: readonly KitScreen[] = [
             "An address is set in the code face and never breaks. Under 1000 wide the book stands on top and the lines run to 60ch; under 760 the buttons are 44 tall, as wide as the column, one under another.",
             "Changed: the words are rewritten for the new name; the facts, the actions and the yellow button of each case are today's.",
           ],
+        },
+      },
+    ],
+  },
+  {
+    // Start's states reachable by address only (spec 6.7, as `shelf-parts`): not on the index, not counted, not
+    // in the pager, so the first run's page keeps its seven scenarios.
+    id: "start-parts",
+    title: "Start parts",
+    stage: "rd-start",
+    shot: "",
+    built: true,
+    hidden: true,
+    lead: "Start's states that stand for a moment, reachable by address only.",
+    features: [
+      {
+        slug: "start-looking",
+        name: "Looking for photos",
+        kind: "interactive",
+        milestone: null,
+        scenarios: scenariosOf("start-looking").map((s) => s.name),
+        built: true,
+        hidden: true,
+        demo: LookingDemo,
+        credit: "The loose prints: Thailand, summer 2026, by the author, not licensed for reuse.",
+        notes: {
+          what: "Start after Choose a photo folder…, while the chosen folder is looked through and no photo is found yet: the button off, one small line under it. The book opens at the folder's first photo; a folder with none ends in No photos.",
         },
       },
     ],

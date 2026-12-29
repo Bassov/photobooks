@@ -174,39 +174,42 @@ describe('walkAssetDirectory hooks', () => {
     expect(onFirst).not.toHaveBeenCalled()
   })
 
-  it('reads that caught up with a slow listing hand what they have over before the listing ends', async () => {
-    const listed: string[] = []
+  it('hands the files over in the final order (by path) whatever order the listing and the reads end in, slow reads in portions', async () => {
+    // listed out of order; `a.jpg` is read last and slowly, after the wait has passed for the others
+    const delays: Record<string, number> = {
+      'c.jpg': 0,
+      'b.jpg': 0,
+      'a.jpg': SCAN_PORTION_WAIT_MS + 20,
+      'd.jpg': 2 * SCAN_PORTION_WAIT_MS + 40,
+    }
     const file = (name: string) => ({
       kind: 'file' as const,
-      getFile: () => Promise.resolve(new File(['x'], name)),
+      getFile: () =>
+        new Promise<File>((resolve) => {
+          setTimeout(() => {
+            resolve(new File(['x'], name))
+          }, delays[name])
+        }),
     })
-    const slow = {
+    const listing = {
       kind: 'directory',
       getDirectoryHandle: () => Promise.reject(new Error('unused')),
       async *entries() {
-        for (const name of ['a.jpg', 'b.jpg', 'c.jpg']) {
-          await new Promise((resolve) => {
-            setTimeout(resolve, SCAN_PORTION_WAIT_MS + 20)
-          })
-          listed.push(name)
+        for (const name of ['c.jpg', 'b.jpg', 'a.jpg', 'd.jpg']) {
+          await Promise.resolve()
           yield [name, file(name)] as const
         }
       },
     } as unknown as FileSystemDirectoryHandle
-    const portions: { paths: string[]; listed: number }[] = []
+    const portions: string[][] = []
 
-    await walkAssetDirectory(slow, '', {
-      onPortion: (portion) =>
-        portions.push({ paths: paths(portion), listed: listed.length }),
+    const all = await walkAssetDirectory(listing, '', {
+      onPortion: (portion) => portions.push(paths(portion)),
     })
 
-    expect(portions.length).toBeGreaterThan(1)
-    expect(portions[0]?.listed).toBeLessThan(3)
-    expect(portions.flatMap((p) => p.paths)).toEqual([
-      'a.jpg',
-      'b.jpg',
-      'c.jpg',
-    ])
+    // b and c wait for a; d comes on its own
+    expect(portions).toEqual([['a.jpg', 'b.jpg', 'c.jpg'], ['d.jpg']])
+    expect(paths(all)).toEqual(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'])
   })
 
   it('a listing that fails ends the walk with its error', async () => {
@@ -238,7 +241,7 @@ describe('walkAssetDirectory hooks', () => {
     })
 
     expect(portions.map((p) => p.length)).toEqual([SCAN_PORTION_SIZE, 6])
-    expect(paths(portions.flat()).sort()).toEqual(paths(all).sort())
+    expect(paths(portions.flat())).toEqual(paths(all))
     expect(all).toHaveLength(count + 1)
   })
 

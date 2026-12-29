@@ -1,10 +1,10 @@
 import { expect, test } from './fixtures/coverage'
 
 // Start's line while a chosen folder is looked through (editor-opens-at-first-photo): the kit scenario
-// A08 "Looking for photos". The line reads in one flow under the button, the button is off, and it is
-// read out as a status.
+// A08 "Looking for photos", on the hidden page `start-looking`. The line reads in one flow under the button,
+// the button is off, and it is read out as a status.
 
-const A08 = `/uikit/#/full/open-save-project?scenario=${encodeURIComponent('Looking for photos')}&still=1`
+const A08 = `/uikit/#/full/start-looking?scenario=${encodeURIComponent('Looking for photos')}&still=1`
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

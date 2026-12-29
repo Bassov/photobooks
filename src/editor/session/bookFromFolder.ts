@@ -27,7 +27,7 @@ import {
 } from '../editorStatus'
 import { enqueueScannedGalleryList } from '../enqueueScannedGalleryList'
 import { importErrorsStatusText } from '../importErrorsStatus'
-import { setImportProgress } from '../importProgressStore'
+import { getImportProgress, setImportProgress } from '../importProgressStore'
 import { appendImportErrors } from '../importErrorsStore'
 import type { ImportPhotoResult, ImportProgress } from '../importPhotos'
 import { orderScannedForVisibleFirst } from '../orderScannedForVisibleFirst'
@@ -98,15 +98,33 @@ async function readFolderPhotos(
     onImportProgress: (progress: ImportProgress | null) => void
     onErrors: (errors: readonly ImportFileError[]) => void
     stillOpen: () => boolean
+    /** A newer folder read took the book's photos (and the reading line) over. */
+    superseded: () => boolean
   },
 ): Promise<ImportPhotoResult | null> {
   const { knownFiles, scanned, onImportProgress, onErrors, stillOpen } = read
   if (scanned !== null) {
-    return readWalkInPortions(directory, sourceRootId, scanned, {
-      onImportProgress,
+    let said: ImportProgress | null = null
+    const result = await readWalkInPortions(directory, sourceRootId, scanned, {
+      onImportProgress: (progress) => {
+        said = progress
+        onImportProgress(progress)
+      },
       onErrors,
       stillOpen,
     })
+    // Stopped by another book's opening: the reading line it left up goes, as a batched read's does when it stops
+    // short (the batches' end is not the portions' read's, so it is not passed on). A line put up since (the other
+    // book's, a newer read's) stays.
+    if (
+      result === null &&
+      !stillOpen() &&
+      !read.superseded() &&
+      getImportProgress() === said
+    ) {
+      onImportProgress(null)
+    }
+    return result
   }
   if (knownFiles !== null) {
     return importFilesInBatches(knownFiles, {
@@ -437,6 +455,7 @@ export async function importFolderIntoBook(
         onImportProgress,
         onErrors,
         stillOpen,
+        superseded,
       })
       // a book switched in the read stopped it short: its mark stays
       if (result === null || !stillOpen()) {

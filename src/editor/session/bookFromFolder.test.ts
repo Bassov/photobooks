@@ -18,6 +18,7 @@ import type { ImportProgress } from '../importPhotos'
 import {
   getImportProgress,
   resetImportProgressForTests,
+  setImportProgress,
   subscribeImportProgress,
 } from '../importProgressStore'
 import {
@@ -1147,39 +1148,51 @@ describe('a book made at the folder’s first photo', () => {
     expect(getEditorStatus()).toBe('4 non-image files skipped')
   })
 
-  it('another book opened while a portion is read: the read stops there and the other book’s line stays', async () => {
-    const walk = drivenWalk()
-    let read!: (value: unknown) => void
-    io.importEntries.mockReturnValue(
-      new Promise((resolve) => {
-        read = resolve
-      }),
-    )
+  const otherLine = { total: 3, completed: 1, errors: [], running: true }
+  for (const { put, want, left } of [
+    { put: () => undefined, want: null, left: 'its own line goes' },
+    {
+      put: () => {
+        setImportProgress(otherLine)
+      },
+      want: otherLine,
+      left: 'the other book’s line stays',
+    },
+  ]) {
+    it(`another book opened while a portion is read: the read stops there and ${left}`, async () => {
+      const walk = drivenWalk()
+      let read!: (value: unknown) => void
+      io.importEntries.mockReturnValue(
+        new Promise((resolve) => {
+          read = resolve
+        }),
+      )
 
-    void makeBookFromFolder(folder('Trip'))
-    await vi.waitFor(() => {
-      expect(io.walk).toHaveBeenCalled()
-    })
-    walk.first()
-    walk.portion('a.jpg')
-    await vi.waitFor(() => {
-      expect(io.importEntries).toHaveBeenCalledTimes(1)
-    })
-    resetBookStore({
-      book: { ...makeBook(), id: 'other-book' },
-      sessionMeta: new Map(),
-      importRunning: false,
-      importExpectedCount: 0,
-    })
-    const before = getImportProgress()
-    read({ imported: 1, skipped: 0, errors: [] })
-    await new Promise((resolve) => {
-      setTimeout(resolve, 20)
-    })
+      const result = makeBookFromFolder(folder('Trip'))
+      await vi.waitFor(() => {
+        expect(io.walk).toHaveBeenCalled()
+      })
+      walk.first()
+      walk.portion('a.jpg')
+      await vi.waitFor(() => {
+        expect(io.importEntries).toHaveBeenCalledTimes(1)
+      })
+      expect(getImportProgress()).not.toBeNull()
+      resetBookStore({
+        book: { ...makeBook(), id: 'other-book' },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      put()
+      read({ imported: 1, skipped: 0, errors: [] })
+      walk.end()
+      await result
 
-    expect(getBookStoreSnapshot().importRunning).toBe(false)
-    expect(getImportProgress()).toBe(before)
-  })
+      expect(getBookStoreSnapshot().importRunning).toBe(false)
+      expect(getImportProgress()).toBe(want)
+    })
+  }
 
   it('another book opened after the last portion and before the walk ends: no index is kept for it', async () => {
     const walk = drivenWalk()
@@ -1207,6 +1220,8 @@ describe('a book made at the folder’s first photo', () => {
 
   it('another book opened while the index is kept: its reading line is left as it is', async () => {
     const walk = drivenWalk()
+    // the other book's own read and its line
+    const theirs = { total: 3, completed: 0, errors: [], running: true }
     io.persistIndex.mockImplementation(() => {
       resetBookStore({
         book: { ...makeBook(), id: 'other-book' },
@@ -1214,6 +1229,7 @@ describe('a book made at the folder’s first photo', () => {
         importRunning: true,
         importExpectedCount: 3,
       })
+      setImportProgress(theirs)
       return Promise.resolve()
     })
 
@@ -1226,12 +1242,11 @@ describe('a book made at the folder’s first photo', () => {
     await vi.waitFor(() => {
       expect(io.importEntries).toHaveBeenCalledTimes(1)
     })
-    const before = getImportProgress()
     walk.end()
     await result
 
     expect(getBookStoreSnapshot().importRunning).toBe(true)
-    expect(getImportProgress()).toBe(before)
+    expect(getImportProgress()).toBe(theirs)
     expect(io.endRead).not.toHaveBeenCalled()
   })
 })
