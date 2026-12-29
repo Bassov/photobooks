@@ -15,8 +15,10 @@ import {
 test.use({ viewport: { width: 1440, height: 900 } })
 
 const TITLE = 'Five thousand photos'
-/** Generous for a loaded CI runner; the local numbers are in the PR. */
-const USABLE_WITHIN_MS = 3000
+/* Locally (29 Dec 2026) 62 ms after the click and 272 ms after the reload; with the folder check awaited
+   (before the fix) 1123 ms and 3230 ms. */
+/** The book is usable within 1 s after the click (the item's Done when). */
+const USABLE_WITHIN_MS = 1000
 
 declare global {
   interface Window {
@@ -86,6 +88,7 @@ test('a book of 5000 photos opens from the shelf and after a reload ready to edi
     type: 'usable-after-reload-ms',
     description: reloadMs.toFixed(0),
   })
+  // from the navigation: the page boot (scripts, the library read) comes on top
   expect(reloadMs).toBeLessThan(USABLE_WITHIN_MS * 2)
   await expectPhotosFound(page, 5000)
 })
