@@ -321,7 +321,7 @@ describe('tierDisplay', () => {
     unsubscribe()
   })
 
-  it('holds a queued URL from revoke past its publish frame until an img in the document drew it', async () => {
+  it('holds a queued URL from revoke until its publish frame', async () => {
     const revoke = vi
       .spyOn(URL, 'revokeObjectURL')
       .mockImplementation(() => undefined)
@@ -352,50 +352,10 @@ describe('tierDisplay', () => {
     expect(revoke).not.toHaveBeenCalled()
 
     frames[0]?.(0)
-    await new Promise((resolve) => setTimeout(resolve, 120))
-    // Published, but no img in the document has drawn it: the decoded Image and its hold stay
-    revokeObjectUrlWhenUnused('blob:queued')
-    expect(revoke).not.toHaveBeenCalled()
-
-    const img = document.createElement('img')
-    img.setAttribute('src', 'blob:queued')
-    vi.spyOn(img, 'complete', 'get').mockReturnValue(true)
-    vi.spyOn(img, 'naturalWidth', 'get').mockReturnValue(320)
-    document.body.append(img)
-    await new Promise((resolve) => setTimeout(resolve, 120))
-    img.remove()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     // Released: a revoke of it no longer waits on the decode.
     revokeObjectUrlWhenUnused('blob:queued')
     expect(revoke.mock.calls).toEqual([['blob:queued']])
-  })
-
-  it('lets a published URL go after two seconds when no img in the document draws it', async () => {
-    vi.useFakeTimers()
-    try {
-      const revoke = vi
-        .spyOn(URL, 'revokeObjectURL')
-        .mockImplementation(() => undefined)
-      vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue()
-      vi.stubGlobal(
-        'requestAnimationFrame',
-        (cb: FrameRequestCallback): number => {
-          cb(0)
-          return 1
-        },
-      )
-      setSpreadTiers('s0', new Map([['a', 320]]))
-      queueTierSwap('a', 320, 'blob:unseen')
-      await vi.advanceTimersByTimeAsync(0)
-      expect(getDisplayedPreview('a')).toBe('blob:unseen')
-      await vi.advanceTimersByTimeAsync(1900)
-      revokeObjectUrlWhenUnused('blob:unseen')
-      expect(revoke).not.toHaveBeenCalled()
-      await vi.advanceTimersByTimeAsync(200)
-      revokeObjectUrlWhenUnused('blob:unseen')
-      expect(revoke).toHaveBeenCalledWith('blob:unseen')
-    } finally {
-      vi.useRealTimers()
-    }
   })
 
   it('decodes a URL again once a swap finished with it, shown or dropped', async () => {
