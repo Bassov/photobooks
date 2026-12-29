@@ -53,7 +53,7 @@ const book = () =>
 describe('spreadPlacedIds', () => {
   it('counts the frames of spreads only, not the cover', () => {
     const onCover = applyBookOp(book(), { type: 'setCoverPhoto', assetId: 'b' })
-    expect([...spreadPlacedIds(onCover)]).toEqual(['a'])
+    expect([...spreadPlacedIds(onCover.spreads)]).toEqual(['a'])
   })
 })
 
@@ -74,7 +74,7 @@ describe('trayPhotos', () => {
     const b = book()
     const photos = trayPhotos(
       b,
-      spreadPlacedIds(b),
+      spreadPlacedIds(b.spreads),
       source({ missing: (id) => id === 'b' }),
     )
     expect(photos).toEqual([
@@ -164,29 +164,31 @@ describe('trayPhotoKeeper', () => {
     const keep = trayPhotoKeeper()
     const b = bigBook(8000)
     const { asked, source: s } = counted()
-    const before = keep(b, spreadPlacedIds(b), s)
+    const before = keep(b, spreadPlacedIds(b.spreads), s)
     asked.length = 0
     const patched = {
       ...b,
       assets: { ...b.assets, p4321: { widthPx: 200, heightPx: 300 } },
     }
-    const after = keep(patched, spreadPlacedIds(patched), s)
+    const after = keep(patched, spreadPlacedIds(patched.spreads), s)
     expect(asked).toEqual(['p4321'])
     expect(after).not.toBe(before)
     const fresh = after.filter((p, i) => p !== before[i]).map((p) => p.id)
     expect(fresh).toEqual(['p4321'])
     expect(after[4321]?.ratio).toBeCloseTo(2 / 3)
     // the same as the whole list made again
-    expect(after).toEqual(trayPhotos(patched, spreadPlacedIds(patched), s))
+    expect(after).toEqual(
+      trayPhotos(patched, spreadPlacedIds(patched.spreads), s),
+    )
   })
 
   it('nothing changed: the same list, no photo read', () => {
     const keep = trayPhotoKeeper()
     const b = bigBook(50)
     const { asked, source: s } = counted()
-    const before = keep(b, spreadPlacedIds(b), s)
+    const before = keep(b, spreadPlacedIds(b.spreads), s)
     asked.length = 0
-    expect(keep(b, spreadPlacedIds(b), s)).toBe(before)
+    expect(keep(b, spreadPlacedIds(b.spreads), s)).toBe(before)
     expect(asked).toEqual([])
   })
 
@@ -195,9 +197,9 @@ describe('trayPhotoKeeper', () => {
     const all = bigBook(10)
     const part = { ...all, gallery: all.gallery.slice(0, 6) }
     const { asked, source: s } = counted()
-    const before = keep(part, spreadPlacedIds(part), s)
+    const before = keep(part, spreadPlacedIds(part.spreads), s)
     asked.length = 0
-    const after = keep(all, spreadPlacedIds(all), s)
+    const after = keep(all, spreadPlacedIds(all.spreads), s)
     expect(asked).toEqual(['p6', 'p7', 'p8', 'p9'])
     expect(after.slice(0, 6)).toEqual(before)
     expect(after.slice(0, 6).every((p, i) => p === before[i])).toBe(true)
@@ -208,7 +210,7 @@ describe('trayPhotoKeeper', () => {
     const keep = trayPhotoKeeper()
     const b = bigBook(5)
     const s = source()
-    const before = keep(b, spreadPlacedIds(b), s)
+    const before = keep(b, spreadPlacedIds(b.spreads), s)
     const placedToo = keep(b, new Set(['p1', 'p3']), s)
     expect(placedToo.map((p) => p.placed)).toEqual([
       false,
@@ -246,7 +248,7 @@ describe('trayPhotoKeeper', () => {
 describe('firstFillPhoto', () => {
   it('the first of the fill order in added order, null when none', () => {
     const b = book()
-    const placed = spreadPlacedIds(b)
+    const placed = spreadPlacedIds(b.spreads)
     expect(firstFillPhoto(b, placed, source())).toBe(
       fillOrder(b, placed, 'added', source())[0],
     )

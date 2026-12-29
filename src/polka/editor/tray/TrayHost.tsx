@@ -240,8 +240,8 @@ export function TrayHost() {
     [hasPhotos, marker],
   )
   // the placed marks read the spreads alone: a portion of photos read in keeps them
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const placed = useMemo(() => spreadPlacedIds(book), [book.spreads])
+  const spreads = book.spreads
+  const placed = useMemo(() => spreadPlacedIds(spreads), [spreads])
   // only the photos that changed are made again, the others keep their entries; a book edit that leaves every tile
   // as it was (a page-number switch, a grid number) keeps the list: the kit's tray and its grid of tiles are not
   // drawn again for it (tray-derives-changed-photos)
@@ -276,7 +276,7 @@ export function TrayHost() {
     const sort = traySortIn(trayParts(marker.current).footer, TRAY_SORTS)
     dispatchBookOp({
       type: 'fillBook',
-      assetIds: fillOrder(now, spreadPlacedIds(now), sort, source),
+      assetIds: fillOrder(now, spreadPlacedIds(now.spreads), sort, source),
       templates: getSavedTemplates(),
       maxPages: pageCountRange(bookPrintProfile(now)).max,
     })

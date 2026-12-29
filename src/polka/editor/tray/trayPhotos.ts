@@ -21,9 +21,9 @@ export interface TraySource {
 
 /** The photos in a frame of a spread. The cover, its spine, the endpapers and the masters are not counted (plan
  *  §7.4): a photo only there stays unplaced in the tray. */
-export function spreadPlacedIds(book: Book): ReadonlySet<string> {
+export function spreadPlacedIds(spreads: Book['spreads']): ReadonlySet<string> {
   const placed = new Set<string>()
-  for (const spread of book.spreads) {
+  for (const spread of spreads) {
     for (const frame of spread.frames) {
       if (frame.assetId !== undefined) placed.add(frame.assetId)
     }

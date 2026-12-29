@@ -329,7 +329,7 @@ describe('EndpaperScreen: the photo across the sheet (N2)', () => {
 
   it('N5: a photo on the endpapers carries no tick in the tray', () => {
     expect(book().endpapers.front.assetId).toBe('a1')
-    expect(spreadPlacedIds(book()).has('a1')).toBe(false)
+    expect(spreadPlacedIds(book().spreads).has('a1')).toBe(false)
   })
 })
 
