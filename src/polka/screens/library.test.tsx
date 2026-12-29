@@ -521,6 +521,39 @@ describe('LibraryScreen', () => {
       expect(screen.queryByRole('button', { name: 'Open Ruby' })).toBeNull()
     })
 
+    it('a library opened since reads its own books when shown', async () => {
+      await opening([RUBY])
+      session.listLibraryBooks.mockResolvedValueOnce({ ok: true, value: [] })
+      act(() => {
+        session.patch({ libraryId: 'other' })
+      })
+      await screen.findByRole('heading', { name: /^Books are kept in/ })
+      session.listLibraryBooks.mockResolvedValueOnce({
+        ok: true,
+        value: [LAKE],
+      })
+
+      await show()
+      expect(
+        await screen.findByRole('button', { name: 'Open Lake' }),
+      ).toBeTruthy()
+    })
+
+    it('a later screen draws the places of the quiet listing', async () => {
+      await opening([RUBY])
+      session.listLibraryBooks.mockResolvedValueOnce({
+        ok: true,
+        value: [RUBY, LAKE],
+      })
+      await show()
+      await screen.findByRole('button', { name: 'Open Lake' })
+      cleanup()
+
+      session.listLibraryBooks.mockReturnValueOnce(new Promise(() => undefined))
+      render(<LibraryScreen />)
+      expect(document.querySelectorAll('.pk-bookplace-block')).toHaveLength(2)
+    })
+
     it('reads nothing while the library is away', async () => {
       session.patch({
         surface: 'library',
