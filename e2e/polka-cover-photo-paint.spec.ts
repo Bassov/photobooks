@@ -509,15 +509,17 @@ test('M346 zoomed endpaper cells draw the sheet’s sharp file, thumb first, wit
     { side: 'front', id: landscape, zoom: 4 },
   ] as const) {
     const releaseSharp = await holdSharp(page, id)
-    // the side's own cell: the front is the first endpaper cell, the back the second
-    await watchImg(
-      page,
-      `:nth-child(${side === 'front' ? '1' : '2'} of ${cells})`,
-    )
     const crop = { zoom, center: { x: 0.5, y: 0.5 } }
     await dispatch(page, { type: 'setEndpaperPhoto', side, assetId: id })
     await dispatch(page, { type: 'setEndpaperCrop', side, crop })
     await expectPaint(endCell(page, side), id)
+    // the side's own cell (the front is the first endpaper cell, the back the second), watched from its photo's
+    // thumb on (the sharp file is held): a watch started before the dispatch may first note the sheet's previous
+    // photo, whose change to this one is not the thumb-to-sharp swap
+    await watchImg(
+      page,
+      `:nth-child(${side === 'front' ? '1' : '2'} of ${cells})`,
+    )
     // the thumb, then a file at least as wide as the drawn picture, swapped in the same place
     await expectSharpNoBlink(page, endCell(page, side), releaseSharp)
     await expectPaint(endCell(page, side), id)
