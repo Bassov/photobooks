@@ -85,7 +85,8 @@ const removedPhotoSchema = z.object({
   mtimeMs: z.number().optional(),
 })
 
-const assetSchema = z.object({
+/** One `assets` record; `photos.json` rows are checked with it one by one (`src/project/photoList.ts`). */
+export const assetSchema = z.object({
   sourceRootId: nonEmptyString.optional(),
   relativePath: nonEmptyString.optional(),
   byteSize: z.number().int().nonnegative().optional(),

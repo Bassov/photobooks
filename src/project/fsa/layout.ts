@@ -12,6 +12,8 @@ export const LIBRARY_JSON = 'library.json'
 export const BOOKS_DIR = 'books'
 export const BOOK_JSON = 'book.json'
 export const PUBLISHED_JSON = 'published.json'
+/** A book's full tray when `book.json` has `photoList` (read only; nothing writes it yet). */
+export const PHOTOS_JSON = 'photos.json'
 
 export async function readLibraryMeta(
   root: LibraryDirectoryHandle,
@@ -152,6 +154,26 @@ export async function readBookFile(
     return { kind: 'read', bytes: await handle.getBytes() }
   } catch (error) {
     return { kind: isNotFoundError(error) ? 'gone' : 'unread' }
+  }
+}
+
+/** `photos.json` as read; `unread` keeps the error so the open can fail with it. */
+export type PhotoListRead =
+  | { kind: 'read'; text: string }
+  | { kind: 'gone' }
+  | { kind: 'unread'; error: unknown }
+
+/** The book's photo list (`photos.json`, `src/project/photoList.ts`): its text, not there, or why the read failed. */
+export async function readPhotoListText(
+  root: LibraryDirectoryHandle,
+  bookId: string,
+): Promise<PhotoListRead> {
+  try {
+    const bookDir = await getBookDirectory(root, bookId, false)
+    const file = await bookDir.getFile(PHOTOS_JSON)
+    return { kind: 'read', text: await file.getText() }
+  } catch (error) {
+    return isNotFoundError(error) ? { kind: 'gone' } : { kind: 'unread', error }
   }
 }
 

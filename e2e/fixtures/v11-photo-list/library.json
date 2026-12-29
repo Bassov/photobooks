@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 4,
+  "books": { "photo-list-book": { "status": "draft" } },
+  "templates": [],
+  "printProfiles": [],
+  "defaultPrintProfileId": "generic"
+}

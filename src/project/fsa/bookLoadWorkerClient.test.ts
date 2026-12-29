@@ -233,4 +233,19 @@ describe('book load worker recovery', () => {
     await expect(next).resolves.toMatchObject({ ok: true })
     expect(workers).toHaveLength(2)
   })
+
+  it('posts the photo list with the book, and nothing when there is none', async () => {
+    const { factory, workers } = manualFactory()
+    const list = { kind: 'gone' } as const
+    const withList = loadBookTextViaWorker(bookText('a'), factory, list)
+    const bare = loadBookTextViaWorker(bookText('b'), factory)
+    const worker = workers.at(-1)
+    expect(worker?.posted.map((request) => request.photoList)).toEqual([
+      list,
+      undefined,
+    ])
+    worker?.replyAll()
+    await expect(withList).resolves.toMatchObject({ ok: true })
+    await expect(bare).resolves.toMatchObject({ ok: true })
+  })
 })
