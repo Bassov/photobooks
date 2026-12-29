@@ -1601,6 +1601,8 @@ declare global {
       }
       getThumbCacheStatsForTests: () => {
         entries: number
+        /** Entries holding a made object URL (thumb-urls-on-demand). */
+        urls: number
         bytes: number
         pending: number
       }

@@ -62,14 +62,15 @@ describe('warmSampleThumbs', () => {
     expect(await host.answer()).toEqual(['05', '06'])
     await done
     expect(host.readPhoto.mock.calls).toEqual(IDS.map((id) => [id, 640]))
+    // a thumb's URL is made when it is first read (thumb-urls-on-demand)
+    expect(made).not.toHaveBeenCalled()
+    const urls = IDS.map((id) => getThumbUrl(assetIdOf(id)))
     const blobs = made.mock.calls.map(([blob]) => blob as Blob)
     expect(await Promise.all(blobs.map((b) => b.text()))).toEqual(
       IDS.map((id) => `pixels of ${id}`),
     )
     expect(blobs.map((b) => b.type)).toEqual(IDS.map(() => 'image/webp'))
-    expect(IDS.map((id) => getThumbUrl(assetIdOf(id)))).toEqual(
-      made.mock.results.map((r) => r.value as string),
-    )
+    expect(urls).toEqual(made.mock.results.map((r) => r.value as string))
   })
 
   it('a failed read leaves that photo waiting; the others land', async () => {
