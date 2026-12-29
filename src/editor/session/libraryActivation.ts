@@ -1,5 +1,6 @@
 import { emptiedOnLoad, ensureDefaultParent, type Book } from '../../core'
-import { restoredStatus } from '../editorStatus'
+import { listLostOnLoad } from '../../project/photoList'
+import { openedStatus } from '../editorStatus'
 import {
   DEFAULT_LIBRARY_ID,
   type BookSummary,
@@ -217,7 +218,9 @@ export function createLibraryActivation(
     host.save.reset()
     setStatus({ kind: 'open', libraryId, bookId: book.id })
     host.store.apply({ surface: 'editor' })
-    host.setEditorStatus(restoredStatus(emptiedOnLoad(loaded)))
+    host.setEditorStatus(
+      openedStatus(emptiedOnLoad(loaded), listLostOnLoad(loaded)),
+    )
     // The folder is restored and re-scanned behind the open editor: a caller
     // (and its busy gate) never waits on the walk; its findings emit their
     // own notices (reopen-before-folder-check). The restore reports what it

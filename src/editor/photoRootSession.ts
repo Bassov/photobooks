@@ -33,6 +33,7 @@ import {
 import { readHold } from './readHold'
 import { runChromeImport } from './runChromeImport'
 import { hydrateGalleryThumbs } from './thumbCache'
+import { readMissingDates } from './readMissingDates'
 import { restorePlacedPixelSizes } from './restorePlacedDims'
 import {
   clearBookPhotoRoot,
@@ -1438,7 +1439,12 @@ export async function startFolderRescan(options: {
     flushPriorityProgress()
     // Placed photos the manifest had no size for read it from the file
     // (after the used-in-book verify, so it never slows that phase).
+    // Then the photos whose head was never read (a read a reload cut short,
+    // a list read back without dates) get their date taken and camera, in
+    // the background, slice by slice (interrupted-import-dates).
     void restorePlacedPixelSizes(isCancelled)
+      .then(() => readMissingDates(options.sourceRootId, isCancelled))
+      .catch(() => undefined)
 
     const loadOthers = options.loadOtherBookAssets
     if (isCancelled()) {
