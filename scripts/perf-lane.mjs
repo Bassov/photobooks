@@ -23,6 +23,13 @@ export const MAX_FAILED_RUNS = 2
 
 const SCOPE_PATTERNS = [
   /^src\/(render|perf|photo|assets|derivatives)\//,
+  // The gates drive the whole app (Polka editor/tray/strip/spread, start and
+  // import, print, settings, site, shelf) and every dir it reaches (core,
+  // project, editor stores, publish, worker, lib, fonts): any non-test source
+  // file under src/ is in scope, so a new capability dir is never skipped.
+  /^src\/(?!.*\.test\.[cm]?[jt]sx?$)/,
+  /^(index|site)\.html$/,
+  /^vite\.config\.ts$/,
   /^(src|e2e)\/.*(filmstrip|pasteboard)/i,
   /^e2e\/perf\//,
   /^e2e\/[^/]*frame[^/]*$/,

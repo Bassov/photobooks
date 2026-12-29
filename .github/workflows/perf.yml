@@ -59,7 +59,7 @@ jobs:
             echo "in_scope=true" >> "$GITHUB_OUTPUT"
           fi
           if ! grep -q 'in_scope=true' "$GITHUB_OUTPUT"; then
-            echo "perf: not in scope (no render/perf/photo/assets/filmstrip/pasteboard/frame-budget paths touched)" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "perf: not in scope (no non-test src/, entry html, vite/playwright config or frame-budget paths touched; scripts/perf-lane.mjs SCOPE_PATTERNS)" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Cache Playwright browsers
