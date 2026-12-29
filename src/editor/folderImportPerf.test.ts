@@ -1,3 +1,4 @@
+// old-code-guard: only a prefer-optional-chain rewrite (typescript-eslint 8.76); the behaviour it checks is kept
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createFsaAssetSource,

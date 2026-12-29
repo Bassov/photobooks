@@ -1,3 +1,4 @@
+// old-code-guard: only a prefer-optional-chain rewrite (typescript-eslint 8.76); the behaviour it checks is kept
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'

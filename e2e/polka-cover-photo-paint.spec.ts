@@ -1,3 +1,4 @@
+// old-code-guard: the product is unchanged; the spec's watch is synchronised for Chromium 161 under page routing
 import type { Locator, Page, Route } from '@playwright/test'
 import { SAMPLE_FULL_WIDTH } from '../src/polka/sample/sampleSource'
 import { photoOf, photoSrc } from '../uikit/src/sample/photos'
