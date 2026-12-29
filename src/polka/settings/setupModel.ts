@@ -28,6 +28,11 @@ export type SetupState = ReturnType<SetupMachine['getState']>
 export const tokenRight = (token: string): boolean =>
   setupTokenState(token) === 'ok'
 
+/** A check of the token ended in a failure that says nothing about it (offline, a timeout, no answer): the token
+ *  goes back into its field. Refused, R2 off, the account read, still checking or another step: it does not. */
+export const tokenKept = (state: SetupState): boolean =>
+  state.step === 1 && !state.checking && state.stop?.kind === 'failed'
+
 const DASH = 'https://dash.cloudflare.com'
 
 /** Where each command that leaves for Cloudflare goes: the setup token's template, then the account's own pages
