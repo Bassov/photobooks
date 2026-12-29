@@ -116,9 +116,8 @@ function perFrameTicks<T>(
       if (!onlyCounted(told, runOf(read()))) tell()
       else wait ??= setTimeout(tell, TICK_MS)
     })
-    const offBook = subscribeBookStore(() => {
-      if (wait !== undefined) tell()
-    })
+    // a publish with no count waiting tells the snapshot React has: it draws nothing for it
+    const offBook = subscribeBookStore(tell)
     return () => {
       clearTimeout(wait)
       offStore()

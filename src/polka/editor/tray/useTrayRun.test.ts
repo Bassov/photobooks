@@ -382,6 +382,8 @@ describe('useTrayRun while a read counts (tray-host-renders-per-batch)', () => {
     })
     expect(result.current.run).toMatchObject({ kind: 'check', done: 2 })
     expect(renders.n).toBe(before + 1)
+    // the frame's wait is over with it
+    expect(vi.getTimerCount()).toBe(0)
     // told: the frame's end and the next publish draw nothing more
     act(() => {
       vi.advanceTimersByTime(16)
