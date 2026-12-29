@@ -97,12 +97,38 @@ test('a rename, a new book and a removed one show when the tab is shown again', 
   // tab one has not been shown again yet: its shelf is as it was
   await expect(openButton(one, title)).toBeVisible()
 
+  // every busy grid and every tile taken out while the tab comes back
+  await one.evaluate(() => {
+    const seen: string[] = []
+    ;(window as unknown as { __returnSeen: string[] }).__returnSeen = seen
+    new MutationObserver((records) => {
+      for (const r of records) {
+        if (
+          r.type === 'attributes' &&
+          (r.target as Element).getAttribute('aria-busy') === 'true'
+        )
+          seen.push('busy')
+        for (const n of r.removedNodes)
+          if (n instanceof Element && n.matches('li, .pk-booktile'))
+            seen.push('tile out')
+      }
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['aria-busy'],
+    })
+  })
   await hideAndShow(one)
   await expect(openButton(one, 'Renamed elsewhere')).toBeVisible()
   await expect(openButton(one, 'Renamed elsewhere (copy)')).toBeVisible()
   await expect(openButton(one, title)).toHaveCount(0)
-  // a quiet read: the grid was never busy, the books never faded
-  await expect(grid(one)).not.toHaveAttribute('aria-busy', 'true')
+  // a quiet read: the grid was never busy, no tile left and came back
+  expect(
+    await one.evaluate(
+      () => (window as unknown as { __returnSeen: string[] }).__returnSeen,
+    ),
+  ).toEqual([])
   await paintsOnTop(
     tile(one, 'Renamed elsewhere').locator('.pk-book-title').first(),
   )
