@@ -158,9 +158,15 @@ const focusedTile = (page: Page) =>
         ?.getAttribute('data-photo') ?? null,
   )
 
-/** Tab until the focus is on a tile of the strip. */
-async function tabToStrip(page: Page): Promise<string> {
+/** Tab until the focus is on a tile of the strip; frame `frame` keeps `was` at each step (the old strip placed the
+ *  tile the focus landed on, and the mode ended). */
+async function tabToStrip(
+  page: Page,
+  frame: string,
+  was: string | undefined,
+): Promise<string> {
   for (let i = 0; i < 40; i++) {
+    expect(await assetIn(page, frame)).toBe(was)
     const id = await focusedTile(page)
     if (id !== null) return id
     await page.keyboard.press('Tab')
@@ -187,10 +193,16 @@ async function undo(page: Page) {
 }
 
 /** Tab to the strip and two arrows on: the focused tile's photo, the third one from where the focus came in. */
-async function walk(page: Page): Promise<string> {
-  const entered = await tabToStrip(page)
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('ArrowRight')
+async function walk(
+  page: Page,
+  frame: string,
+  was: string | undefined,
+): Promise<string> {
+  const entered = await tabToStrip(page, frame, was)
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('ArrowRight')
+    expect(await assetIn(page, frame)).toBe(was)
+  }
   const id = need(await focusedTile(page), 'focused tile')
   expect(id).not.toBe(entered)
   return id
@@ -204,8 +216,7 @@ test('Place photo…: Tab and two arrows place nothing and add no step; Enter pl
   const before = await undoName(page)
   await startChoosing(page, spreadId, 'e2e-empty', 'Place photo…')
 
-  const id = await walk(page)
-  expect(await assetIn(page, 'e2e-empty')).toBeUndefined()
+  const id = await walk(page, 'e2e-empty', undefined)
   await expect(choosing(page)).toHaveCount(1)
 
   await page.keyboard.press('Enter')
@@ -227,9 +238,8 @@ test('Replace photo…: the old photo stays while the focus walks; Enter replace
   const before = await undoName(page)
   await startChoosing(page, spreadId, 'e2e-wide', 'Replace photo…')
 
-  const id = await walk(page)
+  const id = await walk(page, 'e2e-wide', first)
   expect(id).not.toBe(first)
-  expect(await assetIn(page, 'e2e-wide')).toBe(first)
   await expect(choosing(page)).toHaveCount(1)
 
   await page.keyboard.press('Enter')
@@ -247,7 +257,7 @@ test('Replace photo…: Esc after the walk leaves the frame and the history as t
   const { spreadId, first } = await openDesign(page)
   const before = await undoName(page)
   await startChoosing(page, spreadId, 'e2e-wide', 'Replace photo…')
-  await walk(page)
+  await walk(page, 'e2e-wide', first)
   await page.keyboard.press('Escape')
   await expect(choosing(page)).toHaveCount(0)
   expect(await assetIn(page, 'e2e-wide')).toBe(first)
