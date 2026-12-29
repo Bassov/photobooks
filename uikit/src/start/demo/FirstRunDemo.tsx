@@ -146,8 +146,8 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
       </FirstRun>
     ) : (
       <FirstRun
-        headline="Give it a folder of photos and get back a book, already laid out."
-        line="Change the pages you care about and leave the rest as they are."
+        headline="Give it a folder of photos and make a book of them."
+        line="Place the photos you want, or let Polka fill the pages for you."
         facts="Your photos and books stay on this computer, and there is no account to make. Works in Chrome and Edge."
         lifted={drop.over}
         prints={PRINTS}
