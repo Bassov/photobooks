@@ -17,7 +17,14 @@ import {
 import { resetThumbCache, setThumbUrl } from '../../editor/thumbCache'
 import { clearToasts } from '../editor/state/toasts'
 import { resetMode, setMode } from '../editor/state/mode'
-import { getView, resetView } from '../editor/state/view'
+import {
+  back,
+  getView,
+  open,
+  openCover,
+  openEndpaper,
+  resetView,
+} from '../editor/state/view'
 import { PlanHost } from './PlanHost'
 
 /** The sharp tier (M321) a test hands out by hand: none until `setSharp`, as before it is encoded and decoded. */
@@ -221,6 +228,42 @@ describe('PlanHost', () => {
       ?.querySelector<HTMLElement>('.pk-fp-endpaper')
       ?.style.getPropertyValue('--pk-fp-tint')
     expect(tint).toContain('#123456')
+  })
+
+  it('back from a spread, the cover or an endpaper: that cell has the focus as the book mounts; anew, none', () => {
+    seed()
+    const cases: [() => void, (c: HTMLElement) => HTMLElement][] = [
+      [
+        () => {
+          open('c')
+        },
+        (c) => cellAt(c, 4),
+      ],
+      [openCover, (c) => cellAt(c, 0)],
+      [
+        () => {
+          openEndpaper('back')
+        },
+        (c) => endAt(c, 'back'),
+      ],
+      [
+        () => {
+          openEndpaper('front')
+        },
+        (c) => endAt(c, 'front'),
+      ],
+    ]
+    for (const [go, cell] of cases) {
+      go()
+      back()
+      const { container, unmount } = render(<PlanHost />)
+      expect(document.activeElement).toBe(cell(container))
+      expect(cell(container).tabIndex).toBe(0)
+      unmount()
+    }
+    resetView()
+    render(<PlanHost />)
+    expect(document.activeElement).toBe(document.body)
   })
 
   it('a click on a spread opens it, on the cover the Cover', () => {

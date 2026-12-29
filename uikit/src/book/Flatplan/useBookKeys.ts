@@ -9,7 +9,7 @@ import {
   useState,
 } from "react"
 import type { PlanCell } from "../types"
-import type { SpreadActions } from "./Plan"
+import type { PlanFocus, SpreadActions } from "./Plan"
 
 /* The whole book's keys (Designer spec rd-book 4.7; hand-off 4.7, `33` row 1). Every cell takes focus; the book is
    one Tab stop (roving focus): Tab enters at the cell last focused, else the first spread. ← → walk the cells in
@@ -63,11 +63,13 @@ export function useBookKeys(
   grid: RefObject<HTMLDivElement | null>,
   keys: readonly number[],
   actions: SpreadActions | undefined,
-  focusAt: number | undefined,
+  focusAt: PlanFocus | undefined,
   spreads: readonly PlanCell[],
 ): BookKeys {
   const ids = useMemo(() => [...FRONT, ...keys.map(spreadId), ...BACK], [keys])
   const [current, setCurrent] = useState(() => {
+    if (focusAt === "cover" || focusAt === "front") return focusAt
+    if (focusAt === "back") return "back-end"
     const k = keys[focusAt ?? 0]
     return k === undefined ? "cover" : spreadId(k)
   })
