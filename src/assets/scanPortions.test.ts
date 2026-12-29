@@ -37,6 +37,7 @@ class PortionWorker {
   }
 
   static resumed: string[] = []
+  static asked: unknown[] = []
   private held = new Map<string, () => void>()
 
   postMessage(data: {
@@ -45,6 +46,7 @@ class PortionWorker {
     directory: AssetDirectoryHandle
   }) {
     const { id } = data
+    PortionWorker.asked.push(data)
     if (data.kind === 'resume') {
       PortionWorker.resumed.push(id)
       this.held.get(id)?.()
@@ -256,6 +258,7 @@ describe('scanDirectoryInPortions', () => {
   afterEach(() => {
     PortionWorker.fail = null
     PortionWorker.resumed = []
+    PortionWorker.asked = []
     resetScanWorker()
     vi.unstubAllGlobals()
   })
@@ -276,6 +279,9 @@ describe('scanDirectoryInPortions', () => {
     expect(onFirst).toHaveBeenCalledOnce()
     expect(paths(portions.flat()).sort()).toEqual(['a.jpg', 'notes.txt'])
     expect(PortionWorker.resumed).toHaveLength(1)
+    expect(PortionWorker.asked[0]).toEqual(
+      expect.objectContaining({ kind: 'directory', portions: true }),
+    )
   })
 
   it('the walk goes on past its first photo once the caller’s promise settles, even a failed one', async () => {

@@ -94,15 +94,15 @@ async function readFolderPhotos(
   sourceRootId: string,
   read: {
     knownFiles: readonly File[] | null
-    scanned: readonly ScannedEntry[] | FolderWalk | null
+    scanned: FolderWalk | null
     onImportProgress: (progress: ImportProgress | null) => void
     onErrors: (errors: readonly ImportFileError[]) => void
     stillOpen: () => boolean
   },
 ): Promise<ImportPhotoResult | null> {
   const { knownFiles, scanned, onImportProgress, onErrors, stillOpen } = read
-  if (scanned !== null && !Array.isArray(scanned)) {
-    return readWalkInPortions(directory, sourceRootId, scanned as FolderWalk, {
+  if (scanned !== null) {
+    return readWalkInPortions(directory, sourceRootId, scanned, {
       onImportProgress,
       onErrors,
       stillOpen,
@@ -116,11 +116,9 @@ async function readFolderPhotos(
       onErrors,
     })
   }
-  // A walk the caller made already counts the folder: a making began at that count, and a provisional 1 here
-  // would cut it to one file (its show, and the tray's reading strip with it, would hold a single photo for the
-  // whole read; polka-fling-during-import). Only a folder still to be walked starts at 1.
+  // the folder is still to be walked: its count starts at 1
   onImportProgress({
-    total: Math.max(scanned?.length ?? 1, 1),
+    total: 1,
     completed: 0,
     errors: [],
     running: true,
@@ -130,10 +128,7 @@ async function readFolderPhotos(
     directory,
   })
   registerAssetSource(sourceRootId, source)
-  const walked =
-    scanned === null
-      ? await source.scanRoot(sourceRootId)
-      : { ok: true as const, value: [...(scanned as readonly ScannedEntry[])] }
+  const walked = await source.scanRoot(sourceRootId)
   if (!stillOpen()) {
     return null
   }
@@ -373,7 +368,7 @@ export async function importFolderIntoBook(
   knownFiles: readonly File[] | null,
   replace: boolean,
   hooks: FolderImportHooks = {},
-  scanned: readonly ScannedEntry[] | FolderWalk | null = null,
+  scanned: FolderWalk | null = null,
 ): Promise<void> {
   const onImportProgress = hooks.onImportProgress ?? (() => undefined)
   const onErrors = hooks.onErrors ?? reportImportErrors
