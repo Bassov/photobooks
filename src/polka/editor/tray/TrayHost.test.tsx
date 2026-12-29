@@ -41,7 +41,6 @@ import { clearToasts, editorToasts } from '../state/toasts'
 import { resetMode, setMode } from '../state/mode'
 import { back, getView, open, openCover, resetView } from '../state/view'
 import { TRAY_KEY } from './trayPrefs'
-import { trayPhotos } from './trayPhotos'
 import { TrayHost } from './TrayHost'
 
 vi.mock('../../../editor/session/bookFromFolder', () => ({
@@ -56,9 +55,23 @@ vi.mock('../../../editor/thumbCache', async (load) => ({
   ensureThumb: vi.fn(),
   noteFilmstripScroll: vi.fn(),
 }))
+// each list the tray makes passes this spy: its calls are the lists made, its results the lists given
+const { trayPhotos } = vi.hoisted(() => ({
+  trayPhotos:
+    vi.fn<ReturnType<typeof import('./trayPhotos').trayPhotoKeeper>>(),
+}))
 vi.mock('./trayPhotos', async (load) => {
   const real = await load<typeof import('./trayPhotos')>()
-  return { ...real, trayPhotos: vi.fn(real.trayPhotos) }
+  return {
+    ...real,
+    trayPhotoKeeper: () => {
+      const keep = real.trayPhotoKeeper()
+      return (...args: Parameters<typeof keep>) => {
+        trayPhotos.mockImplementationOnce(keep)
+        return trayPhotos(...args)
+      }
+    },
+  }
 })
 const { offWarm } = vi.hoisted(() => ({ offWarm: vi.fn() }))
 vi.mock('../../../editor/thumbBackgroundWarm', () => ({
