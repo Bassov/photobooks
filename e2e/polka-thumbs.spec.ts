@@ -179,6 +179,34 @@ async function heapMb(page: Page): Promise<number> {
 }
 
 /**
+ * The cause itself, bounded (perf-thumb-warm-slice): after the new-tab reopen the LoAF budget alone no longer tells
+ * a tray that mounts every photo from one that mounts its view (CI perf of the old tray: green). So the gate also
+ * holds (a) the photo rows mounted in the strip to its view (about 21 at 1440 px; the old tray mounts all 1000) and
+ * (b) the live JS heap after a collection (about 44 MB with the drawn window; 207 MB with the old tray). Called
+ * outside the LoAF window only: the forced collection is a long task of its own.
+ */
+const MAX_MOUNTED_ROWS = 60
+const MAX_LIVE_HEAP_MB = 100
+
+async function expectTrayBounded(page: Page, label: string): Promise<void> {
+  const rows = await page.locator(`${STRIP} [data-photo]`).count()
+  const client = await page.context().newCDPSession(page)
+  await client.send('HeapProfiler.collectGarbage')
+  const { usedSize } = await client.send('Runtime.getHeapUsage')
+  await client.detach()
+  const liveMb = Math.round(usedSize / 1e5) / 10
+  console.log(
+    `${label}: ${String(rows)} photo rows mounted, live heap ${String(liveMb)} MB`,
+  )
+  expect(rows, `${label}: photo rows mounted in the strip`).toBeLessThanOrEqual(
+    MAX_MOUNTED_ROWS,
+  )
+  expect(liveMb, `${label}: live JS heap, MB`).toBeLessThanOrEqual(
+    MAX_LIVE_HEAP_MB,
+  )
+}
+
+/**
  * Prints each LoAF over 5 ms blocking since `beginAttributedWindow`, red or green, before the gate judges: its start
  * (ms from the window's start; below 0 = before it), blocking, the render phase (rAF, observers) and style/layout
  * times, its scripts' time (forced layout within) and its scripts; and the JS heap at the window's start and end.
@@ -442,6 +470,7 @@ test.describe('frame-budget gates', () => {
       '/?perf=1&holdBulkHydrate=1',
     )
     await applyCpuThrottling(reopened)
+    await expectTrayBounded(reopened, 'polka thumb-warm-slice after the reopen')
     await reopened.evaluate(() => {
       window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
     })
@@ -455,6 +484,7 @@ test.describe('frame-budget gates', () => {
     await logLongFrames(reopened, 'polka thumb-warm-slice', windowStart)
     expect(probe.frames).toBeGreaterThan(10)
     await assertFlingLoafBudget(reopened)
+    await expectTrayBounded(reopened, 'polka thumb-warm-slice after the fling')
     await expect
       .poll(() => thumbStats(reopened), { timeout: 240_000 })
       .toMatchObject({ entries: COUNT, pending: 0, state: 'done' })
