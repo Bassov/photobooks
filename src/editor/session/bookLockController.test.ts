@@ -83,8 +83,9 @@ describe('createBookLockController', () => {
   let persisted: { libraryId: string | null; bookId: string | null }
   let boundCalls: {
     id: string
-    mode: 'adopt' | 'open'
+    mode: 'browse'
   }[]
+  let surface: SessionValue['surface'] | null
   let emitHomeError: string | null | undefined
   let controller: BookLockController
   let host: BookLockControllerHost
@@ -122,6 +123,9 @@ describe('createBookLockController', () => {
         const next = { ...accessFields(), ...lock, ...patch }
         accessPhase = next.accessPhase
         bookId = next.bookId
+        if (patch.surface !== undefined) {
+          surface = patch.surface
+        }
         if ('homeError' in patch) {
           homeError = next.homeError
           emitHomeError = next.homeError
@@ -235,6 +239,7 @@ describe('createBookLockController', () => {
     storage = null
     editorStatus = null
     homeError = null
+    surface = null
     statusErrors = []
     emitCount = 0
     persistCount = 0
@@ -512,7 +517,7 @@ describe('createBookLockController', () => {
 
     expect(result.ok).toBe(true)
     expect(runSaveCount).toBe(0)
-    expect(boundCalls).toEqual([{ id: 'from-resolve', mode: 'open' }])
+    expect(boundCalls).toEqual([{ id: 'from-resolve', mode: 'browse' }])
   })
 
   it('regrantWithHandle uses home path when only storage is set without bookId', async () => {
@@ -527,7 +532,7 @@ describe('createBookLockController', () => {
 
     expect(result.ok).toBe(true)
     expect(runSaveCount).toBe(0)
-    expect(boundCalls).toEqual([{ id: 'lib-only-storage', mode: 'open' }])
+    expect(boundCalls).toEqual([{ id: 'lib-only-storage', mode: 'browse' }])
   })
 
   it('regrantWithHandle mid-session uses default library id when unset', async () => {
@@ -595,7 +600,7 @@ describe('createBookLockController', () => {
     )
 
     expect(result.ok).toBe(true)
-    expect(boundCalls).toEqual([{ id: 'pending-lib', mode: 'open' }])
+    expect(boundCalls).toEqual([{ id: 'pending-lib', mode: 'browse' }])
   })
 
   it('regrantWithHandle home path prefers persisted library id over resolve', async () => {
@@ -610,7 +615,7 @@ describe('createBookLockController', () => {
     )
 
     expect(result.ok).toBe(true)
-    expect(boundCalls).toEqual([{ id: 'persisted-lib', mode: 'open' }])
+    expect(boundCalls).toEqual([{ id: 'persisted-lib', mode: 'browse' }])
   })
 
   it('regrantWithHandle home path resolves library id and reports bind failure', async () => {
@@ -625,7 +630,7 @@ describe('createBookLockController', () => {
     )
 
     expect(result).toEqual(failure('not-found'))
-    expect(boundCalls).toEqual([{ id: 'resolved-lib', mode: 'open' }])
+    expect(boundCalls).toEqual([{ id: 'resolved-lib', mode: 'browse' }])
   })
 
   it('regrantWithHandle home path activates pending book after bind', async () => {
@@ -645,31 +650,54 @@ describe('createBookLockController', () => {
     expect(result.ok).toBe(true)
     expect(controller.getPendingRegrantBookId()).toBeNull()
     expect(homeError).toBeNull()
-    expect(boundCalls[0]?.mode).toBe('open')
+    expect(boundCalls).toEqual([{ id: 'lib-home', mode: 'browse' }])
   })
 
-  it('regrantWithHandle skips activate when book id already matches', async () => {
-    controller.setPendingRegrant('lib-home', 'pending-book')
-    persisted = { libraryId: 'lib-home', bookId: 'pending-book' }
-    bookId = 'pending-book'
-    libraryId = null
-    storage = null
+  it('regrantWithHandle opens the book this tab remembers when none is pending', async () => {
+    const book = makeBook({ id: 'tab-book' })
+    loadedBooks.set('tab-book', book)
+    persisted = { libraryId: 'lib-home', bookId: 'tab-book' }
+    const activated: string[] = []
+    host.activation.activateLoadedBook = (next) => {
+      activated.push(next.id)
+      return Promise.resolve(success(next))
+    }
+    controller.setHost(host)
+
+    const result = await controller.regrantWithHandle(
+      createFakeBrowserDirectory({ name: 'tab-book' }),
+    )
+
+    expect(result.ok).toBe(true)
+    expect(activated).toEqual(['tab-book'])
+    expect(boundCalls).toEqual([{ id: 'lib-home', mode: 'browse' }])
+    expect(surface).toBe('editor')
+  })
+
+  it('regrantWithHandle with no remembered book opens none: the shelf', async () => {
+    loadedBooks.set('book-a', makeBook({ id: 'book-a' }))
+    persisted = { libraryId: 'lib-home', bookId: null }
     let activateCalls = 0
     host.activation.activateLoadedBook = () => {
       activateCalls += 1
       return Promise.resolve(activateResult)
     }
     controller.setHost(host)
+    homeError = 'stale'
 
     const result = await controller.regrantWithHandle(
-      createFakeBrowserDirectory({ name: 'already-open' }),
+      createFakeBrowserDirectory({ name: 'shelf' }),
     )
 
     expect(result.ok).toBe(true)
     expect(activateCalls).toBe(0)
+    expect(boundCalls).toEqual([{ id: 'lib-home', mode: 'browse' }])
+    expect(homeError).toBeNull()
+    expect(controller.getPendingRegrantLibraryId()).toBeNull()
+    expect(emitCount).toBeGreaterThan(0)
   })
 
-  it('regrantWithHandle skips activate when pending book is missing from storage', async () => {
+  it('regrantWithHandle shows the shelf with a message when the remembered book is gone', async () => {
     controller.setPendingRegrant('lib-home', 'missing-book')
     persisted = { libraryId: 'lib-home', bookId: 'missing-book' }
     bookId = null
@@ -686,8 +714,10 @@ describe('createBookLockController', () => {
       createFakeBrowserDirectory({ name: 'missing-book' }),
     )
 
-    expect(result.ok).toBe(true)
+    expect(result).toEqual(failure('not-found'))
     expect(activateCalls).toBe(0)
+    expect(surface).toBe('library')
+    expect(homeError).toBe('not-found:Could not open the book after grant.')
   })
 
   it('regrantWithHandle home path reports activate failure after load', async () => {
@@ -708,6 +738,8 @@ describe('createBookLockController', () => {
     expect(homeError).toBe(
       'locked-elsewhere:Could not open the book after grant.',
     )
+    expect(surface).toBe('library')
+    expect(editorStatus).toBe('')
   })
 
   it('setHost switches acquireBookLock dependency for later calls', async () => {
@@ -786,7 +818,8 @@ describe('createBookLockController', () => {
       expect(activated).toBe(book)
     })
 
-    it('does not load the book already open', async () => {
+    // The bind closed the tab's book, so the pending one opens again.
+    it('opens the pending book even when it was the open one', async () => {
       loadedBooks.set('pending-book', makeBook({ id: 'pending-book' }))
       controller.setPendingRegrant('lib-home', 'pending-book')
       bookId = 'pending-book'
@@ -801,7 +834,7 @@ describe('createBookLockController', () => {
       )
 
       expect(result.ok).toBe(true)
-      expect(activateCalls).toBe(0)
+      expect(activateCalls).toBe(1)
     })
 
     it('loads nothing without a book to open or without bound storage', async () => {
