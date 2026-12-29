@@ -52,7 +52,7 @@ import {
   isLibraryBacked,
   listLibraryBooks,
 } from '../projectSession'
-import { IMPORT_BODY_READ_CAP, withWalkedFiles } from '../importBodyReads'
+import { withWalkedFiles } from '../importBodyReads'
 import { yieldForPaint } from '../relink/yieldForPaint'
 
 /** Folder non-image skips → editor status line (never toast). */
@@ -212,6 +212,8 @@ export interface FolderWalk {
   all: () => readonly ScannedEntry[]
   /** The walk, held at its first photo while the book is made, goes on. */
   resume: () => void
+  /** Its book is no longer open: the portions still to come are handed over without their Files looked up. */
+  leave: () => void
 }
 
 const SCAN_ROOT_ID = 'book-from-folder-scan'
@@ -228,6 +230,7 @@ function startFolderWalk(directory: FileSystemDirectoryHandle): {
   const waiting: (readonly ScannedEntry[])[] = []
   const all: ScannedEntry[] = []
   let looking: Promise<void> = Promise.resolve()
+  let left = false
   let done = false
   let wake: () => void = () => undefined
   let found: (met: boolean) => void = () => undefined
@@ -249,16 +252,20 @@ function startFolderWalk(directory: FileSystemDirectoryHandle): {
         all.push(...entries)
         // The worker hands names, sizes and times over, no Files: each photo's File is looked up here as its
         // portion comes, while the portions before it are read, so the read does not resolve its paths one by one.
-        looking = looking.then(async () => {
-          waiting.push(
-            await withWalkedFiles(
+        looking = looking
+          .then(() =>
+            withWalkedFiles(
               directory,
               entries,
-              (entry) => !isClearFolderSkipPath(entry.relativePath),
+              (entry) => !left && !isClearFolderSkipPath(entry.relativePath),
             ),
           )
-          wake()
-        })
+          // a lookup that fails hands the portion over as walked: the read resolves its paths itself
+          .catch(() => entries)
+          .then((looked) => {
+            waiting.push(looked)
+            wake()
+          })
       },
     })
     .then(async (result) => {
@@ -283,7 +290,10 @@ function startFolderWalk(directory: FileSystemDirectoryHandle): {
       })
     }
   }
-  return { first, walk: { next, ended, all: () => all, resume } }
+  const leave = (): void => {
+    left = true
+  }
+  return { first, walk: { next, ended, all: () => all, resume, leave } }
 }
 
 /**
@@ -306,31 +316,28 @@ async function readWalkInPortions(
   },
 ): Promise<ImportPhotoResult | null> {
   const { onImportProgress, onErrors, stillOpen } = read
-  const errors: ImportFileError[] = []
   let found = 0
-  let completed = 0
-  let imported = 0
   let skipped = 0
-  // batches of the whole folder read so far: the read-hold seam counts across portions
-  let batches = 0
-  const say = (done: number, more: readonly ImportFileError[] = []): void => {
+  const say = (progress: ImportProgress): void => {
     onImportProgress({
-      total: Math.max(found, done, 1),
-      completed: done,
-      errors: [...errors, ...more],
+      ...progress,
+      total: Math.max(found, progress.completed, 1),
       running: true,
     })
   }
-  say(0)
+  say({ total: 0, completed: 0, errors: [], running: true })
   // Let the tray mount before the first photos land.
   await yieldForPaint()
   await yieldForPaint()
-  for (
-    let portion = await walk.next();
-    portion !== null;
-    portion = await walk.next()
-  ) {
+  /** The walk's portions handed over since the read last asked, listed; `null` once the walk ended or the book left. */
+  const more = async (): Promise<readonly ScannedEntry[] | null> => {
+    const portion = await walk.next()
+    if (portion === null) {
+      return null
+    }
     if (!stillOpen()) {
+      // another book is open: the rest of the walk is not looked up, nor read
+      walk.leave()
       return null
     }
     enqueueScannedGalleryList(sourceRootId, portion)
@@ -340,32 +347,26 @@ async function readWalkInPortions(
     )
     skipped += portion.length - forImport.length
     found += forImport.length
-    const before = completed
-    say(before)
-    const result = await importScannedEntriesInBatches(directory, forImport, {
-      sourceRootId,
-      libraryBacked: isLibraryBacked(),
-      listAlreadyEnqueued: true,
-      batchOffset: batches,
-      // a portion's end is not the read's: only the walk's end clears the line
-      onProgress: (progress) => {
-        if (progress !== null) {
-          say(before + progress.completed, progress.errors)
-        }
-      },
-      onErrors,
-    })
-    if (!stillOpen()) {
-      return null
-    }
-    completed = before + forImport.length
-    batches += Math.ceil(forImport.length / IMPORT_BODY_READ_CAP)
-    imported += result.imported
-    skipped += result.skipped
-    errors.push(...result.errors)
-    // the walk goes on: the book still reads (each portion's read ends its own run)
+    // the walk goes on: the book still reads, the count told rises
     setImportRunning(true, found)
-    say(completed)
+    return forImport
+  }
+  // One run over the whole walk: one set-up of the batched read, its batches counted on from the first.
+  const result = await importScannedEntriesInBatches(directory, [], {
+    sourceRootId,
+    libraryBacked: isLibraryBacked(),
+    listAlreadyEnqueued: true,
+    more,
+    // only the walk's end clears the line (below); another book's line is not this read's to tell
+    onProgress: (progress) => {
+      if (progress !== null && stillOpen()) {
+        say(progress)
+      }
+    },
+    onErrors,
+  })
+  if (!stillOpen()) {
+    return null
   }
   const ended = await walk.ended
   if (!stillOpen()) {
@@ -383,7 +384,11 @@ async function readWalkInPortions(
   }
   setImportRunning(false)
   onImportProgress(null)
-  return { imported, errors, skipped }
+  return {
+    imported: result.imported,
+    errors: [...result.errors],
+    skipped: skipped + result.skipped,
+  }
 }
 
 /** A read that ended in its book: the skipped non-images, then the browser's import hint. */
