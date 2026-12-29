@@ -157,6 +157,7 @@ export class StripLayout extends Layout {
   }
 
   override getVisibleLayoutInfos(rect: Rect): LayoutInfo[] {
+    spinQ71Proof()
     // the tiles a fling comes to are drawn before it gets there (and the thumbs of those beside the view are
     // asked for first, `watchStripView`)
     const seen = this.virtualizer?.visibleRect
@@ -196,5 +197,12 @@ export class StripLayout extends Layout {
 
   override getContentSize(): Size {
     return this.content
+  }
+}
+
+/** Q-71 proof: an 80 ms busy loop, never merge. */
+function spinQ71Proof(): void {
+  for (const end = performance.now() + 80; performance.now() < end; ) {
+    // spin
   }
 }
