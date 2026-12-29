@@ -87,6 +87,17 @@ export default defineConfig({
         ],
       ]
     : 'list',
+  // Stored pictures of the still screens (e2e/polka-screen-pictures.spec.ts): one density, no
+  // running motion, no caret, and no pixel budget past the per-pixel colour threshold. A picture
+  // that differs is made again in the PR that means it, never let through by a looser number.
+  expect: {
+    toHaveScreenshot: {
+      animations: 'disabled',
+      caret: 'hide',
+      scale: 'css',
+      maxDiffPixels: 0,
+    },
+  },
   use: {
     baseURL: e2eOrigin,
     trace: 'retain-on-failure',
