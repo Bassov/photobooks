@@ -36,8 +36,8 @@ const modules = Object.fromEntries(
 )
 
 describe('polka kit Start door', () => {
-  it('covers the 21 Start folders and the 7 extra modules', () => {
-    expect(Object.keys(modules)).toHaveLength(28)
+  it('covers the 22 Start folders and the 7 extra modules', () => {
+    expect(Object.keys(modules)).toHaveLength(29)
   })
 
   it('re-exports exactly the runtime exports of those modules', () => {

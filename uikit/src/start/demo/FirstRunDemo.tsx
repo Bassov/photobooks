@@ -7,6 +7,7 @@ import { Link } from "../../ui/Link/Link"
 import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { FirstRun } from "../FirstRun/FirstRun"
+import { LookingLine } from "../LookingLine/LookingLine"
 import { SampleLine } from "../SampleLine/SampleLine"
 import { scenarioOf } from "../scenarios"
 import { StartScreen } from "../StartScreen/StartScreen"
@@ -29,6 +30,12 @@ const FIRST_RUN: StartState = { library: null }
  *  A scenario sets where it begins; a new scenario starts again from its own state. */
 export function FirstRunDemo({ scenario }: { scenario: string }) {
   const s = scenarioOf(SLUG, scenario)
+  return <FirstRunStart key={s?.name ?? ""} first={s?.state ?? FIRST_RUN} />
+}
+
+/** The hidden page `start-looking` (A08): Start while a chosen folder is looked through, live. */
+export function LookingDemo({ scenario }: { scenario: string }) {
+  const s = scenarioOf("start-looking", scenario)
   return <FirstRunStart key={s?.name ?? ""} first={s?.state ?? FIRST_RUN} />
 }
 
@@ -63,6 +70,9 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
     location.hash = hash
   }
   const making = (from: "folder" | "sample") => (walk ? () => walk.makeBook(from) : go(MAKING_BOOK))
+  // A08: the chosen folder looked through, no photo found yet (the demo's folders give one at once, so the
+  // book opens at the press, as the product's does at a folder's first photo).
+  const looking = first.looking ?? null
   // A choice replaces the step that had the focus: the focus goes on to the next yellow button.
   useEffect(() => {
     if (moved) page.current?.querySelector<HTMLElement>('.pk-btn[data-form="main"]')?.focus()
@@ -187,9 +197,10 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
                   title="Choose the photos for your first book"
                   text="One folder of photos. They are read where they are. You can also drop the folder anywhere in this window."
                 >
-                  <Button form="main" onPress={making("folder")}>
+                  <Button form="main" isDisabled={looking !== null} onPress={making("folder")}>
                     Choose a photo folder…
                   </Button>
+                  {looking !== null ? <LookingLine folder={looking} /> : null}
                 </Step>
               </>
             )}

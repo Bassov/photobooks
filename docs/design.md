@@ -184,13 +184,14 @@ A row per folder of `uikit/src/ui/` (43 folders). Cards: the cards of the Compon
 
 ## Screens and features
 
-A row per feature of `uikit/src/pages/index.ts` (`SCREENS`, in program order): 12 screens, 47 features. A screen is at `uikit#/screen/<id>` and `uikit#/full/<id>`, a feature at `uikit#/feature/<slug>`. Scenarios: the feature's scenario count. Hidden: reachable by address, not on the index.
+A row per feature of `uikit/src/pages/index.ts` (`SCREENS`, in program order): 13 screens, 48 features. A screen is at `uikit#/screen/<id>` and `uikit#/full/<id>`, a feature at `uikit#/feature/<slug>`. Scenarios: the feature's scenario count. Hidden: reachable by address, not on the index.
 
 | Screen                 | Title                      | Stage         | Feature slug               | Feature                                    | Kind        | Scenarios | Built |
 | ---------------------- | -------------------------- | ------------- | -------------------------- | ------------------------------------------ | ----------- | --------- | ----- |
 | `start`                | Start                      | rd-start      | `open-save-project`        | First run and the library folder           | interactive | 7         | yes   |
 |                        |                            |               | `recents-home`             | Your books                                 | interactive | 20        | yes   |
 |                        |                            |               | `unsupported-browser`      | The browser cannot run Polka               | interactive | 7         | yes   |
+| `start-parts` (hidden) | Start parts                | rd-start      | `start-looking` (hidden)   | Looking for photos                         | interactive | 1         | yes   |
 | `frame`                | Editor frame               | rd-frame      | `editor-chrome-toolbar`    | Top bar and Preview                        | interactive | 16        | yes   |
 |                        |                            |               | `editor-shell-filmstrip`   | Photo tray                                 | interactive | 11        | yes   |
 |                        |                            |               | `photo-bar`                | Photo bar                                  | interactive | 6         | yes   |

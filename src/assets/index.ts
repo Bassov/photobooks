@@ -27,6 +27,7 @@ export {
   type ExtractedAssetMetadata,
 } from './extractAssetMetadata'
 export { resetScanWorker } from './scanClient'
+export { isImportablePhotoPath } from './importablePhoto'
 export type {
   DerivedCache,
   DerivedCacheEntry,

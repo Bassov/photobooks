@@ -385,11 +385,19 @@ describe('FirstRunScreen: a book from a folder (§8 P07b)', () => {
         .getByRole('button', { name: 'Choose a photo folder…' })
         .hasAttribute('disabled'),
     ).toBe(true)
+    // no line for a quick folder; a slow one is said to be looked through
+    expect(screen.queryByText(/Looking for photos/)).toBeNull()
+    expect(
+      await screen.findByText(/Looking for photos in Trip/, undefined, {
+        timeout: 2_000,
+      }),
+    ).toBeTruthy()
 
     await act(async () => {
       made({ ok: false, reason: 'no-photos', folder: 'Trip', files: null })
       await Promise.resolve()
     })
+    expect(screen.queryByText(/Looking for photos/)).toBeNull()
     const h1 = await screen.findByRole('heading', {
       name: 'No photos in Trip.',
     })

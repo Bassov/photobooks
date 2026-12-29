@@ -1,4 +1,8 @@
-import { scanDirectoryInWorker } from '../scanClient'
+import {
+  type PortionHooks,
+  scanDirectoryInPortions,
+  scanDirectoryInWorker,
+} from '../scanClient'
 import { fileWithRelativePath } from '../resolveRelativeFile'
 import type {
   AssetSource,
@@ -15,6 +19,14 @@ import {
 
 export type FsaAssetSource = AssetSource & {
   setPermissionRequired: (required: boolean) => void
+  /**
+   * `scanRoot` that hands the first importable photo (by name) and the walked
+   * files in portions over as they come; the portions are the whole list.
+   */
+  scanRootInPortions: (
+    id: string,
+    hooks: PortionHooks,
+  ) => Promise<AssetSourceResult<undefined>>
 }
 
 function failure(code: AssetSourceFailureCode): AssetSourceFailure {
@@ -81,6 +93,20 @@ export function createFsaAssetSource(options: {
           entry.file = fileWithRelativePath(entry.file, entry.relativePath)
         }
         return success<ScannedEntry[]>(entries)
+      } catch {
+        return failure('corrupted')
+      }
+    },
+    async scanRootInPortions(id, hooks) {
+      if (permissionRequired) {
+        return failure('permission-required')
+      }
+      if (id !== rootId) {
+        return failure('not-found')
+      }
+      try {
+        await scanDirectoryInPortions(scanDirectory, hooks)
+        return success(undefined)
       } catch {
         return failure('corrupted')
       }

@@ -140,6 +140,34 @@ describe('folderImportBatches', () => {
     expect(getBookStoreSnapshot().book.gallery).toEqual([])
   })
 
+  it('importScannedEntriesInBatches holds the read by the folder’s batches: from 0, or on from a batch offset', async () => {
+    const { tree, entries } = await twoBatchFolder()
+    vi.spyOn(importPhotos, 'importPhotoFiles').mockImplementation((files) =>
+      Promise.resolve({ imported: files.length, errors: [], skipped: 0 }),
+    )
+    const held: number[] = []
+    window.__pbHoldRead = (batch) => {
+      held.push(batch)
+      return undefined
+    }
+    const read = (batchOffset?: number) =>
+      importScannedEntriesInBatches(tree.root, entries, {
+        sourceRootId: 'root',
+        onProgress: vi.fn(),
+        onErrors: vi.fn(),
+        ...(batchOffset === undefined ? {} : { batchOffset }),
+      })
+
+    try {
+      await read()
+      await read(5)
+    } finally {
+      delete window.__pbHoldRead
+    }
+
+    expect(held).toEqual([0, 1, 5, 6])
+  })
+
   it('importScannedEntriesInBatches stops before the next batch once cancelled', async () => {
     const { tree, entries } = await twoBatchFolder()
     let cancelled = false

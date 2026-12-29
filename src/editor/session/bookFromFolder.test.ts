@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ScannedEntry } from '../../assets'
+import { isImportablePhotoPath, type ScannedEntry } from '../../assets'
+import type { PortionHooks } from '../../assets/scanClient'
 import type { Book } from '../../core'
 import { makeBook, makeFrame, makeSpread } from '../../core/testing/fixtures'
 import type { StorageResult } from '../../project/types'
@@ -17,6 +18,7 @@ import type { ImportProgress } from '../importPhotos'
 import {
   getImportProgress,
   resetImportProgressForTests,
+  setImportProgress,
   subscribeImportProgress,
 } from '../importProgressStore'
 import {
@@ -45,6 +47,8 @@ import {
 
 const io = vi.hoisted(() => ({
   scan: vi.fn<() => Promise<unknown>>(),
+  /** The making's walk (`scanRootInPortions`); by default `scan`'s list as one portion. */
+  walk: vi.fn<(hooks: PortionHooks) => Promise<unknown>>(),
   titles: [] as string[],
   create: vi.fn<(title?: string, options?: unknown) => Promise<unknown>>(),
   bind: vi.fn<(options: unknown) => Promise<{ sourceRootId: string }>>(),
@@ -69,7 +73,11 @@ const io = vi.hoisted(() => ({
 vi.mock('../../assets', async (original) => ({
   ...(await original<typeof import('../../assets')>()),
   createFsaAssetSource: (options: unknown) => {
-    const source = { options, scanRoot: io.scan }
+    const source = {
+      options,
+      scanRoot: io.scan,
+      scanRootInPortions: (_id: string, hooks: PortionHooks) => io.walk(hooks),
+    }
     io.sources.push(source)
     return source
   },
@@ -138,7 +146,24 @@ function expectNothingWritten(): void {
   expect(io.persistIndex).not.toHaveBeenCalled()
 }
 
+/** `scan`'s answer handed over as a portioned walk: the first photo, then the list as one portion. */
+async function walkOfScan(hooks: PortionHooks): Promise<unknown> {
+  const scanned = (await io.scan()) as
+    { ok: true; value: ScannedEntry[] } | { ok: false; code: string }
+  if (!scanned.ok) {
+    return scanned
+  }
+  if (scanned.value.some((e) => isImportablePhotoPath(e.relativePath))) {
+    await hooks.onFirst?.()
+  }
+  if (scanned.value.length > 0) {
+    hooks.onPortion?.(scanned.value)
+  }
+  return { ok: true, value: undefined }
+}
+
 beforeEach(() => {
+  io.walk.mockImplementation(walkOfScan)
   io.titles = []
   io.sources = []
   io.hasPhotoFolder = false
@@ -751,6 +776,506 @@ describe('a new book left for another book', () => {
   })
 })
 
+/** A walk the test drives: its first photo, its portions and its end, each when the test says. */
+function drivenWalk() {
+  let hooks: PortionHooks = {}
+  let end: (result: unknown) => void = () => undefined
+  io.walk.mockImplementation((given) => {
+    hooks = given
+    return new Promise((resolve) => {
+      end = resolve
+    })
+  })
+  let held = false
+  return {
+    first: () => {
+      void Promise.resolve(hooks.onFirst?.()).then(() => {
+        held = false
+      })
+      held = true
+    },
+    /** The walk still waits at its first photo (the caller has not let it go on). */
+    held: () => held,
+    portion: (...paths: string[]) => hooks.onPortion?.(entries(...paths)),
+    end: (result: unknown = { ok: true, value: undefined }) => {
+      end(result)
+    },
+  }
+}
+
+describe('a book made at the folder’s first photo', () => {
+  afterEach(() => {
+    resetImportProgressForTests()
+  })
+
+  it('a walk that never ends after its first photo has the book made and open', async () => {
+    const walk = drivenWalk()
+    const made = vi.fn()
+    const onBookOpened = vi.fn()
+
+    void makeBookFromFolder(folder('Trip'), { onBookOpened }).then(made)
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    expect(onBookOpened).not.toHaveBeenCalled()
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg')
+
+    await vi.waitFor(() => {
+      expect(io.create).toHaveBeenCalledWith('Trip', expect.anything())
+      expect(io.importEntries).toHaveBeenCalledWith(
+        expect.anything(),
+        entries('a.jpg'),
+        expect.anything(),
+      )
+    })
+    expect(made).not.toHaveBeenCalled()
+    expect(onBookOpened).toHaveBeenCalledOnce()
+    expect(io.endRead).not.toHaveBeenCalled()
+    expect(getImportProgress()).toEqual(
+      expect.objectContaining({ running: true, completed: 1, total: 1 }),
+    )
+    expect(getBookStoreSnapshot().importRunning).toBe(true)
+  })
+
+  it('reads the portions as they come: the photo count only rises, the read ends with the walk', async () => {
+    const walk = drivenWalk()
+    const seen: (ImportProgress | null)[] = []
+    const stop = subscribeImportProgress(() => {
+      seen.push(getImportProgress())
+    })
+    io.importEntries.mockImplementation((_dir, list, options) => {
+      const read = (list as ScannedEntry[]).length
+      const { onProgress } = options as {
+        onProgress: (p: ImportProgress | null) => void
+      }
+      onProgress({ total: read, completed: 0, errors: [], running: true })
+      onProgress({ total: read, completed: read, errors: [], running: true })
+      onProgress(null)
+      return Promise.resolve({ imported: read, skipped: 0, errors: [] })
+    })
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg', 'b.jpg', 'notes.txt')
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledTimes(1)
+    })
+    walk.portion('c.jpg')
+    walk.end()
+    const made = await result
+
+    stop()
+    expect(made.ok).toBe(true)
+    expect(io.importEntries.mock.calls.map((call) => call[1])).toEqual([
+      entries('a.jpg', 'b.jpg'),
+      entries('c.jpg'),
+    ])
+    const counts = seen.filter((p) => p !== null)
+    const totals = counts.map((p) => p.total)
+    expect(totals).toEqual([...totals].sort((a, b) => a - b))
+    expect(Math.max(...totals)).toBe(3)
+    expect(counts.at(-1)).toEqual(
+      expect.objectContaining({ completed: 3, total: 3 }),
+    )
+    // a portion's end is not the read's: the line goes once, at the end
+    expect(seen.filter((p) => p === null)).toHaveLength(1)
+    expect(seen.at(-1)).toBeNull()
+    expect(io.persistIndex).toHaveBeenCalledWith(
+      'root-new',
+      entries('a.jpg', 'b.jpg', 'notes.txt', 'c.jpg'),
+    )
+    expect(io.endRead).toHaveBeenCalledTimes(1)
+    expect(getBookStoreSnapshot().importRunning).toBe(false)
+    expect(getEditorStatus()).toBe('1 non-image file skipped')
+  })
+
+  it('counts the read’s batches across portions: each portion reads on from the batches before it', async () => {
+    const walk = drivenWalk()
+    const photos = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => `p${String(from + i)}.jpg`)
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    // 17 photos are two batches of 16, 16 one, an empty portion none
+    walk.portion(...photos(0, 17))
+    walk.portion('notes.txt')
+    walk.portion(...photos(17, 16))
+    walk.portion(...photos(33, 1))
+    walk.end()
+    await result
+
+    expect(
+      io.importEntries.mock.calls.map(
+        (call) => (call[2] as { batchOffset?: number }).batchOffset,
+      ),
+    ).toEqual([0, 2, 2, 3])
+  })
+
+  it('a walk that fails after the book opened keeps what was read and the read’s mark', async () => {
+    const walk = drivenWalk()
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg')
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledTimes(1)
+    })
+    walk.end({ ok: false, code: 'corrupted' })
+    const made = await result
+
+    expect(made.ok).toBe(true)
+    expect(getEditorStatus()).toBe('Could not read photo folder')
+    expect(getImportProgress()).toBeNull()
+    expect(io.endRead).not.toHaveBeenCalled()
+    expect(io.persistIndex).not.toHaveBeenCalled()
+    expect(io.remove).not.toHaveBeenCalled()
+    expect(getBookStoreSnapshot().importRunning).toBe(false)
+  })
+
+  it('another book opened while the folder is walked: the later portions land nowhere', async () => {
+    const walk = drivenWalk()
+    const opened = (book: Book) => {
+      resetBookStore({
+        book,
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+    io.create.mockImplementation(() => {
+      const made = { ...makeBook({ title: 'Trip' }), id: 'made-book' }
+      opened(made)
+      return Promise.resolve({ ok: true, value: made })
+    })
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg')
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledTimes(1)
+    })
+    opened({ ...makeBook(), id: 'other-book' })
+    walk.portion('b.jpg')
+    walk.end()
+    await result
+
+    expect(io.importEntries).toHaveBeenCalledTimes(1)
+    expect(getBookStoreSnapshot().book.gallery).toEqual([])
+    expect(io.persistIndex).not.toHaveBeenCalled()
+    expect(io.endRead).not.toHaveBeenCalled()
+  })
+
+  it('a walk that ends without a photo writes nothing, whatever came before', async () => {
+    const walk = drivenWalk()
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.portion('notes.txt', '.hidden.jpg', 'IMG.HEIC')
+    walk.end()
+
+    expect(await result).toEqual({
+      ok: false,
+      reason: 'no-photos',
+      folder: 'Trip',
+      files: { count: 2, heic: 1 },
+    })
+    expectNothingWritten()
+  })
+
+  it('a walk that fails before its first photo says why and writes nothing', async () => {
+    const walk = drivenWalk()
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.end({ ok: false, code: 'permission-required' })
+
+    expect(await result).toEqual({ ok: false, code: 'permission-required' })
+    expectNothingWritten()
+  })
+
+  it('the walk waits at its first photo while the book is made, and a portion handed later is read before the walk ends', async () => {
+    const walk = drivenWalk()
+    let create!: (value: unknown) => void
+    io.create.mockReturnValue(
+      new Promise((resolve) => {
+        create = resolve
+      }),
+    )
+
+    void makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    await vi.waitFor(() => {
+      expect(io.create).toHaveBeenCalled()
+    })
+    await Promise.resolve()
+    expect(walk.held()).toBe(true)
+    create({ ok: true, value: makeBook({ title: 'Trip' }) })
+    await vi.waitFor(() => {
+      expect(walk.held()).toBe(false)
+    })
+    await vi.waitFor(() => {
+      expect(io.bind).toHaveBeenCalled()
+    })
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20)
+    })
+    walk.portion('a.jpg')
+
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledWith(
+        expect.anything(),
+        entries('a.jpg'),
+        expect.objectContaining({
+          sourceRootId: 'root-new',
+          listAlreadyEnqueued: true,
+        }),
+      )
+    })
+    // the portion's photos stand in the tray as it is read
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(1)
+  })
+
+  it('a book the library refuses lets the walk go on (it ends heard by nobody)', async () => {
+    const walk = drivenWalk()
+    io.create.mockResolvedValue({ ok: false, code: 'quota-exceeded' })
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+
+    expect(await result).toEqual({ ok: false, code: 'quota-exceeded' })
+    await vi.waitFor(() => {
+      expect(walk.held()).toBe(false)
+    })
+  })
+
+  it('the count carries the errors so far and each portion’s own read on from where the last ended', async () => {
+    const walk = drivenWalk()
+    const seen: ImportProgress[] = []
+    const stop = subscribeImportProgress(() => {
+      const p = getImportProgress()
+      if (p !== null) seen.push(p)
+    })
+    const badA = createImportFileError({
+      name: 'a.jpg',
+      reason: 'decode-failed',
+      message: 'bad',
+    })
+    const badC = createImportFileError({
+      name: 'c.jpg',
+      reason: 'decode-failed',
+      message: 'bad',
+    })
+    const reads: ((value: unknown) => void)[] = []
+    io.importEntries.mockImplementation((_dir, _list, options) => {
+      const { onProgress } = options as {
+        onProgress: (p: ImportProgress | null) => void
+      }
+      if (reads.length === 1) {
+        onProgress({
+          total: 1,
+          completed: 1,
+          errors: [badC],
+          running: true,
+        })
+      }
+      return new Promise((resolve) => {
+        reads.push(resolve)
+      })
+    })
+
+    void makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    expect(seen).toEqual([])
+    walk.first()
+    walk.portion('a.jpg', 'b.jpg')
+    await vi.waitFor(() => {
+      expect(reads).toHaveLength(1)
+    })
+    // the read begins at nothing read, its total the photos found so far
+    expect(seen[0]).toEqual({
+      total: 1,
+      completed: 0,
+      errors: [],
+      running: true,
+    })
+    reads[0]?.({ imported: 1, skipped: 0, errors: [badA] })
+    await vi.waitFor(() => {
+      expect(seen.at(-1)).toEqual(
+        expect.objectContaining({ completed: 2, total: 2 }),
+      )
+    })
+    walk.portion('c.jpg', 'd.jpg')
+    await vi.waitFor(() => {
+      expect(reads).toHaveLength(2)
+    })
+    stop()
+
+    const during = seen.slice(-2)
+    expect(during[0]).toEqual({
+      total: 4,
+      completed: 2,
+      errors: [badA],
+      running: true,
+    })
+    expect(during[1]).toEqual({
+      total: 4,
+      completed: 3,
+      errors: [badA, badC],
+      running: true,
+    })
+  })
+
+  it('the files skipped in each portion and by each read add up in the status', async () => {
+    const walk = drivenWalk()
+    io.importEntries.mockResolvedValue({ imported: 1, skipped: 1, errors: [] })
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg', 'b.jpg', 'notes.txt')
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledTimes(1)
+    })
+    walk.portion('c.jpg', 'x.txt')
+    walk.end()
+    await result
+
+    expect(getEditorStatus()).toBe('4 non-image files skipped')
+  })
+
+  const otherLine = { total: 3, completed: 1, errors: [], running: true }
+  for (const { put, want, left } of [
+    { put: () => undefined, want: null, left: 'its own line goes' },
+    {
+      put: () => {
+        setImportProgress(otherLine)
+      },
+      want: otherLine,
+      left: 'the other book’s line stays',
+    },
+  ]) {
+    it(`another book opened while a portion is read: the read stops there and ${left}`, async () => {
+      const walk = drivenWalk()
+      let read!: (value: unknown) => void
+      io.importEntries.mockReturnValue(
+        new Promise((resolve) => {
+          read = resolve
+        }),
+      )
+
+      const result = makeBookFromFolder(folder('Trip'))
+      await vi.waitFor(() => {
+        expect(io.walk).toHaveBeenCalled()
+      })
+      walk.first()
+      walk.portion('a.jpg')
+      await vi.waitFor(() => {
+        expect(io.importEntries).toHaveBeenCalledTimes(1)
+      })
+      expect(getImportProgress()).not.toBeNull()
+      resetBookStore({
+        book: { ...makeBook(), id: 'other-book' },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      put()
+      read({ imported: 1, skipped: 0, errors: [] })
+      walk.end()
+      await result
+
+      expect(getBookStoreSnapshot().importRunning).toBe(false)
+      expect(getImportProgress()).toBe(want)
+    })
+  }
+
+  it('another book opened after the last portion and before the walk ends: no index is kept for it', async () => {
+    const walk = drivenWalk()
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg')
+    await vi.waitFor(() => {
+      expect(getBookStoreSnapshot().importRunning).toBe(true)
+    })
+    resetBookStore({
+      book: { ...makeBook(), id: 'other-book' },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    walk.end()
+    await result
+
+    expect(io.persistIndex).not.toHaveBeenCalled()
+  })
+
+  it('another book opened while the index is kept: its reading line is left as it is', async () => {
+    const walk = drivenWalk()
+    // the other book's own read and its line
+    const theirs = { total: 3, completed: 0, errors: [], running: true }
+    io.persistIndex.mockImplementation(() => {
+      resetBookStore({
+        book: { ...makeBook(), id: 'other-book' },
+        sessionMeta: new Map(),
+        importRunning: true,
+        importExpectedCount: 3,
+      })
+      setImportProgress(theirs)
+      return Promise.resolve()
+    })
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg')
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledTimes(1)
+    })
+    walk.end()
+    await result
+
+    expect(getBookStoreSnapshot().importRunning).toBe(true)
+    expect(getImportProgress()).toBe(theirs)
+    expect(io.endRead).not.toHaveBeenCalled()
+  })
+})
+
 describe('makeBookFromFiles', () => {
   it('is no-photos for text files only', async () => {
     const result = await makeBookFromFiles('Docs', [
@@ -767,7 +1292,11 @@ describe('makeBookFromFiles', () => {
   })
 
   it('makes the book and imports the files as given', async () => {
-    const files = [new File(['x'], 'a.jpg', { type: 'image/jpeg' })]
+    // one photo among other files is enough
+    const files = [
+      new File(['x'], 'a.jpg', { type: 'image/jpeg' }),
+      new File(['x'], 'notes.txt', { type: 'text/plain' }),
+    ]
 
     const result = await makeBookFromFiles('Trip', files)
 

@@ -24,6 +24,7 @@ import {
   BooksHead,
   BookTile,
   ChangeFolderDialog,
+  LookingLine,
   NoMatch,
   RemoveBookDialog,
   type SortKey,
@@ -349,6 +350,9 @@ export function BooksScreen({
               onSearch={setQuery}
               onNewBook={make.choose}
             />
+            {make.looking !== null ? (
+              <LookingLine folder={make.looking} />
+            ) : null}
             {reading ? (
               <BookGrid busy>
                 {places.map((p) => (

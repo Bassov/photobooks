@@ -1689,6 +1689,8 @@ export interface FolderImportBatchOptions {
   onFirstBatchYielded?: () => void | Promise<void>
   /** Checked before every batch; true stops the import (no further batch). */
   isCancelled?: () => boolean
+  /** Batches of the same folder read already read before this call (a read in portions); the read-hold seam counts on from it. */
+  batchOffset?: number
 }
 
 function toImportResult(result: {
@@ -1729,6 +1731,10 @@ export async function importFilesInBatches(
   await yieldForPaint()
   await options.onFirstBatchYielded?.()
   return toImportResult(result)
+}
+
+function batchOffsetOf(options: FolderImportBatchOptions): number {
+  return options.batchOffset ?? 0
 }
 
 /** True while `file` still reads as it did when it was found (a changed or gone file fails its read). */
@@ -1810,7 +1816,7 @@ export async function importScannedEntriesInBatches(
       offset < entries.length;
       offset += FOLDER_IMPORT_BATCH_SIZE
     ) {
-      await readHold(offset / FOLDER_IMPORT_BATCH_SIZE)
+      await readHold(batchOffsetOf(options) + offset / FOLDER_IMPORT_BATCH_SIZE)
       const slice = entries.slice(offset, offset + FOLDER_IMPORT_BATCH_SIZE)
       const files = await batchFiles(directory, slice)
       if (shouldStop()) {
