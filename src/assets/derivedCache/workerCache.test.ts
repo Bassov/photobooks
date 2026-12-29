@@ -110,6 +110,33 @@ describe('worker DerivedCache', () => {
     expect(live.sent.map((m) => m.op)).toEqual(['open'])
   })
 
+  it('settles each request by its own reply, once; a stray reply is let be', async () => {
+    const listeners: ((
+      event: MessageEvent<DerivedCacheWorkerResponse>,
+    ) => void)[] = []
+    const sent: DerivedCacheWorkerRequest[] = []
+    const reply = (data: DerivedCacheWorkerResponse) => {
+      for (const l of listeners) l(new MessageEvent('message', { data }))
+    }
+    const connecting = connectWorkerDerivedCache({
+      postMessage: (message) => sent.push(message),
+      addEventListener: (type, listener) => {
+        if (type === 'message') listeners.push(listener)
+      },
+    })
+    reply({ id: 99, ok: true, value: 'stray' })
+    reply({ id: 0, ok: true, value: true })
+    const cache = await connecting
+    const first = cache.has(HASH, 'thumb')
+    const second = cache.has(HASH, 'thumb')
+    expect(sent.map((m) => m.id)).toEqual([0, 1, 2])
+    reply({ id: 2, ok: true, value: true })
+    reply({ id: 1, ok: true, value: false })
+    // a second reply to a settled request changes nothing
+    reply({ id: 2, ok: true, value: false })
+    expect(await Promise.all([first, second])).toEqual([false, true])
+  })
+
   it('counts an unreadable reply as a lost worker', async () => {
     const live = fakeWorker(() => Promise.resolve(createMemoryDerivedCache()))
     const cache = await connectWorkerDerivedCache(live.port)

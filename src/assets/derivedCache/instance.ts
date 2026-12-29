@@ -21,8 +21,7 @@ export function setDerivedCacheForTests(cache: DerivedCache | undefined): void {
 async function openWorkerCache(): Promise<DerivedCache> {
   if (
     typeof Worker !== 'function' ||
-    typeof navigator === 'undefined' ||
-    // `storage` is missing outside a secure context
+    // `storage` is missing outside a secure context (no `navigator` at all throws here: the same fallback)
     typeof (navigator.storage as StorageManager | undefined)?.getDirectory !==
       'function'
   ) {

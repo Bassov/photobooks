@@ -84,6 +84,13 @@ describe('getDerivedCache', () => {
     expect(await cache.has(HASH, 'thumb')).toBe(false)
   })
 
+  it('makes no worker without OPFS (no secure context)', async () => {
+    vi.stubGlobal('navigator', {})
+    const { getDerivedCache } = await freshInstance()
+    await getDerivedCache()
+    expect(made.worker).toBeUndefined()
+  })
+
   it('makes no worker without Worker', async () => {
     vi.stubGlobal('Worker', undefined)
     const { getDerivedCache } = await freshInstance()
