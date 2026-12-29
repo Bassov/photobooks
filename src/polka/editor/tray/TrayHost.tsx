@@ -256,12 +256,7 @@ export function TrayHost() {
   // the fill check reads the first photo a fill would place; the whole order is worked out on the press (`fill`)
   const first = firstFillPhoto(book, placed, source)
   const off = useMemo(
-    () =>
-      fillOff(
-        book,
-        first === null ? [] : [first],
-        pageCountRange(bookPrintProfile(book)).max,
-      ),
+    () => fillOff(book, first, pageCountRange(bookPrintProfile(book)).max),
     [book, first],
   )
   // the folder button's name: a book with no folder and no title reads as the bar does, never an empty button

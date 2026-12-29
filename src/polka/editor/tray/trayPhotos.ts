@@ -173,6 +173,7 @@ export function trayPhotoKeeper(): (
   // kept entries are patched in place: an unchanged photo costs no allocation (the gate's GC frame was this garbage)
   const kept = new Map<string, Kept>()
   let keptSource: TraySource | null = null
+  // Stryker disable next-line ArrayDeclaration: no entry is ever the same object as a stand-in's, so the first call makes its list either way
   let list: readonly TrayPhoto[] = []
   return (book, placed, source) => {
     const sameSource = source === keptSource
@@ -274,15 +275,15 @@ export function nextSpreadFrame(
   return frames[(at + 1) % frames.length] ?? null
 }
 
-/** Why `Fill empty frames` does nothing (the kit's words), or null when it places photos: the first of `usable`
- *  finds an empty frame or a new spread within `maxPages`. */
+/** Why `Fill empty frames` does nothing (the kit's words), or null when it places photos: `first`, the first photo a
+ *  fill would place (`firstFillPhoto`), finds an empty frame or a new spread within `maxPages`. */
 export function fillOff(
   book: Book,
-  usable: readonly string[],
+  first: string | null,
   maxPages: number,
 ): string | null {
-  if (usable.length === 0) return 'Every photo is placed'
-  const plan = planFillBook(book, usable.slice(0, 1), maxPages)
+  if (first === null) return 'Every photo is placed'
+  const plan = planFillBook(book, [first], maxPages)
   return plan.intoFrames === 0 && plan.onNewSpreads === 0
     ? 'No empty frames in the book'
     : null

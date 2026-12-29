@@ -230,6 +230,102 @@ describe('trayPhotoKeeper', () => {
     const back = keep(b, new Set(['p1', 'p3']), s)
     expect(back[2]).not.toBe(placedToo[2])
     expect(back[2]).toEqual(placedToo[2])
+    // the photos still in the gallery were not forgotten with it
+    expect(back[0]).toBe(after[0])
+  })
+
+  it('a gallery that loses its last photo is the shorter list', () => {
+    const keep = trayPhotoKeeper()
+    const b = bigBook(4)
+    const s = source()
+    const before = keep(b, new Set(), s)
+    const after = keep({ ...b, gallery: b.gallery.slice(0, 3) }, new Set(), s)
+    expect(after.map((p) => p.id)).toEqual(['p0', 'p1', 'p2'])
+    expect(after.every((p, i) => p === before[i])).toBe(true)
+  })
+
+  it('a record made again with the same fields keeps its entry', () => {
+    const keep = trayPhotoKeeper()
+    const b = bigBook(4)
+    const s = source()
+    const before = keep(b, new Set(), s)
+    const again = { ...b, assets: { ...b.assets, p2: { ...b.assets.p2 } } }
+    expect(keep(again, new Set(), s)).toBe(before)
+  })
+
+  it('a new name, a new description or a new time alone makes that entry again', () => {
+    const keep = trayPhotoKeeper()
+    const b = makeBook({
+      assets: { a: { meta: { title: 'Wing' } }, b: {} },
+      gallery: ['a', 'b'],
+    })
+    const before = keep(b, new Set(), source())
+    const named = keep(
+      b,
+      new Set(),
+      source({
+        name: (id) => (id === 'a' ? 'renamed.jpg' : (NAMES[id] ?? id)),
+      }),
+    )
+    expect(named[0]?.file).toBe('renamed.jpg')
+    expect(named[0]?.alt).toBe('Wing')
+    expect(named[1]).toBe(before[1])
+    const s = source()
+    keep(b, new Set(), s)
+    const retitled = {
+      ...b,
+      assets: { ...b.assets, a: { meta: { title: 'Tail' } } },
+    }
+    expect(keep(retitled, new Set(), s)[0]?.alt).toBe('Tail')
+    const timed = keep(
+      retitled,
+      new Set(),
+      source({ timeMs: (id) => (id === 'a' ? 5 : null) }),
+    )
+    expect(timed[0]?.taken).toBe(5)
+    expect(timed[0]?.alt).toBe('Tail')
+  })
+
+  it('another source that reads the same: each photo is only checked, none made again', () => {
+    const keep = trayPhotoKeeper()
+    const b = bigBook(4)
+    const timeMs = (id: string) => (id === 'p0' ? 7 : null)
+    const before = keep(b, new Set(), source({ timeMs }))
+    let reads = 0
+    const assets = {}
+    for (const [id, asset] of Object.entries(b.assets))
+      Object.defineProperty(assets, id, {
+        enumerable: true,
+        get: () => {
+          reads += 1
+          return asset
+        },
+      })
+    expect(keep({ ...b, assets }, new Set(), source({ timeMs }))).toBe(before)
+    // one read of each record, to see it is the one kept; making a photo reads it twice more
+    expect(reads).toBe(4)
+  })
+
+  it('a changed entry with no photo taken out does not walk the gallery to forget one', () => {
+    const keep = trayPhotoKeeper()
+    const b = bigBook(4)
+    const s = source()
+    keep(b, new Set(), s)
+    let walks = 0
+    const gallery = [...b.gallery]
+    Object.defineProperty(gallery, Symbol.iterator, {
+      value: () => {
+        walks += 1
+        return Array.prototype[Symbol.iterator].call(b.gallery)
+      },
+    })
+    const patched = {
+      ...b,
+      gallery,
+      assets: { ...b.assets, p1: { widthPx: 200, heightPx: 300 } },
+    }
+    expect(keep(patched, new Set(), s)[1]?.ratio).toBeCloseTo(2 / 3)
+    expect(walks).toBe(0)
   })
 
   it('another source reads every photo again and keeps those that read the same', () => {
@@ -393,18 +489,18 @@ describe('fillOff', () => {
     planFillBook(b, [], 999).pagesBefore
 
   it('is off with every photo placed', () => {
-    expect(fillOff(book(), [], 999)).toBe('Every photo is placed')
+    expect(fillOff(book(), null, 999)).toBe('Every photo is placed')
   })
 
   it('places into an empty frame, even with no room for a spread', () => {
     const b = book()
-    expect(fillOff(b, ['b'], 999)).toBeNull()
-    expect(fillOff(b, ['b'], pages(b))).toBeNull()
+    expect(fillOff(b, 'b', 999)).toBeNull()
+    expect(fillOff(b, 'b', pages(b))).toBeNull()
   })
 
   it('places on a new spread while the book has room, off without it', () => {
     const b = full()
-    expect(fillOff(b, ['b'], 999)).toBeNull()
-    expect(fillOff(b, ['b'], pages(b))).toBe('No empty frames in the book')
+    expect(fillOff(b, 'b', 999)).toBeNull()
+    expect(fillOff(b, 'b', pages(b))).toBe('No empty frames in the book')
   })
 })

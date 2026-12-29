@@ -28,6 +28,15 @@ describe('sameItems', () => {
     }
   })
 
+  it('the same list reads the same without walking it', () => {
+    const items = Object.assign([{ i: 0 }], {
+      every: () => {
+        throw new Error('walked')
+      },
+    })
+    expect(sameItems(items, items)).toBe(true)
+  })
+
   it('fields are compared by identity, NaN equal to itself', () => {
     expect(sameItems([{ a: {} }], [{ a: {} }])).toBe(false)
     expect(sameItems([{ a: Number.NaN }], [{ a: Number.NaN }])).toBe(true)

@@ -116,8 +116,11 @@ describe('autoDetect', () => {
     expect(isRelinkDialogOpen()).toBe(true)
 
     const spy = vi.spyOn(detect, 'detectMissingAssets')
+    // the same gallery array is not joined again
+    const join = vi.spyOn(getBookStoreSnapshot().book.gallery, 'join')
     syncRelinkAutoDetect()
     expect(spy).not.toHaveBeenCalled()
+    expect(join).not.toHaveBeenCalled()
 
     // another gallery array of the same ids keeps the key; another id makes a new one
     const withGallery = (gallery: string[]) => {

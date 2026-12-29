@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   assetShowsMissingHatch,
@@ -49,6 +49,14 @@ describe('hatch', () => {
   it('getProblemRevisionSnapshot follows each published status, made once per publish', () => {
     replaceRelinkStatuses(new Map([['a', 'missing']]))
     expect(getProblemRevisionSnapshot()).toBe('a')
+    // asked again with nothing published: the statuses are not read again
+    const walk = vi.spyOn(Map.prototype, Symbol.iterator)
+    try {
+      expect(getProblemRevisionSnapshot()).toBe('a')
+      expect(walk).not.toHaveBeenCalled()
+    } finally {
+      walk.mockRestore()
+    }
     patchRelinkStatus('b', 'modified')
     expect(getProblemRevisionSnapshot()).toBe('a\0b')
     patchRelinkStatus('a', 'ok')

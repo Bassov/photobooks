@@ -29,6 +29,7 @@ function galleryKeyOf(gallery: readonly string[]): string {
     const ids = gallery.join('\0')
     if (ids !== keyedIds) {
       keyedIds = ids
+      // Stryker disable next-line AssignmentOperator: counting down gives each gallery its own key just as well
       gallerySerial += 1
     }
   }
