@@ -524,13 +524,26 @@ async function flushPendingSaveBeforeRelease(): Promise<StorageResult<void>> {
   ) {
     return { ok: true, value: undefined }
   }
-  const generationAtStart = editGeneration
   const epochAtStart = saveEpoch
-  autosave.ensureSaving()
-  emit()
-  await queueBookWrite(storage, generationAtStart, epochAtStart, false)
-  if (epochAtStart !== saveEpoch) {
-    return { ok: false, code: 'not-found' }
+  let generationAtStart = editGeneration
+  for (;;) {
+    autosave.ensureSaving()
+    emit()
+    await queueBookWrite(storage, generationAtStart, epochAtStart, false)
+    if (epochAtStart !== saveEpoch) {
+      return { ok: false, code: 'not-found' }
+    }
+    // The write landed, but a newer change came in while it ran (a photo's
+    // size and orientation read from its file after the import): that one is
+    // written too, not taken for a failed save.
+    if (
+      !dirty ||
+      autosave.getSavePhase() === 'error' ||
+      editGeneration === generationAtStart
+    ) {
+      break
+    }
+    generationAtStart = editGeneration
   }
   if (dirty) {
     autosave.failSaving()
