@@ -46,36 +46,50 @@ const sniff = vi.hoisted(() => ({
 }))
 
 // The browser's File of a `.jpg` says `image/jpeg`; the fake folder's says nothing.
+// Both the walk's Files (labelled with their path) and a path resolved again.
 vi.mock('../../assets/resolveRelativeFile', async (original) => {
   const actual =
     await original<typeof import('../../assets/resolveRelativeFile')>()
+  const browserLike = new WeakSet<File>()
+  const asBrowserFile = (file: File): File => {
+    if (browserLike.has(file)) {
+      return file
+    }
+    let copy: File
+    if (!file.name.includes('.')) {
+      copy = new File([file], file.name, {
+        lastModified: file.lastModified,
+      })
+      Object.defineProperty(copy, 'slice', {
+        // the read's one-byte check that the walk's File still reads passes;
+        // the HEIC sniff of the import holds
+        value: (start?: number, end?: number) => ({
+          arrayBuffer: async () => {
+            if (start !== 0 || end !== 1) {
+              await sniff.hold?.()
+            }
+            return new ArrayBuffer(0)
+          },
+        }),
+      })
+    } else {
+      copy = new File([file], file.name, {
+        type: 'image/jpeg',
+        lastModified: file.lastModified,
+      })
+    }
+    browserLike.add(copy)
+    return copy
+  }
   return {
     ...actual,
+    fileWithRelativePath: (file: File, relativePath: string) =>
+      asBrowserFile(actual.fileWithRelativePath(file, relativePath)),
     resolveRelativeFile: async (
       ...args: Parameters<typeof actual.resolveRelativeFile>
     ) => {
       const file = await actual.resolveRelativeFile(...args)
-      if (file === null) {
-        return null
-      }
-      if (!file.name.includes('.')) {
-        const held = new File([file], file.name, {
-          lastModified: file.lastModified,
-        })
-        Object.defineProperty(held, 'slice', {
-          value: () => ({
-            arrayBuffer: async () => {
-              await sniff.hold?.()
-              return new ArrayBuffer(0)
-            },
-          }),
-        })
-        return held
-      }
-      return new File([file], file.name, {
-        type: 'image/jpeg',
-        lastModified: file.lastModified,
-      })
+      return file === null ? null : asBrowserFile(file)
     },
   }
 })
