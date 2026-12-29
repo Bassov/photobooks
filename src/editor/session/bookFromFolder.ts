@@ -52,6 +52,7 @@ import {
   isLibraryBacked,
   listLibraryBooks,
 } from '../projectSession'
+import { IMPORT_BODY_READ_CAP } from '../importBodyReads'
 import { yieldForPaint } from '../relink/yieldForPaint'
 
 /** Folder non-image skips → editor status line (never toast). */
@@ -291,6 +292,8 @@ async function readWalkInPortions(
   let completed = 0
   let imported = 0
   let skipped = 0
+  // batches of the whole folder read so far: the read-hold seam counts across portions
+  let batches = 0
   const say = (done: number, more: readonly ImportFileError[] = []): void => {
     onImportProgress({
       total: Math.max(found, done, 1),
@@ -324,6 +327,7 @@ async function readWalkInPortions(
       sourceRootId,
       libraryBacked: isLibraryBacked(),
       listAlreadyEnqueued: true,
+      batchOffset: batches,
       // a portion's end is not the read's: only the walk's end clears the line
       onProgress: (progress) => {
         if (progress !== null) {
@@ -336,6 +340,7 @@ async function readWalkInPortions(
       return null
     }
     completed = before + forImport.length
+    batches += Math.ceil(forImport.length / IMPORT_BODY_READ_CAP)
     imported += result.imported
     skipped += result.skipped
     errors.push(...result.errors)

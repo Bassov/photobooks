@@ -896,6 +896,31 @@ describe('a book made at the folder’s first photo', () => {
     expect(getEditorStatus()).toBe('1 non-image file skipped')
   })
 
+  it('counts the read’s batches across portions: each portion reads on from the batches before it', async () => {
+    const walk = drivenWalk()
+    const photos = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => `p${String(from + i)}.jpg`)
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    // 17 photos are two batches of 16, 16 one, an empty portion none
+    walk.portion(...photos(0, 17))
+    walk.portion('notes.txt')
+    walk.portion(...photos(17, 16))
+    walk.portion(...photos(33, 1))
+    walk.end()
+    await result
+
+    expect(
+      io.importEntries.mock.calls.map(
+        (call) => (call[2] as { batchOffset?: number }).batchOffset,
+      ),
+    ).toEqual([0, 2, 2, 3])
+  })
+
   it('a walk that fails after the book opened keeps what was read and the read’s mark', async () => {
     const walk = drivenWalk()
 

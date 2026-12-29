@@ -1677,6 +1677,8 @@ export interface FolderImportBatchOptions {
   onFirstBatchYielded?: () => void | Promise<void>
   /** Checked before every batch; true stops the import (no further batch). */
   isCancelled?: () => boolean
+  /** Batches of the same folder read already read before this call (a read in portions); the read-hold seam counts on from it. */
+  batchOffset?: number
 }
 
 function toImportResult(result: {
@@ -1719,6 +1721,10 @@ export async function importFilesInBatches(
   return toImportResult(result)
 }
 
+function batchOffsetOf(options: FolderImportBatchOptions): number {
+  return options.batchOffset ?? 0
+}
+
 /**
  * Resolve + import per capped batch so progressive decode starts before the
  * whole tree is materialized as File handles.
@@ -1757,7 +1763,7 @@ export async function importScannedEntriesInBatches(
       offset < entries.length;
       offset += FOLDER_IMPORT_BATCH_SIZE
     ) {
-      await readHold(offset / FOLDER_IMPORT_BATCH_SIZE)
+      await readHold(batchOffsetOf(options) + offset / FOLDER_IMPORT_BATCH_SIZE)
       const slice = entries.slice(offset, offset + FOLDER_IMPORT_BATCH_SIZE)
       const files: File[] = []
       for (const entry of slice) {
