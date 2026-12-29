@@ -93,6 +93,30 @@ describe('TableArea', () => {
     focus.mockRestore()
   })
 
+  it("Design's spread table is never focusable: a lost focus goes to the design table, a press inside lands on it", () => {
+    const design = document.createElement('div')
+    design.className = 'pk-design-table'
+    design.tabIndex = 0
+    document.body.append(design)
+    act(() => {
+      open('s1')
+    })
+    render(
+      <TableArea spread turn="s1">
+        <button type="button">Handle</button>
+      </TableArea>,
+      { container: design },
+    )
+    const table = document.querySelector<HTMLElement>('.po-table-spread')
+    expect(table?.hasAttribute('tabindex')).toBe(false)
+    expect(document.activeElement).toBe(design)
+    // the nearest focusable parent of what sits on the spread is the design table (TypingField's refocus rule)
+    const handle = screen.getByText('Handle').parentElement
+    expect(handle?.closest('[tabindex]')).toBe(design)
+    cleanup()
+    design.remove()
+  })
+
   it('the Layouts sheet’s sentence stands on the status line when no gesture speaks; a gesture’s line comes first', () => {
     sheet.said = { text: 'Already in My templates as “Trip”', id: 1 }
     const { rerender } = draw()

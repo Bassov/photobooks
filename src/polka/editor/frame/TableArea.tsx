@@ -45,12 +45,15 @@ export function TableArea({
   const shown = turn ?? view
   // a spread opened from the whole book (Enter on its cell): the cell is gone with the book and the focus with it,
   // so the table takes it and the next Tab reaches the spread's own controls, not the top of the page. Only a focus
-  // that was lost: a pager's button pressed keeps its own. (The ref is set on a spread's table only.)
+  // that was lost: a pager's button pressed keeps its own. (The ref is set on a spread's table only.) Design's table
+  // (`spread`) is never focusable itself: there `.pk-design-table` holds the focus, and a press on a frame or a handle
+  // must land on it, or the typing field would lose its words (TypingField gives the focus back to that table only).
   useLayoutEffect(() => {
     const el = onTable.current
-    if (el && document.activeElement === document.body)
-      el.focus({ preventScroll: true })
-  }, [shown])
+    if (!el || document.activeElement !== document.body) return
+    const to = spread ? el.closest<HTMLElement>('.pk-design-table') : el
+    to?.focus({ preventScroll: true })
+  }, [shown, spread])
   const line = useTableStatus()
   const said = useSheetSaid()
   // the kit's `firstStatus`: a gesture's line, else the Layouts sheet's (M351; its ids below zero, a line of its own)
@@ -82,8 +85,8 @@ export function TableArea({
       <div
         ref={onTable}
         className="po-table-spread"
-        // focused by the code only, never a Tab stop; no ring: it is not a control
-        tabIndex={-1}
+        // Arrange's: focused by the code only, never a Tab stop; no ring: it is not a control
+        {...(spread ? {} : { tabIndex: -1 })}
         style={{ ...spreadBox(trim), outline: 'none' }}
       >
         {children}
