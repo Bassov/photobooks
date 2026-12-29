@@ -9,7 +9,9 @@ import * as resolveModule from '../assets/resolveRelativeFile'
 import { stubScanWorker } from '../assets/scanWorkerMock.test-helpers'
 import type { Asset } from '../core'
 import * as bookStore from './bookStore'
+import { enqueueScannedGalleryList } from './enqueueScannedGalleryList'
 import {
+  awaitPendingGalleryFlush,
   getBookStoreSnapshot,
   removeFailedImportAsset,
   resetBookStore,
@@ -226,6 +228,42 @@ describe('a folder read builds its indexes once', () => {
       expect.objectContaining({ total: 160, completed: 160 }),
     )
     expect(getBookStoreSnapshot().importRunning).toBe(false)
+  })
+
+  it('a walk that lists each portion as it hands it over: every file finds its own row, none is added twice', async () => {
+    const { tree, entries } = await walkedFolder(100)
+    // nothing listed yet: each portion's rows are listed as the walk hands it over
+    resetBookStore()
+    stubDecode()
+    const portions = [
+      entries.slice(0, 30),
+      entries.slice(30, 70),
+      entries.slice(70),
+    ]
+    const hand = (): readonly ScannedEntry[] | null => {
+      const portion = portions.shift()
+      if (portion === undefined) {
+        return null
+      }
+      enqueueScannedGalleryList(ROOT, portion)
+      return portion
+    }
+    const first = need(hand() ?? undefined)
+
+    await importScannedEntriesInBatches(tree.root, first, {
+      sourceRootId: ROOT,
+      libraryBacked: true,
+      listAlreadyEnqueued: true,
+      more: () => Promise.resolve(hand()),
+      onProgress: vi.fn(),
+      onErrors: vi.fn(),
+    })
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+
+    const { gallery, assets } = getBookStoreSnapshot().book
+    const paths = gallery.map((id) => assets[id]?.relativePath)
+    expect(paths).toHaveLength(100)
+    expect(new Set(paths).size).toBe(100)
   })
 
   it('a read given no entries takes them all from its walk, then ends', async () => {

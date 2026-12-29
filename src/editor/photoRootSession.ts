@@ -1802,6 +1802,9 @@ export async function importScannedEntriesInBatches(
     }
     // an empty hand-over is taken too: the loop finds nothing new to read and asks again
     queue.push(...next)
+    // The rows the walk listed for them are still queued for a frame: they land in the gallery first, so the
+    // read's index (built once) takes them in as appended rows and each file finds its own row, not a new one.
+    await awaitPendingGalleryFlush(yieldForPaint)
     return true
   }
   options.onProgress({
