@@ -89,7 +89,7 @@ export interface ImportPhotoOptions {
    * The indexes of a read in several calls (a folder read in portions): built
    * once and kept up to date, instead of over the whole gallery per call.
    */
-  readIndex?: ImportReadIndex
+  readIndex?: ImportReadIndex | undefined
 }
 
 type GalleryScanMatcher = ReturnType<typeof getGalleryScanMatcher>
@@ -129,12 +129,12 @@ function appendedGalleryIds(
  * every lookup answers as indexes built over the gallery of that moment.
  */
 export function createImportReadIndex(): ImportReadIndex {
+  // The gallery both indexes answer for; null: build them again.
   let gallery: readonly string[] | null = null
   let path: Map<string, string> | null = null
   let matcher: GalleryScanMatcher | null = null
-  let removed = false
   const unsubscribe = subscribeAssetRemovals(() => {
-    removed = true
+    gallery = null
   })
 
   const extend = (
@@ -143,29 +143,24 @@ export function createImportReadIndex(): ImportReadIndex {
   ): void => {
     for (const assetId of appended) {
       const asset = assets[assetId]
-      if (
-        asset?.relativePath === undefined ||
-        asset.relativePath === '' ||
-        asset.byteSize === undefined ||
-        asset.mtimeMs === undefined
-      ) {
-        // No full identity: only a fresh pairing tells this one right.
-        if (asset?.relativePath !== undefined && asset.relativePath !== '') {
+      const relativePath = asset?.relativePath
+      if (relativePath === undefined) {
+        continue
+      }
+      if (asset?.byteSize === undefined || asset.mtimeMs === undefined) {
+        // Paired by its path alone: only a fresh pairing tells it right.
+        if (relativePath !== '') {
           matcher = null
         }
         continue
       }
-      const key = reuseIdentityKey(
-        asset.relativePath,
-        asset.byteSize,
-        asset.mtimeMs,
-      )
-      if (path !== null && !path.has(key)) {
+      const key = reuseIdentityKey(relativePath, asset.byteSize, asset.mtimeMs)
+      if (path?.has(key) === false) {
         path.set(key, assetId)
       }
       matcher?.remember(assetId, {
         sourceRootId: asset.sourceRootId,
-        relativePath: asset.relativePath,
+        relativePath,
         byteSize: asset.byteSize,
         mtimeMs: asset.mtimeMs,
       })
@@ -174,13 +169,11 @@ export function createImportReadIndex(): ImportReadIndex {
 
   const sync = (): void => {
     const book = getBookStoreSnapshot().book
-    if (gallery === book.gallery && !removed) {
+    if (gallery === book.gallery) {
       return
     }
     const appended =
-      gallery === null || removed
-        ? null
-        : appendedGalleryIds(gallery, book.gallery)
+      gallery === null ? null : appendedGalleryIds(gallery, book.gallery)
     if (appended === null) {
       path = null
       matcher = null
@@ -188,7 +181,6 @@ export function createImportReadIndex(): ImportReadIndex {
       extend(appended, book.assets)
     }
     gallery = book.gallery
-    removed = false
   }
 
   return {

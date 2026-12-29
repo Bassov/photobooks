@@ -75,9 +75,7 @@ export async function runChromeImport(
     ...(options.manageImportRunning !== undefined
       ? { manageImportRunning: options.manageImportRunning }
       : {}),
-    ...(options.readIndex !== undefined
-      ? { readIndex: options.readIndex }
-      : {}),
+    readIndex: options.readIndex,
   })
   if (raf !== 0) {
     cancelAnimationFrame(raf)

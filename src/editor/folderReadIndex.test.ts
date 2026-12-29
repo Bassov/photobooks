@@ -15,6 +15,7 @@ import {
   resetBookStore,
 } from './bookStore'
 import * as importBodyReads from './importBodyReads'
+import { importPhotoFiles } from './importPhotos'
 import { importScannedEntriesInBatches } from './photoRootSession'
 import { resetPendingHashesForTests } from './pendingHashes'
 
@@ -229,6 +230,17 @@ describe('a folder read builds its indexes once', () => {
     )
     const gallery = getBookStoreSnapshot().book.gallery
     expect(gallery).not.toContain('id-30')
+  })
+
+  it('builds no path index for a pick of files into a session editor', async () => {
+    stubDecode()
+    const reuseIndex = vi.spyOn(importBodyReads, 'buildReuseIndex')
+    const file = new File([BYTES], 'pick.png', { lastModified: MTIME })
+
+    await importPhotoFiles([file], { libraryBacked: false })
+    expect(reuseIndex).not.toHaveBeenCalled()
+    await importPhotoFiles([file], { libraryBacked: true })
+    expect(reuseIndex).toHaveBeenCalledOnce()
   })
 
   it('pairs a file with the first of two duplicate rows, as before', async () => {
