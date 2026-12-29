@@ -2,7 +2,6 @@
   "$comment": "Class per rule row of scripts/inventory-rules.mjs. delete = duplicate, stale or not an agent rule; script = enforced (or mechanically checkable) by a gate, deny rule or tool; judgement = needs a reader. files = default per file, rules = per-row overrides by row id.",
   "files": {
     ".claude/agents/code-scout.md": "judgement",
-    ".claude/agents/manual-qa.md": "judgement",
     ".claude/agents/openspec-implementation-reviewer.md": "judgement",
     ".claude/agents/openspec-planning-reviewer.md": "judgement",
     ".claude/commands/task.md": "judgement",
