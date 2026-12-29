@@ -8,6 +8,7 @@ import {
 import { Button, Icon, Link, ToastQueue } from '../kit'
 import {
   FirstRun,
+  LookingLine,
   SampleLine,
   Step,
   StepLine,
@@ -183,6 +184,9 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
                   >
                     Choose a photo folder…
                   </Button>
+                  {make.looking !== null ? (
+                    <LookingLine folder={make.looking} />
+                  ) : null}
                 </Step>
               </>
             )}

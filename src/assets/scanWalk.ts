@@ -3,22 +3,24 @@ import { isBrowserDirectoryHandle } from './fsa/handles'
 import { isAssetDirectoryHandle } from './fsa/memoryDirectory'
 import type { ScannedEntry, WalkedEntry } from './types'
 
-/** Walk a directory handle tree into domain scanned entries (worker-safe). */
-export async function walkAssetDirectory(
-  directory: AssetDirectoryHandle | FileSystemDirectoryHandle,
-  prefix = '',
-): Promise<WalkedEntry[]> {
-  const out: WalkedEntry[] = []
-  if (isBrowserDirectoryHandle(directory)) {
-    await walkBrowserInto(directory, prefix, out)
-  } else {
-    await walkInto(directory, prefix, out)
-  }
-  out.sort((a, b) => a.relativePath.localeCompare(b.relativePath))
-  return out
+/** What a caller hears while the walk goes on (all optional; none: today's walk). */
+export interface WalkHooks {
+  /** The first path this accepts, met by name, calls `onFirst` (once). */
+  isFirst?: (relativePath: string) => boolean
+  /** A promise it returns holds the listing until it settles (the reads already listed go on). */
+  onFirst?: () => void | Promise<void>
+  /** The walked entries not yet handed over: every {@link SCAN_PORTION_SIZE} files, when the reads caught up
+   *  with a slow listing ({@link SCAN_PORTION_WAIT_MS}), and at the end. */
+  onPortion?: (entries: WalkedEntry[]) => void
 }
 
-/** Per-directory cap on concurrent `getFile()` calls during the walk. */
+/** Files of a portion the walk hands over while the reads run ahead. */
+export const SCAN_PORTION_SIZE = 200
+
+/** Reads caught up with the listing hand what they have over once this long passed since the last portion. */
+export const SCAN_PORTION_WAIT_MS = 100
+
+/** Cap on concurrent `getFile()` calls during the walk. */
 export const SCAN_GET_FILE_CONCURRENCY = 16
 
 interface PendingFile {
@@ -26,42 +28,151 @@ interface PendingFile {
   handle: Pick<AssetFileHandle, 'getFile'>
 }
 
-async function walkInto(
+/**
+ * The walk's files as the listing finds them; the `getFile()` lanes take them
+ * in order while the listing goes on (a folder's names are not held up by the
+ * reads of the folders before it).
+ */
+class PendingFiles {
+  private readonly items: PendingFile[] = []
+  private next = 0
+  private closed = false
+  private waiting: (() => void)[] = []
+
+  push(file: PendingFile): void {
+    this.items.push(file)
+    this.waiting.shift()?.()
+  }
+
+  /** The next file to read; `undefined` once the listing ended and every file is taken. `caughtUp` runs when a
+   *  lane finds nothing to read yet. */
+  async take(caughtUp: () => void): Promise<PendingFile | undefined> {
+    while (this.next >= this.items.length) {
+      if (this.closed) {
+        return undefined
+      }
+      caughtUp()
+      await new Promise<void>((resolve) => {
+        this.waiting.push(resolve)
+      })
+    }
+    const file = this.items[this.next]
+    this.next += 1
+    return file
+  }
+
+  close(): void {
+    this.closed = true
+    const waiting = this.waiting
+    this.waiting = []
+    for (const wake of waiting) {
+      wake()
+    }
+  }
+}
+
+interface WalkContext {
+  out: WalkedEntry[]
+  hooks: WalkHooks
+  pending: PendingFiles
+  /** `out[handed]…` are walked, not yet handed over. */
+  handed: number
+  /** When the walk began or last handed a portion over (`performance.now()`). */
+  handedAt: number
+  firstMet: boolean
+}
+
+/** Walk a directory handle tree into domain scanned entries (worker-safe). */
+export async function walkAssetDirectory(
+  directory: AssetDirectoryHandle | FileSystemDirectoryHandle,
+  prefix = '',
+  hooks: WalkHooks = {},
+): Promise<WalkedEntry[]> {
+  const context: WalkContext = {
+    out: [],
+    hooks,
+    pending: new PendingFiles(),
+    handed: 0,
+    handedAt: performance.now(),
+    firstMet: false,
+  }
+  const lanes = Promise.all(
+    Array.from({ length: SCAN_GET_FILE_CONCURRENCY }, () => readLane(context)),
+  )
+  try {
+    if (isBrowserDirectoryHandle(directory)) {
+      await listBrowserInto(directory, prefix, context)
+    } else {
+      await listInto(directory, prefix, context)
+    }
+  } finally {
+    // a listing that fails still lets the lanes end
+    context.pending.close()
+  }
+  await lanes
+  handOver(context, 1)
+  const { out } = context
+  out.sort((a, b) => a.relativePath.localeCompare(b.relativePath))
+  return out
+}
+
+/** A listed file; the first photo's `onFirst` may hold the listing (what it returns, until it settles). */
+async function found(
+  context: WalkContext,
+  relativePath: string,
+  handle: PendingFile['handle'],
+): Promise<void> {
+  context.pending.push({ relativePath, handle })
+  const { isFirst, onFirst } = context.hooks
+  if (!context.firstMet && isFirst?.(relativePath) === true) {
+    context.firstMet = true
+    await onFirst?.()
+  }
+}
+
+function handOver(context: WalkContext, atLeast: number): void {
+  const { onPortion } = context.hooks
+  const waiting = context.out.length - context.handed
+  if (onPortion === undefined || waiting === 0 || waiting < atLeast) {
+    return
+  }
+  onPortion(context.out.slice(context.handed))
+  context.handed = context.out.length
+  context.handedAt = performance.now()
+}
+
+async function listInto(
   directory: AssetDirectoryHandle,
   prefix: string,
-  out: WalkedEntry[],
+  context: WalkContext,
 ): Promise<void> {
-  const files: PendingFile[] = []
   for await (const [name, handle] of asAsyncEntries(directory.entries())) {
     const relativePath = prefix.length > 0 ? `${prefix}/${name}` : name
     if (isAssetDirectoryHandle(handle)) {
-      await walkInto(handle, relativePath, out)
+      await listInto(handle, relativePath, context)
       continue
     }
-    files.push({ relativePath, handle })
+    await found(context, relativePath, handle)
   }
-  await pushScannedFiles(files, out)
 }
 
-async function walkBrowserInto(
+async function listBrowserInto(
   directory: FileSystemDirectoryHandle,
   prefix: string,
-  out: WalkedEntry[],
+  context: WalkContext,
 ): Promise<void> {
-  const files: PendingFile[] = []
   for await (const [name, handle] of browserDirectoryEntries(directory)) {
     const relativePath = prefix.length > 0 ? `${prefix}/${name}` : name
     if (handle.kind === 'directory') {
-      await walkBrowserInto(
+      await listBrowserInto(
         handle as FileSystemDirectoryHandle,
         relativePath,
-        out,
+        context,
       )
       continue
     }
-    files.push({ relativePath, handle: handle as FileSystemFileHandle })
+    await found(context, relativePath, handle as FileSystemFileHandle)
   }
-  await pushScannedFiles(files, out)
 }
 
 async function* browserDirectoryEntries(
@@ -87,31 +198,34 @@ async function* asAsyncEntries(
 }
 
 /**
- * `getFile()` one directory's files with bounded parallelism. Entries keep the
- * live `File` so rescan verify need not resolve each path again.
+ * One `getFile()` lane. Entries keep the live `File` so rescan verify need not
+ * resolve each path again.
  */
-async function pushScannedFiles(
-  files: readonly PendingFile[],
-  out: WalkedEntry[],
-): Promise<void> {
-  // Lanes share one iterator, so each file is taken exactly once.
-  const queue = files.values()
-  const lane = async (): Promise<void> => {
-    for (const { relativePath, handle } of queue) {
-      try {
-        const file = await handle.getFile()
-        out.push({
-          relativePath,
-          byteSize: file.size,
-          mtimeMs: file.lastModified,
-          file,
-        })
-      } catch {
-        // Skip unreadable entries silently: the scan drops them, nothing reports them.
-      }
+async function readLane(context: WalkContext): Promise<void> {
+  // reads that caught up with a slow listing hand over what they have, now and then (not one file at a time)
+  const caughtUp = () => {
+    if (performance.now() - context.handedAt >= SCAN_PORTION_WAIT_MS) {
+      handOver(context, 1)
     }
   }
-  await Promise.all(Array.from({ length: SCAN_GET_FILE_CONCURRENCY }, lane))
+  for (
+    let next = await context.pending.take(caughtUp);
+    next !== undefined;
+    next = await context.pending.take(caughtUp)
+  ) {
+    try {
+      const file = await next.handle.getFile()
+      context.out.push({
+        relativePath: next.relativePath,
+        byteSize: file.size,
+        mtimeMs: file.lastModified,
+        file,
+      })
+      handOver(context, SCAN_PORTION_SIZE)
+    } catch {
+      // Skip unreadable entries silently: the scan drops them, nothing reports them.
+    }
+  }
 }
 
 /** Normalize a pre-listed memory file table into sorted scanned entries. */

@@ -1,10 +1,14 @@
-import { createFsaAssetSource, type ScannedEntry } from '../../assets'
+import {
+  type AssetSourceResult,
+  createFsaAssetSource,
+  isImportablePhotoPath,
+  type ScannedEntry,
+} from '../../assets'
 import type { Book } from '../../core'
 import { getVisibleAssetIds, type ImportFileError } from '../../photo/assetPool'
 import { directoryHandleFromFiles } from '../../photo/directoryHandleFromFiles'
 import { isHeicByName } from '../../photo/heic'
 import {
-  isAcceptedPhotoPath,
   isClearFolderSkipPath,
   isHiddenPhotoPath,
 } from '../../photo/pickPhotos'
@@ -65,6 +69,8 @@ export interface FolderImportHooks {
   setBusy?: (busy: boolean) => void
   /** Paint the early "Importing" state now (the old hook passes `flushSync`). */
   flush?: (paint: () => void) => void
+  /** A making's book is made and open (its folder reads on behind it). */
+  onBookOpened?: () => void
 }
 
 /** Quiet inline status only (filmstrip status opens the files panel). */
@@ -88,13 +94,20 @@ async function readFolderPhotos(
   sourceRootId: string,
   read: {
     knownFiles: readonly File[] | null
-    scanned: readonly ScannedEntry[] | null
+    scanned: readonly ScannedEntry[] | FolderWalk | null
     onImportProgress: (progress: ImportProgress | null) => void
     onErrors: (errors: readonly ImportFileError[]) => void
     stillOpen: () => boolean
   },
 ): Promise<ImportPhotoResult | null> {
   const { knownFiles, scanned, onImportProgress, onErrors, stillOpen } = read
+  if (scanned !== null && !Array.isArray(scanned)) {
+    return readWalkInPortions(directory, sourceRootId, scanned as FolderWalk, {
+      onImportProgress,
+      onErrors,
+      stillOpen,
+    })
+  }
   if (knownFiles !== null) {
     return importFilesInBatches(knownFiles, {
       sourceRootId,
@@ -120,7 +133,7 @@ async function readFolderPhotos(
   const walked =
     scanned === null
       ? await source.scanRoot(sourceRootId)
-      : { ok: true as const, value: [...scanned] }
+      : { ok: true as const, value: [...(scanned as readonly ScannedEntry[])] }
   if (!stillOpen()) {
     return null
   }
@@ -173,6 +186,169 @@ async function readFolderPhotos(
   return { ...imported, skipped: imported.skipped + folderSkipped }
 }
 
+/** A walk of a folder going on behind the open book: its portions as they come, then its end. */
+export interface FolderWalk {
+  /** The next portion of walked files; `null` once the walk ended (`ended` says how). */
+  next: () => Promise<readonly ScannedEntry[] | null>
+  ended: Promise<AssetSourceResult<undefined>>
+  /** Every file walked so far. */
+  all: () => readonly ScannedEntry[]
+  /** The walk, held at its first photo while the book is made, goes on. */
+  resume: () => void
+}
+
+const SCAN_ROOT_ID = 'book-from-folder-scan'
+
+/**
+ * Start the folder's walk in the scan worker: `first` is `true` once it meets
+ * an importable photo (by name), `false` when it ended without one.
+ */
+function startFolderWalk(directory: FileSystemDirectoryHandle): {
+  first: Promise<boolean>
+  walk: FolderWalk
+} {
+  const waiting: (readonly ScannedEntry[])[] = []
+  const all: ScannedEntry[] = []
+  let done = false
+  let wake: () => void = () => undefined
+  let found: (met: boolean) => void = () => undefined
+  const first = new Promise<boolean>((resolve) => {
+    found = resolve
+  })
+  let resume: () => void = () => undefined
+  const held = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  const ended = createFsaAssetSource({ rootId: SCAN_ROOT_ID, directory })
+    .scanRootInPortions(SCAN_ROOT_ID, {
+      // the walk waits while the book is made (the library's writes and the walk's reads do not queue together)
+      onFirst: () => {
+        found(true)
+        return held
+      },
+      onPortion: (entries) => {
+        waiting.push(entries)
+        all.push(...entries)
+        wake()
+      },
+    })
+    .then((result) => {
+      done = true
+      found(false)
+      wake()
+      return result
+    })
+  const next = async (): Promise<readonly ScannedEntry[] | null> => {
+    for (;;) {
+      const portion = waiting.shift()
+      if (portion !== undefined) {
+        return portion
+      }
+      if (done) {
+        return null
+      }
+      await new Promise<void>((resolve) => {
+        wake = resolve
+      })
+    }
+  }
+  return { first, walk: { next, ended, all: () => all, resume } }
+}
+
+/**
+ * Read a folder whose walk goes on (a book made at its first photo): each
+ * portion's photos are listed, then read, as the walk hands them over. The
+ * count told is the photos to read found so far (never all files) and only
+ * rises; the read is over, and told so, once the walk ends. A walk that fails
+ * keeps what was read and the read's mark (a reload reads on).
+ */
+async function readWalkInPortions(
+  directory: FileSystemDirectoryHandle,
+  sourceRootId: string,
+  walk: FolderWalk,
+  read: {
+    onImportProgress: (progress: ImportProgress | null) => void
+    onErrors: (errors: readonly ImportFileError[]) => void
+    stillOpen: () => boolean
+  },
+): Promise<ImportPhotoResult | null> {
+  const { onImportProgress, onErrors, stillOpen } = read
+  const errors: ImportFileError[] = []
+  let found = 0
+  let completed = 0
+  let imported = 0
+  let skipped = 0
+  const say = (done: number, more: readonly ImportFileError[] = []): void => {
+    onImportProgress({
+      total: Math.max(found, done, 1),
+      completed: done,
+      errors: [...errors, ...more],
+      running: true,
+    })
+  }
+  say(0)
+  // Let the tray mount before the first photos land.
+  await yieldForPaint()
+  await yieldForPaint()
+  for (
+    let portion = await walk.next();
+    portion !== null;
+    portion = await walk.next()
+  ) {
+    if (!stillOpen()) {
+      return null
+    }
+    enqueueScannedGalleryList(sourceRootId, portion)
+    // Resolve image-like + extension-less (HEIC sniff); skip clear non-images.
+    const forImport = portion.filter(
+      (entry) => !isClearFolderSkipPath(entry.relativePath),
+    )
+    skipped += portion.length - forImport.length
+    found += forImport.length
+    const before = completed
+    say(before)
+    const result = await importScannedEntriesInBatches(directory, forImport, {
+      sourceRootId,
+      libraryBacked: isLibraryBacked(),
+      listAlreadyEnqueued: true,
+      // a portion's end is not the read's: only the walk's end clears the line
+      onProgress: (progress) => {
+        if (progress !== null) {
+          say(before + progress.completed, progress.errors)
+        }
+      },
+      onErrors,
+    })
+    if (!stillOpen()) {
+      return null
+    }
+    completed = before + forImport.length
+    imported += result.imported
+    skipped += result.skipped
+    errors.push(...result.errors)
+    // the walk goes on: the book still reads (each portion's read ends its own run)
+    setImportRunning(true, found)
+    say(completed)
+  }
+  const ended = await walk.ended
+  if (!stillOpen()) {
+    return null
+  }
+  if (!ended.ok) {
+    setImportRunning(false)
+    onImportProgress(null)
+    setEditorStatus('Could not read photo folder')
+    return null
+  }
+  await persistScannedEntryIndex(sourceRootId, walk.all())
+  if (!stillOpen()) {
+    return null
+  }
+  setImportRunning(false)
+  onImportProgress(null)
+  return { imported, errors, skipped }
+}
+
 /** A read that ended in its book: the skipped non-images, then the browser's import hint. */
 function sayFolderRead(
   result: ImportPhotoResult,
@@ -197,7 +373,7 @@ export async function importFolderIntoBook(
   knownFiles: readonly File[] | null,
   replace: boolean,
   hooks: FolderImportHooks = {},
-  scanned: readonly ScannedEntry[] | null = null,
+  scanned: readonly ScannedEntry[] | FolderWalk | null = null,
 ): Promise<void> {
   const onImportProgress = hooks.onImportProgress ?? (() => undefined)
   const onErrors = hooks.onErrors ?? reportImportErrors
@@ -321,13 +497,17 @@ function noPhotosIn(
   folder: string,
   paths: readonly string[],
 ): MakeBookResult | null {
+  return paths.some(isImportablePhotoPath)
+    ? null
+    : noPhotosAnswer(folder, paths)
+}
+
+/** The no-photos answer of a folder holding `paths`, none of them importable. */
+function noPhotosAnswer(
+  folder: string,
+  paths: readonly string[],
+): MakeBookResult {
   const visible = paths.filter((path) => !isHiddenPhotoPath(path))
-  const importable = visible.some(
-    (path) => isAcceptedPhotoPath(path) && !isHeicByName(path),
-  )
-  if (importable) {
-    return null
-  }
   return {
     ok: false,
     reason: 'no-photos',
@@ -345,12 +525,14 @@ function noPhotosIn(
 async function createAndImport(
   directory: FileSystemDirectoryHandle,
   knownFiles: readonly File[] | null,
-  scanned: readonly ScannedEntry[] | null,
+  scanned: FolderWalk | null,
   hooks: FolderImportHooks,
   /** The book open when the book was asked for: another one opened since, nothing is made. */
   openedFrom: string = photoFolderBookKey(),
+  /** The library's books (their titles), read while the folder is walked. */
+  listing: ReturnType<typeof listLibraryBooks> = listLibraryBooks(),
 ): Promise<MakeBookResult> {
-  const listed = await listLibraryBooks()
+  const listed = await listing
   if (photoFolderBookKey() !== openedFrom) {
     return MAKING_LEFT
   }
@@ -362,6 +544,7 @@ async function createAndImport(
   if (!created.ok) {
     return { ok: false, code: created.code }
   }
+  hooks.onBookOpened?.()
   // The book opens with its empty pages; the folder's photos land in the tray
   // as it is read, its reading line counting them (the tray's Change folder
   // reports the same way); a reload reads on. Nothing is placed: filling is
@@ -397,32 +580,51 @@ async function removeHalfMade(bookId: string): Promise<void> {
 }
 
 /**
- * A new library book from a picked folder: read the folder first (nothing is
- * written when it has no photo), title it after the folder, open it in the
- * editor with its empty pages, bind the folder and import its photos into the
- * tray (none placed). Resolves after the import.
+ * A new library book from a picked folder: walk the folder until its first
+ * importable photo (nothing is written when it has none), title the book
+ * after the folder, open it in the editor with its empty pages, bind the
+ * folder and import its photos into the tray (none placed) as the walk goes
+ * on. Resolves after the import.
  */
 export async function makeBookFromFolder(
   directory: FileSystemDirectoryHandle,
   hooks: FolderImportHooks = {},
 ): Promise<MakeBookResult> {
-  const scanRootId = 'book-from-folder-scan'
   const openedFrom = photoFolderBookKey()
-  const walked = await createFsaAssetSource({
-    rootId: scanRootId,
-    directory,
-  }).scanRoot(scanRootId)
+  const { first, walk } = startFolderWalk(directory)
+  // the titles taken are read while the folder is walked (a folder with no photo reads them for nothing)
+  const listing = listLibraryBooks()
+  const met = await first
+  if (met) {
+    try {
+      return await createAndImport(
+        directory,
+        null,
+        walk,
+        {
+          ...hooks,
+          onBookOpened: () => {
+            walk.resume()
+            hooks.onBookOpened?.()
+          },
+        },
+        openedFrom,
+        listing,
+      )
+    } finally {
+      // no book made (left, or the library refused it): the walk ends on its own, heard by nobody
+      walk.resume()
+    }
+  }
+  const walked = await walk.ended
   if (!walked.ok) {
     return { ok: false, code: walked.code }
   }
-  const noPhotos = noPhotosIn(
+  // the walk met no importable photo by name: the folder has none
+  return noPhotosAnswer(
     directory.name,
-    walked.value.map((entry) => entry.relativePath),
+    walk.all().map((entry) => entry.relativePath),
   )
-  if (noPhotos !== null) {
-    return noPhotos
-  }
-  return createAndImport(directory, null, walked.value, hooks, openedFrom)
 }
 
 /** Test seam: {@link makeBookFromFolder} over Files (Playwright input). */

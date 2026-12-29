@@ -20,6 +20,8 @@ export interface StartState {
   root?: { w: number; h: number }
   /** A folder is carried over the window at the start: the drop frame shown (spec 5: A05, B12). */
   drop?: boolean
+  /** A chosen photo folder is looked through and no photo is found yet: its name on `LookingLine`. */
+  looking?: string
 }
 
 /** One scenario file, `scenarios/<feature>/<nn>-<name>.tsx`: its name on the page and its starting state. */
