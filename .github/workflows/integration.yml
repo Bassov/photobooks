@@ -190,6 +190,7 @@ jobs:
       count: ${{ steps.scope.outputs.count }}
       shards: ${{ steps.scope.outputs.shards }}
       specs: ${{ steps.scope.outputs.specs }}
+      run_specs: ${{ steps.run.outputs.specs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -211,6 +212,19 @@ jobs:
             node scripts/e2e-related.mjs --scope --full --output "$GITHUB_OUTPUT"
           fi
 
+      # The one list a scoped run runs, read by the shard pick, the "Every
+      # listed spec file ran" check and the coverage gate: the scope plus the
+      # still-screen pictures (a shift no related spec measures still shows).
+      # A full run (empty scope) lists them already and stays empty.
+      - name: Specs the run runs
+        id: run
+        env:
+          SCOPE_SPECS: ${{ steps.scope.outputs.specs }}
+        run: |
+          RUN_SPECS="$SCOPE_SPECS"
+          if [ -n "$RUN_SPECS" ]; then RUN_SPECS="$RUN_SPECS e2e/polka-screen-pictures.spec.ts"; fi
+          echo "specs=$RUN_SPECS" | tee -a "$GITHUB_OUTPUT"
+
   # Functional e2e in duration-balanced 1-worker shards (scripts/e2e-shard.mjs,
   # weighted by .github/e2e-shard-durations.json): whole spec files, the
   # reader-gl specs by location. Two workers per runner made WebGL and
@@ -228,7 +242,7 @@ jobs:
         shard: ${{ fromJSON(needs.e2e-scope.outputs.shards) }}
     env:
       SCOPE_COUNT: ${{ needs.e2e-scope.outputs.count }}
-      SCOPE_SPECS: ${{ needs.e2e-scope.outputs.specs }}
+      RUN_SPECS: ${{ needs.e2e-scope.outputs.run_specs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -254,7 +268,7 @@ jobs:
         if: env.SCOPE_COUNT != '0' && steps.playwright-cache.outputs.cache-hit == 'true'
         run: node scripts/ci-apt-retry.mjs pnpm exec playwright install-deps chromium
 
-      # SCOPE_SPECS: exact file filters, empty for the full suite.
+      # RUN_SPECS: exact file filters (e2e-scope run_specs), empty for the full suite.
       - name: Pick shard spec files
         if: env.SCOPE_COUNT != '0'
         env:
@@ -262,9 +276,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-shard/list.json
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
-          read -r -a SCOPE <<< "$SCOPE_SPECS"
-          # The still-screen pictures run in every scoped run (a full run lists them already): a shift no related spec measures still shows.
-          if [ "${#SCOPE[@]}" -gt 0 ]; then SCOPE+=(e2e/polka-screen-pictures.spec.ts); fi
+          read -r -a SCOPE <<< "$RUN_SPECS"
           pnpm exec playwright test --project=chromium --grep-invert "frame-budget gates" --list --reporter=json "${SCOPE[@]}" > /dev/null
           node scripts/e2e-shard.mjs pick --list e2e-shard/list.json --shard "$SHARD" > e2e-shard/files.txt
           cat e2e-shard/files.txt
@@ -334,7 +346,7 @@ jobs:
       e2e_report: ${{ steps.e2e-report.outputs.outcome }}
     env:
       SCOPE_COUNT: ${{ needs.e2e-scope.outputs.count }}
-      SCOPE_SPECS: ${{ needs.e2e-scope.outputs.specs }}
+      RUN_SPECS: ${{ needs.e2e-scope.outputs.run_specs }}
     steps:
       - uses: actions/checkout@v7
 
@@ -363,7 +375,7 @@ jobs:
           E2E_LANE: functional
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-shard/list.json
         run: |
-          read -r -a SCOPE <<< "$SCOPE_SPECS"
+          read -r -a SCOPE <<< "$RUN_SPECS"
           pnpm exec playwright test --project=chromium --grep-invert "frame-budget gates" --list --reporter=json "${SCOPE[@]}" > /dev/null
           node scripts/e2e-shard.mjs verify --list e2e-shard/list.json --report test-results/e2e-results.json
 
@@ -379,7 +391,10 @@ jobs:
       # Empty lcov: allowed (upload=false, Codecov skipped) only for a PR scope
       # of `e2e/kit-*` specs, which drive the uninstrumented /uikit/; a
       # product spec in scope or the full suite still fails
-      # (scripts/e2e-coverage-gate.mjs).
+      # (scripts/e2e-coverage-gate.mjs). `--specs` gets the specs the shards
+      # ran (run_specs): a scoped run always adds the still-screen pictures,
+      # a product spec on the instrumented app, so a scoped run never has
+      # only kit specs.
       - name: Merge e2e coverage
         id: e2e-coverage-merge
         if: always() && steps.e2e-coverage-download.outcome == 'success'
@@ -387,7 +402,7 @@ jobs:
           SCOPE_FULL: ${{ needs.e2e-scope.outputs.full }}
         run: |
           pnpm coverage:e2e
-          node scripts/e2e-coverage-gate.mjs --lcov coverage-e2e/lcov.info --full "$SCOPE_FULL" --specs "$SCOPE_SPECS" --output "$GITHUB_OUTPUT"
+          node scripts/e2e-coverage-gate.mjs --lcov coverage-e2e/lcov.info --full "$SCOPE_FULL" --specs "$RUN_SPECS" --output "$GITHUB_OUTPUT"
 
       - name: Upload e2e coverage to Codecov
         id: e2e-codecov

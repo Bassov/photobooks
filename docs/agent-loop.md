@@ -70,7 +70,9 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 ### 12 · Thin finish
 
-- `pnpm -s agent finish --title "…" --body-file …` — push + create/update PR only. CI evidence: read failures with `gh run view <id> --log-failed` (or `pnpm agent ci-brief`) and fetch artifacts with `gh run download <id> -n <name> -D .cache/agent/ci`.
+- `pnpm -s agent finish --title "…" --body-file …` — push + create/update PR only. From rig v0.2.29, before the push it runs the e2e specs the branch adds or changes 16 times on the built app (functional lane, `--max-failures=1`; `E2E_PREPUSH_REPEATS` overrides, `0` = off). A failed repeat stops at stage `e2e-repeat` with nothing pushed: make the spec deterministic, commit, run finish again; never quarantine your own spec. The 16 is measured (four weeks of main flakes, all about 1 in 160 runs; 16 repeats miss a 1-in-4 flake with 1 % chance, ~5 min for a median spec).
+- From rig v0.2.30 finish then runs the unit tests and e2e specs the branch adds or changes on the old code (the merge base's product code with this branch's tests, in a temporary worktree) and writes `## Tests on the old code` into the PR body by itself: test | fails on the old code | reason, and the time the step took (seconds for unit tests, 1–2 min with an e2e spec, which builds the old app). A `fix` item whose test passes there, or gives no result, stops at stage `old-code` with nothing pushed: make the test catch the bug, commit, run finish again; do not write "fails when the fix is reverted" by hand. A test of a new module counts as failing. A test that guards behaviour the branch keeps gets a comment `old-code-guard: <one line of why>`: not run, shown as a guard, never stops the finish. `pnpm agent old-code --base X^ --head X --kind fix` checks a merged fix. `test-audit.yml` files the monthly test finding (tests that repeat another or only check a constant) as an issue for the queue; it deletes nothing.
+- CI evidence: read failures with `gh run view <id> --log-failed` (or `pnpm agent ci-brief`) and fetch artifacts with `gh run download <id> -n <name> -D .cache/agent/ci`.
 
 ### 13 · CI fix (fresh session)
 

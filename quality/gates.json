@@ -24,12 +24,7 @@
   },
   "mutation": {
     "disableBudget": 10,
-    "temporaryExcludes": [
-      {
-        "path": "src/assets/scanWalk.ts",
-        "until": "scan-walk-mutation"
-      }
-    ]
+    "temporaryExcludes": []
   },
   "checks": {
     "core": [

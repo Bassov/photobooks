@@ -1,5 +1,6 @@
 import type { AssetDirectoryHandle } from './fsa/handles'
 import type { ScanWorkerRequest, ScanWorkerResponse } from './scan.worker'
+import { isImportablePhotoPath } from './importablePhoto'
 import { walkAssetDirectory } from './scanWalk'
 import type { ScannedEntry, WalkedEntry } from './types'
 
@@ -28,19 +29,35 @@ export function resetScanWorker(): void {
   requestCounter = 0
 }
 
-function requestScan(message: ScanWorkerRequest): Promise<ScannedEntry[]> {
+function requestScan(
+  message: ScanWorkerRequest,
+  hooks: PortionHooks = {},
+): Promise<ScannedEntry[]> {
   const worker = getScanWorker()
   return new Promise((resolve, reject) => {
     const onMessage = (event: MessageEvent<ScanWorkerResponse>) => {
-      if (event.data.id !== message.id) {
+      const data = event.data
+      if (data.id !== message.id) {
+        return
+      }
+      if (data.ok && 'first' in data) {
+        // the walk waits at its first photo until the caller is done with it
+        const resume = (): void => {
+          worker.postMessage({ id: message.id, kind: 'resume' })
+        }
+        void Promise.resolve(hooks.onFirst?.()).then(resume, resume)
+        return
+      }
+      if (data.ok && 'portion' in data) {
+        hooks.onPortion?.(data.portion)
         return
       }
       cleanup()
-      if (!event.data.ok) {
-        reject(new Error(event.data.error))
+      if (!data.ok) {
+        reject(new Error(data.error))
         return
       }
-      resolve(event.data.entries)
+      resolve(data.entries)
     }
     // A failed worker (crash, script gone after a redeploy, unreadable reply)
     // is dropped; the next scan starts a fresh one. Every request waiting on
@@ -93,6 +110,44 @@ export async function scanDirectoryInWorker(
       return walkAssetDirectory(directory)
     }
     throw error
+  }
+}
+
+/** What a portioned walk tells its caller as it goes (the walk's own `isFirst` is the importable-photo test).
+ *  A portion holds names, sizes and times (no `File` from the worker). */
+export interface PortionHooks {
+  /** A promise it returns holds the walk's listing until it settles (the page makes its book undisturbed). */
+  onFirst?: () => void | Promise<void>
+  onPortion?: (entries: ScannedEntry[]) => void
+}
+
+/**
+ * Walk a directory handle inside the scan worker, handing its first importable
+ * photo (`onFirst`, by name) and its files in portions (`onPortion`) over as
+ * they come; resolves once the walk ends (the portions are the list).
+ */
+export async function scanDirectoryInPortions(
+  directory: AssetDirectoryHandle | FileSystemDirectoryHandle,
+  hooks: PortionHooks,
+): Promise<void> {
+  try {
+    await requestScan(
+      {
+        id: nextScanId(),
+        kind: 'directory',
+        directory: directory as AssetDirectoryHandle,
+        portions: true,
+      },
+      hooks,
+    )
+  } catch (error) {
+    if (!isDataCloneError(error)) {
+      throw error
+    }
+    await walkAssetDirectory(directory, '', {
+      ...hooks,
+      isFirst: isImportablePhotoPath,
+    })
   }
 }
 

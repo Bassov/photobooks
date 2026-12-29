@@ -770,6 +770,7 @@ describe('photoRootSession module start', () => {
       photoAccessRefused: false,
       photoFolderLabel: null,
       hasPhotoFolder: false,
+      photoFolderChecking: false,
     })
   })
 })

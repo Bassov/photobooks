@@ -19,11 +19,14 @@ const picker = vi.hoisted(() => ({
 }))
 vi.mock('../../photo/pickPhotos', () => picker)
 
-const { useMakeBook, MAKE_FAILED } = await import('./useMakeBook')
+const { useMakeBook, MAKE_FAILED, LOOKING_AFTER_MS } =
+  await import('./useMakeBook')
 const { ToastQueue } = await import('../kit')
 const { NOT_A_FOLDER } = await import('../kitStart')
 
 const TRIP = { kind: 'directory', name: 'Trip' } as FileSystemDirectoryHandle
+/** The making tells the hook when its book opened (the looking line goes). */
+const OPENED_HOOK = { onBookOpened: expect.any(Function) as () => void }
 
 afterEach(() => {
   cleanup()
@@ -55,6 +58,62 @@ function dropOf(handle: (() => Promise<FileSystemHandle | null>) | null) {
   return { items: [{ kind: 'string' }, item] } as unknown as DataTransfer
 }
 
+describe('useMakeBook looking', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('names the folder only once it gave no photo for a while, and drops it when the book opens', async () => {
+    vi.useFakeTimers()
+    const made = later<MakeBookResult>()
+    picker.pickFolderWithDirectoryPicker.mockResolvedValue({ directory: TRIP })
+    engine.makeBookFromFolder.mockReturnValue(made.promise)
+    const { result } = hook()
+
+    await act(async () => {
+      result.current.choose()
+      await vi.advanceTimersByTimeAsync(LOOKING_AFTER_MS - 1)
+    })
+    expect(result.current.looking).toBeNull()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
+    expect(result.current.looking).toBe('Trip')
+
+    const [, hooks] = engine.makeBookFromFolder.mock.calls[0] as unknown as [
+      unknown,
+      { onBookOpened: () => void },
+    ]
+    act(() => {
+      hooks.onBookOpened()
+    })
+    expect(result.current.looking).toBeNull()
+    await act(async () => {
+      made.settle({ ok: true, book: {} as never })
+      await made.promise
+    })
+  })
+
+  it('a folder that ends without a photo before the line drops the line’s timer', async () => {
+    vi.useFakeTimers()
+    picker.pickFolderWithDirectoryPicker.mockResolvedValue({ directory: TRIP })
+    engine.makeBookFromFolder.mockResolvedValue({
+      ok: false,
+      reason: 'no-photos',
+      folder: 'Trip',
+      files: null,
+    })
+    const { result } = hook()
+
+    await act(async () => {
+      result.current.choose()
+      await vi.advanceTimersByTimeAsync(LOOKING_AFTER_MS * 2)
+    })
+    expect(result.current.looking).toBeNull()
+    expect(result.current.noPhotos).toEqual({ folder: 'Trip', files: null })
+  })
+})
+
 describe('useMakeBook', () => {
   it('makes the book from the chosen folder, off while reading', async () => {
     const made = later<MakeBookResult>()
@@ -67,7 +126,7 @@ describe('useMakeBook', () => {
     })
     expect(result.current.reading).toBe(true)
     await waitFor(() => {
-      expect(engine.makeBookFromFolder).toHaveBeenCalledWith(TRIP)
+      expect(engine.makeBookFromFolder).toHaveBeenCalledWith(TRIP, OPENED_HOOK)
     })
     // a second press while reading asks nothing
     act(() => {
@@ -139,7 +198,7 @@ describe('useMakeBook', () => {
     await waitFor(() => {
       expect(result.current.reading).toBe(false)
     })
-    expect(engine.makeBookFromFolder).toHaveBeenCalledWith(TRIP)
+    expect(engine.makeBookFromFolder).toHaveBeenCalledWith(TRIP, OPENED_HOOK)
     expect(result.current.noPhotos).toBeNull()
     expect(add).not.toHaveBeenCalled()
   })
@@ -202,7 +261,7 @@ describe('useMakeBook', () => {
     await waitFor(() => {
       expect(result.current.reading).toBe(false)
     })
-    expect(engine.makeBookFromFolder).toHaveBeenCalledWith(TRIP)
+    expect(engine.makeBookFromFolder).toHaveBeenCalledWith(TRIP, OPENED_HOOK)
     expect(picker.pickFolderWithDirectoryPicker).not.toHaveBeenCalled()
     expect(add).not.toHaveBeenCalled()
   })

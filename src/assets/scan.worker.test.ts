@@ -155,4 +155,70 @@ describe('scan.worker shell', () => {
       error: 'Scan worker failed',
     })
   })
+
+  it('a portioned walk posts its first photo and portions, then an empty list', async () => {
+    const entry = {
+      relativePath: 'a.jpg',
+      byteSize: 1,
+      mtimeMs: 1,
+      file: new File([new Uint8Array(1)], 'a.jpg'),
+    }
+    let asked: ((path: string) => boolean) | undefined
+    vi.mocked(walkAssetDirectory).mockImplementation(
+      async (_directory, _prefix, hooks) => {
+        asked = hooks?.isFirst
+        // the listing waits at its first photo until the page resumes it
+        await hooks?.onFirst?.()
+        hooks?.onPortion?.([entry])
+        return [entry]
+      },
+    )
+    const postMessage = vi.fn()
+    Object.defineProperty(globalThis, 'postMessage', {
+      configurable: true,
+      value: postMessage,
+    })
+
+    await import('./scan.worker')
+    const handler = (
+      globalThis as typeof globalThis & {
+        onmessage: ((event: MessageEvent) => void) | null
+      }
+    ).onmessage
+    const tree = createMemoryAssetDirectory()
+    handler?.({
+      data: {
+        id: 'p1',
+        kind: 'directory',
+        directory: tree.root,
+        portions: true,
+      },
+    } as MessageEvent)
+
+    await vi.waitFor(() => {
+      expect(postMessage).toHaveBeenCalledOnce()
+    })
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10)
+    })
+    expect(postMessage).toHaveBeenCalledOnce()
+    handler?.({ data: { id: 'other', kind: 'resume' } } as MessageEvent)
+    handler?.({ data: { id: 'p1', kind: 'resume' } } as MessageEvent)
+
+    await vi.waitFor(() => {
+      expect(postMessage).toHaveBeenCalledTimes(3)
+    })
+    expect(postMessage.mock.calls.map((call) => call[0] as unknown)).toEqual([
+      { id: 'p1', ok: true, first: true },
+      // no `File` crosses over in a portion
+      {
+        id: 'p1',
+        ok: true,
+        portion: [{ relativePath: 'a.jpg', byteSize: 1, mtimeMs: 1 }],
+      },
+      { id: 'p1', ok: true, entries: [] },
+    ])
+    expect(asked?.('a.jpg')).toBe(true)
+    expect(asked?.('notes.txt')).toBe(false)
+  })
 })

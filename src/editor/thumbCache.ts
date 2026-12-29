@@ -1,6 +1,9 @@
 import { getDerivedCache } from '../assets/derivedCache/instance'
 import { THUMB_PRESET_ID } from '../assets/derivedCache/presets'
-import { revokeObjectUrlWhenUnused } from '../lib/objectUrlRevoke'
+import {
+  isObjectUrlReferenced,
+  revokeObjectUrlWhenUnused,
+} from '../lib/objectUrlRevoke'
 import {
   assetScope,
   bindAssetScope,
@@ -44,9 +47,13 @@ const HYDRATE_CONCURRENCY = 4
 /** DerivedCache reads the restore bulk pass keeps in flight. */
 const BULK_HYDRATE_CONCURRENCY = 24
 
-/** One hot thumb: the object URL lives as long as the entry. */
+/** A made URL nobody watches is released after this long (a tile mounts and subscribes well within it). */
+const URL_RELEASE_MS = 1000
+
+/** One hot thumb: the bytes, and the object URL while something reads it. */
 interface ThumbEntry {
   blob: Blob
+  /** `''` until the first `getThumbUrl`; back to `''` when the release sweep frees it. */
   url: string
   byteLength: number
   assetId: string
@@ -61,6 +68,11 @@ interface ThumbEntry {
 const entries = new Map<string, ThumbEntry>()
 let totalBytes = 0
 let byteBudget = DEFAULT_BYTE_BUDGET
+/** Entries that hold a made URL (scoped keys). */
+const liveUrls = new Map<string, ThumbEntry>()
+/** Entries holding a URL that may be unwatched now: the next sweep frees each that nothing holds. */
+const releaseCandidates = new Map<string, ThumbEntry>()
+let releaseTimer: ReturnType<typeof setTimeout> | undefined
 
 const assetListeners = new Map<string, Set<() => void>>()
 const publishListeners = new Set<() => void>()
@@ -165,6 +177,10 @@ subscribeBookStore(noteAssetScope)
  */
 subscribeAssetScope(() => {
   stopBookWork()
+  // The left book's URLs are watched by none of its tiles now.
+  for (const key of liveUrls.keys()) {
+    listForRelease(key)
+  }
   queueMicrotask(notifyAllTiles)
 })
 
@@ -219,8 +235,45 @@ function notifyAsset(assetId: string): void {
 function removeEntry(key: string, entry: ThumbEntry): void {
   entries.delete(key)
   totalBytes -= entry.byteLength
+  releaseUrl(key, entry)
+}
+
+/** Free the entry's URL, if it has one; the bytes stay. */
+function releaseUrl(key: string, entry: ThumbEntry): void {
+  liveUrls.delete(key)
+  releaseCandidates.delete(key)
+  if (entry.url === '') {
+    return
+  }
   // A mounted img may still show it until its notify lands.
   revokeObjectUrlWhenUnused(entry.url)
+  entry.url = ''
+}
+
+function scheduleUrlRelease(): void {
+  if (releaseTimer !== undefined || releaseCandidates.size === 0) {
+    return
+  }
+  releaseTimer = setTimeout(sweepUrls, URL_RELEASE_MS)
+}
+
+/**
+ * Free each candidate URL that no tile watches (or of a book not open) and no element shows; a shown one (a
+ * reader without a subscription: the making, a carry ghost) waits for the next sweep. Runs from a timer, never
+ * inside a render, so a snapshot read twice in one render reads the same URL.
+ */
+function sweepUrls(): void {
+  releaseTimer = undefined
+  const scope = assetScope()
+  for (const [key, entry] of releaseCandidates) {
+    if (entry.scope === scope && assetListeners.has(entry.assetId)) {
+      // watched again: its last unsubscribe lists it anew
+      releaseCandidates.delete(key)
+    } else if (!isObjectUrlReferenced(entry.url)) {
+      releaseUrl(key, entry)
+    }
+  }
+  scheduleUrlRelease()
 }
 
 function evictOverBudget(): void {
@@ -236,7 +289,7 @@ function evictOverBudget(): void {
   }
 }
 
-/** Create the object URL as soon as bytes arrive; replace revokes the old one. */
+/** Keep the bytes; the object URL waits for its first read. Replace releases the old one. */
 function storeThumb(assetId: string, blob: Blob): void {
   const key = scopedAssetKey(assetId)
   const prior = entries.get(key)
@@ -245,7 +298,7 @@ function storeThumb(assetId: string, blob: Blob): void {
   }
   entries.set(key, {
     blob,
-    url: URL.createObjectURL(blob),
+    url: '',
     byteLength: blob.size,
     assetId,
     scope: assetScope(),
@@ -384,7 +437,18 @@ export function subscribeThumb(
     set.delete(listener)
     if (set.size === 0) {
       assetListeners.delete(assetId)
+      // Released later, not now: a re-subscribe in the same commit keeps it.
+      listForRelease(scopedAssetKey(assetId))
     }
+  }
+}
+
+/** An entry whose URL may be unwatched now goes on the next sweep's list; one with no URL has nothing to free. */
+function listForRelease(key: string): void {
+  const entry = liveUrls.get(key)
+  if (entry !== undefined) {
+    releaseCandidates.set(key, entry)
+    scheduleUrlRelease()
   }
 }
 
@@ -400,9 +464,23 @@ export function getThumbPublishGeneration(): number {
   return publishGeneration
 }
 
-/** O(1) snapshot read: the URL exists from the moment the bytes arrive. */
+/**
+ * O(1) snapshot read: the URL is made on the first read of the entry and stays the same until the release sweep
+ * frees it (no tile watches it and no element shows it) or the entry goes.
+ */
 export function getThumbUrl(assetId: string): string | undefined {
-  return entries.get(scopedAssetKey(assetId))?.url
+  const key = scopedAssetKey(assetId)
+  const entry = entries.get(key)
+  if (entry === undefined) {
+    return undefined
+  }
+  if (entry.url === '') {
+    entry.url = URL.createObjectURL(entry.blob)
+    liveUrls.set(key, entry)
+    // read before its tile subscribes, or by a reader that never does: the sweep frees it if nothing holds it then
+    listForRelease(key)
+  }
+  return entry.url
 }
 
 /** True when this session holds the open book's thumb bytes for the asset. */
@@ -824,14 +902,16 @@ export function setThumbCacheByteBudgetForTests(bytes?: number): void {
   evictOverBudget()
 }
 
-/** Test seam: hot entries, their bytes, and queued notifies / reads. */
+/** Test seam: hot entries, their made URLs, their bytes, and queued notifies / reads. */
 export function getThumbCacheStatsForTests(): {
   entries: number
+  urls: number
   bytes: number
   pending: number
 } {
   return {
     entries: entries.size,
+    urls: liveUrls.size,
     bytes: totalBytes,
     pending: pendingNotify.size + hydrateQueue.size + hydrateInflight.size,
   }
@@ -847,6 +927,8 @@ export function resetThumbCache(): void {
   flushWatchdogTimer = undefined
   clearTimeout(quietFlushTimer)
   quietFlushTimer = undefined
+  clearTimeout(releaseTimer)
+  releaseTimer = undefined
   unwatchRetains?.()
   unwatchRetains = undefined
   for (const [key, entry] of entries) {

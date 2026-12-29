@@ -1,6 +1,7 @@
 import { subscribeAssetSourceRetains } from '../../photo/assetSources'
 import { getBookStoreSnapshot, subscribeBookStore } from '../bookStore'
 import {
+  photoFolderCheckRunning,
   subscribePhotoRootSession,
   withheldPhotoRootId,
 } from '../photoRootSession'
@@ -41,9 +42,13 @@ export function relinkDetectKey(
   galleryKey: string,
   importRunning: boolean,
   withheldRootId: string | null = null,
+  folderChecking = false,
 ): string {
   const base = `${bookId ?? ''}:${galleryKey}:${importRunning ? '1' : '0'}`
-  return withheldRootId === null ? base : `${base}:withheld:${withheldRootId}`
+  const keyed =
+    withheldRootId === null ? base : `${base}:withheld:${withheldRootId}`
+  // the folder check's end changes the key: what is really not in the folder is marked at once
+  return folderChecking ? `${keyed}:checking` : keyed
 }
 
 /**
@@ -78,6 +83,7 @@ export function syncRelinkAutoDetect(attached?: ReadonlySet<string>): void {
     galleryKey,
     store.importRunning,
     withheldPhotoRootId(),
+    photoFolderCheckRunning(),
   )
   if (key === lastKey) {
     if (attached !== undefined) {

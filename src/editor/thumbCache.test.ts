@@ -67,6 +67,9 @@ function mockObjectUrls(prefix: string) {
   return vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
 }
 
+/** The `createObjectURL` spy `mockObjectUrls` put in place (a spy taken again is the same spy). */
+const madeUrls = () => vi.spyOn(URL, 'createObjectURL')
+
 function bytes(...values: number[]): ArrayBuffer {
   return new Uint8Array(values).buffer
 }
@@ -331,6 +334,7 @@ describe('thumbCache', () => {
     const revoke = mockObjectUrls('upd')
     const listener = listen('a')
     setThumbUrl('a', bytes(1), 'image/jpeg')
+    expect(getThumbUrl('a')).toBe('blob:upd-1')
     setThumbUrl('a', bytes(9, 9), 'image/png')
     expect(revoke).toHaveBeenCalledWith('blob:upd-1')
     expect(getThumbCacheStatsForTests()).toMatchObject({
@@ -365,6 +369,7 @@ describe('thumbCache', () => {
     mockObjectUrls('re')
     const listener = listen('re')
     setThumbUrl('re', bytes(1), 'image/jpeg')
+    expect(getThumbUrl('re')).toBe('blob:re-1')
     resetThumbCache()
     rafQueue.length = 0
     listener.mockClear()
@@ -421,6 +426,7 @@ describe('thumbCache', () => {
     expect(getThumbUrl('a1')).toBeUndefined()
     expect(getThumbCacheStatsForTests()).toEqual({
       entries: 0,
+      urls: 0,
       bytes: 0,
       pending: 0,
     })
@@ -530,6 +536,7 @@ describe('thumbCache', () => {
     })
     expect(getThumbCacheStatsForTests()).toEqual({
       entries: 1,
+      urls: 1,
       bytes: 3,
       pending: 0,
     })
@@ -654,6 +661,8 @@ describe('thumbCache', () => {
     setThumbCacheByteBudgetForTests(4)
     setThumbUrl('a', bytes(1, 1), 'image/jpeg')
     setThumbUrl('b', bytes(2, 2), 'image/jpeg')
+    getThumbUrl('a')
+    getThumbUrl('b')
     // Mount touches `a`, so `b` is now the least recently used.
     ensureThumb('a')
     setThumbUrl('c', bytes(3, 3), 'image/jpeg')
@@ -712,9 +721,11 @@ describe('thumbCache', () => {
     setThumbCacheByteBudgetForTests(4)
     open('book-a')
     setThumbUrl('a1', bytes(1, 1), 'image/jpeg')
+    getThumbUrl('a1')
     open('book-b')
     listen('a1')
     setThumbUrl('b1', bytes(2, 2), 'image/jpeg')
+    getThumbUrl('b1')
     setThumbUrl('a1', bytes(3, 3), 'image/jpeg')
 
     expect(getThumbUrl('a1')).toBe('blob:left-3')
@@ -729,7 +740,7 @@ describe('thumbCache', () => {
     listen('a')
     setThumbUrl('a', bytes(1), 'image/jpeg')
     const img = document.createElement('img')
-    img.setAttribute('src', 'blob:shown-1')
+    img.setAttribute('src', getThumbUrl('a') ?? '')
     document.body.append(img)
     try {
       setThumbUrl('a', bytes(2), 'image/jpeg')
@@ -752,12 +763,16 @@ describe('thumbCache', () => {
     listen('b')
     setThumbCacheByteBudgetForTests(2)
     setThumbUrl('a', bytes(1, 1), 'image/jpeg')
+    expect(getThumbUrl('a')).toBe('blob:mounted-1')
     setThumbUrl('b', bytes(2, 2), 'image/jpeg')
+    expect(getThumbUrl('b')).toBe('blob:mounted-2')
     setThumbUrl('c', bytes(3, 3), 'image/jpeg')
     expect(getThumbUrl('a')).toBe('blob:mounted-1')
     expect(getThumbUrl('b')).toBe('blob:mounted-2')
     expect(getThumbUrl('c')).toBeUndefined()
-    expect(revoke).toHaveBeenCalledWith('blob:mounted-3')
+    // `c` went before anything read it: it never had a URL to revoke
+    expect(madeUrls()).toHaveBeenCalledTimes(2)
+    expect(revoke).not.toHaveBeenCalled()
     expect(getThumbCacheStatsForTests().bytes).toBe(4)
   })
 
@@ -765,6 +780,8 @@ describe('thumbCache', () => {
     mockObjectUrls('shrink')
     setThumbUrl('a', bytes(1, 1), 'image/jpeg')
     setThumbUrl('b', bytes(2, 2), 'image/jpeg')
+    getThumbUrl('a')
+    getThumbUrl('b')
     setThumbCacheByteBudgetForTests(2)
     expect(getThumbUrl('a')).toBeUndefined()
     expect(getThumbUrl('b')).toBe('blob:shrink-2')
@@ -775,7 +792,9 @@ describe('thumbCache', () => {
     const revoke = mockObjectUrls('rm')
     const listener = listen('a')
     setThumbUrl('a', bytes(1), 'image/jpeg')
+    getThumbUrl('a')
     setThumbUrl('keep', bytes(2), 'image/jpeg')
+    getThumbUrl('keep')
     rafQueue.shift()?.(0)
     listener.mockClear()
 
@@ -785,6 +804,177 @@ describe('thumbCache', () => {
     expect(getThumbUrl('keep')).toBe('blob:rm-2')
     rafQueue.shift()?.(0)
     expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  describe('URLs on demand', () => {
+    const ids = Array.from({ length: 1000 }, (_, i) => `p${String(i)}`)
+    const RELEASE_MS = 1000
+
+    function storeAll(): void {
+      for (const id of ids) {
+        setThumbUrl(id, bytes(1), 'image/jpeg')
+      }
+    }
+
+    it('1,000 thumbs stored with none drawn make no URL', () => {
+      mockObjectUrls('none')
+      storeAll()
+      expect(madeUrls()).not.toHaveBeenCalled()
+      expect(getThumbCacheStatsForTests()).toMatchObject({
+        entries: 1000,
+        urls: 0,
+      })
+    })
+
+    it('a read makes the URL once; every later read returns the same one', () => {
+      mockObjectUrls('once')
+      setThumbUrl('a', bytes(1), 'image/jpeg')
+      listen('a')
+      expect(getThumbUrl('a')).toBe('blob:once-1')
+      expect(getThumbUrl('a')).toBe('blob:once-1')
+      expect(madeUrls()).toHaveBeenCalledTimes(1)
+      expect(getThumbCacheStatsForTests().urls).toBe(1)
+    })
+
+    it('a scroll through 1,000 drawn tiles leaves only the drawn ones with a URL', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const revoke = mockObjectUrls('scroll')
+      storeAll()
+      const WINDOW = 40
+      const STEP = 20
+      const mounted = new Map<string, () => void>()
+      let most = 0
+      for (let lo = 0; lo + WINDOW <= ids.length; lo += STEP) {
+        const drawn = new Set(ids.slice(lo, lo + WINDOW))
+        for (const [id, off] of mounted) {
+          if (!drawn.has(id)) {
+            off()
+            mounted.delete(id)
+          }
+        }
+        for (const id of drawn) {
+          if (!mounted.has(id)) {
+            // a tile reads its snapshot as it renders, then subscribes
+            expect(getThumbUrl(id)).toMatch(/^blob:scroll-/)
+            mounted.set(
+              id,
+              subscribeThumb(id, () => undefined),
+            )
+          }
+        }
+        vi.advanceTimersByTime(100)
+        most = Math.max(most, getThumbCacheStatsForTests().urls)
+      }
+      // a sweep a second frees what the strip left behind
+      expect(most).toBeLessThan(WINDOW + (RELEASE_MS / 100 + 1) * STEP * 2)
+      vi.advanceTimersByTime(RELEASE_MS * 2)
+      expect(getThumbCacheStatsForTests().urls).toBe(WINDOW)
+      expect(revoke).toHaveBeenCalledTimes(ids.length - WINDOW)
+      for (const id of mounted.keys()) {
+        expect(getThumbUrl(id)).toMatch(/^blob:scroll-/)
+      }
+      for (const off of mounted.values()) {
+        off()
+      }
+      vi.advanceTimersByTime(RELEASE_MS)
+      expect(getThumbCacheStatsForTests().urls).toBe(0)
+      // the bytes stay: a tile drawn again gets a new URL at once
+      expect(getThumbCacheStatsForTests().entries).toBe(ids.length)
+      expect(getThumbUrl('p0')).toMatch(/^blob:scroll-/)
+    })
+
+    it('a tile that subscribes again in the same commit keeps its URL', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const revoke = mockObjectUrls('again')
+      setThumbUrl('a', bytes(1), 'image/jpeg')
+      const off = subscribeThumb('a', () => undefined)
+      expect(getThumbUrl('a')).toBe('blob:again-1')
+      off()
+      listen('a')
+      vi.advanceTimersByTime(RELEASE_MS * 2)
+      expect(getThumbUrl('a')).toBe('blob:again-1')
+      expect(revoke).not.toHaveBeenCalled()
+      // a watched URL leaves the list: no sweep runs on for it
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('a sweep after the entry went, or after a tile with no thumb left, frees nothing and stops', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const revoke = mockObjectUrls('gone')
+      setThumbUrl('a', bytes(1), 'image/jpeg')
+      expect(getThumbUrl('a')).toBe('blob:gone-1')
+      removeFailedImportAsset('a')
+      expect(revoke).toHaveBeenCalledTimes(1)
+      subscribeThumb('none', () => undefined)()
+      vi.advanceTimersByTime(RELEASE_MS * 2)
+      expect(revoke).toHaveBeenCalledTimes(1)
+      expect(getThumbCacheStatsForTests().urls).toBe(0)
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('reset stops a sweep that waits', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      mockObjectUrls('reset')
+      setThumbUrl('a', bytes(1), 'image/jpeg')
+      setThumbUrl('b', bytes(1), 'image/jpeg')
+      getThumbUrl('a')
+      getThumbUrl('b')
+      // one sweep for all the URLs listed
+      expect(vi.getTimerCount()).toBe(1)
+      resetThumbCache()
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('a URL read with no tile watching is freed by the sweep once no element shows it', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const revoke = mockObjectUrls('shown')
+      setThumbUrl('a', bytes(1), 'image/jpeg')
+      const url = getThumbUrl('a') ?? ''
+      const img = document.createElement('img')
+      img.setAttribute('src', url)
+      document.body.append(img)
+      try {
+        await vi.advanceTimersByTimeAsync(RELEASE_MS * 3)
+        expect(getThumbUrl('a')).toBe(url)
+        expect(revoke).not.toHaveBeenCalled()
+      } finally {
+        img.remove()
+      }
+      // the DOM scan is read once per task: the removal shows from the next one
+      await vi.advanceTimersByTimeAsync(RELEASE_MS)
+      expect(revoke).toHaveBeenCalledWith(url)
+      expect(getThumbCacheStatsForTests().urls).toBe(0)
+      expect(getThumbUrl('a')).toBe('blob:shown-2')
+    })
+
+    it('the URLs of a book left are freed, its bytes kept for a return', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const revoke = mockObjectUrls('away')
+      const open = (id: string) => {
+        resetBookStore({
+          book: makeBook({ id }),
+          sessionMeta: new Map(),
+          importRunning: false,
+          importExpectedCount: 0,
+        })
+      }
+      open('book-a')
+      setThumbUrl('a1', bytes(1), 'image/jpeg')
+      listen('a1')
+      expect(getThumbUrl('a1')).toBe('blob:away-1')
+      // watched: the sweep keeps it and lists it no more
+      vi.advanceTimersByTime(RELEASE_MS)
+      expect(revoke).not.toHaveBeenCalled()
+      open('book-b')
+      vi.advanceTimersByTime(RELEASE_MS)
+      expect(revoke).toHaveBeenCalledWith('blob:away-1')
+      expect(getThumbCacheStatsForTests()).toMatchObject({
+        entries: 1,
+        urls: 0,
+      })
+      open('book-a')
+      expect(getThumbUrl('a1')).toBe('blob:away-2')
+    })
   })
 
   describe('DerivedCache hydrate queue', () => {

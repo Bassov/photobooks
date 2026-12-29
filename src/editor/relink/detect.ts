@@ -1,7 +1,10 @@
 import type { Asset } from '../../core'
 import { getAssetSource } from '../../photo/assetSources'
 import { getBookStoreSnapshot } from '../bookStore'
-import { withheldPhotoRootId } from '../photoRootSession'
+import {
+  photoFolderCheckRunning,
+  withheldPhotoRootId,
+} from '../photoRootSession'
 import {
   dropRelinkStatuses,
   replaceRelinkStatuses,
@@ -64,8 +67,13 @@ export function detectMissingAssets(options?: { openDialog?: boolean }): {
   if (store.importRunning) {
     return { missing: 0 }
   }
-  const book = store.book
   const next = new Map<string, RelinkStatus>()
+  // the folder check has not ended: a photo with no file yet is not known yet, and an earlier mark goes
+  if (photoFolderCheckRunning()) {
+    replaceRelinkStatuses(next)
+    return { missing: 0 }
+  }
+  const book = store.book
   // a folder Chrome asks again for: its photos wait for `Allow access`, they are not missing
   const withheld = withheldPhotoRootId()
 
