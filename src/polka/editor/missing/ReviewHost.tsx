@@ -26,10 +26,10 @@ import {
   replaceRelinkStatuses,
   subscribeRelink,
 } from '../../../editor/relink/statusStore'
-import { MissingReview } from '../../kitBook'
+import { MissingReview, type RemovedPhoto } from '../../kitBook'
 import { say } from '../state/toasts'
 import { RemoveHost } from '../tray/RemoveHost'
-import { pagesOf, removedText } from '../tray/useRemove'
+import { removedPhoto, removedText } from '../tray/useRemove'
 import {
   folderFiles,
   missingRows,
@@ -73,9 +73,10 @@ export function ReviewHost() {
   const [looking, setLooking] = useState<string | null>(null)
   const [foundIn, setFoundIn] = useState(folder)
   // the row whose photo is in a frame, while the question before it leaves stands
-  const [asking, setAsking] = useState<{ id: string; pages: string } | null>(
-    null,
-  )
+  const [asking, setAsking] = useState<{
+    id: string
+    photo: RemovedPhoto
+  } | null>(null)
   // a search that is stopped or followed by another one says nothing when it ends
   const run = useRef(0)
   const files = missingRows(book, statuses, found, foundIn)
@@ -165,15 +166,15 @@ export function ReviewHost() {
         }}
         onRemove={(id) => {
           // a photo in a frame asks the tray's question first (rd-book B15); one only on the cover or an endpaper leaves
-          const pages = pagesOf(readBook(), id)
-          if (pages === null) remove(id)
-          else setAsking({ id, pages })
+          const photo = removedPhoto(readBook(), id)
+          if (photo.pages === null) remove(id)
+          else setAsking({ id, photo })
         }}
       />
       <RemoveHost
         folder={folder}
         dialog={{
-          photos: asking === null ? [] : [{ pages: asking.pages }],
+          photos: asking === null ? [] : [asking.photo],
           isOpen: asking !== null,
           onOpenChange: (open) => {
             if (!open) setAsking(null)
