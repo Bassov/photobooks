@@ -142,14 +142,8 @@ export function patchRelinkStatus(assetId: string, status: RelinkStatus): void {
   publishStatuses()
 }
 
+/** The frame a drop asked for; it publishes only what is still unpublished then, so a reset need not cancel it. */
 let publishFrame: number | null = null
-
-function cancelPublishFrame(): void {
-  if (publishFrame !== null) {
-    cancelAnimationFrame(publishFrame)
-    publishFrame = null
-  }
-}
 
 /** Drop the statuses of `assetIds`. The store reads them gone at once; the snapshot is published on the next frame,
  *  once for every drop of that frame: files attach one by one in their own tasks, and a snapshot per file copied
@@ -191,7 +185,6 @@ export function missingCount(): number {
 
 export function resetRelinkStore(): void {
   progressBatcher.reset()
-  cancelPublishFrame()
   statuses = new Map()
   statusesShared = true
   foundIds.clear()

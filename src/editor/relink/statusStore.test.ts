@@ -247,14 +247,47 @@ describe('relink statusStore', () => {
     off()
   })
 
-  it('a reset drops the frame a drop asked for: a later drop publishes on its own frame', async () => {
+  it('the drops of one frame ask for one frame; drops that change nothing ask for none', async () => {
+    replaceRelinkStatuses(
+      new Map([
+        ['a', 'missing'],
+        ['b', 'missing'],
+      ]),
+    )
+    const frames = vi.spyOn(globalThis, 'requestAnimationFrame')
+    dropRelinkStatuses(['zz'])
+    expect(frames).not.toHaveBeenCalled()
+    dropRelinkStatuses(['a'])
+    dropRelinkStatuses(['b'])
+    expect(frames).toHaveBeenCalledTimes(1)
+    await nextFrame()
+    expect(getRelinkStatuses().size).toBe(0)
+    frames.mockRestore()
+  })
+
+  it('a reset before the frame leaves the frame nothing to publish; a later drop still publishes', async () => {
     replaceRelinkStatuses(new Map([['a', 'missing']]))
     dropRelinkStatuses(['a'])
     resetRelinkStore()
+    const listener = vi.fn()
+    const off = subscribeRelink(listener)
+    await nextFrame()
+    expect(listener).not.toHaveBeenCalled()
     replaceRelinkStatuses(new Map([['x', 'missing']]))
     dropRelinkStatuses(['x'])
     await nextFrame()
     expect(getRelinkStatuses().size).toBe(0)
+    expect(listener).toHaveBeenCalledTimes(2)
+    off()
+  })
+
+  it("a fresh store's first patch leaves its first snapshot empty", async () => {
+    vi.resetModules()
+    const fresh = await import('./statusStore')
+    const first = fresh.getRelinkStatuses()
+    fresh.patchRelinkStatus('a', 'missing')
+    expect(first.size).toBe(0)
+    expect(fresh.getRelinkStatuses().size).toBe(1)
   })
 })
 
