@@ -378,7 +378,13 @@ describe('the big folder', () => {
       { maxMemoryUsageInMB: 1024 },
     )
     expect([width, height]).toEqual([4000, 3000])
-  }, 120_000)
+
+    // a body gone from the cache: the folder is made again
+    fs.rmSync(path.join(made.dir, made.manifest.bodies[0]))
+    const remade = buildBigFolder({ cacheDir: cache })
+    expect(remade.fresh).toBe(true)
+    expect(remade.manifest).toEqual(made.manifest)
+  }, 180_000)
 
   it('makes each HEIC a 32-byte ftyp heic box', () => {
     const stub = heicStub()
