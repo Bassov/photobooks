@@ -7,8 +7,24 @@ import { defaultTile, readingStrip, type TrayPhoto } from "./trayModel"
 
 /* `.test.ts` with `createElement`: the root vitest include takes `uikit/src/**\/*.test.ts` only. */
 
+/** Each photo's draws of its tile (calls of `PhotoTile`), by photo id. */
+const draws = vi.hoisted(() => new Map<string, number>())
+vi.mock("../../ui/PhotoTile/PhotoTile", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../ui/PhotoTile/PhotoTile")>()
+  return {
+    ...real,
+    PhotoTile: (props: Parameters<typeof real.PhotoTile>[0]) => {
+      const id = String(props.id)
+      draws.set(id, (draws.get(id) ?? 0) + 1)
+      return real.PhotoTile(props)
+    },
+  }
+})
+const drawsOf = (id: string) => draws.get(id) ?? 0
+
 afterEach(() => {
   cleanup()
+  draws.clear()
 })
 
 const photo = (id: string, more: Partial<TrayPhoto> = {}): TrayPhoto => ({
@@ -55,45 +71,31 @@ describe("the tray's tiles", () => {
 })
 
 describe("the strip's rows", () => {
-  /** Pictures that count each tile's read: a read is a draw of that tile. */
-  const counting = () => {
-    const reads = new Map<string, number>()
-    const pictures: TilePictures = {
-      get: (id) => {
-        reads.set(id, (reads.get(id) ?? 0) + 1)
-        return undefined
-      },
-      subscribe: () => () => undefined,
-    }
-    return { pictures, reads: (id: string) => reads.get(id) ?? 0 }
-  }
+  const pictures: TilePictures = { get: () => undefined, subscribe: () => () => undefined }
 
   it("a portion of new photos draws only the new rows", () => {
-    const { pictures, reads } = counting()
     const a = photo("01")
     const b = photo("02")
     const props = { folder: "Lisbon", pictures }
     const { container, rerender } = render(h(Tray, { ...props, photos: [a, b] }))
-    const before = reads("01")
+    const before = drawsOf("01")
     expect(before).toBeGreaterThan(0)
     rerender(h(Tray, { ...props, photos: [a, b, photo("03")] }))
     expect(tile(container, "03")).toBeTruthy()
-    expect(reads("03")).toBeGreaterThan(0)
-    expect(reads("01")).toBe(before)
+    expect(drawsOf("03")).toBeGreaterThan(0)
+    expect(drawsOf("01")).toBe(before)
   })
 
   it("while the folder is read, a portion draws only the photos it adds", () => {
-    const { pictures, reads } = counting()
     const photos = ["01", "02", "03"].map((id) => photo(id))
     const props = { folder: "Lisbon", pictures, photos }
     const run = (done: number) => ({ kind: "read" as const, done, all: 3, step: 0 })
     const { container, rerender } = render(h(Tray, { ...props, run: run(1) }))
-    const before = reads("01")
+    const before = drawsOf("01")
     expect(before).toBeGreaterThan(0)
     rerender(h(Tray, { ...props, run: run(2) }))
     expect(tile(container, "02")).toBeTruthy()
-    // the read rows open as arriving tiles (`pk-tray-arrive`): the run is a dependency, unchanged here
-    expect(reads("01")).toBe(before)
+    expect(drawsOf("01")).toBe(before)
   })
 
   it("a photo that changes draws its row again with what it shows now", () => {
@@ -104,13 +106,12 @@ describe("the strip's rows", () => {
   })
 
   it("new pictures draw every row again", () => {
-    const first = counting()
-    const next = counting()
     const photos = [photo("01"), photo("02")]
-    const { rerender } = render(h(Tray, { photos, folder: "Lisbon", pictures: first.pictures }))
-    rerender(h(Tray, { photos, folder: "Lisbon", pictures: next.pictures }))
-    expect(next.reads("01")).toBeGreaterThan(0)
-    expect(next.reads("02")).toBeGreaterThan(0)
+    const { rerender } = render(h(Tray, { photos, folder: "Lisbon", pictures }))
+    const before = [drawsOf("01"), drawsOf("02")]
+    rerender(h(Tray, { photos, folder: "Lisbon", pictures: { ...pictures } }))
+    expect(drawsOf("01")).toBeGreaterThan(before[0] ?? 0)
+    expect(drawsOf("02")).toBeGreaterThan(before[1] ?? 0)
   })
 })
 
