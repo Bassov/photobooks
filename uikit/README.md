@@ -2,8 +2,7 @@
 
 The kit is the design's source of truth: every screen of the redesign, live, with its features, scenarios
 and the components it is built from. The design language it carries is written down in
-`docs/design.md` (tokens, type, components, screens). The product (`src/`) still follows the old design
-until phase P rebuilds it (`docs/design-old.md`); the old kit is kept as a frozen archive.
+`docs/design.md` (tokens, type, components, screens). The design before Polka is kept as a frozen archive.
 
 Built with React 19, `react-aria-components` and plain CSS on the kit's tokens. One theme (light), one
 interface size.

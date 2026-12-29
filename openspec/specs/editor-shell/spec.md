@@ -395,5 +395,5 @@ The editor SHALL draw the effective layout grid (content box, columns, rows per 
 
 #### Scenario: A clean profile, an old bookmark or a remembered old choice
 
-- **WHEN** `/` or `/?ui=old` is opened, with nothing stored or with `photobooks.ui.tree.v1` reading `old`
+- **WHEN** `/` is opened, with or without a `ui` query parameter, with nothing stored or with `photobooks.ui.tree.v1` reading `old`
 - **THEN** Polka's Start is shown and `photobooks.ui.tree.v1` is not stored
