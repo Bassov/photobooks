@@ -654,6 +654,24 @@ export function getAssetRecord(assetId: string): Asset | undefined {
   return waiting === undefined ? asset : { ...asset, ...waiting }
 }
 
+/**
+ * {@link getAssetRecord}, else the record still queued for the gallery's next
+ * flush (its identity is known at enqueue; the flush waits for a frame, and
+ * for the strip's scroll to go quiet). Undefined when neither holds it.
+ */
+export function getAssetRecordOrQueued(assetId: string): Asset | undefined {
+  const record = getAssetRecord(assetId)
+  if (record !== undefined) {
+    return record
+  }
+  const queued = pendingAssetRecords.get(assetId)
+  const patch = pendingAssetPatches.get(assetId)
+  if (queued === undefined && patch === undefined) {
+    return undefined
+  }
+  return { ...queued, ...patch }
+}
+
 /** Optional content hash from the book asset record; undefined when unset. */
 export function getAssetContentHash(assetId: string): string | undefined {
   return (

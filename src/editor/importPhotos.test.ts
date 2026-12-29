@@ -605,6 +605,37 @@ describe('importPhotoFiles', () => {
     expect(flush).toHaveBeenCalledTimes(1)
   })
 
+  it('a HEIC named while its record still waits for the gallery flush is remembered with its identity (a reload keeps it out)', async () => {
+    // no frame runs: every record of the read is still queued when the head check names the HEIC
+    vi.stubGlobal('requestAnimationFrame', (): number => 1)
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    const patch = vi
+      .spyOn(entryIndex, 'patchManifestDecodeFailed')
+      .mockResolvedValue({ ok: true, value: undefined })
+    vi.spyOn(entryIndex, 'flushFolderManifestPatches').mockResolvedValue({
+      ok: true,
+      value: undefined,
+    })
+    runImportBatch.mockResolvedValue({ results: [], errors: [] })
+    const heic = new File([heicBox()], 'zz-phone.heic', {
+      type: 'image/heic',
+      lastModified: 1_700_000_000_000,
+    })
+    await importPhotoFiles(
+      [new File([new Uint8Array([1])], 'a.jpg', { type: 'image/jpeg' }), heic],
+      { libraryBacked: true, sourceRootId: 'root-trip', source: 'folder' },
+    )
+    expect(patch).toHaveBeenCalledTimes(1)
+    expect(patch).toHaveBeenCalledWith(
+      'root-trip',
+      expect.objectContaining({
+        relativePath: 'zz-phone.heic',
+        byteSize: heic.size,
+        mtimeMs: heic.lastModified,
+      }),
+    )
+  })
+
   it('onError removes a pending decode failure from the gallery', async () => {
     const callbacks: FrameRequestCallback[] = []
     vi.stubGlobal(
