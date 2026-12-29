@@ -16,10 +16,11 @@ import {
    12,300 files in 30 nested folders, 8,333 of them photos, 20 HEIC that Chromium cannot open), written into the OPFS
    folder `Trip` and chosen on Start through the app's own folder walk, plain and at 4x CPU throttle. While the
    folder is read the person scrolls the tray, clicks a tile, places a photo and undoes it. The page measures itself:
-   the click on `Choose a photo folder…` to a usable editor, to the first tile drawn in the tray, the longest
+   the click on `Choose a photo folder…` to a usable editor, to the first tile painted in the tray (its picture there), the longest
    main-thread task from the click to the read's end (`longtask`), each input's delay (from the event's time to the
    first listener, capture on `window`), and the longest task of the placing. Every number is logged before it is
-   judged; a limit clearly broken fails at once, so an old build is red without waiting for its read to end. */
+   judged. The editor and first-tile limits fail at once; the others are judged when the read ends or its time box
+   (180 s plain, 300 s at 4x) runs out, so a slow build is red within the box, never waited for to the end. */
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -68,6 +69,7 @@ interface Probe {
   t0: number | null
   editorAt: number | null
   firstTileAt: number | null
+  firstPaintAt: number | null
   readEndAt: number | null
   sawRead: boolean
   tasks: { start: number; duration: number }[]
@@ -142,6 +144,7 @@ function installProbe(strip: string) {
     t0: null,
     editorAt: null,
     firstTileAt: null,
+    firstPaintAt: null,
     readEndAt: null,
     sawRead: false,
     tasks: [],
@@ -192,6 +195,18 @@ function installProbe(strip: string) {
         document.querySelector(`${strip} [data-photo]`) !== null
       )
         probe.firstTileAt = now
+      // the first tile with its picture painted (an empty place or a tile still waiting for its thumb is not one)
+      if (probe.firstPaintAt === null) {
+        const painted = [
+          ...document.querySelectorAll<HTMLImageElement>(
+            `${strip} [data-photo] img.pk-pic:not(.pk-pic-under)`,
+          ),
+        ].some(
+          (img) =>
+            img.dataset.pic === 'there' && img.complete && img.naturalWidth > 0,
+        )
+        if (painted) probe.firstPaintAt = now
+      }
       const api = window.__photobooksProject as unknown as Api | undefined
       const running = api?.getBookStoreSnapshot().importRunning ?? false
       if (running) probe.sawRead = true
@@ -397,17 +412,19 @@ test.describe('frame-budget gates', () => {
         limits.editor,
       )
       await expect
-        .poll(async () => (await probeOf(page)).firstTileAt !== null, {
+        .poll(async () => (await probeOf(page)).firstPaintAt !== null, {
           timeout: limits.firstTile + 1000,
         })
         .toBe(true)
       p = await probeOf(page)
-      const firstTileMs = (p.firstTileAt ?? Number.NaN) - t0
-      note(testInfo, `${at} first tile ${ms(firstTileMs)} ms`)
+      const firstTileMs = (p.firstPaintAt ?? Number.NaN) - t0
+      note(
+        testInfo,
+        `${at} first tile ${ms(firstTileMs)} ms (drawn ${ms((p.firstTileAt ?? Number.NaN) - t0)} ms)`,
+      )
       expect(firstTileMs, 'folder chosen to the first tile, ms').toBeLessThan(
         limits.firstTile,
       )
-      expect(p.readEndAt, 'the read still runs').toBeNull()
 
       // during the read: the tray scrolled by the wheel
       const strip = page.locator(STRIP)
@@ -433,7 +450,11 @@ test.describe('frame-budget gates', () => {
 
       // a photo placed on pages 2–3 during the read, its longest task judged, then undone
       const placing = await placeAndUndo(page, tileId)
-      expect((await probeOf(page)).readEndAt, 'the read still runs').toBeNull()
+      // a read fast enough to end before this is no fault: the log says so
+      note(
+        testInfo,
+        `${at} the read ${(await probeOf(page)).readEndAt === null ? 'still ran' : 'was over'} when the photo was placed and undone`,
+      )
 
       // inputs all through the read
       await inputsUntilReadEnd(page, middle, t0, limits.readBox)
