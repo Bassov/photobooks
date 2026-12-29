@@ -10,8 +10,7 @@ import { expect, test } from './fixtures/coverage'
 // back to the books is the session's `leaveEditorForLibrary()`.
 
 const SAMPLE_ORIGIN = new URL(BASE).origin
-const FIRST_RUN =
-  'Give it a folder of photos and get back a book, already laid out.'
+const FIRST_RUN = 'Give it a folder of photos and make a book of them.'
 const FAILED =
   'The sample trip did not load. Check the connection and try again.'
 

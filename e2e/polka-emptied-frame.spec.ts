@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
-import { expectBookMade } from './fixtures/madeBook'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { standInPng } from './fixtures/samplePhotos'
 
@@ -92,7 +92,7 @@ async function openPages23(page: Page) {
     'editor',
     { timeout: 30_000 },
   )
-  await expectBookMade(page, PHOTOS)
+  await fillMadeBook(page, PHOTOS)
   await page
     .getByRole('region', { name: 'Whole book' })
     .getByRole('group', { name: 'Pages 2–3', exact: true })

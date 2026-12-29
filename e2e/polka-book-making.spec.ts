@@ -1,20 +1,21 @@
 import type { Page } from '@playwright/test'
 import jpeg from 'jpeg-js'
-import { contactSheet, photoBox } from '../uikit/src/book/Making/timing'
 import { expect, test } from './fixtures/coverage'
-import { pixelsAt } from './fixtures/paintProbe'
+import { topBar } from './fixtures/polkaSaving'
+import { expectStripCount } from './fixtures/trayStrip'
 
-// The product's book making on the kit's Making (Designer Spec rd-prod-w2 §11 P17b, Musts K1–K5). Books are made
-// from OPFS photo folders behind the folder dialog's double, as `polka-tray.spec.ts` does; the show is held at a
-// phase through the making's test seam (`window.__polkaMaking`).
+// A book made from a folder (new-book-starts-empty; it was the making of rd-prod-w2 §11 P17b, Musts K1–K5): the app
+// never lays it out. No making shows on the table (no sheet, no `Skip`, no closing toast); the editor stands on the
+// new book's empty pages while the tray reads the folder with its own reading line; filling is the tray's `Fill
+// empty frames`. The sample trip keeps the making (`polka-sample-making.spec.ts`; the kit's own in
+// `kit-next-book-making*.spec.ts`). Books are made from OPFS photo folders behind the folder dialog's double.
 
 declare global {
   interface Window {
     __pickerCalls?: number
     __pickerAnswers?: string[]
-    __polkaMaking?: {
-      hold: (phase: 'read' | 'sort' | 'fly' | null) => void
-    }
+    /** What the page showed since it loaded: a making sheet, a `Skip`, the tray's reading line. */
+    __pbSeen?: { making: boolean; skip: boolean; reading: boolean }
   }
 }
 
@@ -86,12 +87,6 @@ const twelve = (): FileSpec[] =>
     nameOf(i),
     datedJpeg(GROUNDS[i] ?? [0, 0, 0], takenOf(day)),
   ])
-/** The twelve's names in the order they were taken. */
-const BY_DATE = DAYS.map((day, i) => ({ day, name: nameOf(i) }))
-  .sort((a, b) => a.day - b.day)
-  .map((p) => p.name)
-/** The cell each of the twelve (in name order) takes in the sort. */
-const RANK = DAYS.map((day) => [...DAYS].sort((a, b) => a - b).indexOf(day))
 
 async function stubPicker(page: Page, answers: string[]) {
   await page.addInitScript((given) => {
@@ -112,6 +107,27 @@ async function stubPicker(page: Page, answers: string[]) {
   }, answers)
 }
 
+/** From the page's load on, notes whether a making sheet, a bar `Skip` or the tray's `Reading photos` line ever
+ *  stood, however briefly. */
+async function watchTable(page: Page) {
+  await page.addInitScript(() => {
+    window.__pbSeen = { making: false, skip: false, reading: false }
+    new MutationObserver(() => {
+      const seen = window.__pbSeen
+      if (seen === undefined) return
+      if (document.querySelector('.pk-making') !== null) seen.making = true
+      for (const b of document.querySelectorAll('header.pk-topbar button'))
+        if (b.textContent.trim() === 'Skip') seen.skip = true
+      for (const row of document.querySelectorAll('.pk-tray-l2'))
+        if (row.textContent.startsWith('Reading photos')) seen.reading = true
+    }).observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    })
+  })
+}
+
 async function folder(page: Page, name: string, files: readonly FileSpec[]) {
   await page.evaluate(
     async ({ name, files }) => {
@@ -130,6 +146,7 @@ async function folder(page: Page, name: string, files: readonly FileSpec[]) {
 
 interface Api {
   getBookStoreSnapshot: () => {
+    importRunning: boolean
     book: {
       gallery: string[]
       assets: Record<string, { relativePath?: string }>
@@ -143,7 +160,7 @@ const bookPhotos = (page: Page) =>
   page.evaluate(() => {
     const a = window.__photobooksProject as unknown as Api | undefined
     if (!a) throw new Error('no test api')
-    const { book } = a.getBookStoreSnapshot()
+    const { book, importRunning } = a.getBookStoreSnapshot()
     const name = (id: string) =>
       book.assets[id]?.relativePath?.split('/').pop() ?? id
     const placed: string[] = []
@@ -156,28 +173,17 @@ const bookPhotos = (page: Page) =>
           placed.push(name(frame.assetId))
       }
     }
-    return { gallery: book.gallery.map(name), placed }
+    return { gallery: book.gallery.map(name), placed, importRunning }
   })
 
-const hold = (page: Page, phase: 'read' | 'sort' | 'fly' | null) =>
-  page.evaluate((p) => {
-    if (!window.__polkaMaking) throw new Error('no making seam')
-    window.__polkaMaking.hold(p)
-  }, phase)
-
-const making = (page: Page) => page.locator('.pk-table > .pk-making')
-const tiles = (page: Page) => making(page).locator('.pk-mk-tile')
-const status = (page: Page) => page.locator('.pk-table > .pk-table-status')
 const tray = (page: Page) => page.locator('.pk-frame-tray > .pk-tray')
+const toast = (page: Page) => page.locator('.pk-toast:not([data-exiting])')
 
-/** `/`, the library `Polka`, the folder `Trip` holding `files` written; `before` runs on the editor's
- *  seam, then the folder is chosen. */
-async function makeBook(
-  page: Page,
-  files: readonly FileSpec[],
-  before: 'read' | 'sort' | 'fly' | null = null,
-) {
+/** `/`, the library `Polka`, the folder `Trip` holding `files` written and chosen; resolves once the editor stands on
+ *  the new book and every photo is read into the tray. */
+async function makeBook(page: Page, files: readonly FileSpec[]) {
   await stubPicker(page, ['Polka', 'Trip'])
+  await watchTable(page)
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
   await page.goto('/')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
@@ -185,211 +191,59 @@ async function makeBook(
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
   ).toBeVisible()
   await folder(page, 'Trip', files)
-  await page.waitForFunction(() => window.__polkaMaking !== undefined)
-  await hold(page, before)
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
-}
-
-/** The show is over: no sheet on the table, the closing toast standing. */
-async function made(page: Page, toast: string) {
-  await expect(making(page)).toHaveCount(0, { timeout: 60_000 })
-  await expect(page.getByText(toast, { exact: true })).toBeVisible({
-    timeout: 60_000,
-  })
-}
-
-/** Every tile at rest (its landing over). */
-async function landed(page: Page, n: number) {
-  await expect(tiles(page)).toHaveCount(n, { timeout: 30_000 })
+  await expect(page.locator('main.po-root')).toHaveAttribute(
+    'data-surface',
+    'editor',
+    { timeout: 30_000 },
+  )
   await expect
-    .poll(() =>
-      making(page).evaluate((el) =>
-        [...el.querySelectorAll('.pk-mk-tile')].every(
-          (t) => t.getAnimations().length === 0,
-        ),
-      ),
+    .poll(
+      async () => {
+        const b = await bookPhotos(page)
+        return b.importRunning ? -1 : b.gallery.length
+      },
+      { timeout: 120_000 },
     )
-    .toBe(true)
+    .toBe(files.length)
+  // the strip draws only the tiles in view: its row count is every photo it holds
+  await expectStripCount(
+    tray(page).locator('.pk-tray-strip'),
+    files.length,
+    30_000,
+  )
 }
 
-/** Each tile's box from the sheet's corner, by its photo's file name. */
-async function tileBoxes(page: Page) {
-  const ids = await page.evaluate(() => {
-    const a = window.__photobooksProject as unknown as Api | undefined
-    if (!a) throw new Error('no test api')
-    const { book } = a.getBookStoreSnapshot()
-    return Object.fromEntries(
-      Object.entries(book.assets).map(([id, asset]) => [
-        id,
-        asset.relativePath?.split('/').pop() ?? id,
-      ]),
-    )
-  })
-  const boxes = await making(page).evaluate((el) => {
-    const at = el.getBoundingClientRect()
-    return {
-      width: el.clientWidth,
-      height: el.clientHeight,
-      tiles: [...el.querySelectorAll<HTMLElement>('.pk-mk-tile')].map((t) => {
-        const r = t.getBoundingClientRect()
-        return {
-          id: t.dataset.photo ?? '',
-          cell: Number(t.dataset.cell),
-          x: r.x - at.x,
-          y: r.y - at.y,
-          w: r.width,
-          h: r.height,
-        }
-      }),
-    }
-  })
-  return {
-    ...boxes,
-    tiles: boxes.tiles.map((t) => ({ ...t, file: ids[t.id] ?? t.id })),
-  }
-}
-
-const near = (a: number, b: number) => Math.abs(a - b) <= 1
-
-test.describe('polka book making (rd-prod-w2 P17b)', () => {
-  test('K1: twelve JPEGs with dates out of name order make a book in date order', async ({
+test.describe('a book made from a folder starts empty (new-book-starts-empty)', () => {
+  test('twelve dated JPEGs: no making, no Skip, no closing toast; the tray reads them all and no page holds one', async ({
     page,
   }) => {
     await makeBook(page, twelve())
-    await made(page, '12 photos from Trip')
     const { gallery, placed } = await bookPhotos(page)
     expect(gallery).toHaveLength(12)
-    expect(placed).toEqual(BY_DATE)
-  })
-
-  test("K2: the three phases in order with the kit's parts, held", async ({
-    page,
-  }) => {
-    await makeBook(page, twelve(), 'read')
-    // reading: each photo lands in its cell of the contact sheet, as read
-    await expect(making(page)).toHaveAttribute('data-phase', 'read')
-    await landed(page, 12)
-    await expect(status(page)).toHaveCount(0)
-    const read = await tileBoxes(page)
-    const sheet = contactSheet(12, read.width, read.height)
-    for (const [i, t] of read.tiles.entries()) {
-      const b = photoBox(sheet, i, 1.5)
-      expect([t.x, t.y, t.w, t.h].map(Math.round)).toEqual(
-        [b.x, b.y, b.w, b.h].map(Math.round),
-      )
-    }
-    // the photos paint, each in its own colour
-    for (const [i, t] of read.tiles.entries()) {
-      const ground = GROUNDS[Number(/p(\d+)/.exec(t.file)?.[1]) - 1] ?? [
-        0, 0, 0,
-      ]
-      const box = tiles(page).nth(i)
-      await expect
-        .poll(async () => {
-          const [[r, g, b] = []] = await pixelsAt(box, [
-            { x: t.w / 2, y: t.h / 2 },
-          ])
-          return [r, g, b].every(
-            (v, k) => Math.abs((v ?? 0) - (ground[k] ?? 0)) <= 16,
-          )
-        })
-        .toBe(true)
-    }
-    // the whole book does not show under the sheet while it reads
-    await expect(page.locator('.pk-table > .pk-table-view')).toHaveCSS(
-      'visibility',
-      'hidden',
-    )
-
-    // sorting: each photo half-way to its cell in date order, the kit's status line
-    await hold(page, 'sort')
-    await expect(making(page)).toHaveAttribute('data-phase', 'sort')
-    await expect(status(page)).toHaveText('Sorted by date taken')
-    const sorting = await tileBoxes(page)
-    for (const [i, t] of sorting.tiles.entries()) {
-      const n = Number(/p(\d+)/.exec(t.file)?.[1]) - 1
-      expect(t.cell).toBe(RANK[n])
-      const from = photoBox(sheet, i, 1.5)
-      const to = photoBox(sheet, t.cell, 1.5)
-      expect(near(t.x, (from.x + to.x) / 2)).toBe(true)
-      expect(near(t.y, (from.y + to.y) / 2)).toBe(true)
-    }
-
-    // into the book: the whole book under the sheet, the plan's line, the tray counting the photos in
-    await hold(page, 'fly')
-    await expect(making(page)).toHaveAttribute('data-phase', 'fly')
-    await expect(status(page)).toContainText('Sorted by date taken. Laying out')
-    await expect(page.locator('.pk-flatplan')).toHaveCount(1)
-    await expect(tray(page)).toHaveAttribute('data-placing', '')
-
-    await hold(page, null)
-    await made(page, '12 photos from Trip')
-    await expect(tray(page)).not.toHaveAttribute('data-placing', '')
-  })
-
-  test('K3: Skip while it reads shows the whole book at once; the reading goes on', async ({
-    page,
-  }) => {
-    await makeBook(page, twelve(), 'read')
-    await expect(tiles(page).first()).toBeVisible({ timeout: 30_000 })
-    await page.keyboard.press('Escape')
-    await expect(making(page)).toHaveCount(0)
-    const plan = page.locator('.pk-flatplan')
-    await expect(plan).toBeVisible()
-    // the whole book paints: the table's view is shown and its middle is the book's
-    await expect(page.locator('.pk-table > .pk-table-view')).toHaveCSS(
-      'visibility',
-      'visible',
-    )
-    expect(
-      await plan.evaluate((el) => {
-        const r = el.getBoundingClientRect()
-        const hit = document.elementFromPoint(
-          r.x + r.width / 2,
-          r.y + r.height / 2,
-        )
-        return hit !== null && el.contains(hit)
-      }),
-    ).toBe(true)
-    // the tray counts up to the folder, and the book is filled once the reading ends
-    await expect(tray(page)).toContainText('of 12', { timeout: 30_000 })
+    expect(placed).toEqual([])
+    const seen = await page.evaluate(() => window.__pbSeen)
+    // the tray's own reading line stood; the making's sheet and its Skip never did
+    expect(seen?.making, 'a making sheet stood').toBe(false)
+    expect(seen?.skip, 'a Skip stood').toBe(false)
+    expect(seen?.reading, 'the tray’s reading line stood').toBe(true)
+    await expect(page.locator('.pk-making')).toHaveCount(0)
     await expect(
-      page.getByText('12 photos from Trip', { exact: true }),
-    ).toBeVisible({
-      timeout: 30_000,
-    })
-    await expect
-      .poll(async () => (await bookPhotos(page)).placed)
-      .toEqual(BY_DATE)
+      topBar(page).getByRole('button', { name: 'Skip', exact: true }),
+    ).toHaveCount(0)
+    await expect(
+      toast(page).filter({ hasText: 'photos from Trip' }),
+    ).toHaveCount(0)
+    await expect(
+      topBar(page).getByRole('button', { name: 'Undo' }),
+    ).toHaveAttribute('aria-disabled', 'true')
   })
 
-  test('K4: reduced motion is the kit\'s still form (scenario "04")', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await makeBook(page, twelve(), 'fly')
-    await expect(making(page)).toHaveAttribute('data-phase', 'fly', {
-      timeout: 30_000,
-    })
-    // nothing flies: the sorted sheet stands over the whole book, which fades in as the sheet fades out
-    await expect(page.locator('.pk-mk-air .pk-mk-fly')).toHaveCount(0)
-    await expect(page.locator('.pk-flatplan')).toHaveCSS('opacity', '0')
-    await expect(making(page)).toHaveCSS('opacity', '1')
-    const sheet = await tileBoxes(page)
-    for (const t of sheet.tiles) {
-      const n = Number(/p(\d+)/.exec(t.file)?.[1]) - 1
-      expect(t.cell).toBe(RANK[n])
-    }
-    await hold(page, null)
-    await made(page, '12 photos from Trip')
-    await expect(page.locator('.pk-flatplan')).toHaveCSS('opacity', '1')
-  })
-
-  test("K5: the photos past the book's last page stay unplaced; the toast is the kit's", async ({
+  test("the tray's Fill empty frames lays the book out; photos past the book's last page stay in the tray", async ({
     page,
   }) => {
     test.setTimeout(180_000)
-    // 130 small photos, taken one a minute: more than the largest book holds (two a spread, 120 pages at most)
+    // 130 small photos: more than the largest book holds (two a spread, 120 pages at most)
     const files: FileSpec[] = Array.from({ length: 130 }, (_, i) => [
       `q${String(i + 1).padStart(3, '0')}.jpg`,
       datedJpeg(
@@ -400,12 +254,22 @@ test.describe('polka book making (rd-prod-w2 P17b)', () => {
       ),
     ])
     await makeBook(page, files)
-    await made(page, '130 photos from Trip')
+    expect((await bookPhotos(page)).placed).toEqual([])
+
+    await tray(page).locator('.pk-tray-fill').click()
+    await expect
+      .poll(async () => (await bookPhotos(page)).placed.length, {
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(0)
     const { gallery, placed } = await bookPhotos(page)
     expect(gallery).toHaveLength(130)
     expect(placed.length).toBeLessThan(130)
-    // the tail of the date order is what is left over
-    expect(placed).toEqual(files.slice(0, placed.length).map(([name]) => name))
+    expect(new Set(placed).size).toBe(placed.length)
     await expect(tray(page)).toContainText(`${String(placed.length)} of 130`)
+    // the fill is the person's step: Undo takes it back
+    await expect(
+      topBar(page).getByRole('button', { name: 'Undo' }),
+    ).not.toHaveAttribute('aria-disabled', 'true')
   })
 })

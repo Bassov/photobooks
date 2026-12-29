@@ -5,6 +5,7 @@ import {
   ensurePhotoFixtures,
   photoFixturePaths,
 } from './fixtures/ensurePhotoFixtures'
+import { fillMadeBook } from './fixtures/madeBook'
 import { bookOf, tray } from './fixtures/polkaImport'
 import {
   chooseFolder,
@@ -61,6 +62,8 @@ async function largeBook(page: Page) {
   await chooseFolder(page)
   await settledWith(page, 1)
   await folderWritten(page, 1)
+  // the new book starts empty: the tray's Fill empty frames lays it out
+  await fillMadeBook(page, 1)
 }
 
 /** Record the table's photo on every frame from now on. */
@@ -268,6 +271,7 @@ test.describe('reload', () => {
     await chooseFolder(page)
     await settledWith(page, COUNT)
     await folderWritten(page, COUNT)
+    await fillMadeBook(page, COUNT)
     const index = await filledSpread(page, 2)
 
     await openSpread(page, index)

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
-import { expectBookMade } from './fixtures/madeBook'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { standInPng } from './fixtures/samplePhotos'
 import { PERF_BUDGETS } from './perf/budgets'
@@ -186,7 +186,7 @@ async function makeBook(page: Page, files: readonly FileSpec[], query = '') {
   await folder(page, 'Trip', files)
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
   await settled(page)
-  await expectBookMade(page, files.length)
+  await fillMadeBook(page, files.length)
 }
 
 /** The placed frames, in the book's order. */

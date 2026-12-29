@@ -2,9 +2,11 @@ import { DialogTrigger } from "react-aria-components"
 import { Dialog } from "../../ui/Dialog/Dialog"
 import { NumRange } from "../../ui/NumRange/NumRange"
 
-/** A photo about to leave the book: the pages of the spread whose frame holds it, or `null` when it is in no frame. */
+/** A photo about to leave the book: the pages of the spread whose frame holds it, or `null` when it is in no frame;
+ *  `missing` when its file is not in the book's folder (a folder that only waits for access does not count). */
 export interface RemovedPhoto {
   pages: string | null
+  missing?: boolean
 }
 
 /** The dialog's words (hand-off 4.9, Studio `02i`). */
@@ -20,14 +22,17 @@ const joined = (list: readonly string[]) =>
 
 /** What the dialog says before photos leave the book, or `null` when none is in a frame: those leave without a
  *  question (hand-off 4.9). One photo: `Remove this photo from the book?`; several: `Remove 3 photos from the
- *  book?` with how many are in frames and on which pages. The files stay in the book's folder. */
+ *  book?` with how many are in frames and on which pages. The files stay in the book's folder; a missing file is
+ *  not in it, as the missing files list says, and several photos with one missing say nothing of their files. */
 export function removeWords(photos: readonly RemovedPhoto[], folder: string): RemoveWords | null {
   const pages = photos.flatMap((p) => (p.pages === null ? [] : [p.pages]))
   if (pages.length === 0) return null
+  const missing = photos.some((p) => p.missing === true)
   if (photos.length === 1) {
+    const file = missing ? `The file is not in ${folder}.` : `The file stays in ${folder}.`
     return {
       title: "Remove this photo from the book?",
-      text: `It is in a frame on pages ${pages[0] ?? ""}. That frame will be empty. The file stays in ${folder}.`,
+      text: `It is in a frame on pages ${pages[0] ?? ""}. That frame will be empty. ${file}`,
       confirm: "Remove photo",
     }
   }
@@ -40,7 +45,7 @@ export function removeWords(photos: readonly RemovedPhoto[], folder: string): Re
       : `${k === n ? `All ${String(n)}` : `${String(k)} of them`} are in frames, on pages ${where}. Those frames will be empty.`
   return {
     title: `Remove ${String(n)} photos from the book?`,
-    text: `${lead} The files stay in ${folder}.`,
+    text: missing ? lead : `${lead} The files stay in ${folder}.`,
     confirm: "Remove photos",
   }
 }

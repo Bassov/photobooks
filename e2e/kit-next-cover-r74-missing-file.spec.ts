@@ -20,7 +20,7 @@ const WHOLE = [
 const COVER_SCREEN = 'File missing'
 const ASK = 'Remove this photo from the book?'
 const WHY =
-  'It is in a frame on pages 7–8. That frame will be empty. The file stays in Thailand 2026.'
+  'It is in a frame on pages 7–8. That frame will be empty. The file is not in Thailand 2026.'
 /** The tray's tiles: the sample book's 91 photographs, 90 once the missing one is taken out. */
 const ALL = 91
 const FILE = '06.webp'

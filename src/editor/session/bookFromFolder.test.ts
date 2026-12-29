@@ -6,17 +6,19 @@ import type { StorageResult } from '../../project/types'
 import { createImportFileError } from '../../photo/assetPool'
 import { getEditorStatus, setEditorStatus } from '../editorStatus'
 import {
-  applyBookOpWithoutHistory,
   dispatchBookOp,
   getBookStoreSnapshot,
   getHistorySnapshot,
   resetBookStore,
-  subscribeBookStore,
   undoBook,
   type AssetSessionMeta,
 } from '../bookStore'
-import { resetPendingHashesForTests, trackHashJob } from '../pendingHashes'
 import type { ImportProgress } from '../importPhotos'
+import {
+  getImportProgress,
+  resetImportProgressForTests,
+  subscribeImportProgress,
+} from '../importProgressStore'
 import {
   getImportErrors,
   resetImportErrorsStoreForTests,
@@ -33,13 +35,11 @@ import {
   folderSkippedStatusText,
   makeBookFromFiles,
   makeBookFromFolder,
-  placeResumedMaking,
 } from './bookFromFolder'
 import {
   beginMaking,
   clearMaking,
   getMakingSnapshot,
-  skipMaking,
   subscribeMaking,
 } from './makingStore'
 
@@ -381,247 +381,99 @@ function placedOrder(): string[] {
   )
 }
 
-describe('the making of a new book', () => {
-  afterEach(() => {
-    clearMaking()
-  })
-
-  it('a dated folder lands in date order, whatever the names say', async () => {
-    scanFinds('a.jpg', 'b.jpg', 'c.jpg')
+describe('a new book starts empty', () => {
+  it('the read photos land in the tray: no frame holds one, nothing to undo, no making', async () => {
+    scanFinds('a.jpg', 'b.jpg', 'notes.txt')
     importLands([
       { id: 'a', name: 'a.jpg', capturedAt: '2024:05:02 09:00:00' },
-      { id: 'b', name: 'b.jpg', capturedAt: '2024-05-03T09:00:00' },
-      { id: 'c', name: 'c.jpg', capturedAt: '2024:05:01 09:00:00' },
-    ])
-
-    await makeBookFromFolder(folder('Trip'))
-
-    expect(placedOrder()).toEqual(['c', 'a', 'b'])
-    expect(getMakingSnapshot()?.ids).toEqual(['c', 'a', 'b'])
-  })
-
-  it('a folder with no date lands in name order (numeric, any case)', async () => {
-    scanFinds('img10.jpg', 'img2.jpg', 'IMG1.jpg')
-    importLands([
-      { id: 'ten', name: 'img10.jpg' },
-      { id: 'two', name: 'img2.jpg' },
-      { id: 'one', name: 'IMG1.jpg' },
-    ])
-
-    await makeBookFromFolder(folder('Trip'))
-
-    expect(placedOrder()).toEqual(['one', 'two', 'ten'])
-  })
-
-  it('undated photos land after the dated ones, by name', async () => {
-    scanFinds('z.jpg', 'b.jpg', 'c.jpg', 'a.jpg')
-    importLands([
-      { id: 'z', name: 'z.jpg' },
-      { id: 'b', name: 'b.jpg', capturedAt: '2024:05:02 09:00:00' },
-      { id: 'c', name: 'c.jpg', capturedAt: 'no record' },
-      { id: 'a', name: 'a.jpg', capturedAt: '2023:01:01 09:00:00' },
-    ])
-
-    await makeBookFromFolder(folder('Trip'))
-
-    expect(getMakingSnapshot()?.ids).toEqual(['a', 'b', 'c', 'z'])
-    // `c` has no asset record: the fill leaves it out.
-    expect(placedOrder()).toEqual(['a', 'b', 'z'])
-  })
-
-  it('photos taken at the same time land by name', async () => {
-    scanFinds('b.jpg', 'a.jpg', 'c.jpg')
-    importLands([
-      { id: 'b', name: 'b.jpg', capturedAt: '2024:05:02 09:00:00' },
-      { id: 'c', name: 'c.jpg', capturedAt: '2024:05:01 09:00:00' },
-      { id: 'a', name: 'a.jpg', capturedAt: '2024:05:02 09:00:00' },
-    ])
-
-    await makeBookFromFolder(folder('Trip'))
-
-    expect(placedOrder()).toEqual(['c', 'a', 'b'])
-  })
-
-  it('the files seam starts reading at the files count', async () => {
-    const seen: number[] = []
-    const stop = subscribeMaking(() => {
-      seen.push(getMakingSnapshot()?.total ?? -1)
-    })
-
-    await makeBookFromFiles('Trip', [
-      new File(['x'], 'a.jpg'),
-      new File(['x'], 'b.jpg'),
-    ])
-
-    stop()
-    expect(seen[0]).toBe(2)
-    expect(getMakingSnapshot()?.phase).toBe('done')
-  })
-
-  it('a folder read held after a batch: the making counts the whole folder and every photo read so far', async () => {
-    // polka-fling-during-import: the walk's provisional progress cut the making to one file; a show that began
-    // then kept one cell, and the tray's reading strip one photo, for the whole read
-    scanFinds('a.jpg', 'b.jpg', 'c.jpg', 'd.jpg')
-    const totals: number[] = []
-    const stop = subscribeMaking(() => {
-      const making = getMakingSnapshot()
-      if (making?.phase === 'reading') totals.push(making.total)
-    })
-    let release: () => void = () => undefined
-    const held = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    let atHold: { read: number; total: number; inStore: number } | null = null
-    io.importEntries.mockImplementation(async (_dir, _entries, o) => {
-      const { onProgress } = o as {
-        onProgress: (progress: ImportProgress | null) => void
-      }
-      onProgress({ total: 4, completed: 2, errors: [], running: true })
-      const making = getMakingSnapshot()
-      atHold = {
-        read: making?.read ?? -1,
-        total: making?.total ?? -1,
-        inStore: getBookStoreSnapshot().book.gallery.length,
-      }
-      await held
-      return { imported: 4, skipped: 0, errors: [] }
-    })
-
-    const made = makeBookFromFolder(folder('Trip'))
-    await vi.waitFor(() => {
-      expect(atHold).not.toBeNull()
-    })
-    release()
-    await made
-    stop()
-
-    expect(atHold).toEqual({ read: 2, total: 4, inStore: 4 })
-    expect(totals.length).toBeGreaterThan(1)
-    expect(new Set(totals)).toEqual(new Set([4]))
-  })
-
-  it('the fill is one change with nothing to undo', async () => {
-    scanFinds('a.jpg', 'b.jpg')
-    importLands([
-      { id: 'a', name: 'a.jpg' },
       { id: 'b', name: 'b.jpg' },
     ])
-    const books: Book[] = []
-    const stop = subscribeBookStore(() => {
-      const { book } = getBookStoreSnapshot()
-      if (books.at(-1) !== book) {
-        books.push(book)
-      }
+    const making = vi.fn()
+    const stop = subscribeMaking(making)
+    const onImportProgress = vi.fn()
+
+    const result = await makeBookFromFolder(folder('Trip'), {
+      onImportProgress,
     })
 
-    await makeBookFromFolder(folder('Trip'))
-
     stop()
-    const filled = books.filter((book) =>
-      book.spreads.some((spread) =>
-        spread.frames.some((frame) => frame.assetId !== undefined),
-      ),
-    )
-    expect(filled).toHaveLength(1)
-    expect(placedOrder()).toEqual(['a', 'b'])
+    expect(result.ok).toBe(true)
+    expect(getBookStoreSnapshot().book.gallery).toEqual(['a', 'b'])
+    expect(placedOrder()).toEqual([])
     expect(getHistorySnapshot()).toEqual(
       expect.objectContaining({ canUndo: false, canRedo: false }),
     )
-  })
-
-  it('goes reading → sorting → placing → done, read reaching total', async () => {
-    scanFinds('a.jpg', 'b.jpg', 'notes.txt')
-    importLands([
-      { id: 'a', name: 'a.jpg' },
-      { id: 'b', name: 'b.jpg' },
-    ])
-    const seen: string[] = []
-    const stop = subscribeMaking(() => {
-      const making = getMakingSnapshot()
-      if (making !== null) {
-        seen.push(
-          `${making.phase} ${String(making.read)}/${String(making.total)}`,
-        )
-      }
-    })
-    const onImportProgress = vi.fn()
-
-    await makeBookFromFolder(folder('Trip'), { onImportProgress })
-
-    stop()
-    // never a provisional 0/1 between the folder's count and its photos' (polka-fling-during-import)
-    expect(seen).toEqual([
-      'reading 0/3',
-      'reading 0/2',
-      'reading 2/2',
-      'sorting 2/2',
-      'placing 2/2',
-      'done 2/2',
-    ])
+    expect(making).not.toHaveBeenCalled()
+    expect(getMakingSnapshot()).toBeNull()
     expect(onImportProgress).toHaveBeenCalledWith(
       expect.objectContaining({ completed: 2, total: 2 }),
     )
   })
 
-  it('Skip while reading does not stop it: the book is still filled', async () => {
+  it('the tray’s reading line counts the read: the import progress lands in its store unless the caller hears it', async () => {
     scanFinds('a.jpg', 'b.jpg')
-    importLands(
-      [
-        { id: 'b', name: 'b.jpg' },
-        { id: 'a', name: 'a.jpg' },
-      ],
-      skipMaking,
-    )
+    const seen: (ImportProgress | null)[] = []
+    const stop = subscribeImportProgress(() => {
+      seen.push(getImportProgress())
+    })
+    importLands([
+      { id: 'a', name: 'a.jpg' },
+      { id: 'b', name: 'b.jpg' },
+    ])
 
     await makeBookFromFolder(folder('Trip'))
+    const heard = vi.fn()
+    await makeBookFromFolder(folder('Trip'), { onImportProgress: heard })
 
-    expect(getMakingSnapshot()).toMatchObject({
-      phase: 'done',
-      read: 2,
-      total: 2,
-      skipped: true,
-    })
-    expect(placedOrder()).toEqual(['a', 'b'])
+    stop()
+    expect(seen).toContainEqual(
+      expect.objectContaining({ completed: 0, total: 2, running: true }),
+    )
+    expect(heard).toHaveBeenCalledWith(
+      expect.objectContaining({ completed: 2, total: 2 }),
+    )
+    resetImportProgressForTests()
   })
 
-  it('an import that throws forgets the making', async () => {
-    scanFinds('a.jpg')
-    io.importEntries.mockRejectedValue(new Error('gone'))
+  it('the files seam makes the book the same way: nothing placed, no making', async () => {
+    const making = vi.fn()
+    const stop = subscribeMaking(making)
 
-    await expect(makeBookFromFolder(folder('Trip'))).rejects.toThrow('gone')
+    const result = await makeBookFromFiles('Trip', [
+      new File(['x'], 'a.jpg'),
+      new File(['x'], 'b.jpg'),
+    ])
 
-    expect(getMakingSnapshot()).toBeNull()
+    stop()
+    expect(result.ok).toBe(true)
+    expect(io.importFiles).toHaveBeenCalledOnce()
+    expect(placedOrder()).toEqual([])
+    expect(making).not.toHaveBeenCalled()
   })
 
-  it('binds the folder as a making before the first photo, and ends the mark once the photos are placed', async () => {
+  it('binds the folder as a plain read before the first photo, and ends the mark when the read ends', async () => {
     scanFinds('a.jpg', 'b.jpg')
-    let placedAtEnd: string[] = []
-    io.endRead.mockImplementation(() => {
-      placedAtEnd = placedOrder()
-      return Promise.resolve()
-    })
+    let markedAtRead: unknown[] = []
     importLands(
       [
         { id: 'a', name: 'a.jpg' },
         { id: 'b', name: 'b.jpg' },
       ],
       () => {
-        expect(io.persist).toHaveBeenCalledExactlyOnceWith(
-          'root-new',
-          folder('Trip'),
-          'making',
-        )
+        markedAtRead = io.persist.mock.calls.map((call) => [...call])
+        expect(io.endRead).not.toHaveBeenCalled()
       },
     )
 
     const result = await makeBookFromFolder(folder('Trip'))
 
     expect(result.ok).toBe(true)
-    // the making's own read ends after the fill, for the made book
+    expect(markedAtRead).toEqual([['root-new', folder('Trip'), 'folder']])
     expect(io.endRead).toHaveBeenCalledExactlyOnceWith(
-      result.ok ? result.book.id : '',
+      expect.any(String),
+      'root-new',
     )
-    expect(placedAtEnd).toEqual(['a', 'b'])
+    expect(placedOrder()).toEqual([])
   })
 
   it('a making that throws leaves nothing: the folder binding and the new book go', async () => {
@@ -653,76 +505,6 @@ describe('the making of a new book', () => {
     io.remove.mockRejectedValue(new Error('locked'))
 
     await expect(makeBookFromFolder(folder('Trip'))).rejects.toThrow('gone')
-  })
-})
-
-describe('placeResumedMaking', () => {
-  it('lands the read photos in the making’s order, with nothing to undo', async () => {
-    importLands([
-      { id: 'b', name: 'b.jpg', capturedAt: '2024-05-02T10:00:00' },
-      { id: 'a', name: 'a.jpg', capturedAt: '2024-05-01T10:00:00' },
-    ])
-    await io.importEntries(null, [], { onProgress: () => undefined })
-
-    await placeResumedMaking()
-
-    expect(placedOrder()).toEqual(['a', 'b'])
-    expect(getHistorySnapshot()).toEqual(
-      expect.objectContaining({ canUndo: false, canRedo: false }),
-    )
-  })
-
-  it('leaves a book with any photo placed as it is', async () => {
-    importLands([
-      { id: 'a', name: 'a.jpg' },
-      { id: 'b', name: 'b.jpg' },
-    ])
-    await io.importEntries(null, [], { onProgress: () => undefined })
-    await placeResumedMaking()
-    // the user takes one photo off the pages again: the other stays where it is, the free one is not filled in
-    const { book } = getBookStoreSnapshot()
-    const spread = book.spreads.find((s) =>
-      s.frames.some((f) => f.assetId === 'b'),
-    )
-    const frame = spread?.frames.find((f) => f.assetId === 'b')
-    applyBookOpWithoutHistory({
-      type: 'unplace',
-      spreadId: spread?.id ?? '',
-      frameId: frame?.id ?? '',
-    })
-    expect(placedOrder()).toEqual(['a'])
-
-    await placeResumedMaking()
-
-    expect(placedOrder()).toEqual(['a'])
-  })
-})
-
-describe('placeResumedMaking on a spread half placed', () => {
-  it('one placed frame beside an empty one is enough to leave the book alone', async () => {
-    const book = makeBook({
-      assets: { a: {}, b: {} },
-      gallery: ['a', 'b'],
-      spreads: [
-        makeSpread({
-          frames: [
-            makeFrame({ id: 'f1', assetId: 'a' }),
-            makeFrame({ id: 'f2' }),
-          ],
-        }),
-      ],
-    })
-    resetBookStore({
-      book,
-      sessionMeta: new Map(),
-      importRunning: false,
-      importExpectedCount: 0,
-    })
-
-    // the making is over all the same: its mark may go
-    expect(await placeResumedMaking()).toBe(true)
-
-    expect(getBookStoreSnapshot().book).toBe(book)
   })
 })
 
@@ -774,10 +556,9 @@ describe('a book switched while its folder is read', () => {
   })
 })
 
-describe('a making left for another book', () => {
+describe('a new book left for another book', () => {
   afterEach(() => {
     clearMaking()
-    resetPendingHashesForTests()
   })
 
   /** The other book, opened by the user: three unplaced photos and one placed by hand (a step to undo). */
@@ -824,20 +605,7 @@ describe('a making left for another book', () => {
     expect(placedOrder()).toEqual([])
   }
 
-  /** A hash job the making waits on until `release`. */
-  function holdHashes(): () => void {
-    let release = (): void => undefined
-    void trackHashJob(
-      new Promise<void>((resolve) => {
-        release = resolve
-      }),
-    )
-    return () => {
-      release()
-    }
-  }
-
-  it('opened while the photos are read: the other book is unchanged, the show is gone at once and the mark stays', async () => {
+  it('opened while the photos are read: the other book is unchanged and the read stays marked', async () => {
     scanFinds('a.jpg', 'b.jpg')
     const made = makeBook({ title: 'Trip' })
     io.create.mockImplementation(() => {
@@ -851,47 +619,24 @@ describe('a making left for another book', () => {
       return Promise.resolve({ ok: true, value: made })
     })
     const opened: { other?: Book } = {}
-    let shownOnSwitch: unknown = 'not switched'
     io.importEntries.mockImplementation(() => {
       opened.other = openOther()
-      shownOnSwitch = getMakingSnapshot()
       return Promise.resolve({ imported: 0, skipped: 0, errors: [] })
     })
 
     const result = await makeBookFromFolder(folder('Trip'))
 
     expect(result).toEqual({ ok: true, book: made })
-    expect(shownOnSwitch).toBeNull()
     expect(getMakingSnapshot()).toBeNull()
-    // the made book stays marked as a making: opening it again reads on and places it
+    // the made book stays marked as an unfinished read: opening it again reads on (and places nothing)
     expect(io.persist).toHaveBeenCalledExactlyOnceWith(
       'root-new',
       folder('Trip'),
-      'making',
+      'folder',
     )
     expect(io.endRead).not.toHaveBeenCalled()
     expect(io.remove).not.toHaveBeenCalled()
     expectOtherUntouched(opened.other)
-  })
-
-  it('opened while the photos are sorted: nothing lands in it and the mark stays', async () => {
-    scanFinds('a.jpg')
-    let release = (): void => undefined
-    importLands([{ id: 'a', name: 'a.jpg' }], () => {
-      release = holdHashes()
-    })
-
-    const making = makeBookFromFolder(folder('Trip'))
-    await vi.waitFor(() => {
-      expect(getMakingSnapshot()?.phase).toBe('sorting')
-    })
-    const other = openOther()
-    expect(getMakingSnapshot()).toBeNull()
-    release()
-
-    expect((await making).ok).toBe(true)
-    expect(io.endRead).not.toHaveBeenCalled()
-    expectOtherUntouched(other)
   })
 
   it('opened while the folder is walked: nothing is made', async () => {
@@ -922,7 +667,7 @@ describe('a making left for another book', () => {
     expect(io.create).not.toHaveBeenCalled()
   })
 
-  it('a making begun in the book opened since is that book’s own', async () => {
+  it('a making begun in the book opened since (the sample’s) is left alone', async () => {
     scanFinds('a.jpg')
     io.importEntries.mockImplementation(() => {
       openOther()
@@ -946,19 +691,6 @@ describe('a making left for another book', () => {
     })
 
     await expect(makeBookFromFolder(folder('Trip'))).rejects.toThrow('gone')
-
-    expect(getMakingSnapshot()).toEqual(
-      expect.objectContaining({ phase: 'reading', total: 5 }),
-    )
-  })
-
-  it('a finished making lets go of the book: a later switch leaves the next making alone', async () => {
-    scanFinds('a.jpg')
-    importLands([{ id: 'a', name: 'a.jpg' }])
-    await makeBookFromFolder(folder('Trip'))
-    beginMaking(5)
-
-    openOther()
 
     expect(getMakingSnapshot()).toEqual(
       expect.objectContaining({ phase: 'reading', total: 5 }),
@@ -1001,30 +733,6 @@ describe('a making left for another book', () => {
     await changePhotoFolder(folder('Trip'))
 
     expect(io.importEntries).not.toHaveBeenCalled()
-  })
-
-  it('a resumed making left before its photos settle places nothing and says so', async () => {
-    importLands([
-      { id: 'a', name: 'a.jpg' },
-      { id: 'b', name: 'b.jpg' },
-    ])
-    await io.importEntries(null, [], { onProgress: () => undefined })
-    const release = holdHashes()
-
-    const placing = placeResumedMaking()
-    const other = openOther()
-    release()
-
-    expect(await placing).toBe(false)
-    expectOtherUntouched(other)
-  })
-
-  it('a resumed making in its own book says it is placed', async () => {
-    importLands([{ id: 'a', name: 'a.jpg' }])
-    await io.importEntries(null, [], { onProgress: () => undefined })
-
-    expect(await placeResumedMaking()).toBe(true)
-    expect(placedOrder()).toEqual(['a'])
   })
 
   it('a chosen folder left before its list lands imports nothing into the other book', async () => {

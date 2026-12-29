@@ -186,10 +186,8 @@ async function readOnToAll(page: Page, n: number) {
   await expect
     .poll(() => page.evaluate(() => window.__pbRows ?? []))
     .toEqual(['Reading photos'])
-  // the making goes on to its end: the read photos land in the book
-  await expect
-    .poll(async () => (await bookRead(page)).placed, { timeout: 30_000 })
-    .toBeGreaterThan(0)
+  // the read goes on to its end and lays nothing out (new-book-starts-empty): the photos wait in the tray
+  expect((await bookRead(page)).placed).toBe(0)
   // the tiles at the start, middle and end of the strip paint their own photo (a missing one paints none)
   for (const at of [0, Math.floor(n / 2), n - 1]) {
     const id = gallery[at] ?? ''
@@ -202,10 +200,9 @@ async function readOnToAll(page: Page, n: number) {
           const [px] = await pixelsAt(el, [
             { x: (box?.width ?? 0) * 0.6, y: (box?.height ?? 0) * 0.6 },
           ])
-          // the making placed it: a placed photo's tile is its own colour faded (about 60 % white over it)
+          // nothing is placed, so no tile is faded (a placed photo's tile is about 60 % white over its colour)
           const want = rgb(colourOf(i))
-          const faded = want.map((v) => v + (255 - v) * 0.6)
-          return near(px, want) || near(px, faded)
+          return near(px, want)
             ? 'painted'
             : JSON.stringify({ tile: names[id], px })
         },

@@ -2,12 +2,22 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import { getBookStoreSnapshot, resetBookStore } from '../../../editor/bookStore'
+import {
+  resetPhotoRootSessionForTests,
+  setPhotoAccessPhaseForTests,
+} from '../../../editor/photoRootSession'
+import {
+  replaceRelinkStatuses,
+  resetRelinkStore,
+} from '../../../editor/relink/statusStore'
 import type { TrayPhoto } from '../../kitFrame'
 import { clearToasts, editorToasts } from '../state/toasts'
 import {
+  fileMissing,
   LEAVE_MS,
   nextTile,
   pagesOf,
+  removedPhoto,
   removedText,
   useRemove,
   withLeaving,
@@ -79,6 +89,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   clearToasts()
+  resetRelinkStore()
+  resetPhotoRootSessionForTests()
   resetBookStore()
   document.body.replaceChildren()
 })
@@ -242,6 +254,31 @@ describe('useRemove', () => {
     expect(result.current.dialog).toMatchObject({ isOpen: false, photos: [] })
     expect(gallery()).toEqual(['a', 'b', 'c', 'd'])
     expect(toasts()).toEqual([])
+  })
+
+  it('tells the question which photos’ files are missing; a folder waiting for access holds its files', () => {
+    replaceRelinkStatuses(
+      new Map([
+        ['a', 'missing'],
+        ['c', 'ok'],
+      ]),
+    )
+    const { result } = draw()
+    act(() => {
+      result.current.remove(['a', 'c'])
+    })
+    expect(result.current.dialog.photos).toStrictEqual([
+      { pages: '2–3', missing: true },
+      { pages: null },
+    ])
+    expect(fileMissing('a')).toBe(true)
+    expect(fileMissing('c')).toBe(false)
+    expect(fileMissing('d')).toBe(false)
+    setPhotoAccessPhaseForTests('permission-required', 'Trip')
+    expect(fileMissing('a')).toBe(false)
+    expect(removedPhoto(getBookStoreSnapshot().book, 'a')).toStrictEqual({
+      pages: '2–3',
+    })
   })
 
   it('removes the asked photos once confirmed: their frames empty', () => {
