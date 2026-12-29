@@ -17,12 +17,19 @@ import {
 } from '../photo/assetSources'
 import { setCoverSelected } from './coverSelection'
 import { yieldForPaint } from './relink/yieldForPaint'
-import { resolveRelativeFile } from '../assets/resolveRelativeFile'
+import {
+  fileWithRelativePath,
+  resolveRelativeFile,
+} from '../assets/resolveRelativeFile'
 import type { AssetDirectoryHandle } from '../assets/fsa/handles'
 import { createImportFileError, type ImportFileError } from '../photo/assetPool'
 import { appendImportErrors, getImportErrors } from './importErrorsStore'
 import { IMPORT_BODY_READ_CAP, mapWithConcurrency } from './importBodyReads'
-import type { ImportPhotoResult, ImportProgress } from './importPhotos'
+import {
+  createImportReadIndex,
+  type ImportPhotoResult,
+  type ImportProgress,
+} from './importPhotos'
 import { readHold } from './readHold'
 import { runChromeImport } from './runChromeImport'
 import { hydrateGalleryThumbs } from './thumbCache'
@@ -1719,6 +1726,45 @@ export async function importFilesInBatches(
   return toImportResult(result)
 }
 
+/** True while `file` still reads as it did when it was found (a changed or gone file fails its read). */
+async function stillReadable(file: File): Promise<boolean> {
+  try {
+    await file.slice(0, 1).arrayBuffer()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The Files of one batch, in its order: the File the walk found while it
+ * still reads, else the path resolved again (changed since the walk: the
+ * file as it is now; gone: left out), as when the read resolved every path.
+ */
+async function batchFiles(
+  directory: AssetDirectoryHandle | FileSystemDirectoryHandle,
+  slice: readonly ScannedEntry[],
+): Promise<File[]> {
+  const found = await Promise.all(
+    slice.map(async (entry) => {
+      const walked = entry.file
+      if (walked !== undefined && (await stillReadable(walked))) {
+        return fileWithRelativePath(walked, entry.relativePath)
+      }
+      return null
+    }),
+  )
+  const files: File[] = []
+  for (const [i, entry] of slice.entries()) {
+    const file =
+      found[i] ?? (await resolveRelativeFile(directory, entry.relativePath))
+    if (file !== null) {
+      files.push(file)
+    }
+  }
+  return files
+}
+
 /**
  * Resolve + import per capped batch so progressive decode starts before the
  * whole tree is materialized as File handles.
@@ -1751,6 +1797,8 @@ export async function importScannedEntriesInBatches(
   let firstBatchYielded = false
   let hookFailed: { error: unknown } | null = null
   let interrupted = false
+  // One set of path and duplicate indexes for the whole read, not per batch.
+  const readIndex = createImportReadIndex()
   try {
     for (
       let offset = 0;
@@ -1759,13 +1807,7 @@ export async function importScannedEntriesInBatches(
     ) {
       await readHold(offset / FOLDER_IMPORT_BATCH_SIZE)
       const slice = entries.slice(offset, offset + FOLDER_IMPORT_BATCH_SIZE)
-      const files: File[] = []
-      for (const entry of slice) {
-        const file = await resolveRelativeFile(directory, entry.relativePath)
-        if (file !== null) {
-          files.push(file)
-        }
-      }
+      const files = await batchFiles(directory, slice)
       if (shouldStop()) {
         interrupted = true
         break
@@ -1788,6 +1830,7 @@ export async function importScannedEntriesInBatches(
             ? { listAlreadyEnqueued: true }
             : {}),
           manageImportRunning: false,
+          readIndex,
           awaitPriorHashes,
           onProgress: (progress) => {
             if (progress === null) {
@@ -1830,6 +1873,7 @@ export async function importScannedEntriesInBatches(
       }
     }
   } finally {
+    readIndex.dispose()
     // Another book's store owns its own importRunning flag; a newer read owns this one's.
     if (!owner.lost()) {
       setImportRunning(false)
