@@ -130,12 +130,17 @@ describe('opening a book in a 20-book library', () => {
     assert(opened.ok, 'expected the book open')
     const insideGate = otherBooks(reads).length
     expect(getProjectSessionSnapshot().actionBusy).toBe(false)
+    // The folder check runs behind the open editor (reopen-before-folder-check):
+    // wait for its reads instead of a rescan it may not have started yet.
+    // Listing + one load per other book, now after the gate released.
+    await vi.waitFor(() => {
+      expect(otherBooks(reads)).toHaveLength(2 * (BOOK_COUNT - 1))
+    })
     await awaitFolderRescanForTests()
 
     expect(insideGate).toBe(0)
     const others = otherBooks(reads)
     expect(others.filter((read) => read.busy)).toEqual([])
-    // Listing + one load per other book, now after the gate released.
     expect(others).toHaveLength(2 * (BOOK_COUNT - 1))
   })
 
