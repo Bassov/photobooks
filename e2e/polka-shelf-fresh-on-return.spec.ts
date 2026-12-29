@@ -156,28 +156,28 @@ test('a name field open in the tab keeps its text and focus; no change moves not
   await tiles.evaluateAll((els) => {
     for (const el of els) el.setAttribute('data-was', '')
   })
-  const before = await tiles.evaluateAll((els) =>
-    els.map((el) => el.getBoundingClientRect().toJSON() as object),
-  )
+  const count = await tiles.count()
+  const box = () =>
+    tile(one, title).evaluate(
+      (el) => el.getBoundingClientRect().toJSON() as object,
+    )
+  const before = await box()
   await hideAndShow(one)
-  await expect(grid(one).getByRole('listitem')).toHaveCount(before.length)
-  // the quiet read has had its time
-  await one.waitForTimeout(500)
-  expect(
-    await tiles.evaluateAll((els) =>
-      els.map((el) => el.getBoundingClientRect().toJSON() as object),
-    ),
-  ).toEqual(before)
-  await expect(grid(one).locator('[data-was]')).toHaveCount(before.length)
-
-  // the copy renamed in tab two while tab one types a name for the book
+  // then a change in tab two, read on the next return: with one `latest` token the no-change read cannot land after it
   await hideAndShow(two)
   await rename(two, copy, 'Copy, renamed')
+  await hideAndShow(one)
+  await expect(openButton(one, 'Copy, renamed')).toBeVisible()
+  await expect(grid(one).locator('[data-was]')).toHaveCount(count)
+  expect(await box()).toEqual(before)
+
+  // the copy renamed again in tab two while tab one types a name for the book
+  await rename(two, 'Copy, renamed', 'Copy, renamed again')
 
   await menu(one, title, 'Rename')
   await field(one).fill('Typed here')
   await hideAndShow(one)
-  await expect(openButton(one, 'Copy, renamed')).toBeVisible()
+  await expect(openButton(one, 'Copy, renamed again')).toBeVisible()
   await expect(field(one)).toHaveValue('Typed here')
   await expect(field(one)).toBeFocused()
 })

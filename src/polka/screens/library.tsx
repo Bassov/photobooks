@@ -38,9 +38,11 @@ function useLibraryListing(
       return
     }
     let live = true
-    latest.current = {}
+    const read = {}
+    latest.current = read
     void listLibraryBooks().then((result) => {
-      if (!live) {
+      // a quiet read begun later has the last word here too
+      if (!live || read !== latest.current) {
         return
       }
       if (result.ok) {

@@ -497,6 +497,31 @@ describe('LibraryScreen', () => {
       expect(screen.queryByRole('button', { name: 'Open Ruby' })).toBeNull()
     })
 
+    it('a revision answer overtaken by a quiet read is dropped', async () => {
+      await opening([RUBY])
+      let late: (v: { ok: true; value: readonly unknown[] }) => void = () =>
+        undefined
+      session.listLibraryBooks
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            late = resolve
+          }),
+        )
+        .mockResolvedValueOnce({ ok: true, value: [LAKE] })
+      act(() => {
+        session.patch({ recentsRevision: 1 })
+      })
+      await show()
+      await screen.findByRole('button', { name: 'Open Lake' })
+
+      await act(async () => {
+        late({ ok: true, value: [RUBY] })
+        await Promise.resolve()
+      })
+      expect(screen.getByRole('button', { name: 'Open Lake' })).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Open Ruby' })).toBeNull()
+    })
+
     it('a quiet answer for a library that was left is dropped', async () => {
       await opening([RUBY])
       let quiet: (v: { ok: true; value: readonly unknown[] }) => void = () =>
