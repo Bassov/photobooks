@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stateOf } from '../../../uikit/src/core/arrival'
 import { decoded, SHARP_EDGE, useSharpUrl } from './useSharpUrl'
 
 // the tier cache (by asset id and edge), the photo's file, and the decode of an address, each under the test's hand
@@ -149,6 +150,23 @@ describe('useSharpUrl', () => {
     expect(result.current).toBeUndefined()
     await settleDecode('blob:tier-a', true)
     expect(result.current).toBe('blob:tier-a')
+  })
+
+  it('tells the kit’s pictures a decoded tier is there before it hands it out (M321: the thumb stays under it)', async () => {
+    const { result } = renderHook(() => useSharpUrl('a'))
+    land('a', 'blob:tier-noted')
+    expect(stateOf('blob:tier-noted')).toBeUndefined()
+    await settleDecode('blob:tier-noted', true)
+    expect(result.current).toBe('blob:tier-noted')
+    expect(stateOf('blob:tier-noted')).toBe('there')
+  })
+
+  it('tells nothing of a tier that does not decode', async () => {
+    const { result } = renderHook(() => useSharpUrl('a'))
+    land('a', 'blob:tier-broken')
+    await settleDecode('blob:tier-broken', false)
+    expect(result.current).toBeUndefined()
+    expect(stateOf('blob:tier-broken')).toBeUndefined()
   })
 
   it('asks for no tier already there, and draws it once decoded', async () => {

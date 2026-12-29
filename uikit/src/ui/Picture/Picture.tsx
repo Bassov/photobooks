@@ -64,6 +64,12 @@ export interface PictureProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 
   "data-force"?: "mid"
 }
 
+/** The app decoded `src` itself (a detached `Image`) before it hands it out: the picture is there, so a place
+ *  swapped to it keeps the picture it showed under it until its own `<img>` has drawn it, and never fades. */
+export function noteDecoded(src: string): void {
+  note(src, "there")
+}
+
 /** The address each `<img>` was first committed with while asked (`Picture`'s ref): the "complete before the first
  *  paint" check runs once per element and address. */
 const checked = new WeakMap<HTMLImageElement, string>()
