@@ -10,11 +10,17 @@ import {
   getBookStoreSnapshot,
   resetBookStore,
 } from './bookStore'
-import { getEditorStatus } from './editorStatus'
+import {
+  getEditorStatus,
+  holdEditorStatus,
+  setEditorStatus,
+} from './editorStatus'
 import {
   attachLibraryForTests,
   configureProjectSession,
   createBookInLibrary,
+  flushBeforeReload,
+  holdExternalBookLockForTests,
   getProjectSessionSnapshot,
   leaveEditorForLibrary,
   resetProjectSessionForTests,
@@ -149,5 +155,39 @@ describe('projectSession: a change that lands while the leave writes', () => {
     expect(getEditorStatus()).toBe(
       'Could not save changes. Fix the save error before leaving the editor.',
     )
+  })
+
+  it('a lock let go while the leave writes stops the leave, with no save error and no second write', async () => {
+    const { storage } = await openEditedBook()
+    const bookId = getProjectSessionSnapshot().bookId
+    assert(bookId !== null, 'expected an open book')
+    const write = storage.saveBook.bind(storage)
+    const save = vi
+      .spyOn(storage, 'saveBook')
+      .mockImplementationOnce(async (book) => {
+        // another tab takes the book while this write runs
+        const held = await holdExternalBookLockForTests(bookId)
+        assert(held.ok, 'expected the lock held elsewhere')
+        return write(book)
+      })
+
+    const flushed = await flushBeforeReload()
+
+    expect(flushed).toBe(false)
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(getProjectSessionSnapshot().savePhase).not.toBe('error')
+    expect(getEditorStatus()).not.toMatch(/Could not save/)
+  })
+
+  it("the leave's write keeps a gesture's held sentence instead of 'Book saved'", async () => {
+    await openEditedBook()
+    holdEditorStatus('Turning 12°')
+
+    const flushed = await flushBeforeReload()
+
+    expect(flushed).toBe(true)
+    expect(getProjectSessionSnapshot().dirty).toBe(false)
+    expect(getEditorStatus()).toBe('Turning 12°')
+    setEditorStatus('')
   })
 })
