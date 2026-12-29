@@ -57,7 +57,6 @@
     "fast-check",
     "nyc",
     "@albasov/ts-agent-rig",
-    "tailwindcss",
     // Added early by the Owner (Q-14); drop when pdf-captions imports it.
     "@pdf-lib/fontkit"
   ],

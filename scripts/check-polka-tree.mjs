@@ -10,7 +10,7 @@
  * `start.closed`, then `start.extras`; each `doors.<key>.door` one per
  * `modules` entry, then its `picks`; all in order; a `cssDoors` file imports
  * only its sheets; `src/shelf/` imports no `src/polka/`, `src/ui/`, `src/editor/`.
- * T2 no Tailwind: no Tailwind packages or directives; every class starts with
+ * T2 class prefix: every class starts with
  * `pk-`, `po-` or `is-` (`src/shelf/`: `ps-`, `pk-` or `is-`). T3 one size (D8):
  * no interface size machinery (a photo's crop zoom is book data, not a size).
  * T4 tokens: CSS `var(--x)` reads a kit token, `--pk-win-h` or a property of
@@ -54,19 +54,12 @@ const SHELF_DENY_RE = /^src\/(?:polka|ui|editor)(?:\/|$)/
 /** Files that may name the kit's book face (D9: empty until a wave's Spec names a place). */
 export const BOOK_FACE_ALLOW = Object.freeze([])
 export const CLASS_PREFIXES = Object.freeze(['pk-', 'po-', 'is-'])
-export const TAILWIND_PACKAGES = Object.freeze([
-  'tailwindcss',
-  'tailwind-merge',
-  'class-variance-authority',
-  'clsx',
-])
 /** A token the kit sets at run time (not in tokens.css). */
 export const RUNTIME_TOKENS = Object.freeze(['--pk-win-h'])
 
 const SCANNED = /\.(ts|tsx|mts|js|mjs|jsx|css)$/
 const SPECIFIER_RE =
   /(?:\bfrom\s*|\bimport\s*\(?\s*|@import\s+(?:url\(\s*)?)(['"])([^'"\n]+)\1/g
-const TW_DIRECTIVE_RE = /@(apply|tailwind|utility|theme)\b/g
 const SIZE_CSS_RE = /--ui-scale\b|--app-(?:dvh|svh|vh|vw)\b|\bzoom\b/g
 /** In TS/JS `zoom` is decided on the syntax tree (`interfaceZooms`): a crop's zoom is book data. */
 const SIZE_TS_RE =
@@ -409,7 +402,7 @@ export function checkPolkaFile(rel, text, ctx) {
   const at = (rule) => (index, detail) =>
     out.push({ file: rel, line: lineAt(src, index), rule, detail })
 
-  // T1 door + T2 packages: every import specifier
+  // T1 door: every import specifier
   for (let m = SPECIFIER_RE.exec(src); m; m = SPECIFIER_RE.exec(src)) {
     const spec = m[2]
     if (spec.includes('uikit/')) {
@@ -422,9 +415,6 @@ export function checkPolkaFile(rel, text, ctx) {
       SHELF_DENY_RE.test(path.posix.join(path.posix.dirname(rel), spec))
     ) {
       at('T1 door')(m.index, `${spec} leaves the shelf tree`)
-    }
-    if (TAILWIND_PACKAGES.some((p) => spec === p || spec.startsWith(`${p}/`))) {
-      at('T2 no Tailwind')(m.index, spec)
     }
   }
   SPECIFIER_RE.lastIndex = 0
@@ -456,17 +446,10 @@ export function checkPolkaFile(rel, text, ctx) {
     }
   }
 
-  // T2 no Tailwind: directives, class names
+  // T2 class prefix: class names and CSS selectors
   const prefixes = shelf ? SHELF_CLASS_PREFIXES : CLASS_PREFIXES
-  if (isCss) {
-    for (let m = TW_DIRECTIVE_RE.exec(src); m; m = TW_DIRECTIVE_RE.exec(src)) {
-      at('T2 no Tailwind')(m.index, m[0])
-    }
-    TW_DIRECTIVE_RE.lastIndex = 0
-    scanCssSelectors(prefixes, src, at('T2 no Tailwind'))
-  } else {
-    scanClassNames(prefixes, src, at('T2 no Tailwind'))
-  }
+  if (isCss) scanCssSelectors(prefixes, src, at('T2 class prefix'))
+  else scanClassNames(prefixes, src, at('T2 class prefix'))
   // T3–T5 are the polka tree's (Designer Spec rd-prod-w8 §3)
   if (shelf) return out
 

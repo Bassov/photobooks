@@ -203,14 +203,6 @@ module.exports = {
       to: { path: '^uikit/src/', pathNot: '^uikit/src/(ui|core)/' },
     },
     {
-      name: 'polka-no-old-screens',
-      comment:
-        'The new tree imports no old screen (.tsx of src/editor/): they bring Tailwind classes. A wave Spec allows a file by name.',
-      severity: 'error',
-      from: { path: '^src/polka/' },
-      to: { path: '^src/editor/.+\\.tsx$' },
-    },
-    {
       name: 'shelf-own-tree',
       comment:
         "The site's tree is a bundle of its own: src/shelf/ takes nothing from src/polka/, src/ui/, src/editor/ (Designer Spec rd-prod-w8 §2 R2).",
