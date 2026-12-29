@@ -568,7 +568,7 @@ describe('BooksScreen', () => {
     expect(newBook()?.disabled).toBe(true)
     expect(newBook()?.dataset.disabled).toBe('true')
     // no line for a quick folder; a slow one is said to be looked through
-    expect(screen.queryByText(/Looking for photos in Trip/)).toBeNull()
+    expect(screen.queryByText(/Looking for photos/)).toBeNull()
     expect(
       await screen.findByText(/Looking for photos in Trip/, undefined, {
         timeout: 2_000,
@@ -584,7 +584,7 @@ describe('BooksScreen', () => {
       })
       await Promise.resolve()
     })
-    expect(screen.queryByText(/Looking for photos in Trip/)).toBeNull()
+    expect(screen.queryByText(/Looking for photos/)).toBeNull()
     await screen.findByRole('heading', { name: 'No photos in Trip.' })
     expect(
       document.querySelector('.po-books-scroll')?.hasAttribute('hidden'),
