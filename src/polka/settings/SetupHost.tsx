@@ -1,13 +1,26 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { subdomainError, tidySubdomain } from '../../editor/hostingSetupModel'
 import { type SetupFocus, SetupWayView } from '../kitSettings'
-import { focusAfter, setupView, tokenRight } from './setupModel'
+import { focusAfter, setupView, tokenKept, tokenRight } from './setupModel'
 import { useSetup } from './useSetup'
+
+/** Puts the token back in its field as if typed, so the kit's field follows it (`Continue` on): the element's own
+ *  value setter (React's tracker would swallow the change), then an `input` event. Nothing else holds the token. */
+function putBack(field: HTMLInputElement, token: string): void {
+  Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )?.set?.call(field, token)
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+}
 
 /** Setting up in steps (Designer Spec rd-prod-w7 §7 P45c; kit `settings-hosting-setup`) over the tab's setup
  *  machine. The setup token lives in its uncontrolled field only: read once at `Continue`, the field emptied in the
- *  same frame, right or wrong, and handed to the machine as an argument; `Change` opens an empty field. What the
- *  first part of the address is typed as lives here; the machine keeps it tidied. */
+ *  same frame, right or wrong, and handed to the machine as an argument. While that one check runs the token is
+ *  also in its closure: a check that fails saying nothing about the token (offline, a timeout, no answer;
+ *  `tokenKept`) puts it back into the same field if that is still drawn and empty; refused or read, it is dropped;
+ *  `Change`, the panel closed or a newer check drop it too. `Change` opens an empty field. What the first part of
+ *  the address is typed as lives here; the machine keeps it tidied. */
 export function SetupHost({
   swap,
   idBase,
@@ -23,6 +36,14 @@ export function SetupHost({
   const tokenRef = useRef<HTMLInputElement | null>(null)
   const [typed, setTyped] = useState(state.first)
   const [firstWrong, setFirstWrong] = useState(false)
+  // the check that may put its token back; `Change` and leaving end it
+  const round = useRef(0)
+  useEffect(
+    () => () => {
+      round.current += 1
+    },
+    [],
+  )
 
   const was = useRef(state)
   useEffect(() => {
@@ -41,7 +62,19 @@ export function SetupHost({
     }
     const token = field.value
     field.value = ''
-    void setup.start(token)
+    const mine = ++round.current
+    void setup.start(token).then(() => {
+      // a failure that says nothing about the token: back into the same field, if it is still drawn and empty
+      if (
+        mine === round.current &&
+        tokenRef.current === field &&
+        field.isConnected &&
+        field.value === '' &&
+        tokenKept(setup.getState())
+      ) {
+        putBack(field, token)
+      }
+    })
   }
 
   const view = setupView(state)
@@ -68,7 +101,10 @@ export function SetupHost({
       tokenRight={tokenRight}
       idOf={idOf}
       onCheck={check}
-      onChangeAccount={setup.change}
+      onChangeAccount={() => {
+        round.current += 1
+        setup.change()
+      }}
       onFirst={(value) => {
         setTyped(value)
         setup.setAddress({ first: value })

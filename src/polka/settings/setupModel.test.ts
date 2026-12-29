@@ -7,6 +7,7 @@ import {
   focusAfter,
   setupHrefs,
   setupView,
+  tokenKept,
   tokenRight,
   type SetupState,
 } from './setupModel'
@@ -143,6 +144,20 @@ describe('setupModel', () => {
       head: CHECK_WORDS.other,
       reason: '',
     })
+  })
+
+  it('the token kept only by a failure that says nothing about it, once the check on step 1 ended', () => {
+    const failed = { ...STEP_ONE, stop: { kind: 'failed' as const } }
+    expect(tokenKept(failed)).toBe(true)
+    expect(
+      tokenKept({ ...failed, stop: { kind: 'failed', code: 'offline' } }),
+    ).toBe(true)
+    expect(tokenKept({ ...failed, checking: true })).toBe(false)
+    expect(tokenKept({ ...failed, step: 2 })).toBe(false)
+    expect(tokenKept({ ...STEP_ONE, stop: { kind: 'refused' } })).toBe(false)
+    expect(tokenKept({ ...STEP_ONE, stop: { kind: 'r2-off' } })).toBe(false)
+    expect(tokenKept(STEP_ONE)).toBe(false)
+    expect(tokenKept(STEP_TWO)).toBe(false)
   })
 
   it('HS06: step 2: the account’s name, its active domains, the site and its bucket (bucketNameFor), reused or new', () => {
