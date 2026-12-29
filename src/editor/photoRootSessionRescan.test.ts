@@ -566,4 +566,82 @@ describe('startFolderRescan phases', () => {
       expect(seen.at(-1)).toBeNull()
     })
   })
+
+  describe('the run left to wait on', () => {
+    /** Each import waits until the test releases it. */
+    function blockedImports() {
+      const releases: (() => void)[] = []
+      vi.spyOn(importPhotos, 'importPhotoFiles').mockImplementation(
+        (files) =>
+          new Promise((resolve) => {
+            releases.push(() => {
+              resolve({ imported: files.length, errors: [], skipped: 0 })
+            })
+          }),
+      )
+      return releases
+    }
+
+    function release(releases: readonly (() => void)[], at: number): void {
+      const go = releases[at]
+      if (go === undefined) throw new Error(`no import ${String(at)}`)
+      go()
+    }
+
+    it('a finished lazy read is released: nothing is left to wait on', async () => {
+      stubFrames('macro')
+      const tree = folder(['a.jpg', 'l-0.jpg'])
+      bookWith(['a.jpg'], ['l-0.jpg'])
+      spyImports()
+
+      await startFolderRescan({
+        sourceRootId: ROOT,
+        directory: tree.root,
+        runLazy: true,
+      })
+      await awaitFolderRescanForTests()
+
+      // a released run is not awaited: the wait settles within one microtask
+      let settled = false
+      void awaitFolderRescanForTests().then(() => {
+        settled = true
+      })
+      await Promise.resolve()
+      expect(settled).toBe(true)
+    })
+
+    it("an older lazy read that ends does not release a newer run's wait", async () => {
+      stubFrames('macro')
+      const tree = folder(['a.jpg', 'l-0.jpg'])
+      bookWith(['a.jpg'], ['l-0.jpg'])
+      const releases = blockedImports()
+      const options = {
+        sourceRootId: ROOT,
+        directory: tree.root,
+        runLazy: true,
+      }
+
+      await startFolderRescan(options)
+      await vi.waitFor(() => {
+        expect(releases).toHaveLength(1)
+      })
+      await startFolderRescan(options)
+      await vi.waitFor(() => {
+        expect(releases).toHaveLength(2)
+      })
+
+      release(releases, 0)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      let settled = false
+      const waited = awaitFolderRescanForTests().then(() => {
+        settled = true
+      })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(settled).toBe(false)
+
+      release(releases, 1)
+      await waited
+      expect(settled).toBe(true)
+    })
+  })
 })
