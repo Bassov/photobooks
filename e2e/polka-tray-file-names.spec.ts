@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import {
   bookOf,
   decodedTiles,
@@ -84,6 +85,8 @@ test('the tray names each photo by its file name, before and after a reload', as
     page,
     NAMES.map((name, i) => [name, [...bandedJpeg(1200, 800, i, 50)]] as const),
   )
+  // the new book starts empty: its photos placed by the tray's fill, so the reload restores placed photos
+  await fillMadeBook(page, NAMES.length)
   const before = await labels(page)
   expect(Object.values(before).sort()).toEqual(NAMES)
   expect(await firstTip(page)).toBe('IMG_1001.jpg')

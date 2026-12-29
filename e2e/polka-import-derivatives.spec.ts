@@ -5,6 +5,7 @@ import {
   ensurePhotoFixtures,
   photoFixturePaths,
 } from './fixtures/ensurePhotoFixtures'
+import { fillMadeBook } from './fixtures/madeBook'
 import { makeBook, type FolderFile } from './fixtures/polkaImport'
 import { standInPng } from './fixtures/samplePhotos'
 import { PERF_BUDGETS } from './perf/budgets'
@@ -176,7 +177,7 @@ test('fixture library derivatives are deterministic and served from the cache in
   })
 })
 
-/** The crop of the frame on page 1 (the making's first photo). */
+/** The crop of the frame on page 1 (the fill's first photo). */
 const pageOneCrop = (page: Page) =>
   page.evaluate(() => {
     const api = window.__photobooksProject as unknown as
@@ -209,6 +210,8 @@ test.describe('frame-budget gates', () => {
         [`p${String(i + 1)}.png`, [...standInPng(1800, 1200, ground)]] as const,
     )
     await makeBook(page, files, [], '&perf=1')
+    // a folder's book starts empty: the tray's fill puts a photo on page 1 to move
+    await fillMadeBook(page, files.length)
     await page.waitForFunction(() => window.__photobooksPerf !== undefined)
     await page.evaluate(browserForget, names)
 

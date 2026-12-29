@@ -1,5 +1,5 @@
 import { createFsaAssetSource, type ScannedEntry } from '../../assets'
-import { bookPrintProfile, pageCountRange, type Book } from '../../core'
+import type { Book } from '../../core'
 import { getVisibleAssetIds, type ImportFileError } from '../../photo/assetPool'
 import { directoryHandleFromFiles } from '../../photo/directoryHandleFromFiles'
 import { isHeicByName } from '../../photo/heic'
@@ -9,17 +9,12 @@ import {
   isHiddenPhotoPath,
 } from '../../photo/pickPhotos'
 import type { StorageFailureCode } from '../../project/types'
-import type { UnfinishedRead } from '../../project/session/browserSourceRootHandles'
 import { persistScannedEntryIndex } from '../../project/session/sourceRootEntryIndex'
 import { registerAssetSource } from '../assetSourceRegistry'
 import {
-  applyBookOpWithoutHistory,
-  awaitPendingGalleryFlush,
-  getAssetDisplayName,
   getBookStoreSnapshot,
   getGalleryRelativePathIndex,
   setImportRunning,
-  subscribeBookStore,
 } from '../bookStore'
 import { applyChromeImportHint } from '../chromeImportHint'
 import {
@@ -27,13 +22,11 @@ import {
   setEditorStatus,
 } from '../editorStatus'
 import { enqueueScannedGalleryList } from '../enqueueScannedGalleryList'
-import { compareFileNames, parseCapturedAtMs } from '../galleryView'
 import { importErrorsStatusText } from '../importErrorsStatus'
+import { setImportProgress } from '../importProgressStore'
 import { appendImportErrors } from '../importErrorsStore'
 import type { ImportPhotoResult, ImportProgress } from '../importPhotos'
 import { orderScannedForVisibleFirst } from '../orderScannedForVisibleFirst'
-import { awaitPendingHashes } from '../pendingHashes'
-import { getSavedTemplates } from '../savedTemplates'
 import {
   bindPhotoFolder,
   cancelFolderRescan,
@@ -56,14 +49,6 @@ import {
   listLibraryBooks,
 } from '../projectSession'
 import { yieldForPaint } from '../relink/yieldForPaint'
-import {
-  beginMaking,
-  clearMaking,
-  enterMakingPlacing,
-  enterMakingSorting,
-  finishMaking,
-  reportMakingRead,
-} from './makingStore'
 
 /** Folder non-image skips → editor status line (never toast). */
 export function folderSkippedStatusText(skipped: number): string {
@@ -213,8 +198,6 @@ export async function importFolderIntoBook(
   replace: boolean,
   hooks: FolderImportHooks = {},
   scanned: readonly ScannedEntry[] | null = null,
-  /** What the binding's mark calls this read until it ends (a reload before then reads on). */
-  reading: UnfinishedRead = 'folder',
 ): Promise<void> {
   const onImportProgress = hooks.onImportProgress ?? (() => undefined)
   const onErrors = hooks.onErrors ?? reportImportErrors
@@ -273,7 +256,7 @@ export async function importFolderIntoBook(
     const remembered = await persistBoundPhotoFolder(
       sourceRootId,
       directory,
-      reading,
+      'folder',
     )
     registerBoundPhotoFolderSource(sourceRootId, directory)
     try {
@@ -289,10 +272,7 @@ export async function importFolderIntoBook(
         return
       }
       sayFolderRead(result, knownFiles)
-      // A making's read is over once its photos are placed (its caller ends it).
-      if (reading === 'folder') {
-        await endUnfinishedRead(bookId, sourceRootId)
-      }
+      await endUnfinishedRead(bookId, sourceRootId)
     } finally {
       if (!remembered) {
         setEditorStatus(PHOTO_FOLDER_NOT_REMEMBERED_STATUS)
@@ -367,9 +347,7 @@ async function createAndImport(
   knownFiles: readonly File[] | null,
   scanned: readonly ScannedEntry[] | null,
   hooks: FolderImportHooks,
-  /** Files the making starts reading (the import's progress refines it). */
-  total: number,
-  /** The book open when the making was asked for: another one opened since, nothing is made. */
+  /** The book open when the book was asked for: another one opened since, nothing is made. */
   openedFrom: string = photoFolderBookKey(),
 ): Promise<MakeBookResult> {
   const listed = await listLibraryBooks()
@@ -384,84 +362,27 @@ async function createAndImport(
   if (!created.ok) {
     return { ok: false, code: created.code }
   }
-  const made = { ok: true as const, book: created.value }
-  const making = followMaking(total)
+  // The book opens with its empty pages; the folder's photos land in the tray
+  // as it is read, its reading line counting them (the tray's Change folder
+  // reports the same way); a reload reads on. Nothing is placed: filling is
+  // the person's (the tray's fill button).
   try {
     await importFolderIntoBook(
       directory,
       knownFiles,
       false,
-      {
-        ...hooks,
-        onImportProgress: (progress) => {
-          if (progress !== null) {
-            reportMakingRead(progress.completed, progress.total)
-          }
-          hooks.onImportProgress?.(progress)
-        },
-      },
+      { onImportProgress: setImportProgress, ...hooks },
       scanned,
-      'making',
     )
-    // a making begun in the book opened since is that book's own
-    if (making.left()) {
-      return made
-    }
-    enterMakingSorting()
-    // The JPEG head pass (tracked) is what lands `capturedAt`.
-    await awaitPendingHashes()
-    await awaitPendingGalleryFlush(yieldForPaint)
-    if (making.left()) {
-      return made
-    }
-    placeMadeBook()
-    await endUnfinishedRead(created.value.id)
   } catch (error) {
-    if (!making.left()) {
-      clearMaking()
-    }
     await removeHalfMade(created.value.id)
     throw error
-  } finally {
-    making.stop()
   }
-  return made
+  return { ok: true, book: created.value }
 }
 
-/** Another book opened while the making was asked for: nothing was made. */
+/** Another book opened while the book was asked for: nothing was made. */
 const MAKING_LEFT = { ok: false, reason: 'left' } as const
-
-/**
- * The making of the book open now (the one just made) begins; it goes on only
- * while that book stays open. Once another opens (or the library's empty
- * book), the show ends at once, so the other book opens as itself: no
- * progress, no `Skip`, its Undo on. The making's steps after that place and
- * end nothing; its binding keeps the `making` mark, so opening the book again
- * reads on and places it as a reload does.
- */
-function followMaking(total: number): {
-  left: () => boolean
-  stop: () => void
-} {
-  const bookId = photoFolderBookKey()
-  let left = false
-  let stop = (): void => undefined
-  const check = (): void => {
-    if (left || photoFolderBookKey() === bookId) {
-      return
-    }
-    left = true
-    clearMaking()
-  }
-  stop = subscribeBookStore(check)
-  beginMaking(total)
-  return {
-    left: () => left,
-    stop: () => {
-      stop()
-    },
-  }
-}
 
 /** A making that failed leaves nothing behind: its folder binding, then its book. */
 async function removeHalfMade(bookId: string): Promise<void> {
@@ -476,84 +397,10 @@ async function removeHalfMade(bookId: string): Promise<void> {
 }
 
 /**
- * A making a reload cut short, its photos now all read (the re-scan read on):
- * they land in the book in the making's order, as {@link placeMadeBook} would
- * have placed them. Nothing once any photo is placed (the user went on).
- * `false`: another book opened in the wait, so nothing landed and the making
- * is not over (its mark stays for the next opening).
- */
-export async function placeResumedMaking(): Promise<boolean> {
-  const bookId = photoFolderBookKey()
-  await awaitPendingHashes()
-  await awaitPendingGalleryFlush(yieldForPaint)
-  if (photoFolderBookKey() !== bookId) {
-    return false
-  }
-  const book = getBookStoreSnapshot().book
-  const placed = book.spreads.some((spread) =>
-    spread.frames.some((frame) => frame.assetId !== undefined),
-  )
-  if (placed) {
-    return true
-  }
-  applyBookOpWithoutHistory({
-    type: 'fillBook',
-    assetIds: makingOrder(book),
-    templates: getSavedTemplates(),
-    maxPages: pageCountRange(bookPrintProfile(book)).max,
-  })
-  return true
-}
-
-/**
- * The making's last steps once its photos are read and sorted (Spec rd-prod-w2
- * §11; a chosen folder and the sample trip alike): the open book's photos land
- * in it in the making's order, then the making is done.
- */
-export function placeMadeBook(): void {
-  const ids = makingOrder(getBookStoreSnapshot().book)
-  enterMakingPlacing(ids)
-  const book = getBookStoreSnapshot().book
-  applyBookOpWithoutHistory({
-    type: 'fillBook',
-    assetIds: ids,
-    templates: getSavedTemplates(),
-    maxPages: pageCountRange(bookPrintProfile(book)).max,
-  })
-  finishMaking()
-}
-
-/**
- * The making's order of `book`'s photos: by `capturedAt`; undated photos after
- * the dated ones; ties and undated by name with the filmstrip's collator (so
- * a folder with no date at all is in name order).
- */
-function makingOrder(book: Book): readonly string[] {
-  return book.gallery
-    .map((id) => ({
-      id,
-      name: getAssetDisplayName(id),
-      time: parseCapturedAtMs(book.assets[id]?.capturedAt),
-    }))
-    .sort((a, b) => {
-      if (a.time === b.time) {
-        return compareFileNames(a.name, b.name)
-      }
-      if (a.time === null) {
-        return 1
-      }
-      if (b.time === null) {
-        return -1
-      }
-      return a.time - b.time
-    })
-    .map((photo) => photo.id)
-}
-
-/**
  * A new library book from a picked folder: read the folder first (nothing is
  * written when it has no photo), title it after the folder, open it in the
- * editor, bind the folder and import it. Resolves after the import.
+ * editor with its empty pages, bind the folder and import its photos into the
+ * tray (none placed). Resolves after the import.
  */
 export async function makeBookFromFolder(
   directory: FileSystemDirectoryHandle,
@@ -575,14 +422,7 @@ export async function makeBookFromFolder(
   if (noPhotos !== null) {
     return noPhotos
   }
-  return createAndImport(
-    directory,
-    null,
-    walked.value,
-    hooks,
-    walked.value.length,
-    openedFrom,
-  )
+  return createAndImport(directory, null, walked.value, hooks, openedFrom)
 }
 
 /** Test seam: {@link makeBookFromFolder} over Files (Playwright input). */
@@ -598,7 +438,7 @@ export async function makeBookFromFiles(
   if (noPhotos !== null) {
     return noPhotos
   }
-  return createAndImport(directory, files, null, {}, files.length)
+  return createAndImport(directory, files, null, {})
 }
 
 /**

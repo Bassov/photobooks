@@ -180,9 +180,9 @@ async function expectShell(page: Page) {
   // the left page: padding 0 9 % 0 12 %; the right page: 0 8 % 0 13 %
   await expectBox(root.locator('.pk-arrive-say'), {
     x: 160,
-    y: 322.09,
+    y: 342.25,
     width: 560,
-    height: 185.31,
+    height: 145,
   })
   expect((await css(root.locator('.pk-arrive-say'), ['padding'])).padding).toBe(
     '0px 50.3906px 0px 67.1875px',
@@ -195,9 +195,9 @@ async function expectShell(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   const h1 = root.getByRole('heading', { level: 1 })
   await expect(h1).toHaveText(
-    'Give it a folder of photos and get back a book, already laid out.',
+    'Give it a folder of photos and make a book of them.',
   )
-  await expectBox(h1, { x: 227.19, y: 322.09, width: 442.42, height: 120.94 })
+  await expectBox(h1, { x: 227.19, y: 342.25, width: 442.42, height: 80.63 })
   expect(
     await css(h1, [
       'font-weight',
@@ -222,9 +222,9 @@ async function expectShell(page: Page) {
   )
   const sub = root.locator('.pk-arrive-sub')
   await expect(sub).toHaveText(
-    'Change the pages you care about and leave the rest as they are.',
+    'Place the photos you want, or let Polka fill the pages for you.',
   )
-  await expectBox(sub, { x: 227.19, y: 461.03, width: 340, height: 46.38 })
+  await expectBox(sub, { x: 227.19, y: 440.88, width: 340, height: 46.38 })
   expect(
     await css(sub, ['font-weight', 'font-size', 'line-height', 'color']),
   ).toEqual({

@@ -2,6 +2,7 @@ import type { Browser, Locator, Page } from '@playwright/test'
 // @ts-expect-error -- a plain .mjs script with no types (polka-cover-pdf-back-band uses it too)
 import { pdfjsDir, renderPdfPages } from '../scripts/pdf-pages.mjs'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { closeFinishSheet } from './fixtures/polkaHost'
 import { polkaPrint, readExportBytes } from './fixtures/printJob'
@@ -184,10 +185,8 @@ async function makeBook(page: Page, files: readonly FileSpec[]) {
   await folder(page, 'Trip', files)
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
   await settled(page)
-  await expect(page.locator('.pk-toast:not([data-exiting])')).toContainText(
-    `${String(files.length)} photos from Trip`,
-    { timeout: 30_000 },
-  )
+  // the new book starts empty: the tray's Fill empty frames lays it out
+  await fillMadeBook(page, files.length)
 }
 
 /** `Change photo folder…` in the tray's folder menu, confirmed; the folder dialog answers `name`. */

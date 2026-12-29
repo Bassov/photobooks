@@ -90,7 +90,7 @@ describe('FirstRunScreen', () => {
     render(<FirstRunScreen />)
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'Give it a folder of photos and get back a book, already laid out.',
+      'Give it a folder of photos and make a book of them.',
     )
     expect(
       screen

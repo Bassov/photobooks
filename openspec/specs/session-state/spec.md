@@ -157,7 +157,7 @@ Session state SHALL expose the remembered library’s display label (the directo
 
 ### Requirement: Session-only book saves nothing
 
-The project session SHALL open a book that belongs to no library (the kit's sample trip) only while no library book is open, and MUST NOT write it anywhere: no library write, no book lock, no active-id or leave-copy write, no autosave after an edit, no derived-cache identity. A reload MUST show Start, not the book. The sample's photos SHALL be read only from the kit's pinned origin, the only origin `connect-src` adds; a failed, missing or slow (> 10 s) read is a typed failure. The sample SHALL be made as a chosen folder is: the making reads its photos, sorts them and fills the book with the folder's placing step; each photo is named by its file (`03.webp`) and described by the kit's text. A `Skip` while the sample is read SHALL sort and fill it at once; its thumbs go on landing.
+The project session SHALL open a book that belongs to no library (the kit's sample trip) only while no library book is open, and MUST NOT write it anywhere: no library write, no book lock, no active-id or leave-copy write, no autosave after an edit, no derived-cache identity. A reload MUST show Start, not the book. The sample's photos SHALL be read only from the kit's pinned origin, the only origin `connect-src` adds; a failed, missing or slow (> 10 s) read is a typed failure. The sample SHALL be made, as it demonstrates a finished book (the only book the app lays out; a book made from a folder starts empty): the making reads its photos, sorts them by date taken then name and fills the book; each photo is named by its file (`03.webp`) and described by the kit's text. A `Skip` while the sample is read SHALL sort and fill it at once; its thumbs go on landing.
 
 #### Scenario: The sample opens and leaves no trace
 
@@ -178,6 +178,25 @@ The project session SHALL open a book that belongs to no library (the kit's samp
 
 - **WHEN** the first photo read fails or times out
 - **THEN** opening returns a typed failure and the surface stays where it was
+
+### Requirement: A book made from a folder starts empty
+
+A book made from a chosen or dropped photo folder SHALL open with its empty pages while the folder is read into the tray (its `Reading photos` line); the app MUST NOT place a photo of it, when the read ends or when a reload reads it on, and shows no making for it. Edits made during the read SHALL be kept. Filling is the tray's `Fill empty frames`.
+
+#### Scenario: Forty photos, nothing placed
+
+- **WHEN** a book is made from a folder of 40 photos and the read ends
+- **THEN** the tray holds 40 photos, no frame holds one, and Undo is off
+
+#### Scenario: A photo placed during the read, then a reload
+
+- **WHEN** the person places one photo while the folder is read, then reloads
+- **THEN** the read goes on and, once it ends, that photo is the only one placed
+
+#### Scenario: A book an earlier version left in its making
+
+- **WHEN** a book whose folder binding an earlier version marked as an unfinished making opens
+- **THEN** the folder reads on as a plain read, the mark ends, and no frame gets a photo
 
 ### Requirement: One consistent open-session phase
 

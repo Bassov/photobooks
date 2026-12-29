@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { standInPng } from './fixtures/samplePhotos'
 
@@ -165,6 +166,8 @@ test('S1 before Trip is allowed again, every frame of the book paints its saved 
   await folder(page, 'Trip', photos(30))
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
   await settled(page)
+  // a folder's book starts empty: the tray's fill lays the 30 out
+  await fillMadeBook(page, 30)
 
   await openSpread(page, 'Pages 2–3')
   await bar(page).getByRole('radio', { name: 'Offset pair' }).click()

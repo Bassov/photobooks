@@ -1158,21 +1158,14 @@ export async function startFolderRescan(options: {
     }
     return true
   }
-  /** Every photo of the folder read: an unfinished read is over now. */
+  /**
+   * Every photo of the folder read: an unfinished read is over now. A
+   * `making` mark (an earlier version's book cut short in its making) ends as
+   * a plain read does: nothing is placed, the book stays as it was left.
+   */
   const readOver = async (): Promise<void> => {
     if (options.reading === undefined) {
       return
-    }
-    if (options.reading === 'making') {
-      // Dynamic import avoids a static cycle (bookFromFolder → photoRootSession).
-      const { placeResumedMaking } = await import('./session/bookFromFolder')
-      if (bookKey() !== runBookId) {
-        return
-      }
-      // another book opened while its photos settled: the mark stays for the next opening
-      if (!(await placeResumedMaking())) {
-        return
-      }
     }
     await endUnfinishedRead(runBookId, options.sourceRootId)
   }

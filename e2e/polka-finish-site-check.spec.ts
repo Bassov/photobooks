@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { standInPng } from './fixtures/samplePhotos'
 
@@ -282,6 +283,7 @@ test('M294: a book made from a folder: the check lists its low-res photos with t
   page,
 }) => {
   await makeBook(page, twelve())
+  await fillMadeBook(page, 12)
   const lowRes = tray(page).locator('.pk-tray-qlink')
   await expect(lowRes).toHaveText('2 low-res', { timeout: 30_000 })
 

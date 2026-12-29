@@ -208,7 +208,7 @@ test('F1 A01: the first run equals the kit; a closed dialog changes nothing; no 
     page.getByRole('button', { name: 'Choose the library folder…' }),
   ).toBeEnabled()
   await expect(h1(page)).toHaveText(
-    'Give it a folder of photos and get back a book, already laid out.',
+    'Give it a folder of photos and make a book of them.',
   )
   await expect(page.locator('.pk-toast')).toHaveCount(0)
 })

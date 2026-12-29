@@ -180,25 +180,20 @@ async function holdReadAt(page: Page, at: number) {
   }, at)
 }
 
-/** While the read is held: the photos in the store, the making's count (read of total, the show's cells) and the
- *  strip's tiles, so a failure says which of them is short (a6a3b685: a strip that never overflowed). */
+/** The tray's reading line while the folder is read (a book made from a folder shows no making: new-book-starts-empty). */
+const readingLine = (page: Page) =>
+  page.locator('.pk-frame-tray .pk-tray-l2', { hasText: 'Reading photos' })
+
+/** While the read is held: the photos in the store, the tray's reading line and the strip's tiles, so a failure
+ *  says which of them is short (a6a3b685: a strip that never overflowed). */
 async function logHeld(page: Page, point: string, chosenAt: number) {
   const tiles = await page.locator(`${STRIP} [data-photo]`).count()
   const { gallery } = await bookOf(page)
-  const making = await page.evaluate(() => {
-    // `src/polka/editor/making/testing/makingTestApi.ts` (the type is declared by `polka-book-making.spec.ts`)
-    const seam = window.__polkaMaking as
-      | {
-          counts?: () => {
-            read: number | null
-            total: number | null
-            showTotal: number | null
-          }
-        }
-      | undefined
-    return seam?.counts?.() ?? null
-  })
-  const description = `${point}: store ${String(gallery.length)} photos, making ${String(making?.read)} read of ${String(making?.total)} (show ${String(making?.showTotal)}), strip ${String(tiles)} tiles, ${String(Date.now() - chosenAt)} ms after the folder was chosen`
+  const reading = await readingLine(page)
+    .first()
+    .textContent()
+    .catch(() => null)
+  const description = `${point}: store ${String(gallery.length)} photos, reading line ${JSON.stringify(reading)}, strip ${String(tiles)} tiles, ${String(Date.now() - chosenAt)} ms after the folder was chosen`
   test.info().annotations.push({ type: 'held', description })
   console.log(`read ${description}`)
 }
@@ -243,8 +238,9 @@ test('fling back and forth during the import: every stopped tile gets its thumb'
       timeout: 60_000,
     })
     .toBe(HOLD_AT_BATCH)
-  // as the old spec: the fling starts once the import shows and the first tile is in the strip
-  await expect(page.locator('.pk-making')).toBeVisible({ timeout: 60_000 })
+  // as the old spec: the fling starts once the import shows (the tray's reading line) and the first tile is in the
+  // strip
+  await expect(readingLine(page).first()).toBeVisible({ timeout: 60_000 })
   await expect(page.locator(`${STRIP} [data-photo]`).first()).toBeVisible({
     timeout: 60_000,
   })

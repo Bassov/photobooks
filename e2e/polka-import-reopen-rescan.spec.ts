@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import {
   bookOf,
   folder,
@@ -61,8 +62,9 @@ test('a photo found after reopening the book gets a fresh id; the placed frame k
 }) => {
   test.setTimeout(120_000)
   expect(A.slice(0, 48)).toBe(B.slice(0, 48))
-  // session 1: the book from the folder holding card A's photo, placed by the making
+  // session 1: the book from the folder holding card A's photo, placed by the tray's fill
   await makeBook(page, [[A, [...standInPng(1200, 800, TEAL)]]])
+  await fillMadeBook(page, 1)
   const first = await bookOf(page)
   await openPageOne(page)
   const [placed] = await placedIds(page)

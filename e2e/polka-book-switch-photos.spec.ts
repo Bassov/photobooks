@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { Browser, Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { editorOpen } from './fixtures/polkaSaving'
 import {
@@ -287,6 +288,8 @@ test('two books with equal photo ids each show and print their own photos, the s
   await expectPolkaSurface(page, 'library')
   await page.getByRole('button', { name: 'New book…' }).click()
   await settled(page, NAMES.length)
+  // a folder's book starts empty: B's photos go on its pages with the tray's fill, so its PDF prints them
+  await fillMadeBook(page, NAMES.length)
   await polkaBookReady(page, { saved: true })
   expect((await bookRead(page)).gallery).toEqual(idsA)
   await expectTiles(page, 'blue')
