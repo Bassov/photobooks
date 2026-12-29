@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import type { TextStyleId } from '../schema'
 import { layoutTextFrame, type TextMetrics, textLineMm } from './textLayout'
@@ -36,7 +37,7 @@ const align = fc.constantFrom('left', 'center', 'right' as const)
 
 describe('layoutTextFrame (PBT)', () => {
   it('keeps every line inside the frame, a line height apart, whole lines only', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         text,
         styleId,
@@ -66,7 +67,7 @@ describe('layoutTextFrame (PBT)', () => {
   })
 
   it('loses no character but the spaces at line ends when every line shows', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         text,
         styleId,

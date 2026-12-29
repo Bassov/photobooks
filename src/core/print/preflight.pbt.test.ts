@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import {
   genericPrintProfile,
   getSpreadPageCount,
@@ -162,7 +163,7 @@ const coverCaseArb = fc
 
 describe('preflight (property)', () => {
   it('a book inside every profile limit yields no issues', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(cleanBookArb, (book) => {
         expect(preflight(book, generic)).toEqual([])
       }),
@@ -171,7 +172,7 @@ describe('preflight (property)', () => {
   })
 
   it('cover issues: scope cover, no location, at most one dpi row, none for booklets', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(coverCaseArb, ({ book, options, layout }) => {
         const cover = preflight(book, generic, options).filter(
           ({ scope }) => scope === 'cover',

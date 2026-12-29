@@ -22,8 +22,18 @@ jobs:
       - name: Setup Node and pnpm
         uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.27
 
+      # A PR mutates its changed files of the risky list only
+      # (scripts/stryker-scope.mjs); stryker-full mutates the rest by night and
+      # files a survivor there in the daily finding.
+      - name: Risky files
+        env:
+          STRYKER_PR_SCOPE: risky
+        run: node scripts/stryker-scope.mjs origin/main | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Mutation test changed files
         id: mutate
+        env:
+          STRYKER_PR_SCOPE: risky
         # Verbose so CI logs keep full Stryker output; report files still under reports/mutation/.
         run: pnpm exec ts-rig-check --verbose --run stryker-diff -- pnpm exec ts-rig-gate stryker-diff
 

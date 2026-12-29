@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import {
   PARENT_SPREAD_INDEX,
@@ -220,7 +221,7 @@ describe('removeParent', () => {
       null,
       undefined,
     )
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.array(choice, { minLength: 1, maxLength: 8 }),
         fc.constantFrom<string | undefined>('p1', 'p2', undefined),
@@ -476,7 +477,7 @@ describe('spread ops on a parent id', () => {
   })
 
   it('PBT: one move of the parent item reaches every spread using it', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.integer({ min: 1, max: 6 }),
         fc.integer({ min: -10, max: 100 }),

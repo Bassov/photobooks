@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fc } from '@fast-check/vitest'
+import { fc, test } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { ADOBE_RGB_ICC, colorJpeg } from '../testing/colorFixtures'
 import {
   iccChannels,
@@ -49,35 +50,31 @@ const corrupted = fc
   })
 
 describe('iccProfile properties', () => {
-  it('never throws on arbitrary bytes', async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.oneof(prefixed, corrupted), async (input) => {
-        jpegIccProfile(input)
-        pngDeflatedIcc(input)
-        iccChannels(input)
-        iccFamily(input)
-        const color = await readSourceColor(input)
-        // Untagged (or unreadable) → sRGB.
-        expect(color.icc !== undefined || color.family === 'srgb').toBe(true)
-      }),
-      runs,
-    )
-  })
+  test.prop([fc.oneof(prefixed, corrupted)], runs)(
+    'never throws on arbitrary bytes',
+    async (input) => {
+      jpegIccProfile(input)
+      pngDeflatedIcc(input)
+      iccChannels(input)
+      iccFamily(input)
+      const color = await readSourceColor(input)
+      // Untagged (or unreadable) → sRGB.
+      expect(color.icc !== undefined || color.family === 'srgb').toBe(true)
+    },
+  )
 
-  it('counts every untagged JPEG as sRGB', async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.string({ maxLength: 40 }), async (tag) => {
-        await expect(readSourceColor(colorJpeg(tag))).resolves.toEqual({
-          icc: undefined,
-          family: 'srgb',
-        })
-      }),
-      runs,
-    )
-  })
+  test.prop([fc.string({ maxLength: 40 })], runs)(
+    'counts every untagged JPEG as sRGB',
+    async (tag) => {
+      await expect(readSourceColor(colorJpeg(tag))).resolves.toEqual({
+        icc: undefined,
+        family: 'srgb',
+      })
+    },
+  )
 
   it('reads back any profile split into any chunk size', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.uint8Array({ minLength: 1, maxLength: 2000 }),
         // At most 255 chunks (one sequence byte).

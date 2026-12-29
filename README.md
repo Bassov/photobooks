@@ -72,7 +72,7 @@ The Worker serves `dist/` as a SPA (`wrangler.jsonc`). Static asset requests are
 
 Production URL (Workers Free, assets-only): https://photobooks.photobooks-bassov.workers.dev
 
-**Release by tag.** Nothing is built or deployed by a pull request or by a commit to `main`. The site is released by a tag `site-YYYY-MM-DD` on a `main` commit: the commit is built (`pnpm install && pnpm build`, output `./dist` from `wrangler.jsonc`) and uploaded under the alias `preview`. The release is live once the alias opens and the commit's checks are green. This is the one place that describes it; specs and agent docs point here.
+**Release.** Cloudflare builds each `main` commit once and uploads it as alias `preview` (https://preview-photobooks.photobooks-bassov.workers.dev, newest `main`); pull requests are not built. Daily, at the first check after 04:00, the newest `main` commit with green `checks` and `integration` becomes the site; if it does not open, the previous one returns. The orchestrator's repository does this; the product has no key or workflow.
 
 Local deploy (requires `wrangler login` or API token):
 

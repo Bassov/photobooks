@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import {
   bookCoverGeometry,
@@ -118,7 +119,7 @@ describe('spineWidthMm', () => {
           return { kind: 'table' as const, rows }
         }),
     )
-    fc.assert(
+    return assertProperty(
       fc.property(
         ruleArb,
         fc.integer({ min: 1, max: 100 }),
@@ -230,7 +231,7 @@ describe('bookCoverGeometry', () => {
   })
 
   it('sheet = 2·trim + spine + 2·wrap exactly and the rects tile it', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.integer({ min: TRIM_MIN_MM, max: TRIM_MAX_MM }),
         fc.integer({ min: TRIM_MIN_MM, max: TRIM_MAX_MM }),

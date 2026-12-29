@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import type { RectMm } from '../geometry/types'
 import { pagesOf } from '../pages'
 import {
@@ -75,7 +76,7 @@ const trimArb = fc.record({
 
 describe('pdfGeometry properties', () => {
   it('pages output prints every book page once and tiles each spread', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(fc.integer({ min: 0, max: 61 }), trimArb, (spreads, trim) => {
         const sheets = pdfSheets(spreads, trim, 'pages')
         expect(sheets).toHaveLength(pagesOf(spreads))
@@ -96,7 +97,7 @@ describe('pdfGeometry properties', () => {
   })
 
   it('blank sheets lift the book to its minimum in whole sheets', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.integer({ min: 0, max: 61 }),
         fc.integer({ min: 0, max: 130 }),
@@ -124,7 +125,7 @@ describe('pdfGeometry properties', () => {
   })
 
   it('nests trim in bleed in media; crop marks sit between bleed and media edge', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         trimArb,
         fc.double({ min: 0, max: 10, noNaN: true }),
@@ -178,7 +179,7 @@ describe('pdfGeometry properties', () => {
   })
 
   it('keeps every cover mark outside the bleed box and folds on the spine edges', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.integer({ min: 50, max: 400 }),
         fc.integer({ min: 50, max: 400 }),
@@ -259,7 +260,7 @@ describe('pdfGeometry properties', () => {
     }))
 
     it('covers its box at the image aspect, turned by the quarter turns', () => {
-      fc.assert(
+      return assertProperty(
         fc.property(crop, ({ b, a, c }) => {
           const rect = coverPhotoRect(b, a, c)
           expect(covers(rect, b)).toBe(true)
@@ -272,7 +273,7 @@ describe('pdfGeometry properties', () => {
     })
 
     it('covers the box grown by the bleed on top, outer and bottom edges; no bleed = the canvas rect', () => {
-      fc.assert(
+      return assertProperty(
         fc.property(
           crop,
           fc.double({ min: 0, max: 10, noNaN: true }),
@@ -301,7 +302,7 @@ describe('pdfGeometry properties', () => {
   })
 
   it('maps the crop window corners onto the frame corners (turned by straighten)', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.record({
           width: fc.integer({ min: 5, max: 400 }),

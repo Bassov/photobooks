@@ -1,5 +1,6 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { getSpreadPageCount, getSpreadSizeMm } from '../geometry/spreadSize'
 import type { Book, Frame } from '../schema'
 import { makeBook, makeFrame, makeSpread } from '../testing/fixtures'
@@ -69,7 +70,7 @@ function framesOf(book: Book, index: number): Frame[] {
 
 describe('saved layouts keep their shape (PBT)', () => {
   it('save → apply on a two-page spread gives the source rects within 0.01 mm', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(arbBook, fc.nat(), ({ book }, pick) => {
         const last = book.spreads.length - 1
         // Any two-page spread of the book, the source included.
@@ -97,7 +98,7 @@ describe('saved layouts keep their shape (PBT)', () => {
   })
 
   it('saved on page 1, applied on the last page: every slot aspect is kept (trim-normalized)', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(arbBook, ({ book }) => {
         const last = book.spreads.length - 1
         const slots = spreadLayoutSlots(book, 's0')
@@ -121,7 +122,7 @@ describe('saved layouts keep their shape (PBT)', () => {
   })
 
   it('a layout of the other page count changes nothing', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(arbBook, fc.nat(), ({ book }, pick) => {
         const last = book.spreads.length - 1
         const spreadSlots = spreadLayoutSlots(book, 's1')

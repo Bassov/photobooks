@@ -1,5 +1,6 @@
 import { fc } from '@fast-check/vitest'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { endsOf, placeOf, sequenceOf, stepFrom, type Stop } from './sequence'
 
 const COVER: Stop = { kind: 'cover' }
@@ -93,7 +94,7 @@ describe('the walk (properties)', () => {
   })
 
   it('starts on the Cover, holds each spread once in order, endpapers only while on', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(ids, fc.boolean(), (spreadIds, on) => {
         const walk = sequenceOf(spreadIds, on)
         expect(walk[0]).toEqual(COVER)
@@ -108,7 +109,7 @@ describe('the walk (properties)', () => {
   })
 
   it('Next then Previous comes back; only the first has no Previous and only the last no Next', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(ids, fc.boolean(), (spreadIds, on) => {
         const walk = sequenceOf(spreadIds, on)
         walk.forEach((at, i) => {

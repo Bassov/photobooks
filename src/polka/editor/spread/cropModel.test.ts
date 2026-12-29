@@ -1,5 +1,6 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../../../testFixtures/assertProperty.test-helpers'
 import { panCrop } from '../../../editor/cropMath'
 import { imageCropBox } from '../../../render/frameBox'
 import { turnedPhotoStyle } from '../../../render/photoLayout'
@@ -54,7 +55,7 @@ describe('extentOf', () => {
   })
 
   it('stands where imageCropBox lays the uncut photo out (unturned)', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.double({ min: 0.05, max: 1, noNaN: true }),
         fc.double({ min: 0.05, max: 1, noNaN: true }),

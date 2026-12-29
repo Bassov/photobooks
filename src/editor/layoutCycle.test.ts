@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import type { Book, Frame } from '../core'
 import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
 import {
@@ -225,7 +226,7 @@ describe('cycleLayout', () => {
   })
 
   it('n × › then n × ‹ returns to the start (property)', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.constantFrom(1, 2, 3),
         fc.nat({ max: 7 }),

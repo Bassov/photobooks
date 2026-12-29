@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import { assert, describe, expect, it } from 'vitest'
 import {
   applyBookOp,
@@ -325,7 +326,7 @@ describe('books without hidden or copied page numbers', () => {
   )
 
   it('come out byte-identical: ops and folios ignore the page-number items', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(fc.array(opArb, { maxLength: 8 }), (ops) => {
         const run = (start: Book) => ops.reduce(applyBookOp, start)
         const withFolios = run(numbered())

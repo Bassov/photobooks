@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import {
   resolveParentFrames,
@@ -126,7 +127,7 @@ describe('resolveSpread parent layer', () => {
       defaultParentId: fc.constantFrom(undefined, 'p1', 'gone'),
       hidden: fc.boolean(),
     })
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const spread = makeSpread({
           id: 's1',

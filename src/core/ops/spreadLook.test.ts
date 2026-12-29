@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import { spreadParent } from '../parentSpreads'
 import { parseBook } from '../parse'
@@ -132,7 +133,7 @@ describe('setSpreadParent', () => {
   }
 
   it('makes the target the effective parent and touches no other spread', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, ({ defaultParentId, stored, target }) => {
         const start = startBook(defaultParentId, stored)
 
@@ -146,7 +147,7 @@ describe('setSpreadParent', () => {
   })
 
   it('on a change stores parentId only when it differs from what absent resolves to', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, ({ defaultParentId, stored, target }) => {
         const start = startBook(defaultParentId, stored)
 

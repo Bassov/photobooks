@@ -5,8 +5,9 @@
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { createMemoryLibraryStorage } from '../../project'
 import type { SavePhase } from './autosaveController'
 import {
@@ -879,7 +880,7 @@ const SAVE_PHASE = fc.constantFrom<SavePhase>(
 
 describe('reachable states pass checkSessionInvariants', () => {
   it('holds after every transition of a random sequence', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.array(fc.tuple(COMMAND, SAVE_PHASE), { maxLength: 30 }),
         (steps) => {

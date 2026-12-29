@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import { balancedLines } from './coverDesignPdf'
 import { breakTextLines } from './textLayout'
@@ -40,7 +41,7 @@ const word = fc.stringMatching(/^[a-z]{1,8}$/)
 
 describe('balancedLines (property)', () => {
   it('sets the greedy line count at the least widest line any break allows', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.array(word, { minLength: 1, maxLength: 7 }),
         fc.integer({ min: 0, max: 40 }),

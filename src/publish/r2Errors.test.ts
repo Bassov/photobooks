@@ -1,5 +1,6 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import type { R2Credentials } from './credentials'
 import {
   classifyR2Failure,
@@ -110,7 +111,7 @@ describe('r2FailureMessage', () => {
   })
 
   it('never carries the secret, even in a bucket name', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.constantFrom(
           'key',

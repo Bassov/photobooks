@@ -149,8 +149,10 @@ export function watchStripView(tray: Element): () => void {
 /** The tray's thumb lanes: the idle warm lane, the strip's scroll quiet and its view first (`watchStripView`).
  *  Returns the remover of all three. */
 export function trayThumbLanes(tray: Element): () => void {
-  // a photo the lane cannot read stays in the tray as the import left it (a gray tile, read again when shown)
-  const offWarm = installThumbBackgroundWarm({ keepImportOnFailure: true })
+  // a photo the lane cannot read goes to its import, as a tile's failed ask does: named not added (a HEIC stays a
+  // tile, the others leave the tray). Only the drawn tiles ask, so the lane is how a file far from the view is
+  // named (thumbs-for-drawn-tiles)
+  const offWarm = installThumbBackgroundWarm()
   const offScroll = noteStripScrolls()
   const offView = watchStripView(tray)
   return () => {

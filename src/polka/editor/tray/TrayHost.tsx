@@ -80,9 +80,18 @@ import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
 
-/** The tiles' pictures: each tile watches its own thumb, so a thumb that lands draws that tile, not the tray of
- *  hundreds (thumb-background-warm, thumb-bulk-hydrate, thumb-warm-slice). */
-const TILE_PICTURES = { get: getThumbUrl, subscribe: subscribeThumb }
+/** The tiles' pictures: each drawn tile watches its own thumb, so a thumb that lands draws that tile, not the tray of
+ *  hundreds (thumb-background-warm, thumb-bulk-hydrate, thumb-warm-slice), and asks for it as it mounts: the strip
+ *  draws the tiles in its view and near it, so a fling's end asks for its own, and the folder's other photos wait
+ *  for the idle warm lane (thumbs-for-drawn-tiles). Watched first, so the cache reads a watched photo first. */
+const TILE_PICTURES = {
+  get: getThumbUrl,
+  subscribe: (id: string, onChange: () => void) => {
+    const off = subscribeThumb(id, onChange)
+    ensureThumb(id, getAssetCacheKey(id))
+    return off
+  },
+}
 
 /** A press becomes a carry once the pointer moves this far (a click stays a pick). */
 const CARRY_SLOP = 4
@@ -218,21 +227,12 @@ export function TrayHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [relink, sizes, profiles, book.settings.trim, book.printProfile],
   )
-  // each photo's thumb comes from the derived cache as a mounted filmstrip tile asks for it; the cache publishes
-  // a landing (a new generation) only for a photo someone watches
-  useEffect(() => {
-    const unwatch = book.gallery.map((id) => {
-      ensureThumb(id, getAssetCacheKey(id))
-      return subscribeThumb(id, () => undefined)
-    })
-    return () => {
-      for (const off of unwatch) off()
-    }
-  }, [book.gallery])
-  // while the book has photos: the old editor's warm lane, on Polka too (in idle time every gallery photo's thumb
-  // is encoded and stored, so a reload reads it back instead of decoding the photo again; thumb-background-warm,
-  // e2e-photos-perf-polka), the strip quiets the pipeline while it scrolls, as the old filmstrip does, and the
-  // tiles in its view get their thumbs first (filmstrip-stuck-thumbs)
+  // a photo's thumb is asked for by its drawn tile alone (TILE_PICTURES); while the book has photos: the old
+  // editor's warm lane, on Polka too (in idle time every gallery photo's thumb is encoded and stored, so a reload
+  // reads it back instead of decoding the photo again, and a photo it cannot read is named not added however far
+  // from the view; thumb-background-warm, e2e-photos-perf-polka, thumbs-for-drawn-tiles), the strip quiets the
+  // pipeline while it scrolls, as the old filmstrip does, and the tiles in its view get their thumbs first
+  // (filmstrip-stuck-thumbs)
   const hasPhotos = book.gallery.length > 0
   useEffect(
     () =>

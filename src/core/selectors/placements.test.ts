@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import { defaultCoverStyle } from '../cover'
 import { makeBook, makeFrame, makeSpread } from '../testing/fixtures'
@@ -226,7 +227,7 @@ const bookArb = fc
 
 describe('placementsOfAsset (property)', () => {
   it('lists exactly as many places as placementCountByAsset counts', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(bookArb, (book) => {
         const counts = placementCountByAsset(book)
         for (const assetId of [...ASSETS, 'missing']) {

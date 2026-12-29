@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { getSpreadSizeMm } from '../geometry/spreadSize'
 import { checkBookInvariants } from '../invariants'
 import type { Book, Frame } from '../schema'
@@ -120,7 +121,7 @@ const frameAfter = (book: Book, spreadId: string) =>
 
 describe('pasteFrames (PBT)', () => {
   it('adds one copy per payload frame with ids unique on the spread', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const { book, after, payload, ids, targetId } = setUp(s)
         const before = frameAfter(book, targetId)
@@ -134,7 +135,7 @@ describe('pasteFrames (PBT)', () => {
   })
 
   it('leaves the source frames and every other spread unchanged', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const { book, after, targetId } = setUp(s)
         for (const [i, spread] of book.spreads.entries()) {
@@ -151,7 +152,7 @@ describe('pasteFrames (PBT)', () => {
   })
 
   it('keeps the pairwise deltas and lands inside the area whenever it fits', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const { book, payload, targetId, rects } = setUp(s)
         const from = payload.frames.map((f) => f.rect)
@@ -191,7 +192,7 @@ describe('pasteFrames (PBT)', () => {
   })
 
   it('pastes in place on the source spread at the same rects', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const same = { ...s, target: s.source, inPlace: true }
         const { payload, rects } = setUp(same)
@@ -202,7 +203,7 @@ describe('pasteFrames (PBT)', () => {
   })
 
   it('never leaves a dangling anchor', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const { after } = setUp(s)
         expect(checkBookInvariants(after)).toEqual({ ok: true })

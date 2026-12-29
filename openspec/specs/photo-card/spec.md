@@ -22,7 +22,7 @@ The system SHALL let the user choose exactly one local photo folder for the open
 
 ### Requirement: Accepted and rejected image types
 
-The system SHALL accept JPEG, PNG, WebP, and HEIC/HEIF images into the book gallery. TIFF and other non-accepted image-like types MUST show a visible per-file error without treating the rejected file as a successful gallery entry. JPEG and HEIC/HEIF MUST enter the gallery as placeholders (JPEG MAY show an EXIF embedded thumb from the head pass) and MUST NOT be queued for prefetch full-original decode by the import batch; during import, decode/encode for those types runs only when the asset is filmstrip-visible or book-used (placed), at visible/now priority, and after import the idle background warm lane MAY encode their thumb320 (filmstrip "Visible-window decode priority"). Until a HEIC decoder succeeds, a failed HEIC decode MUST keep the placeholder tile (MUST NOT remove it from the gallery count the way a failed JPEG decode does) and MAY surface the conversion hint. HEIC/HEIF detection remains by extension, MIME (`image/heic`, `image/heif`, and `-sequence` variants), or ISO-BMFF `ftyp` signature brands. A rejected non-HEIC file in a batch MUST NOT abort import of other accepted files. An accepted non-HEIC file whose decode fails MUST show a visible per-file import error and MUST NOT remain as a gallery file entry after that failure. PNG and WebP MAY continue to decode on the import path as today unless they share the same defer-until-now policy.
+The system SHALL accept JPEG, PNG, WebP, and HEIC/HEIF images into the book gallery. TIFF and other non-accepted image-like types MUST show a visible per-file error without treating the rejected file as a successful gallery entry. JPEG and HEIC/HEIF MUST enter the gallery as placeholders (JPEG MAY show an EXIF embedded thumb from the head pass) and MUST NOT be queued for prefetch full-original decode by the import batch; during import, decode/encode for those types runs only when the asset is filmstrip-visible or book-used (placed), at visible/now priority, and after import the idle background warm lane MAY encode their thumb320 (filmstrip "Visible-window decode priority"). Until a HEIC decoder succeeds, a failed HEIC decode MUST keep the placeholder tile (MUST NOT remove it from the gallery count the way a failed JPEG decode does) and MAY surface the conversion hint, except a HEIC whose head is a HEIC `ftyp` box: it is named at import and leaves the gallery as a failed JPEG decode does ("Drawn tiles ask for thumbs; unreadable files are named wherever they stand"). HEIC/HEIF detection remains by extension, MIME (`image/heic`, `image/heif`, and `-sequence` variants), or ISO-BMFF `ftyp` signature brands. A rejected non-HEIC file in a batch MUST NOT abort import of other accepted files. An accepted non-HEIC file whose decode fails MUST show a visible per-file import error and MUST NOT remain as a gallery file entry after that failure. PNG and WebP MAY continue to decode on the import path as today unless they share the same defer-until-now policy.
 
 #### Scenario: Accept JPEG PNG WebP and HEIC placeholders
 
@@ -38,6 +38,25 @@ The system SHALL accept JPEG, PNG, WebP, and HEIC/HEIF images into the book gall
 
 - **WHEN** a JPEG or HEIC/HEIF gallery asset becomes filmstrip-visible or is placed on a spread
 - **THEN** decode is queued at visible/now priority
+
+### Requirement: Drawn tiles ask for thumbs; unreadable files are named wherever they stand
+
+The tray SHALL ask for a photo's thumb only from its drawn tile (the strip's view and near it); the gallery's other thumbs SHALL come from the idle background warm lane. An import SHALL name a HEIC/HEIF file whose head is a HEIC `ftyp` box under "not added" at import, without a decode, and SHALL NOT keep it in the gallery (it is never offered as a photo in the tray; one already placed stays placed); the folder SHALL remember it as a failed decode at once, so a reload, one in the middle of the read included, keeps it out of the tray and names it again. A decode failure the tray's warm lane meets SHALL reach the import as a tile's failed decode does, so a file far from the view is named too.
+
+#### Scenario: Damaged HEIC far from the view
+
+- **WHEN** a folder of 1,000 photos holds a HEIC stub whose tile is not drawn
+- **THEN** it is named under "not added" once the folder is read, with nobody scrolling, and the tray has no tile for it
+
+#### Scenario: Reload in the middle of the read
+
+- **WHEN** the page reloads while the folder is still read, after the HEIC stub was named
+- **THEN** the reloaded book has no photo for it and "not added" names it
+
+#### Scenario: A thousand photos ask for few thumbs
+
+- **WHEN** the tray shows 1,000 photos before any scroll or idle time
+- **THEN** fewer than 100 thumbs are asked for, each by a drawn tile
 
 ### Requirement: Filmstrip asset representation
 

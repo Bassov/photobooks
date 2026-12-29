@@ -327,9 +327,10 @@ test('T2 a folder change reads the photos, three files not added with their reas
     ),
   ).toBe(true)
 
-  // all three are named: the TIFF is a format Polka does not read (no tile); a tile's thumb ask runs the deferred
-  // decode of the HEIC and the broken JPEG, so both failures reach the list (#1452). The HEIC keeps its
-  // placeholder tile; the broken JPEG, on no page and with no making under way, leaves the strip. Neither is
+  // all three are named: the TIFF is a format Polka does not read (no tile); the HEIC, by its head at import
+  // (thumbs-for-drawn-tiles), and the broken JPEG, by a tile's thumb ask running its deferred decode (#1452). Neither
+  // stays in the strip: the HEIC is never offered as a photo; the broken JPEG, on no page and with no making under
+  // way, leaves it. Neither is
   // counted among the photos read: the other 9 of Mixed, and Trip's 3 stay in the tray as they are on the pages
   // (folder-change-keeps-the-pages): the other 12.
   const link = tray(page).getByRole('button', { name: '3 not added' })
@@ -350,7 +351,9 @@ test('T2 a folder change reads the photos, three files not added with their reas
   }
   await page.keyboard.press('Escape')
   expect((await stripNames(page)).sort()).toEqual(
-    ['phone.heic', ...twelve().map(([n]) => n)].sort(),
+    twelve()
+      .map(([n]) => n)
+      .sort(),
   )
   expect(await page.evaluate(() => window.__pickerCalls)).toBe(3)
 })

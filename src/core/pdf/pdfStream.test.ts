@@ -1,7 +1,7 @@
 import * as lib from '@cantoo/pdf-lib'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { fc } from '@fast-check/vitest'
+import { fc, test } from '@fast-check/vitest'
 import { describe, expect, it } from 'vitest'
 import { pdfChunks } from './pdfChunks.test-helpers'
 import { streamPdf } from './pdfStream'
@@ -70,42 +70,42 @@ function xrefOf(text: string): { offsets: Map<number, number>; size: number } {
 }
 
 describe('streamPdf', () => {
-  it('chunks join into a PDF whose xref offsets point at each object, for any pages and flushes', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.array(fc.record({ photo: fc.boolean(), flush: fc.boolean() }), {
-          maxLength: 12,
-        }),
-        async (pages) => {
-          const { file, bytes } = await streamed(pages)
-          const pdf = file.bytes()
-          const text = new TextDecoder('latin1').decode(pdf)
+  test.prop(
+    [
+      fc.array(fc.record({ photo: fc.boolean(), flush: fc.boolean() }), {
+        maxLength: 12,
+      }),
+    ],
+    { seed: gates.pbt.seed, numRuns: 40 },
+  )(
+    'chunks join into a PDF whose xref offsets point at each object, for any pages and flushes',
+    async (pages) => {
+      const { file, bytes } = await streamed(pages)
+      const pdf = file.bytes()
+      const text = new TextDecoder('latin1').decode(pdf)
 
-          expect(pdf.length).toBe(bytes)
-          expect(text.startsWith('%PDF-1.7\n')).toBe(true)
-          const { offsets, size } = xrefOf(text)
-          const written = [...text.matchAll(/(?<=\n)(\d+) 0 obj\n/g)]
-          expect(
-            written.map(([, n]) => Number(n)).sort((a, b) => a - b),
-          ).toEqual([...offsets.keys()].sort((a, b) => a - b))
-          for (const [n, offset] of offsets) {
-            expect(text.startsWith(`${String(n)} 0 obj\n`, offset)).toBe(true)
-          }
-          expect(size).toBe(Math.max(...offsets.keys()) + 1)
+      expect(pdf.length).toBe(bytes)
+      expect(text.startsWith('%PDF-1.7\n')).toBe(true)
+      const { offsets, size } = xrefOf(text)
+      const written = [...text.matchAll(/(?<=\n)(\d+) 0 obj\n/g)]
+      expect(written.map(([, n]) => Number(n)).sort((a, b) => a - b)).toEqual(
+        [...offsets.keys()].sort((a, b) => a - b),
+      )
+      for (const [n, offset] of offsets) {
+        expect(text.startsWith(`${String(n)} 0 obj\n`, offset)).toBe(true)
+      }
+      expect(size).toBe(Math.max(...offsets.keys()) + 1)
 
-          const loaded = await lib.PDFDocument.load(pdf)
-          expect(loaded.getPageCount()).toBe(pages.length)
-          expect(loaded.getTitle()).toBe('Streamed')
-          for (const page of loaded.getPages()) {
-            expect(page.getSize()).toEqual({ width: 200, height: 300 })
-            const content = page.node.normalizedEntries().Contents
-            expect(content?.size()).toBeGreaterThan(0)
-          }
-        },
-      ),
-      { seed: gates.pbt.seed, numRuns: 40 },
-    )
-  })
+      const loaded = await lib.PDFDocument.load(pdf)
+      expect(loaded.getPageCount()).toBe(pages.length)
+      expect(loaded.getTitle()).toBe('Streamed')
+      for (const page of loaded.getPages()) {
+        expect(page.getSize()).toEqual({ width: 200, height: 300 })
+        const content = page.node.normalizedEntries().Contents
+        expect(content?.size()).toBeGreaterThan(0)
+      }
+    },
+  )
 
   it('drops written objects from the document, keeping the page tree', async () => {
     const doc = await lib.PDFDocument.create()
