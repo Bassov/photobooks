@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react"
-import { GridListSection, Virtualizer, type Key, type Selection } from "react-aria-components"
+import { Collection, GridListSection, Virtualizer, type Key, type Selection } from "react-aria-components"
 import { PhotoTile, PhotoTiles, type TilePictures } from "../../ui/PhotoTile/PhotoTile"
 import { StripLayout, type StripLayoutOptions } from "./stripLayout"
 import type { TrayPhoto } from "./trayModel"
@@ -165,9 +165,14 @@ export const TrayTiles = memo(function TrayTiles({
             // the part after the first opens with the divider
             data-after={i > 0 ? "" : undefined}
           >
-            {part.map((p) => (
+            {/* a row is cached per photo: a portion of new photos draws only the new rows; every value a row reads
+                besides its photo is a dependency, or the cached rows go stale */}
+            <Collection
+              items={part}
+              dependencies={[reading, initial, placing, sources, leaving, forcedHover, pictures]}
+            >
+              {(p) => (
               <PhotoTile
-                key={p.id}
                 id={p.id}
                 src={p.src}
                 pictures={pictures}
@@ -191,7 +196,8 @@ export const TrayTiles = memo(function TrayTiles({
                 )}
                 {...(forcedHover === p.id ? { "data-force": "hover" } : {})}
               />
-            ))}
+              )}
+            </Collection>
             {part === unplaced
               ? placeIds.map((id) => <PhotoTile key={id} id={id} ratio={1.5} alt="Still to come" status="arriving" />)
               : null}

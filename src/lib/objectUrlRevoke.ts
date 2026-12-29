@@ -34,7 +34,8 @@ function blobReferences(): string[] {
 /** URLs a detached loader (an `Image` outside the document) still reads. */
 const held = new Set<{ url: string }>()
 
-function isReferenced(url: string): boolean {
+/** True while a held loader or an element in the document still references `url`. */
+export function isObjectUrlReferenced(url: string): boolean {
   return (
     [...held].some((hold) => hold.url === url) ||
     blobReferences().some((value) => value.includes(url))
@@ -57,7 +58,7 @@ export function holdObjectUrl(url: string): () => void {
 function recheckPending(): void {
   recheckTimer = undefined
   for (const url of pending) {
-    if (!isReferenced(url)) {
+    if (!isObjectUrlReferenced(url)) {
       pending.delete(url)
       URL.revokeObjectURL(url)
     }
@@ -79,7 +80,7 @@ function scheduleRecheck(): void {
  * after the element drops them. Without a DOM the URL is revoked now.
  */
 export function revokeObjectUrlWhenUnused(url: string): void {
-  if (typeof document === 'undefined' || !isReferenced(url)) {
+  if (typeof document === 'undefined' || !isObjectUrlReferenced(url)) {
     URL.revokeObjectURL(url)
     return
   }
