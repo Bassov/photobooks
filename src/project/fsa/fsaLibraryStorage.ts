@@ -1,5 +1,6 @@
 import type { Book } from '../../core'
 import { bookSummaryFromBook } from '../bookSummary'
+import { mayHavePhotoList, type PhotoListText } from '../photoList'
 import type { LibraryParseResult } from '../libraryDocument'
 import { parsePublished, type PublishedRevision } from '../publish'
 import type {
@@ -20,6 +21,7 @@ import {
   readBookJsonListing,
   readBookJsonText,
   readLibraryMeta,
+  readPhotoListText,
   readPublishedText,
   removeBookDirectory,
   writeBookJson,
@@ -46,7 +48,10 @@ export interface CreateFsaLibraryStorageOptions {
    * Injected load path (defaults to Web Worker). Tests may pass a sync
    * `processBookLoadRequest` wrapper so Vitest need not spawn workers.
    */
-  loadBookText?: (text: string) => Promise<BookLoadResponse>
+  loadBookText?: (
+    text: string,
+    photoList?: PhotoListText,
+  ) => Promise<BookLoadResponse>
   /** Used when `loadBookText` is omitted; defaults to the Vite worker URL. */
   workerFactory?: () => Worker
   /**
@@ -69,12 +74,6 @@ function libraryResult(parsed: LibraryParseResult): StorageResult<LibraryMeta> {
   return parsed.ok ? success(parsed.meta) : failure(parsed.code)
 }
 
-function mapLoadFailure(
-  result: Extract<BookLoadResponse, { ok: false }>,
-): StorageFailure {
-  return failure(result.code)
-}
-
 function isLibraryDirectoryHandle(
   root: LibraryDirectoryHandle | FileSystemDirectoryHandle,
 ): root is LibraryDirectoryHandle {
@@ -93,10 +92,10 @@ export function createFsaLibraryStorage(
   const workerFactory = options.workerFactory
   const loadBookText =
     options.loadBookText ??
-    ((text: string) =>
+    ((text: string, photoList?: PhotoListText) =>
       workerFactory === undefined
-        ? loadBookTextViaWorker(text)
-        : loadBookTextViaWorker(text, workerFactory))
+        ? loadBookTextViaWorker(text, undefined, photoList)
+        : loadBookTextViaWorker(text, workerFactory, photoList))
   let permissionRequired = false
   let lockedElsewhere = false
   const lockName =
@@ -195,9 +194,21 @@ export function createFsaLibraryStorage(
         if (text === undefined) {
           return failure('not-found')
         }
-        const loaded = await loadBookText(text)
+        const list = mayHavePhotoList(text)
+          ? await readPhotoListText(root, id)
+          : undefined
+        const loaded = await loadBookText(
+          text,
+          list?.kind === 'unread' ? { kind: 'unread' } : list,
+        )
         if (!loaded.ok) {
-          return mapLoadFailure(loaded)
+          if (loaded.code === 'photo-list-unread') {
+            // As a failed book.json read: no short tray to save over the list.
+            throw list?.kind === 'unread'
+              ? list.error
+              : new Error('Photo list read failed')
+          }
+          return failure(loaded.code)
         }
         return success(loaded.book)
       })

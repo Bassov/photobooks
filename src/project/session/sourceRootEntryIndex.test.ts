@@ -7,6 +7,7 @@ import {
   clearSourceRootEntryIndex,
   diffEntryIndex,
   entryIndexFromScanned,
+  flushFolderManifestPatches,
   FOLDER_MANIFEST_VERSION,
   getSourceRootEntryIndex,
   parseFolderManifest,
@@ -20,6 +21,15 @@ import {
 beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory())
 })
+
+/** Write the deferred patches now and wait for this one's result. */
+async function written<T>(
+  patch: Promise<T>,
+  options: { entryIndexIdb: SessionIdb },
+): Promise<T> {
+  await flushFolderManifestPatches(options)
+  return patch
+}
 
 const scanned: ScannedEntry[] = [
   { relativePath: 'a.jpg', byteSize: 10, mtimeMs: 1 },
@@ -363,16 +373,22 @@ describe('persistScannedEntryIndex', () => {
     const idb = memoryIdb()
     const opts = { entryIndexIdb: idb }
     await persistScannedEntryIndex('root-bad', scanned, opts)
-    const marked = await patchManifestDecodeFailed(
-      'root-bad',
-      { relativePath: 'a.jpg', byteSize: 10, mtimeMs: 1 },
+    const marked = await written(
+      patchManifestDecodeFailed(
+        'root-bad',
+        { relativePath: 'a.jpg', byteSize: 10, mtimeMs: 1 },
+        opts,
+      ),
       opts,
     )
     expect(marked.ok).toBe(true)
     // A stale identity never marks the current file.
-    await patchManifestDecodeFailed(
-      'root-bad',
-      { relativePath: 'b.jpg', byteSize: 99, mtimeMs: 2 },
+    await written(
+      patchManifestDecodeFailed(
+        'root-bad',
+        { relativePath: 'b.jpg', byteSize: 99, mtimeMs: 2 },
+        opts,
+      ),
       opts,
     )
     const read = async () => {
@@ -405,10 +421,13 @@ describe('persistScannedEntryIndex', () => {
     const idb = memoryIdb()
     const opts = { entryIndexIdb: idb }
     const identity = { relativePath: 'a.jpg', byteSize: 10, mtimeMs: 1 }
-    await patchManifestDecodeFailed('root-retry', identity, opts)
-    await patchManifestDimensions(
-      'root-retry',
-      { ...identity, width: 4, height: 3, orientation: 1 },
+    await written(patchManifestDecodeFailed('root-retry', identity, opts), opts)
+    await written(
+      patchManifestDimensions(
+        'root-retry',
+        { ...identity, width: 4, height: 3, orientation: 1 },
+        opts,
+      ),
       opts,
     )
     const got = await getSourceRootEntryIndex('root-retry', opts)
@@ -462,7 +481,7 @@ describe('persistScannedEntryIndex', () => {
     await persistScannedEntryIndex('root-stale', scanned, {
       entryIndexIdb: idb,
     })
-    await patchManifestDimensions(
+    void patchManifestDimensions(
       'root-stale',
       {
         relativePath: 'a.jpg',
@@ -474,7 +493,7 @@ describe('persistScannedEntryIndex', () => {
       },
       { entryIndexIdb: idb },
     )
-    await patchManifestDimensions(
+    void patchManifestDimensions(
       'root-stale',
       {
         relativePath: 'a.jpg',
@@ -486,22 +505,24 @@ describe('persistScannedEntryIndex', () => {
       },
       { entryIndexIdb: idb },
     )
-    await patchManifestDimensions(
-      'root-stale',
-      {
-        relativePath: 'a.jpg',
-        byteSize: 10,
-        mtimeMs: 999,
-        width: 2,
-        height: 2,
-        orientation: 1,
-      },
+    await written(
+      patchManifestDimensions(
+        'root-stale',
+        {
+          relativePath: 'a.jpg',
+          byteSize: 10,
+          mtimeMs: 999,
+          width: 2,
+          height: 2,
+          orientation: 1,
+        },
+        { entryIndexIdb: idb },
+      ),
       { entryIndexIdb: idb },
     )
-    const still = await getSourceRootEntryIndex('root-stale', {
-      entryIndexIdb: idb,
-    })
-    expect(still.ok && still.value.entries['a.jpg']).toEqual({
+    const still = parseFolderManifest(idb.store.get('root-stale'))
+    // Stored, not only overlaid: the one write kept the matching patch.
+    expect(still?.entries['a.jpg']).toEqual({
       byteSize: 10,
       mtimeMs: 1,
       width: 400,

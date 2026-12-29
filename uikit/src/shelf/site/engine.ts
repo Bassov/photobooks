@@ -1567,15 +1567,21 @@ export type CoverFace = "front" | "spine" | "back"
 export function renderCover(book: Book, { photosById, face = "front", res = 640 }: { photosById: PhotosById; face?: CoverFace; res?: PhotoSize }): HTMLElement {
   const { pw, ph } = geom(book)
   const c = book.cover
-  const photo = photosById[c.photoId]
+  const photo = c.photoId ? photosById[c.photoId] : undefined
   const root = coverRoot(c, face, pw, ph, spineWidthCm(book))
   const wrap = c.design === "A" || c.design === "D"
+  // no photo yet (a design with a photo's place, nothing in it) is a normal state: the cover is the book's cloth, the
+  // design's place left empty and its title stamped where the design sets it, as the Cover screen and the cover PDF
+  // draw it (`coverModel.ts` `photoState: "none"`)
+  const bare = photo === undefined
+  if (bare) root.classList.add("is-bare")
   // the photograph, in its area (`into`: the front, design B's plate, design D's top, a wrapped spine's holder), which
   // holds the photo's colour until the picture arrives and keeps it when it does not; the title is drawn at once
   // (Designer Spec rd-demo-book-1 5). A cover whose photo has no colour and fails to load is drawn in the book's
   // colour (the cover's own `--cloth` ground): the image goes, and with it design B's plate (spec rd-shelf 4.6)
   const img: CoverImg = (into, cls, pos, crop) => {
-    const pic = need(photo)
+    if (!photo) return
+    const pic = photo
     // a crop (the Cover screen's, `CoverFaceView`'s `Photo`): the image in a box zoomed and moved as one, a size
     // container for a quarter turn; the box takes the image's class
     const box = crop ? el("span", cls ? `ps-pb-cover-crop ${cls}` : "ps-pb-cover-crop") : undefined
@@ -1610,7 +1616,7 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
     else frontD(root, c, photo, img, yearText, pw, ph)
   } else if (face === "spine") spineFace(root, c, wrap, img, yearText, titleLen)
   else backFace(root, c)
-  if (!wrap) root.prepend(el("div", "ps-pb-cloth"))
+  if (!wrap || bare) root.prepend(el("div", "ps-pb-cloth"))
   return root
 }
 
@@ -1640,8 +1646,7 @@ function coverRoot(c: Cover, face: CoverFace, pw: number, ph: number, sw: number
 
 // Front, design A: the photograph to the edges, the title on it.
 function frontA(root: HTMLElement, c: Cover, photo: Photo | undefined, img: CoverImg, yearText: string) {
-  const pic = need(photo)
-  img(root, "ps-pb-cover-photo", `${pic.focus.x * 100}% ${pic.focus.y * 100}%`, c.crop)
+  if (photo) img(root, "ps-pb-cover-photo", `${photo.focus.x * 100}% ${photo.focus.y * 100}%`, c.crop)
   const t = el("div", "ps-pb-cover-title")
   t.textContent = c.title
   const y = el("div", "ps-pb-cover-year")
@@ -1654,17 +1659,20 @@ function frontA(root: HTMLElement, c: Cover, photo: Photo | undefined, img: Cove
 
 // Front, design B: the photograph as a plate on the cloth, the title under it.
 function frontB(root: HTMLElement, c: Cover, photo: Photo | undefined, img: CoverImg, yearText: string, titleLen: number) {
-  const pic = need(photo)
-  const plate = el("div", "ps-pb-cover-plate", `aspect-ratio:${pic.ratio}`)
-  plate.style.width = `min(${pic.ratio < 1 ? 46 : 62}cqw, ${(54 * pic.ratio).toFixed(1)}cqh)`
-  img(plate, "", "", c.crop)
+  const inner = el("div", "ps-pb-cover-in")
+  // no photo: no plate, the title alone on the cloth
+  if (photo) {
+    const plate = el("div", "ps-pb-cover-plate", `aspect-ratio:${photo.ratio}`)
+    plate.style.width = `min(${photo.ratio < 1 ? 46 : 62}cqw, ${(54 * photo.ratio).toFixed(1)}cqh)`
+    img(plate, "", "", c.crop)
+    inner.append(plate)
+  }
   const t = el("div", "ps-pb-cover-title")
   t.textContent = c.title
   t.style.fontSize = `${Math.max(4.8, Math.min(8.6, 150 / Math.max(10, titleLen))).toFixed(2)}cqw`
   const y = el("div", "ps-pb-cover-year")
   y.textContent = yearText
-  const inner = el("div", "ps-pb-cover-in")
-  inner.append(plate, t, y)
+  inner.append(t, y)
   root.append(inner)
 }
 
@@ -1690,8 +1698,7 @@ function frontC(root: HTMLElement, c: Cover, yearText: string, pw: number, ph: n
 // Front, design D: the photograph on top, the title in a band under it.
 function frontD(root: HTMLElement, c: Cover, photo: Photo | undefined, img: CoverImg, yearText: string, pw: number, ph: number) {
   const top = el("div", "ps-pb-cover-top")
-  const pic = need(photo)
-  img(top, "ps-pb-cover-photo", `${pic.focus.x * 100}% ${pic.focus.y * 100}%`, c.crop)
+  if (photo) img(top, "ps-pb-cover-photo", `${photo.focus.x * 100}% ${photo.focus.y * 100}%`, c.crop)
   const band = el("div", "ps-pb-cover-band")
   const t = el("div", "ps-pb-cover-title")
   t.textContent = c.title
@@ -1706,10 +1713,13 @@ function frontD(root: HTMLElement, c: Cover, photo: Photo | undefined, img: Cove
 // The spine: the wrapped photograph's slice (designs A and D), the title along it, the year.
 function spineFace(root: HTMLElement, c: Cover, wrap: boolean, img: CoverImg, yearText: string, titleLen: number) {
   if (wrap) {
-    const holder = el("div", "ps-pb-spine-photo")
-    // the slice just left of the front cover, as if the photograph wrapped round
-    img(holder, "", "4% 50%")
-    root.append(holder)
+    // no photo: no slice (and no scrim with it), the cloth runs round
+    if (!root.classList.contains("is-bare")) {
+      const holder = el("div", "ps-pb-spine-photo")
+      // the slice just left of the front cover, as if the photograph wrapped round
+      img(holder, "", "4% 50%")
+      root.append(holder)
+    }
     if (c.design === "D") root.append(el("div", "ps-pb-spine-band"))
   }
   const t = el("div", "ps-pb-spine-title")

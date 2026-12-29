@@ -281,6 +281,58 @@ describe("renderCover: the front photo's crop", () => {
   })
 })
 
+describe("renderCover: a design with a photo's place and no photo", () => {
+  const sample = sets.eight()[0]
+  if (!sample) throw new Error("no sample book")
+  const bare = (design: "A" | "B" | "D", photoId = ""): Book => ({
+    ...sample,
+    title: "Long title of a summer by the sea",
+    cover: { ...sample.cover, design, photoId, title: "Long title of a summer by the sea" },
+  })
+  const faces = ["front", "spine", "back"] as const
+
+  for (const design of ["A", "B", "D"] as const) {
+    it(`draws design ${design}'s front, spine and back on the cloth, the title on the front and spine, no img`, () => {
+      for (const face of faces) {
+        const root = renderCover(bare(design), { photosById, face })
+        expect(root.querySelector("img")).toBeNull()
+        expect(root.classList.contains("is-bare")).toBe(true)
+        expect(root.dataset.design).toBe(design)
+        expect(root.querySelector(".ps-pb-cloth")).not.toBeNull()
+        expect(root.querySelector(".ps-pb-cover-plate, .ps-pb-spine-photo, .ps-pb-cover-crop")).toBeNull()
+        const title = root.querySelector(face === "spine" ? ".ps-pb-spine-title" : ".ps-pb-cover-title")
+        if (face === "back") expect(root.querySelector(".ps-pb-cover-mark")).not.toBeNull()
+        else expect(title?.textContent).toBe("Long title of a summer by the sea")
+      }
+    })
+  }
+
+  it("keeps design D's band on the bare front and spine", () => {
+    expect(renderCover(bare("D"), { photosById, face: "front" }).querySelector(".ps-pb-cover-top + .ps-pb-cover-band")).not.toBeNull()
+    expect(renderCover(bare("D"), { photosById, face: "spine" }).querySelector(".ps-pb-spine-band")).not.toBeNull()
+  })
+
+  it("draws a cover whose photo id names no photo it was given as bare, not a throw", () => {
+    const root = renderCover(bare("A", "gone/01"), { photosById, face: "front" })
+    expect(root.querySelector("img")).toBeNull()
+    expect(root.classList.contains("is-bare")).toBe(true)
+  })
+
+  it("draws a cover with its photo as before: not bare, the image in its place", () => {
+    for (const design of ["A", "B", "D"] as const) {
+      const book: Book = { ...sample, cover: { ...sample.cover, design } }
+      const front = renderCover(book, { photosById, face: "front" })
+      expect(front.classList.contains("is-bare")).toBe(false)
+      expect(front.querySelector("img")).not.toBeNull()
+      const spine = renderCover(book, { photosById, face: "spine" })
+      expect(spine.querySelector(".ps-pb-spine-photo") !== null).toBe(design !== "B")
+      expect(spine.querySelector(".ps-pb-cloth") !== null).toBe(design === "B")
+    }
+    const plated = renderCover({ ...sample, cover: { ...sample.cover, design: "B" } }, { photosById, face: "front" })
+    expect(plated.querySelector(".ps-pb-cover-in > .ps-pb-cover-plate + .ps-pb-cover-title")).not.toBeNull()
+  })
+})
+
 describe("face", () => {
   const faceOf = (log: string[]) => {
     const fn: FaceOf = (_book, view, side, res) => {

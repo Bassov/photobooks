@@ -10,7 +10,9 @@ import {
   type StorageResult,
 } from '../project'
 import {
+  awaitPendingGalleryFlush,
   dispatchBookOp,
+  enqueueGalleryAssets,
   getBookStoreSnapshot,
   getAssetCacheKey,
   getAssetContentHash,
@@ -445,6 +447,45 @@ describe('projectSession', () => {
     expect(getProjectSessionSnapshot().saving).toBe(false)
     resolveHash('x'.repeat(64))
     setImportRunning(false)
+  })
+
+  it('a save in the middle of an import holds the asset patches still waiting for a frame', async () => {
+    const storage = createMemoryLibraryStorage()
+    const session = createMemorySessionState()
+    await attachLibraryForTests({ storage, session })
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    enqueueGalleryAssets([
+      {
+        assetId: 'mid',
+        asset: {
+          sourceRootId: 'root',
+          relativePath: 'mid.jpg',
+          byteSize: 1,
+          mtimeMs: 1,
+        },
+      },
+    ])
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+    setImportRunning(true, 10)
+    const hash = 'a'.repeat(64)
+    patchAssetRecord('mid', { contentHash: hash })
+    // Waiting for the next frame: the published book has no hash yet.
+    expect(getBookStoreSnapshot().book.assets.mid?.contentHash).toBeUndefined()
+
+    saveBookNow()
+    await vi.waitFor(() => {
+      expect(getEditorStatus()).toBe('Book saved')
+    })
+    const saved = await storage.loadBook(getBookStoreSnapshot().book.id)
+    assert(saved.ok, 'expected the saved book')
+    expect(saved.value.assets.mid?.contentHash).toBe(hash)
+    setImportRunning(false)
+    vi.unstubAllGlobals()
   })
 
   it('getOpenLibraryHandle returns the bound library folder only', async () => {
@@ -3186,6 +3227,38 @@ describe('projectSession public paths', () => {
       })
     })
     expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it('a leave copy in the middle of an import holds the asset patches still waiting for a frame', async () => {
+    const copies = memoryStorage()
+    const { bookId } = await bindLibrary()
+    configureProjectSession({ leaveCopyStorage: copies })
+    enqueueGalleryAssets([
+      {
+        assetId: 'mid',
+        asset: {
+          sourceRootId: 'root',
+          relativePath: 'mid.jpg',
+          byteSize: 1,
+          mtimeMs: 1,
+        },
+      },
+    ])
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+    vi.stubGlobal('requestAnimationFrame', () => 1)
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    setImportRunning(true, 10)
+    edit('2-up')
+    const hash = 'c'.repeat(64)
+    patchAssetRecord('mid', { contentHash: hash })
+
+    saveBeforePageLeave()
+    const copy = JSON.parse(
+      String(copies.getItem(`photobooks:leave-copy:${bookId}`)),
+    ) as { assets: Record<string, { contentHash?: string }> }
+    expect(copy.assets.mid?.contentHash).toBe(hash)
+    setImportRunning(false)
+    vi.unstubAllGlobals()
   })
 
   it('leaving re-reads the library label and clears the access phase', async () => {

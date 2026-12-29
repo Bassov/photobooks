@@ -1167,11 +1167,15 @@ describe('bookStore', () => {
     })
     expect(listener).not.toHaveBeenCalled()
     expect(rafQueue).toHaveLength(1)
-    expect(getBookStoreSnapshot().book.assets.h1?.contentHash).toMatch(/^a+$/)
-    expect(getBookStoreSnapshot().book.assets.h2?.contentHash).toMatch(/^b+$/)
+    // The records wait for the frame; readers see them already.
+    expect(getBookStoreSnapshot().book.assets.h1?.contentHash).toBeUndefined()
+    expect(getAssetContentHash('h1')).toMatch(/^a+$/)
+    expect(getAssetContentHash('h2')).toMatch(/^b+$/)
 
     rafQueue.shift()?.(0)
     expect(listener).toHaveBeenCalledOnce()
+    expect(getBookStoreSnapshot().book.assets.h1?.contentHash).toMatch(/^a+$/)
+    expect(getBookStoreSnapshot().book.assets.h2?.contentHash).toMatch(/^b+$/)
 
     setImportRunning(false)
   })

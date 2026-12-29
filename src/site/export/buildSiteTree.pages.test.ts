@@ -78,7 +78,8 @@ describe('buildSiteTree page inputs', () => {
     const alps = book('Alps')
     const hash = photoHash(1)
 
-    expect(alps.images[assetId(hash)]).toStrictEqual({
+    // The cover photo comes first in reading order.
+    expect(alps.images['photo-1']).toStrictEqual({
       src: `../../${await asset(hash, 'site-display')}`,
       srcset: [
         `../../${await asset(hash, 'site-thumb')} 480w`,
@@ -95,13 +96,19 @@ describe('buildSiteTree page inputs', () => {
     expect(alps.site).toStrictEqual({ title: 'Polka' })
   })
 
-  it('reduces asset records to their ids and drops the gallery', async () => {
+  it('reduces asset records to site ids in reading order and drops the gallery', async () => {
     const { book } = await pages(library())
 
     expect(book('Alps').book.assets).toStrictEqual({
-      [assetId(photoHash(1))]: {},
-      [assetId(photoHash(2))]: {},
+      'photo-1': {},
+      'photo-2': {},
     })
+    expect(book('Alps').book.cover.front.assetId).toBe('photo-1')
+    expect(
+      book('Alps').book.spreads.map((spread) =>
+        spread.frames.map((frame) => frame.assetId),
+      ),
+    ).toStrictEqual([['photo-1'], ['photo-2']])
     expect(book('Alps').book.gallery).toStrictEqual([])
   })
 
@@ -152,7 +159,7 @@ describe('buildSiteTree page inputs', () => {
     })
     const share = await asset(hash, 'site-share')
 
-    expect(book('Alps').images[assetId(hash)]).toStrictEqual({
+    expect(book('Alps').images['photo-1']).toStrictEqual({
       src: `../../${share}`,
       srcset: `../../${share} 1600w`,
       w: 1600,

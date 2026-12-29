@@ -193,7 +193,26 @@ export function diffEntryIndex(
   return { newPaths, changedPaths, unchangedPaths, removedPaths }
 }
 
+/**
+ * The stored record with patches not yet written applied on top, so a
+ * reader never waits for (or misses) a deferred write.
+ */
 export async function getSourceRootEntryIndex(
+  sourceRootId: string,
+  options?: SourceRootEntryIndexOptions,
+): Promise<StorageResult<SourceRootEntryIndex>> {
+  const got = await readStoredManifest(sourceRootId, options)
+  const pending = existingQueue(sourceRootId, options)?.pending
+  if (pending === undefined || pending.size === 0) {
+    return got
+  }
+  // Missing record → the one the deferred write will seed.
+  const entries = got.ok ? got.value.entries : {}
+  mergePatches(entries, [...pending.values()])
+  return success({ version: FOLDER_MANIFEST_VERSION, entries })
+}
+
+async function readStoredManifest(
   sourceRootId: string,
   options?: SourceRootEntryIndexOptions,
 ): Promise<StorageResult<SourceRootEntryIndex>> {
@@ -235,7 +254,27 @@ export async function putSourceRootEntryIndex(
   }
 }
 
-export async function clearSourceRootEntryIndex(
+/**
+ * Forget a folder's record. Its unwritten patches are dropped (so a
+ * deferred write cannot seed it again) and the delete waits for any
+ * write in flight.
+ */
+export function clearSourceRootEntryIndex(
+  sourceRootId: string,
+  options?: SourceRootEntryIndexOptions,
+): Promise<StorageResult<void>> {
+  const queue = existingQueue(sourceRootId, options)
+  if (queue === undefined) {
+    return deleteStoredManifest(sourceRootId, options)
+  }
+  const { waiters } = takePending(queue)
+  for (const resolve of waiters) {
+    resolve(success(undefined))
+  }
+  return runSerialized(queue, () => deleteStoredManifest(sourceRootId, options))
+}
+
+async function deleteStoredManifest(
   sourceRootId: string,
   options?: SourceRootEntryIndexOptions,
 ): Promise<StorageResult<void>> {
@@ -329,9 +368,12 @@ export interface ManifestEntryIdentity {
 type ManifestEntryPatch =
   ManifestDimensionsPatch | (ManifestEntryIdentity & { decodeFailed: true })
 
-/** Pending patches that start a flush without waiting for idle. */
-const PATCH_FLUSH_BATCH = 64
-/** Upper bound (ms) an idle flush may wait for the main thread. */
+/**
+ * Patches wait this long (ms) before one read-merge-write of the whole
+ * record, so a big read copies it every few seconds, not per batch.
+ */
+export const PATCH_FLUSH_INTERVAL_MS = 3_000
+/** Upper bound (ms) a due flush may then wait for the main thread. */
 const PATCH_FLUSH_IDLE_TIMEOUT_MS = 500
 
 /**
@@ -340,23 +382,38 @@ const PATCH_FLUSH_IDLE_TIMEOUT_MS = 500
  * so at most one is in flight and none reads a stale manifest.
  */
 interface RootWriteQueue {
+  sourceRootId: string
   options: SourceRootEntryIndexOptions | undefined
   pending: Map<string, ManifestEntryPatch>
   waiters: ((result: StorageResult<void>) => void)[]
   tail: Promise<void>
-  flushQueued: boolean
-  cancelIdle: (() => void) | null
+  cancelTimer: (() => void) | null
+  /** The pending flush runs on the next idle (a decode-failed mark waits). */
+  timerPrompt: boolean
 }
 
 /** Queues keyed by IDB handle (default IDB shares one key), then root id. */
 const DEFAULT_IDB_KEY = {}
 const writeQueues = new WeakMap<object, Map<string, RootWriteQueue>>()
+/** Every queue of every IDB (page hide writes them all). */
+const allQueues = new Set<RootWriteQueue>()
+
+function idbKeyOf(options: SourceRootEntryIndexOptions | undefined): object {
+  return options?.entryIndexIdb ?? DEFAULT_IDB_KEY
+}
+
+function existingQueue(
+  sourceRootId: string,
+  options: SourceRootEntryIndexOptions | undefined,
+): RootWriteQueue | undefined {
+  return writeQueues.get(idbKeyOf(options))?.get(sourceRootId)
+}
 
 function rootWriteQueue(
   sourceRootId: string,
   options: SourceRootEntryIndexOptions | undefined,
 ): RootWriteQueue {
-  const idbKey = options?.entryIndexIdb ?? DEFAULT_IDB_KEY
+  const idbKey = idbKeyOf(options)
   let roots = writeQueues.get(idbKey)
   if (roots === undefined) {
     roots = new Map()
@@ -365,14 +422,16 @@ function rootWriteQueue(
   let queue = roots.get(sourceRootId)
   if (queue === undefined) {
     queue = {
+      sourceRootId,
       options,
       pending: new Map(),
       waiters: [],
       tail: Promise.resolve(),
-      flushQueued: false,
-      cancelIdle: null,
+      cancelTimer: null,
+      timerPrompt: false,
     }
     roots.set(sourceRootId, queue)
+    allQueues.add(queue)
   }
   return queue
 }
@@ -404,13 +463,26 @@ function scheduleIdle(run: () => void): () => void {
   }
 }
 
-/** Take pending patches + their waiters and cancel any idle flush. */
+/** Run after PATCH_FLUSH_INTERVAL_MS, then on idle (≤ 500 ms more). */
+function scheduleDeferred(run: () => void): () => void {
+  let cancelIdle: (() => void) | null = null
+  const handle = setTimeout(() => {
+    cancelIdle = scheduleIdle(run)
+  }, PATCH_FLUSH_INTERVAL_MS)
+  return () => {
+    clearTimeout(handle)
+    cancelIdle?.()
+  }
+}
+
+/** Take pending patches + their waiters and cancel any timed flush. */
 function takePending(queue: RootWriteQueue): {
   patches: ManifestEntryPatch[]
   waiters: ((result: StorageResult<void>) => void)[]
 } {
-  queue.cancelIdle?.()
-  queue.cancelIdle = null
+  queue.cancelTimer?.()
+  queue.cancelTimer = null
+  queue.timerPrompt = false
   const patches = [...queue.pending.values()]
   const waiters = queue.waiters
   queue.pending = new Map()
@@ -452,13 +524,12 @@ async function flushPatches(
   sourceRootId: string,
   queue: RootWriteQueue,
 ): Promise<void> {
-  queue.flushQueued = false
   const { patches, waiters } = takePending(queue)
   if (patches.length === 0) {
-    // A walk persist already merged them.
+    // A walk persist or an earlier flush already wrote them.
     return
   }
-  const got = await getSourceRootEntryIndex(sourceRootId, queue.options)
+  const got = await readStoredManifest(sourceRootId, queue.options)
   // Missing manifest → seed one so later scans can merge.
   const entries = got.ok ? got.value.entries : {}
   mergePatches(entries, patches)
@@ -472,12 +543,42 @@ async function flushPatches(
   }
 }
 
-function requestFlush(sourceRootId: string, queue: RootWriteQueue): void {
-  if (queue.flushQueued) {
+/** Queue a write of whatever is pending when it runs (none → no write). */
+function requestFlush(queue: RootWriteQueue): Promise<void> {
+  return runSerialized(queue, () => flushPatches(queue.sourceRootId, queue))
+}
+
+/**
+ * Write every unwritten patch of this IDB now (one write per root).
+ * Call when the book is left; page hide already does it.
+ */
+export function flushFolderManifestPatches(
+  options?: SourceRootEntryIndexOptions,
+): Promise<void> {
+  const roots = writeQueues.get(idbKeyOf(options))
+  const runs = [...(roots?.values() ?? [])].map(requestFlush)
+  return Promise.all(runs).then(() => undefined)
+}
+
+let pageHideInstalled = false
+
+/** Hidden page: write now, the tab may be killed before the timer. */
+function installPageHideFlush(): void {
+  if (pageHideInstalled || typeof window === 'undefined') {
     return
   }
-  queue.flushQueued = true
-  void runSerialized(queue, () => flushPatches(sourceRootId, queue))
+  pageHideInstalled = true
+  const flushAll = () => {
+    for (const queue of allQueues) {
+      void requestFlush(queue)
+    }
+  }
+  window.addEventListener('pagehide', flushAll)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushAll()
+    }
+  })
 }
 
 /** Persist the latest cheap-scan metadata after a full walk (batched merge). */
@@ -490,7 +591,7 @@ export async function persistScannedEntryIndex(
 ): Promise<StorageResult<void>> {
   const queue = rootWriteQueue(sourceRootId, options)
   return runSerialized(queue, async () => {
-    const got = await getSourceRootEntryIndex(sourceRootId, options)
+    const got = await readStoredManifest(sourceRootId, options)
     const prior = got.ok ? got.value : null
     const yieldFn = options?.yieldFn ?? (() => Promise.resolve())
     const manifest = await buildManifestFromScannedChunked(
@@ -516,9 +617,11 @@ export async function persistScannedEntryIndex(
 
 /**
  * Queue display dimensions for one path when decode completes. Patches
- * coalesce per root: one read-merge-write on idle (≤ 500 ms) or every 64
- * patches. Resolves once the write holding this patch settles; no-op merge
- * when the path's size/mtime no longer match.
+ * coalesce per root: one read-merge-write every few seconds
+ * (PATCH_FLUSH_INTERVAL_MS, then idle), at once on page hide or
+ * `flushFolderManifestPatches`; reads see them at once.
+ * Resolves once the write holding this patch settles; no-op merge when
+ * the path's size/mtime no longer match.
  */
 export function patchManifestDimensions(
   sourceRootId: string,
@@ -540,7 +643,9 @@ export function patchManifestDimensions(
 
 /**
  * Remember that import decode failed for this path+size+mtime, so reload
- * keeps it out of the gallery. Same coalesced queue as dims patches; a walk
+ * keeps it out of the gallery. Same coalesced queue as dims patches, but
+ * written on the next idle (no timer wait): a reload right after must
+ * keep it, and a scan does not restore it. A walk
  * that sees a new size/mtime drops the flag (retry).
  */
 export function patchManifestDecodeFailed(
@@ -578,13 +683,23 @@ function queuePatch(
     `${patch.relativePath}\0${String(patch.byteSize)}\0${String(patch.mtimeMs)}`,
     patch,
   )
-  if (queue.pending.size >= PATCH_FLUSH_BATCH) {
-    requestFlush(sourceRootId, queue)
-  } else if (queue.cancelIdle === null && !queue.flushQueued) {
-    queue.cancelIdle = scheduleIdle(() => {
-      queue.cancelIdle = null
-      requestFlush(sourceRootId, queue)
-    })
+  installPageHideFlush()
+  const run = () => {
+    queue.cancelTimer = null
+    queue.timerPrompt = false
+    void requestFlush(queue)
   }
+  if ('decodeFailed' in patch) {
+    // A scan never restores this mark (the file is not decoded again),
+    // so it is written on the next idle, not after the timer.
+    if (!queue.timerPrompt) {
+      queue.cancelTimer?.()
+      queue.cancelTimer = scheduleIdle(run)
+      queue.timerPrompt = true
+    }
+    return done
+  }
+  // One timer per root: patches arriving meanwhile join its write.
+  queue.cancelTimer ??= scheduleDeferred(run)
   return done
 }

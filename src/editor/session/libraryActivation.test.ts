@@ -581,6 +581,93 @@ describe('createLibraryActivation', () => {
     expect(onBookActivated).toHaveBeenCalledTimes(1)
   })
 
+  // reopen-before-folder-check: the folder check runs behind the open editor
+  it('openBookFromHome opens an editable editor while the folder check never ends', async () => {
+    const lib = createMemoryLibraryStorage()
+    await lib.updateLibrary({})
+    const target = makeBook({ id: 'home-book', gallery: [] })
+    expect((await lib.createBook(target)).ok).toBe(true)
+    t.storagesByHandle.set('HomeLib', lib)
+    t.remembered.set(
+      'lib-home',
+      createFakeBrowserDirectory({ name: 'HomeLib' }),
+    )
+    const activated = vi.fn(() => new Promise<void>(() => undefined))
+    t.host.doc.activated = activated
+
+    const opened = await controller.openBookFromHome('lib-home', 'home-book')
+
+    expect(opened.ok).toBe(true)
+    expect(activated).toHaveBeenCalledTimes(1)
+    expect(t.surface).toBe('editor')
+    expect(t.host.store.get().actionBusy).toBe(false)
+    expect(t.host.store.get().status).toEqual({
+      kind: 'open',
+      libraryId: 'lib-home',
+      bookId: 'home-book',
+    })
+  })
+
+  it('tryRestore opens an editable editor while the folder check never ends', async () => {
+    const lib = createMemoryLibraryStorage()
+    await lib.updateLibrary({})
+    const target = makeBook({ id: 'kept-book', gallery: [] })
+    expect((await lib.createBook(target)).ok).toBe(true)
+    t.storagesByHandle.set('KeptLib', lib)
+    t.remembered.set(
+      'lib-kept',
+      createFakeBrowserDirectory({ name: 'KeptLib' }),
+    )
+    t.persisted = { libraryId: 'lib-kept', bookId: 'kept-book' }
+    t.host.doc.activated = () => new Promise<void>(() => undefined)
+
+    const restored = await controller.tryRestore()
+    await controller.whenRestoreSettled()
+
+    expect(restored.ok).toBe(true)
+    expect(t.surface).toBe('editor')
+    expect(t.host.store.get().actionBusy).toBe(false)
+    expect(t.host.store.get().restorePending).toBe(false)
+    let checkSettled = false
+    void controller.whenFolderCheckSettled().then(() => {
+      checkSettled = true
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(checkSettled).toBe(false)
+  })
+
+  it('a folder check that fails after the editor opened leaves the book open', async () => {
+    t.libraryId = 'lib-ok'
+    t.host.doc.activated = () => Promise.reject(new Error('walk failed'))
+    const next = makeBook({ id: 'walk-fails', gallery: [] })
+
+    const opened = await controller.activateLoadedBook(next)
+    await controller.whenFolderCheckSettled()
+
+    expect(opened.ok).toBe(true)
+    expect(t.surface).toBe('editor')
+    expect(t.bookId).toBe('walk-fails')
+  })
+
+  it('whenFolderCheckSettled waits for the folder check behind the editor', async () => {
+    t.libraryId = 'lib-ok'
+    let finish = (): void => undefined
+    t.host.doc.activated = () =>
+      new Promise<void>((resolve) => {
+        finish = resolve
+      })
+    let settled = false
+    await controller.activateLoadedBook(makeBook({ id: 'b', gallery: [] }))
+    const waiting = controller.whenFolderCheckSettled().then(() => {
+      settled = true
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(settled).toBe(false)
+    finish()
+    await waiting
+    expect(settled).toBe(true)
+  })
+
   it('adoptCurrentBookInLibrary fails when storage is missing', async () => {
     t.storage = null
     t.libraryId = 'lib-only'

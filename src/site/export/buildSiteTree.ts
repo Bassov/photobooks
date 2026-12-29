@@ -347,31 +347,113 @@ function shareImage(sources: Sources, prefix: string): string {
   return `${prefix}${found.src}`
 }
 
+/** Site id of a shown photo by its asset id (see `publicIds`). */
+type PublicIds = ReadonlyMap<string, string>
+
 /**
- * The frozen book with asset records reduced to their ids (no paths, captions,
- * GPS). Live text frames are resolved to static text first, against the full
- * records, so the site shows what the editor and the PDF show.
+ * Site ids of the photos `book` shows (cover panels, endpapers when on, each
+ * spread's resolved frames), by asset id. Asset ids carry file names, so the
+ * site numbers its photos in that reading order (`photo-1`, …): no name, no
+ * hash of a photo without files. Ids link nothing (page paths come from the
+ * book id, picture files from their bytes), so a republish keeps every link.
  */
-function siteBook(book: Book): Book {
-  return {
+function publicIds(book: Book): PublicIds {
+  const ids = new Map<string, string>()
+  const add = (assetId: string | undefined) => {
+    if (assetId !== undefined && !ids.has(assetId)) {
+      ids.set(assetId, `photo-${String(ids.size + 1)}`)
+    }
+  }
+  add(book.cover.front.assetId)
+  add(book.cover.spine.assetId)
+  add(book.cover.back.assetId)
+  if (book.settings.endpapers.enabled) {
+    add(book.endpapers.front.assetId)
+    add(book.endpapers.back.assetId)
+  }
+  for (const spread of book.spreads) {
+    for (const { frame } of resolveParentFrames(book, spread)) {
+      add(frame.assetId)
+    }
+  }
+  return ids
+}
+
+/** A place a photo goes: a frame, a cover panel, an endpaper. */
+interface PhotoPlace {
+  assetId?: string | undefined
+}
+
+/** `place` with its photo under the site id; a photo the site does not show is dropped. */
+function withPublicId<T extends PhotoPlace>(place: T, ids: PublicIds): T {
+  if (place.assetId === undefined) {
+    return place
+  }
+  const { assetId, ...rest } = place
+  const id = ids.get(assetId)
+  return (id === undefined ? rest : { ...rest, assetId: id }) as T
+}
+
+/**
+ * The frozen book as the site may show it: only the photos it shows, under
+ * their site ids, with empty asset records (no paths, captions, GPS), no
+ * gallery and no `removedPhotos`. Live text frames are resolved to static
+ * text first, against the full records, so the site shows what the editor
+ * and the PDF show.
+ */
+function siteBook(book: Book, ids: PublicIds): Book {
+  const publicOf = <T extends PhotoPlace>(place: T) => withPublicId(place, ids)
+  const shown: Book = {
     ...book,
+    cover: {
+      ...book.cover,
+      front: publicOf(book.cover.front),
+      spine: publicOf(book.cover.spine),
+      back: publicOf(book.cover.back),
+    },
+    endpapers: {
+      front: publicOf(book.endpapers.front),
+      back: publicOf(book.endpapers.back),
+    },
     spreads: book.spreads.map((spread) => ({
       ...spread,
+      ...(spread.parentOverrides?.frames === undefined
+        ? {}
+        : {
+            parentOverrides: {
+              ...spread.parentOverrides,
+              frames: spread.parentOverrides.frames.map(publicOf),
+            },
+          }),
       frames: spread.frames.map((frame) =>
-        frame.content?.type === 'template'
-          ? {
-              ...frame,
-              content: {
-                type: 'static' as const,
-                text: resolveTextContent(book, spread, frame).text,
-              },
-            }
-          : frame,
+        publicOf(
+          frame.content?.type === 'template'
+            ? {
+                ...frame,
+                content: {
+                  type: 'static' as const,
+                  text: resolveTextContent(book, spread, frame).text,
+                },
+              }
+            : frame,
+        ),
       ),
     })),
-    assets: Object.fromEntries(Object.keys(book.assets).map((id) => [id, {}])),
+    ...(book.parents === undefined
+      ? {}
+      : {
+          parents: book.parents.map((parent) => ({
+            ...parent,
+            frames: parent.frames.map(publicOf),
+          })),
+        }),
+    assets: Object.fromEntries(
+      [...new Set(ids.values())].map((id) => [id, {}]),
+    ),
     gallery: [],
   }
+  delete shown.removedPhotos
+  return shown
 }
 
 /** Exported sources of the book's cover front photo, if any. */
@@ -478,15 +560,19 @@ export async function buildSiteTree(input: SiteExportInput): Promise<SiteTree> {
     const { revision, dir } = exportedBook
     const { book } = revision
     const hashOf = assetHashes(book)
+    const ids = publicIds(book)
     const images: Record<string, ImageRef> = {}
-    const shown = siteAssetIds(revision)
-    for (const assetId of shown) {
+    let complete = true
+    for (const assetId of siteAssetIds(revision)) {
       const found = assets.sources.get(hashOf.get(assetId) ?? '')
-      if (found !== undefined) {
-        images[assetId] = imageRef(found, BOOK_TO_ROOT, DISPLAY_PRESET)
+      const id = ids.get(assetId)
+      if (found === undefined || id === undefined) {
+        complete = false
+      } else {
+        images[id] = imageRef(found, BOOK_TO_ROOT, DISPLAY_PRESET)
       }
     }
-    if (Object.keys(images).length < shown.length) {
+    if (!complete) {
       incomplete.push(dir)
     }
     const cover = coverSources(book, assets.sources)
@@ -495,7 +581,7 @@ export async function buildSiteTree(input: SiteExportInput): Promise<SiteTree> {
       site,
       path: dir,
       catalogHref: BOOK_TO_ROOT,
-      book: siteBook(book),
+      book: siteBook(book, ids),
       images,
       ...(cover === undefined
         ? {}

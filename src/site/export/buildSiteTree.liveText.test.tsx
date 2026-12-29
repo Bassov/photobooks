@@ -87,7 +87,7 @@ describe('buildSiteTree live text (review finding 6)', () => {
     const book = captionedBook()
     const page = await exportedBook(book)
 
-    expect(page.book.assets).toStrictEqual({ 'asset-000001': {} })
+    expect(page.book.assets).toStrictEqual({ 'photo-1': {} })
     const frames = page.book.spreads[0]?.frames ?? []
     const byId = new Map(frames.map((frame) => [frame.id, frame]))
     expect(byId.get('text-live')?.content).toStrictEqual({
@@ -95,7 +95,10 @@ describe('buildSiteTree live text (review finding 6)', () => {
       text: CAPTION,
     })
     const source = book.spreads[0]?.frames ?? []
-    expect(byId.get('frame-0')).toStrictEqual(source[0])
+    expect(byId.get('frame-0')).toStrictEqual({
+      ...source[0],
+      assetId: 'photo-1',
+    })
     expect(byId.get('text-static')).toStrictEqual(source[3])
     const json = JSON.stringify(page.book)
     expect(json).not.toMatch(
