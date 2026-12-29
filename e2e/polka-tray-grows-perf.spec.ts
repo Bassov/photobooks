@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { PLACES } from '../uikit/src/frame/Tray/trayModel'
 import { expect, test } from './fixtures/coverage'
 import {
   ensurePhotoFixtures,
@@ -101,9 +102,15 @@ test('polka: 1000 photos read at 4x, the first tile is in the tray within 5 s an
     Math.min(...sizes),
     'a part of the folder shown mid-read',
   ).toBeLessThan(COUNT)
-  // order and counts right all along: the strip never counts more than the gallery, its tiles in the gallery's order
+  // order and counts right all along: the strip never counts more photos than the gallery holds, its tiles in the
+  // gallery's order. While files are still to come the kit's reading strip adds up to `PLACES` empty places after
+  // the photos read (`readingStrip`), so its row count may pass the gallery's by those places, never by more
   expect(samples.filter((s) => !s.inOrder)).toEqual([])
-  expect(samples.filter((s) => s.rows > s.gallery)).toEqual([])
+  expect(samples.filter((s) => s.rows > s.gallery + PLACES)).toEqual([])
+  expect(
+    samples.filter((s) => !s.running && s.gallery > 0 && s.rows > s.gallery),
+    'no places once the read is over',
+  ).toEqual([])
   await expect(page.locator(STRIP)).toHaveAttribute(
     'aria-rowcount',
     String(COUNT),
