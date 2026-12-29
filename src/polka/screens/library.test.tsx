@@ -1,12 +1,13 @@
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BookSummary } from '../../project'
 
 const session = await vi.hoisted(async () =>
@@ -339,6 +340,170 @@ describe('LibraryScreen', () => {
     })
     await act(() => Promise.resolve())
     expect(session.listLibraryBooks).toHaveBeenCalledTimes(2)
+  })
+
+  describe('the tab shown again', () => {
+    const LAKE: BookSummary = { ...RUBY, id: 'l', title: 'Lake' }
+    let seen: DocumentVisibilityState = 'visible'
+    beforeEach(() => {
+      seen = 'visible'
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => seen,
+      })
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'visibilityState')
+    })
+    const show = async (state: DocumentVisibilityState = 'visible') => {
+      await act(async () => {
+        seen = state
+        document.dispatchEvent(new Event('visibilitychange'))
+        await Promise.resolve()
+      })
+    }
+    const opening = async (books: readonly BookSummary[]) => {
+      session.listLibraryBooks.mockResolvedValueOnce({ ok: true, value: books })
+      session.patch({ surface: 'library', libraryId: 'lib' })
+      render(<LibraryScreen />)
+      await screen.findByRole('button', {
+        name: `Open ${books[0]?.title ?? ''}`,
+      })
+    }
+
+    it('reads the books quietly: a new title shows, the grid is never busy', async () => {
+      await opening([RUBY])
+      let answer: (v: { ok: true; value: readonly unknown[] }) => void = () =>
+        undefined
+      session.listLibraryBooks.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+      )
+      await show('hidden')
+      expect(session.listLibraryBooks).toHaveBeenCalledOnce()
+
+      await show()
+      expect(session.listLibraryBooks).toHaveBeenCalledTimes(2)
+      expect(grid()?.getAttribute('aria-busy')).not.toBe('true')
+      expect(screen.getByRole('button', { name: 'Open Ruby' })).toBeTruthy()
+      await act(async () => {
+        answer({ ok: true, value: [{ ...RUBY, title: 'Ruby, June' }, LAKE] })
+        await Promise.resolve()
+      })
+
+      expect(
+        screen.getByRole('button', { name: 'Open Ruby, June' }),
+      ).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Open Lake' })).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Open Ruby' })).toBeNull()
+    })
+
+    it('a removed book leaves; the last one gone brings A02', async () => {
+      await opening([RUBY, LAKE])
+      session.listLibraryBooks
+        .mockResolvedValueOnce({ ok: true, value: [LAKE] })
+        .mockResolvedValueOnce({ ok: true, value: [] })
+
+      await show()
+      expect(screen.queryByRole('button', { name: 'Open Ruby' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Open Lake' })).toBeTruthy()
+      await show()
+      expect(
+        await screen.findByRole('heading', { name: /^Books are kept in/ }),
+      ).toBeTruthy()
+    })
+
+    it('the same books keep the tiles as they were', async () => {
+      await opening([RUBY, LAKE])
+      const tiles = [...document.querySelectorAll('.pk-booktile')]
+      const text = grid()?.textContent
+      session.listLibraryBooks.mockResolvedValueOnce({
+        ok: true,
+        value: [{ ...RUBY }, { ...LAKE }],
+      })
+
+      await show()
+      expect(session.listLibraryBooks).toHaveBeenCalledTimes(2)
+      expect([...document.querySelectorAll('.pk-booktile')]).toEqual(tiles)
+      expect(grid()?.textContent).toBe(text)
+    })
+
+    it('a quiet read that fails keeps the books and says nothing', async () => {
+      await opening([RUBY])
+      session.listLibraryBooks.mockResolvedValueOnce({
+        ok: false,
+        code: 'storage-unavailable',
+      })
+
+      await show()
+      expect(session.listLibraryBooks).toHaveBeenCalledTimes(2)
+      expect(toastText()).toEqual([])
+      expect(screen.getByRole('button', { name: 'Open Ruby' })).toBeTruthy()
+    })
+
+    it('a name being typed keeps its text and its focus', async () => {
+      await opening([RUBY, LAKE])
+      const tile = screen
+        .getByRole('button', { name: 'Open Ruby' })
+        .closest<HTMLElement>('.pk-booktile')
+      act(() => {
+        within(tile ?? document.body)
+          .getByRole('button', { name: 'More' })
+          .click()
+      })
+      act(() => {
+        screen.getByRole('menuitem', { name: 'Rename' }).click()
+      })
+      const field = await screen.findByRole<HTMLInputElement>('textbox')
+      fireEvent.change(field, { target: { value: 'Ruby, typed' } })
+      field.focus()
+      session.listLibraryBooks.mockResolvedValueOnce({
+        ok: true,
+        value: [RUBY, { ...LAKE, title: 'Lake, June' }],
+      })
+
+      await show()
+      expect(
+        screen.getByRole('button', { name: 'Open Lake, June' }),
+      ).toBeTruthy()
+      expect(screen.getByRole<HTMLInputElement>('textbox')).toBe(field)
+      expect(field.value).toBe('Ruby, typed')
+      expect(document.activeElement).toBe(field)
+    })
+
+    it('a quiet answer overtaken by a later read is dropped', async () => {
+      await opening([RUBY])
+      let quiet: (v: { ok: true; value: readonly unknown[] }) => void = () =>
+        undefined
+      session.listLibraryBooks
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            quiet = resolve
+          }),
+        )
+        .mockResolvedValueOnce({ ok: true, value: [LAKE] })
+      await show()
+      act(() => {
+        session.patch({ recentsRevision: 1 })
+      })
+      await screen.findByRole('button', { name: 'Open Lake' })
+
+      await act(async () => {
+        quiet({ ok: true, value: [RUBY] })
+        await Promise.resolve()
+      })
+      expect(screen.getByRole('button', { name: 'Open Lake' })).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Open Ruby' })).toBeNull()
+    })
+
+    it('leaves the listener when the screen goes', async () => {
+      await opening([RUBY])
+      cleanup()
+
+      await show()
+      expect(session.listLibraryBooks).toHaveBeenCalledOnce()
+    })
   })
 
   it.each([
