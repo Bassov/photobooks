@@ -66,15 +66,27 @@ describe('editor command sequences', () => {
         frameId: op.frameIdB,
       })
     }
-    const result = fc.check(
-      fc.property(bookCommands({ apply: buggy, parse: parses }), (commands) => {
-        fc.modelRun(setup, commands)
-      }),
-      { seed: runs.seed, numRuns: 1000 },
-    )
-    expect(result.failed).toBe(true)
-    const [shrunk] = result.counterexample ?? [[]]
-    expect([...shrunk].length).toBeLessThanOrEqual(5)
+    // fast-check 5 has no `fc.check`: `fc.assert` must throw, and the last
+    // failing run is the shrunk counterexample it reports.
+    let shrunkLength: number | undefined
+    expect(() => {
+      fc.assert(
+        fc.property(
+          bookCommands({ apply: buggy, parse: parses }),
+          (commands) => {
+            try {
+              fc.modelRun(setup, commands)
+            } catch (error) {
+              shrunkLength = [...commands].length
+              throw error
+            }
+          },
+        ),
+        { seed: runs.seed, numRuns: 1000 },
+      )
+    }).toThrow()
+    expect(shrunkLength).toBeDefined()
+    expect(shrunkLength).toBeLessThanOrEqual(5)
   }, 30_000)
 
   // Shrunk sequences from past failures are replayed here verbatim.

@@ -7,7 +7,7 @@
 import { spawnSync } from 'node:child_process'
 import os from 'node:os'
 import { pathToFileURL } from 'node:url'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 
 export const BASE_REF = 'origin/main'
 export const LOCAL_FC_NUM_RUNS = '25'

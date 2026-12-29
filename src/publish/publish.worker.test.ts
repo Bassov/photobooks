@@ -1,5 +1,5 @@
 import { IDBFactory } from 'fake-indexeddb'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sha256HexSync } from '../assets/sha256Sync'
 import {
