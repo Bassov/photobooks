@@ -46,6 +46,9 @@ export interface SpreadActions {
   onMove?: (index: number, by: -1 | 1) => string | null
 }
 
+/** A cell to focus as the whole book opens: a spread by its index, the cover, or an endpaper by its side. */
+export type PlanFocus = number | "cover" | EndpaperSide
+
 /** The whole book's look and behaviour that do not depend on where its book comes from. */
 export interface PlanViewProps {
   /** A click on a spread's paper: its index. */
@@ -56,8 +59,10 @@ export interface PlanViewProps {
   hovered?: number
   /** The spread whose menu is open as a scenario opens (WB03), by index. */
   menuAt?: number
-  /** The spread that has the keyboard's focus as a scenario opens (WB04), by index. */
-  focusAt?: number
+  /** The cell that has the keyboard's focus as the book opens: a spread by index (a scenario's WB04), the cover, or
+   *  an endpaper by its side (the product's way back from a spread, the cover or an endpaper). The cell is focused
+   *  once, as the book mounts, which scrolls it into view before the first paint. */
+  focusAt?: PlanFocus
   /** The frame's mode (rd-masters M1): in Design 12 px above the grid, its rows 16 apart, and each spread's `tag`
    *  at the right end of its label. Default Arrange: as rd-book's, no tag. */
   mode?: FrameMode

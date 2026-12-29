@@ -1,4 +1,9 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import {
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import {
   getBookStoreSnapshot,
   subscribeBookStore,
@@ -36,6 +41,17 @@ export function TableArea({
 }) {
   const { view } = useView()
   const trim = useSyncExternalStore(subscribeBookStore, readTrim, readTrim)
+  const onTable = useRef<HTMLDivElement>(null)
+  const shown = view === 'spread' || spread ? (turn ?? view) : null
+  // a spread opened from the whole book (Enter on its cell): the cell is gone with the book and the focus with it,
+  // so the table takes it and the next Tab reaches the spread's own controls, not the top of the page. Only a focus
+  // that was lost: a pager's button pressed keeps its own.
+  useLayoutEffect(() => {
+    const el = onTable.current
+    if (shown === null || !el) return
+    const at = document.activeElement
+    if (at === null || at === document.body) el.focus({ preventScroll: true })
+  }, [shown])
   const line = useTableStatus()
   const said = useSheetSaid()
   // the kit's `firstStatus`: a gesture's line, else the Layouts sheet's (M351; its ids below zero, a line of its own)
@@ -64,7 +80,13 @@ export function TableArea({
       {...(statusTop === undefined ? {} : { statusTop })}
       turn={turn}
     >
-      <div className="po-table-spread" style={spreadBox(trim)}>
+      <div
+        ref={onTable}
+        className="po-table-spread"
+        // focused by the code only, never a Tab stop; no ring: it is not a control
+        tabIndex={-1}
+        style={{ ...spreadBox(trim), outline: 'none' }}
+      >
         {children}
       </div>
     </Table>

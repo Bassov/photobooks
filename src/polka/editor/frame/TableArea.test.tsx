@@ -62,6 +62,32 @@ function draw() {
 }
 
 describe('TableArea', () => {
+  it('a spread opened with the focus lost (its cell gone with the whole book): the table takes it; a kept focus stays', () => {
+    const { rerender } = draw()
+    act(() => {
+      open('s1')
+    })
+    rerender(
+      <TableArea over={<p>Over the table</p>}>
+        <p>On the table</p>
+      </TableArea>,
+    )
+    const table = document.querySelector<HTMLElement>('.po-table-spread')
+    expect(document.activeElement).toBe(table)
+    expect(table?.tabIndex).toBe(-1)
+    cleanup()
+    resetView()
+    const pager = document.createElement('button')
+    document.body.append(pager)
+    pager.focus()
+    draw()
+    act(() => {
+      open('s2')
+    })
+    expect(document.activeElement).toBe(pager)
+    pager.remove()
+  })
+
   it('the Layouts sheet’s sentence stands on the status line when no gesture speaks; a gesture’s line comes first', () => {
     sheet.said = { text: 'Already in My templates as “Trip”', id: 1 }
     const { rerender } = draw()

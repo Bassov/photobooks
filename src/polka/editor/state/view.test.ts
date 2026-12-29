@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   back,
+  focusOf,
+  getLeftAt,
   getView,
   open,
   openCover,
@@ -66,6 +68,38 @@ describe('view', () => {
     expect(getView()).toEqual(BOOK)
     expect(fn).toHaveBeenCalledOnce()
     stop()
+  })
+
+  it('back keeps the cell last looked at for the next whole book; reset forgets it', () => {
+    expect(getLeftAt()).toBeNull()
+    open('s1')
+    open('s3')
+    back()
+    expect(getLeftAt()).toEqual({ kind: 'spread', spreadId: 's3', index: 0 })
+    openCover()
+    back()
+    expect(getLeftAt()).toEqual({ kind: 'cover' })
+    openEndpaper('back')
+    back()
+    expect(getLeftAt()).toEqual({ kind: 'endpaper', side: 'back' })
+    // back on the whole book itself changes nothing
+    back()
+    expect(getLeftAt()).toEqual({ kind: 'endpaper', side: 'back' })
+    resetView()
+    expect(getLeftAt()).toBeNull()
+  })
+
+  it('focusOf: the spread by id, else the one in its place; the cover and endpapers by name', () => {
+    const ids = ['a', 'b', 'c']
+    expect(focusOf(null, ids)).toBeUndefined()
+    expect(focusOf({ kind: 'cover' }, ids)).toBe('cover')
+    expect(focusOf({ kind: 'endpaper', side: 'front' }, ids)).toBe('front')
+    expect(focusOf({ kind: 'spread', spreadId: 'c', index: 0 }, ids)).toBe(2)
+    expect(focusOf({ kind: 'spread', spreadId: 'x', index: 1 }, ids)).toBe(1)
+    expect(focusOf({ kind: 'spread', spreadId: 'x', index: 3 }, ids)).toBe(2)
+    expect(
+      focusOf({ kind: 'spread', spreadId: 'x', index: 0 }, []),
+    ).toBeUndefined()
   })
 
   it('a new spread drops the picked frame', () => {

@@ -22,7 +22,13 @@ import { masterTag } from '../editor/masters/masterTag'
 import { TakeProvider } from '../editor/masters/TakeProvider'
 import { MastersAbove } from '../editor/slots/Masters'
 import { useMode } from '../editor/state/mode'
-import { open, openCover, openEndpaper } from '../editor/state/view'
+import {
+  focusOf,
+  getLeftAt,
+  open,
+  openCover,
+  openEndpaper,
+} from '../editor/state/view'
 import { asLaid, sheetOf } from '../cover/endpaperModel'
 import { SheetImage } from '../cover/SheetImage'
 import { useSharpUrl } from '../cover/useSharpUrl'
@@ -221,6 +227,9 @@ export function PlanHost() {
     [kitCells, book, revision],
   )
   const ids = book.spreads.map((s) => s.id)
+  // back from a spread, the cover or an endpaper: that cell has the focus and is in view as the book is first drawn
+  // (the kit focuses it as it mounts, before `useMeasure` reads the scroll, so the papers in view are drawn first)
+  const [focusAt] = useState(() => focusOf(getLeftAt(), ids))
   const { widthMm, heightMm } = book.settings.trim
   const lead = Math.max(
     0,
@@ -270,6 +279,7 @@ export function PlanHost() {
           onOpenEndpaper={openEndpaper}
           shuffleOff={() => true}
           singlePages
+          {...(focusAt === undefined ? {} : { focusAt })}
           onOpen={(i) => {
             const id = ids[i]
             if (id !== undefined) open(id)
