@@ -111,9 +111,7 @@ function appendedGalleryIds(
   prev: readonly string[],
   next: readonly string[],
 ): readonly string[] | null {
-  if (next.length < prev.length) {
-    return null
-  }
+  // a shorter `next` misses an id of `prev` (undefined) in this loop
   for (let i = 0; i < prev.length; i += 1) {
     if (prev[i] !== next[i]) {
       return null
@@ -143,11 +141,11 @@ export function createImportReadIndex(): ImportReadIndex {
   ): void => {
     for (const assetId of appended) {
       const asset = assets[assetId]
-      const relativePath = asset?.relativePath
-      if (relativePath === undefined) {
+      if (asset?.relativePath === undefined) {
         continue
       }
-      if (asset?.byteSize === undefined || asset.mtimeMs === undefined) {
+      const relativePath = asset.relativePath
+      if (asset.byteSize === undefined || asset.mtimeMs === undefined) {
         // Paired by its path alone: only a fresh pairing tells it right.
         if (relativePath !== '') {
           matcher = null

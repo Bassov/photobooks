@@ -119,12 +119,27 @@ describe('createImportReadIndex', () => {
     expect(builds.path()).toBe(1)
   })
 
+  it.each([
+    ['a size', { relativePath: 'old.jpg', byteSize: 3 }],
+    ['a date', { relativePath: 'old.jpg', mtimeMs: 9 }],
+  ])(
+    'builds the pairing again for an appended row with a path and only %s',
+    (_, old) => {
+      index.listed()
+      setGallery(['a', 'b', 'old'], { ...BASE, old })
+
+      index.listed()
+      expect(builds.listed()).toBe(2)
+    },
+  )
+
   it('builds nothing again for an appended row without a path, or with an empty one', () => {
     index.pathIndex()
     index.listed()
-    setGallery(['a', 'b', 'none', 'empty'], {
+    setGallery(['a', 'b', 'none', 'bare', 'empty', 'ghost'], {
       ...BASE,
       none: { byteSize: 3, mtimeMs: 4 },
+      bare: { sourceRootId: ROOT },
       empty: { relativePath: '' },
     })
 
