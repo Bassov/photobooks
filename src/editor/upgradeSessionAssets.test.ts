@@ -16,6 +16,146 @@ import { resetPendingHashesForTests } from './pendingHashes'
 import { makeBook } from '../core/testing/fixtures'
 import { IMPORT_BODY_READ_CAP } from './importBodyReads'
 import { upgradeSessionAssetsForLibrary } from './upgradeSessionAssets'
+import { cacheKeyFromIdentity } from '../assets/cacheKey'
+import { putCachedTierForHash } from '../photo/tierCache'
+import { putCachedThumbForHash } from './thumbCache'
+import { releaseAssetSource } from '../photo/assetSources'
+import type { Asset } from '../core/schema'
+
+vi.mock('./thumbCache', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./thumbCache')>()
+  return {
+    ...actual,
+    putCachedThumbForHash: vi.fn(actual.putCachedThumbForHash),
+  }
+})
+vi.mock('../photo/tierCache', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../photo/tierCache')>()
+  return {
+    ...actual,
+    putCachedTierForHash: vi.fn(actual.putCachedTierForHash),
+  }
+})
+
+/** One open book whose gallery holds `assets`, each with a session File. */
+function openBookWithFiles(assets: Record<string, Partial<Asset>>): void {
+  const ids = Object.keys(assets)
+  resetBookStore({
+    book: makeBook({ gallery: ids, assets }),
+    sessionMeta: new Map(),
+    importRunning: false,
+    importExpectedCount: 0,
+  })
+  for (const id of ids) {
+    retainAssetSource(id, new File(['x'], `${id}.jpg`, { lastModified: 7 }))
+  }
+}
+
+describe('upgradeSessionAssetsForLibrary', () => {
+  beforeEach(() => {
+    resetBookStore()
+    resetAssetSources()
+    resetPendingHashesForTests()
+  })
+
+  afterEach(() => {
+    resetBookStore()
+    resetAssetSources()
+    resetPendingHashesForTests()
+    vi.clearAllMocks()
+  })
+
+  const complete = {
+    sourceRootId: 'root-old',
+    relativePath: 'old.jpg',
+    byteSize: 9,
+    mtimeMs: 9,
+  }
+
+  it.each(['sourceRootId', 'relativePath', 'byteSize', 'mtimeMs'] as const)(
+    'upgrades a photo missing only its %s',
+    async (field) => {
+      const partial: Partial<Asset> = Object.fromEntries(
+        Object.entries(complete).filter(([key]) => key !== field),
+      )
+      openBookWithFiles({ p: partial })
+      const register = vi.fn()
+
+      await upgradeSessionAssetsForLibrary(register)
+
+      expect(register).toHaveBeenCalledTimes(1)
+      const rootId = register.mock.calls[0]?.[0] as string
+      expect(getBookStoreSnapshot().book.assets.p).toMatchObject({
+        sourceRootId: rootId,
+        relativePath: 'p.jpg',
+        byteSize: 1,
+        mtimeMs: 7,
+      })
+    },
+  )
+
+  it('registers no source when nothing needs an upgrade', async () => {
+    retainAssetSource('kept', new File(['k'], 'kept.jpg'))
+    resetBookStore({
+      book: makeBook({
+        gallery: ['kept', 'nofile', 'ghost'],
+        assets: { kept: complete, nofile: {} },
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    // `ghost` has a File but no asset record.
+    retainAssetSource('ghost', new File(['g'], 'ghost.jpg'))
+    const register = vi.fn()
+
+    await upgradeSessionAssetsForLibrary(register)
+
+    expect(register).not.toHaveBeenCalled()
+    expect(getBookStoreSnapshot().book.assets.kept).toEqual(complete)
+    expect(getBookStoreSnapshot().book.assets.nofile).toEqual({})
+  })
+
+  it('skips a photo whose File is released while the upgrade starts', async () => {
+    openBookWithFiles({ gone: {}, stays: {} })
+
+    await upgradeSessionAssetsForLibrary(() => {
+      releaseAssetSource('gone')
+    })
+
+    const { assets } = getBookStoreSnapshot().book
+    expect(assets.gone?.sourceRootId).toBeUndefined()
+    expect(assets.stays?.sourceRootId).toBeDefined()
+  })
+
+  it('stores the hot thumb and tiers under the identity key', async () => {
+    openBookWithFiles({ p: {} })
+    const register = vi.fn()
+
+    await upgradeSessionAssetsForLibrary(register)
+
+    const rootId = register.mock.calls[0]?.[0] as string
+    const key = cacheKeyFromIdentity({
+      sourceRootId: rootId,
+      relativePath: 'p.jpg',
+      byteSize: 1,
+      mtimeMs: 7,
+    })
+    expect(vi.mocked(putCachedThumbForHash)).toHaveBeenCalledWith('p', key)
+    expect(vi.mocked(putCachedTierForHash)).toHaveBeenCalledWith('p', key)
+  })
+
+  it('keeps the identity when the cache puts fail', async () => {
+    vi.mocked(putCachedThumbForHash).mockRejectedValueOnce(new Error('full'))
+    openBookWithFiles({ p: {} })
+
+    await expect(
+      upgradeSessionAssetsForLibrary(() => undefined),
+    ).resolves.toBeUndefined()
+
+    expect(getBookStoreSnapshot().book.assets.p?.relativePath).toBe('p.jpg')
+  })
+})
 
 describe('upgradeSessionAssetsForLibrary via adopt', () => {
   beforeEach(() => {

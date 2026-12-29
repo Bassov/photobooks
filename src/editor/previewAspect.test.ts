@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
+import { processAsset } from '../photo/assetPool'
 import {
   getAssetAspectSnapshot,
   getAssetPixelSizeSnapshot,
@@ -14,6 +15,18 @@ import {
   restoreAspectFromImage,
   restoreAspectFromPreview,
 } from './previewAspect'
+
+vi.mock('../photo/assetPool', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../photo/assetPool')>()),
+  processAsset: vi.fn(),
+}))
+
+const processAssetMock = vi.mocked(processAsset)
+
+/** Stands in for the global `Worker` so the preview path may use the photo worker. */
+class FakeWorker {
+  readonly fake = true
+}
 
 /** Minimal JPEG with an SOF0 of the given size. */
 function jpegSof(width: number, height: number): ArrayBuffer {
@@ -57,6 +70,7 @@ describe('restoreAspectFromPreview', () => {
   beforeEach(() => {
     resetBookStore()
     syncFrames()
+    processAssetMock.mockReset()
   })
 
   afterEach(() => {
@@ -81,6 +95,181 @@ describe('restoreAspectFromPreview', () => {
       widthPx: 6000,
       heightPx: 3000,
     })
+  })
+
+  it('reads the SOF of image/jpg and of a +jpeg type without the worker', () => {
+    vi.stubGlobal('Worker', FakeWorker)
+    restoreAspectFromPreview('a1', jpegSof(300, 100), 'image/jpg')
+    expect(getAssetAspectSnapshot('a1')).toBe(3)
+
+    resetBookStore()
+    restoreAspectFromPreview('a1', jpegSof(100, 400), 'image/x-custom+jpeg')
+    expect(getAssetAspectSnapshot('a1')).toBe(0.25)
+    expect(processAssetMock).not.toHaveBeenCalled()
+  })
+
+  describe('through the photo worker', () => {
+    beforeEach(() => {
+      vi.stubGlobal('Worker', FakeWorker)
+    })
+
+    it('decodes a non-JPEG preview small in the background and takes its aspect', async () => {
+      processAssetMock.mockResolvedValue({
+        correctedWidth: 300,
+        correctedHeight: 100,
+      } as never)
+      const buffer = jpegSof(10, 10)
+
+      restoreAspectFromPreview('a1', buffer, 'image/png')
+
+      // A PNG is never SOF-parsed, even when its bytes look like a JPEG.
+      expect(meta()).toBeUndefined()
+      expect(processAssetMock).toHaveBeenCalledTimes(1)
+      const request = processAssetMock.mock.calls[0]?.[0]
+      expect(request).toEqual({
+        assetId: 'a1:aspect',
+        file: expect.any(File) as File,
+        priority: 'background',
+        maxEdge: 64,
+      })
+      expect(request?.file.name).toBe('a1')
+      expect(request?.file.type).toBe('image/png')
+      expect(request?.file.size).toBe(buffer.byteLength)
+
+      await vi.waitFor(() => {
+        expect(getAssetAspectSnapshot('a1')).toBe(3)
+      })
+    })
+
+    it('hands a JPEG with no readable SOF to the worker', () => {
+      processAssetMock.mockReturnValue(new Promise(() => undefined))
+
+      restoreAspectFromPreview('a1', new ArrayBuffer(8), 'image/jpeg')
+
+      expect(processAssetMock).toHaveBeenCalledTimes(1)
+      expect(meta()).toBeUndefined()
+    })
+
+    it('keeps the default aspect when the worker decode fails', async () => {
+      processAssetMock.mockRejectedValue(new Error('decode failed'))
+
+      restoreAspectFromPreview('a1', new ArrayBuffer(8), 'image/webp')
+
+      expect(processAssetMock).toHaveBeenCalledTimes(1)
+      await Promise.resolve()
+      expect(meta()).toBeUndefined()
+    })
+
+    it('skips the worker once real dims are known', () => {
+      restoreAspectFromDecode('a1', 600, 300)
+
+      restoreAspectFromPreview('a1', new ArrayBuffer(8), 'image/png')
+
+      expect(processAssetMock).not.toHaveBeenCalled()
+    })
+
+    it('skips the worker where there is none', () => {
+      vi.stubGlobal('Worker', undefined)
+
+      restoreAspectFromPreview('a1', new ArrayBuffer(8), 'image/png')
+
+      expect(processAssetMock).not.toHaveBeenCalled()
+      expect(meta()).toBeUndefined()
+    })
+  })
+})
+
+describe('restoreAspectFromDecode', () => {
+  const meta = () => getBookStoreSnapshot().sessionMeta.get('a1')
+
+  beforeEach(() => {
+    resetBookStore()
+    syncFrames()
+  })
+
+  afterEach(() => {
+    resetBookStore()
+    vi.unstubAllGlobals()
+  })
+
+  it('ignores a decode with no width or no height', () => {
+    restoreAspectFromDecode('a1', 0, 100)
+    restoreAspectFromDecode('a1', 100, 0)
+    restoreAspectFromDecode('a1', -100, 100)
+
+    expect(meta()).toBeUndefined()
+  })
+
+  it('writes the decoded dims over a placeholder', () => {
+    setAssetSessionMeta('a1', {
+      name: 'p.jpg',
+      correctedWidth: 1,
+      correctedHeight: 1,
+      orientation: 6,
+      aspect: 1,
+    })
+
+    restoreAspectFromDecode('a1', 200, 100)
+
+    expect(meta()).toEqual({
+      name: 'p.jpg',
+      correctedWidth: 200,
+      correctedHeight: 100,
+      orientation: 1,
+      aspect: 2,
+    })
+  })
+
+  it('treats dims with one unknown side as not real', () => {
+    setAssetSessionMeta('a1', {
+      name: 'p.jpg',
+      correctedWidth: 1,
+      correctedHeight: 500,
+      orientation: 1,
+      aspect: 1,
+    })
+    restoreAspectFromDecode('a1', 200, 100)
+    expect(getAssetPixelSizeSnapshot('a1')).toEqual({
+      widthPx: 200,
+      heightPx: 100,
+    })
+
+    setAssetSessionMeta('a1', {
+      name: 'p.jpg',
+      correctedWidth: 500,
+      correctedHeight: 1,
+      orientation: 1,
+      aspect: 1,
+    })
+    restoreAspectFromDecode('a1', 300, 100)
+    expect(getAssetPixelSizeSnapshot('a1')).toEqual({
+      widthPx: 300,
+      heightPx: 100,
+    })
+  })
+
+  it('keeps the first real decode', () => {
+    restoreAspectFromDecode('a1', 200, 100)
+    restoreAspectFromDecode('a1', 100, 400)
+
+    expect(getAssetPixelSizeSnapshot('a1')).toEqual({
+      widthPx: 200,
+      heightPx: 100,
+    })
+  })
+
+  it('names the photo by its id when the session name is empty', () => {
+    setAssetSessionMeta('a1', {
+      name: '',
+      correctedWidth: 1,
+      correctedHeight: 1,
+      orientation: 1,
+      aspect: 1,
+    })
+
+    restoreAspectFromDecode('a1', 200, 100)
+
+    expect(meta()?.name).toBe('a1')
   })
 })
 
