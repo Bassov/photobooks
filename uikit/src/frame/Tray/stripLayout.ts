@@ -202,6 +202,8 @@ export class StripLayout extends Layout {
 
 /** Q-71 proof: an 80 ms busy loop, never merge. */
 function spinQ71Proof(): void {
+  // only in a driven browser (e2e): the unit tests call the layout hundreds of times
+  if (!navigator.webdriver) return
   for (const end = performance.now() + 80; performance.now() < end; ) {
     // spin
   }
