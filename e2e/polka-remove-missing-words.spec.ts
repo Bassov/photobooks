@@ -172,8 +172,8 @@ test('T-66 the strip: the missing photo alone says its file is not in the folder
   await expect(ask(page)).not.toContainText('not in Trip')
   await ask(page).getByRole('button', { name: 'Cancel' }).click()
 
-  // the photo whose file is there, alone: its file stays in the folder
-  // Cancel left nothing picked
+  // the photo whose file is there, alone: its file stays in the folder. Cancel unpicks the tiles, so one
+  // Ctrl-click picks it alone (the tray counts picks only from two on)
   await expect(ask(page)).toHaveCount(0)
   await tile(page, kept.id).click({ modifiers: ['ControlOrMeta'] })
   await expect(tray(page).locator('.pk-tray-picked')).toHaveCount(0)
