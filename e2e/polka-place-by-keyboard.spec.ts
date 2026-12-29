@@ -69,10 +69,11 @@ const tiles = (page: Page) => strip(page).locator('[data-photo]')
 const choosing = (page: Page) =>
   page.locator('p.pk-status.pk-table-status', { hasText: 'Esc' })
 
-/** The test library's pages 2–3 at 280 × 210 mm, its ten photos in the tray: `e2e-a` in `e2e-wide` on page 2, an
- *  empty `e2e-empty` on page 3; open on the table in Design. */
+/** The test library's pages 2–3 at 280 × 210 mm, `ids` in the tray (its ten photos): `e2e-a` in `e2e-wide` on page
+ *  2, an empty `e2e-empty` on page 3; open on the table in Design. */
 async function openDesign(
   page: Page,
+  ids: readonly string[] = IDS,
 ): Promise<{ spreadId: string; first: string }> {
   await page.goto(LIBRARY)
   await expect(page.locator('header.pk-topbar')).toBeVisible()
@@ -80,7 +81,7 @@ async function openDesign(
     .poll(() => page.evaluate(() => '__polkaFrame' in window))
     .toBe(true)
   await dispatch(page, { type: 'setTrim', widthMm: 280, heightMm: 210 })
-  await dispatch(page, { type: 'addToGallery', assetIds: IDS })
+  await dispatch(page, { type: 'addToGallery', assetIds: ids })
   const { spread } = await book(page)
   const first = need(IDS[0], 'photo')
   await dispatch(page, {
@@ -146,7 +147,7 @@ async function startChoosing(
   await menu.getByRole('menuitem', { name: row }).click()
   await expect(menu).toHaveCount(0)
   await expect(page.locator('.pk-tray')).toHaveAttribute('data-choose', '')
-  await expect(tiles(page).nth(3)).toBeVisible()
+  await expect(tiles(page).first()).toBeVisible()
 }
 
 /** The photo of the tile the keyboard focus is on (null: the focus is not on a tile of the strip). */
@@ -290,5 +291,23 @@ test('Place photo…: a click on a tile half in view places that tile', async ({
   const id = need(cut.id, 'its photo')
   await page.mouse.click(cut.x, cut.y)
   await expect.poll(() => assetIn(page, 'e2e-empty')).toBe(id)
+  await expect(choosing(page)).toHaveCount(0)
+})
+
+test('Place photo…: one photo in the strip, already on a page: the focus on it and an arrow place nothing; Enter places it', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const { spreadId, first } = await openDesign(page, [need(IDS[0], 'photo')])
+  await startChoosing(page, spreadId, 'e2e-empty', 'Place photo…')
+  await expect(tiles(page)).toHaveCount(1)
+  expect(await tabToStrip(page, 'e2e-empty', undefined)).toBe(first)
+  await page.keyboard.press('ArrowRight')
+  expect(await focusedTile(page)).toBe(first)
+  expect(await assetIn(page, 'e2e-empty')).toBeUndefined()
+  await expect(choosing(page)).toHaveCount(1)
+
+  await page.keyboard.press('Enter')
+  await expect.poll(() => assetIn(page, 'e2e-empty')).toBe(first)
   await expect(choosing(page)).toHaveCount(0)
 })
