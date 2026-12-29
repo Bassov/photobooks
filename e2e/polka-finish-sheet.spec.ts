@@ -271,7 +271,7 @@ async function expectRowsPainted(page: Page) {
             r.x + r.width / 2,
             r.y + r.height / 2,
           )
-          return top !== null && top.closest('li') === li
+          return top?.closest('li') === li
         },
       ),
     ),

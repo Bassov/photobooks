@@ -84,9 +84,7 @@ export function droppedErrors(
 
 /** A run whose count alone moved: the same kind of run over the same photos. */
 function onlyCounted(was: TrayRun | null, now: TrayRun | null): boolean {
-  return (
-    was !== null && now !== null && was.kind === now.kind && was.all === now.all
-  )
+  return was !== null && was.kind === now?.kind && was.all === now.all
 }
 
 /** About a frame: the counts of this long are told as one. */

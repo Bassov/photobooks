@@ -125,8 +125,7 @@ describe('folder import / re-scan responsiveness', () => {
       // unused paths too (no lazy phase). Cancel mid-priority once used-in-book
       // ordering has been scheduled and slices are measurable.
       if (
-        state !== null &&
-        state.phase === 'priority' &&
+        state?.phase === 'priority' &&
         state.completed >= 2 &&
         !cancelledDuringPriority
       ) {
