@@ -257,6 +257,22 @@ describe('the published catalog as the shelf', () => {
     expect(coverOf(top, 's', '#1d2a44').onSpine).toBe('white')
   })
 
+  it("hands the book's Title font to the front; none or an unknown one: the design's face", () => {
+    for (const titleFont of ['serif', 'serif-italic', 'sans'] as const) {
+      expect(coverOf(entry({ titleFont }), 's', '#f7f4ee').titleFont).toBe(
+        titleFont,
+      )
+    }
+    const older = entry({})
+    delete older.titleFont
+    expect(coverOf(older, 's', '#f7f4ee')).not.toHaveProperty('titleFont')
+    const unknown = {
+      ...entry({}),
+      titleFont: 'gothic',
+    } as unknown as ShelfEntry
+    expect(coverOf(unknown, 's', '#f7f4ee')).not.toHaveProperty('titleFont')
+  })
+
   it('opens into one spread per product spread on the paper', () => {
     const core = makeBook({
       id: 'o',

@@ -2,7 +2,7 @@ import type { Book as CoreBook } from '../../core'
 import { designOf, type CoverDesign } from '../../core/coverDesign'
 import { lightOn, stampOn } from '../../core/coverTone'
 import type { SiteCatalogBook } from '../../site/siteInput'
-import type { Cover, KitCoverDesign } from './kitShape'
+import type { Cover, KitCoverDesign, KitTitleFont } from './kitShape'
 
 /** A catalog entry; `design` is written from P49a on, absent in older sites. */
 export type ShelfEntry = SiteCatalogBook & { design?: CoverDesign }
@@ -58,5 +58,17 @@ export function coverOf(
     ...(entry.cover === null || entry.coverCrop === undefined
       ? {}
       : { crop: entry.coverCrop }),
+    ...titleFontOf(entry.titleFont),
   }
+}
+
+/**
+ * The entry's Title font for the front title (site-viewer "Cover title
+ * face"); a missing (older site) or unknown value is left out, so the design
+ * keeps its own face.
+ */
+function titleFontOf(font: string | undefined): { titleFont?: KitTitleFont } {
+  return font === 'serif' || font === 'serif-italic' || font === 'sans'
+    ? { titleFont: font }
+    : {}
 }

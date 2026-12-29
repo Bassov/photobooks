@@ -51,7 +51,11 @@ export interface Cover {
   wash: string
   /** The front photo's crop (zoom in %, move in fractions of its place, quarter turns); none: as placed. */
   crop?: { zoom: number; x: number; y: number; turn: number }
+  /** The book's Title font for the front title; none: the design's own face. */
+  titleFont?: KitTitleFont
 }
+
+export type KitTitleFont = 'serif' | 'serif-italic' | 'sans'
 
 interface BookPhoto {
   ratio: number
