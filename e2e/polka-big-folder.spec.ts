@@ -81,8 +81,12 @@ declare global {
 }
 
 /** The big folder written into the OPFS folder `Trip`: each body sent once, every file written from it. */
-async function writeBigFolder(page: Page) {
-  const { dir, manifest } = buildBigFolder()
+async function writeBigFolder(page: Page, only = '') {
+  const { dir, manifest: made } = buildBigFolder()
+  const manifest = {
+    ...made,
+    entries: made.entries.filter((e) => e.path.startsWith(only)),
+  }
   const bodies = manifest.bodies.map((file) =>
     readFileSync(join(dir, file)).toString('base64'),
   )
@@ -326,6 +330,44 @@ async function inputsUntilReadEnd(
     await frames(page, 6)
   }
 }
+
+/** A photo by its name as the app reads one (`src/assets/importablePhoto.ts`). */
+const isPhoto = (path: string) =>
+  /\.(?:jpe?g|png|webp)$/i.test(path) &&
+  !path.split('/').some((s) => s.startsWith('.'))
+
+test('one folder of the big folder: its photos in the tray, its HEIC named not added, its RAW, xmp, video and system files not read', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const DIR = '2024-01/day-1/'
+  await startBook(page, [])
+  const { entries } = await writeBigFolder(page, DIR)
+  const photos = entries.filter((e) => isPhoto(e.path))
+  const heic = entries.filter((e) => e.path.endsWith('.HEIC'))
+  expect([photos.length > 200, heic.length]).toEqual([true, 1])
+  await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
+  await expect
+    .poll(
+      async () => {
+        const b = await bookOf(page).catch(() => null)
+        return b !== null && !b.importRunning ? b.gallery.length : -1
+      },
+      { timeout: 120_000 },
+    )
+    .toBe(photos.length)
+  // every photo by its own file, nothing else of the folder in the book
+  const book = await bookOf(page)
+  expect(Object.values(book.names).sort()).toEqual(
+    photos.map((e) => e.path.split('/').pop()).sort(),
+  )
+  await expect(page.locator(`${STRIP} [data-photo]`).first()).toBeVisible()
+  await expect(leftOutLink(page)).toHaveText('1 not added')
+  await leftOutLink(page).click()
+  await expect(
+    page.getByRole('dialog', { name: 'Files not added' }),
+  ).toContainText(heic[0]?.path.split('/').pop() ?? 'no HEIC')
+})
 
 test.describe('frame-budget gates', () => {
   for (const { throttle, limits } of RUNS) {
