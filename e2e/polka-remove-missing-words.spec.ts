@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
-import { expectBookMade } from './fixtures/madeBook'
+import { fillMadeBook } from './fixtures/madeBook'
 import { standInPng } from './fixtures/samplePhotos'
 
 // T-66: the question before a photo leaves the book says nothing false of its file. A file deleted from the photo
@@ -117,7 +117,7 @@ async function bookWithOneGone(page: Page) {
   }, FILES)
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
   await settled(page)
-  await expectBookMade(page, FILES.length)
+  await fillMadeBook(page, FILES.length)
   const photos = await placed(page)
   const [gone, kept] = photos
   if (gone === undefined || kept === undefined)

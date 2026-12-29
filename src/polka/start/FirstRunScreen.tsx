@@ -19,8 +19,12 @@ import { FIRST_RUN_PRINTS } from './prints'
 import { StartFrame } from './StartFrame'
 import {
   firstRunStep,
-  replacesStep,
+  focusIsFree,
+  oweFocus,
+  payFocus,
+  ShownSurface,
   StartToasts,
+  stepOwesFocus,
   useProjectSnapshot,
 } from './startState'
 import { useMakeBook } from './useMakeBook'
@@ -30,6 +34,12 @@ import { SAMPLE_FACTS, useSample } from './useSample'
 const LIBRARY_FOLDER = 'library folder'
 
 const run = (action: () => Promise<unknown>) => () => {
+  void action()
+}
+
+/** A yellow button's action: its focus is owed back when the action ends. */
+const runOwing = (action: () => Promise<unknown>) => () => {
+  oweFocus()
   void action()
 }
 
@@ -57,15 +67,30 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
     toasts,
   })
 
-  // None on load; a choice replaces the step that had the focus: the focus
-  // goes on to the next yellow button (the kit's `moved` rule).
+  // The surface on screen trails the session's: a screen whose surface is
+  // leaving draws the next step but must not take its focus (T-80).
+  const host = useContext(ShownSurface)
+  const leaving = host !== null && host !== project.surface
+  const reading = make.reading
+
+  // None on load; a press or a choice that replaces the step owes the focus:
+  // it goes on to the yellow button once that can be pressed (the kit's
+  // `moved` rule), unless the person has put it elsewhere meanwhile.
   useEffect(() => {
-    if (!busy && replacesStep(step)) {
-      page.current
-        ?.querySelector<HTMLElement>('.pk-btn[data-form="main"]')
-        ?.focus()
+    if (busy || leaving || !stepOwesFocus(step)) {
+      return
     }
-  }, [busy, step])
+    const button = page.current?.querySelector<HTMLButtonElement>(
+      '.pk-btn[data-form="main"]',
+    )
+    if (!button || button.disabled) {
+      return
+    }
+    if (focusIsFree(document.activeElement)) {
+      button.focus()
+    }
+    payFocus()
+  }, [busy, leaving, step, off, reading])
 
   const another = (
     <SampleLine flush>
@@ -95,7 +120,7 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
               <Button
                 form="main"
                 isDisabled={off}
-                onPress={run(regrantLibrary)}
+                onPress={runOwing(regrantLibrary)}
               >
                 <Icon name="folder" />
                 <span>Allow access to {name}</span>
@@ -119,7 +144,11 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
               title="Look for it again"
               text="Your books are where you left them. Nothing was deleted."
             >
-              <Button form="main" isDisabled={off} onPress={run(retryLibrary)}>
+              <Button
+                form="main"
+                isDisabled={off}
+                onPress={runOwing(retryLibrary)}
+              >
                 Try again
               </Button>
             </Step>
@@ -147,7 +176,7 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
                   <Button
                     form="main"
                     isDisabled={off}
-                    onPress={run(chooseLibraryFolder)}
+                    onPress={runOwing(chooseLibraryFolder)}
                   >
                     Choose the library folder…
                   </Button>

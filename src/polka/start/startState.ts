@@ -43,22 +43,54 @@ export function firstRunStep(
   return s.surface === 'library' ? 'library-chosen' : 'first-run'
 }
 
+/** The surface the app has on screen. It trails the session's surface while
+ *  the new screen renders (`useDeferredValue` in `PolkaApp`); absent outside
+ *  the app. */
+export const ShownSurface = createContext<Snapshot['surface'] | null>(null)
+
 // The step last shown in this tab: the screens of `welcome` and `library` are
 // mounted anew when the surface changes, and the focus rule spans them.
 let shown: FirstRunStep | null = null
+// A press on the yellow button or a step that replaced another: the next
+// yellow button takes the focus once it can be pressed (the kit's `moved`).
+let owed = false
 
-/** Test seam: a fresh tab (no step shown yet). */
+/** Test seam: a fresh tab (no step shown yet, no focus owed). */
 export function forgetFirstRunStepForTests(): void {
   shown = null
+  owed = false
 }
 
-/** Records `step` as shown; true when it replaces another one shown before.
+/** The yellow button was pressed: its action turns it off, which drops the
+ *  focus, and the focus comes back when the screen has a button to press. */
+export function oweFocus(): void {
+  owed = true
+}
+
+/** Records `step` as shown; true while the focus is owed (since a press or a
+ *  step that replaced another one shown before), until `payFocus`.
  *  A plain function, not in the effect: the React Compiler read the module
  *  variable there after the write. */
-export function replacesStep(step: FirstRunStep): boolean {
-  const before = shown
+export function stepOwesFocus(step: FirstRunStep): boolean {
+  if (shown !== null && shown !== step) {
+    owed = true
+  }
   shown = step
-  return before !== null && before !== step
+  return owed
+}
+
+/** The owed focus is given, or the person put it elsewhere meanwhile. */
+export function payFocus(): void {
+  owed = false
+}
+
+/** Nothing the person chose has the focus: the page, or a button that went off. */
+export function focusIsFree(active: Element | null): boolean {
+  return (
+    active === null ||
+    active === active.ownerDocument.body ||
+    (active instanceof HTMLButtonElement && active.disabled)
+  )
 }
 
 /** The one toast that says the session's error; a new one replaces the standing one. */
