@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -82,6 +83,38 @@ describe('suiteFiles', () => {
 
   it('returns nothing for a missing directory', () => {
     expect(suiteFiles(tree({}))).toEqual([])
+  })
+})
+
+describe('the repository suite', () => {
+  const repo = path.resolve(import.meta.dirname, '..')
+
+  it('walks the same files as the tracked test globs of vite.config.ts', () => {
+    const tracked = spawnSync(
+      'git',
+      [
+        'ls-files',
+        '--',
+        ':(glob)src/**/*.test.ts',
+        ':(glob)src/**/*.test.tsx',
+        ':(glob)src/**/*.spec.ts',
+        ':(glob)src/**/*.spec.tsx',
+        ':(glob)scripts/**/*.test.mjs',
+        ':(glob)uikit/src/**/*.test.ts',
+      ],
+      { cwd: repo, encoding: 'utf8' },
+    )
+    const listed = tracked.stdout.split('\n').filter(Boolean).sort()
+    expect(listed.length).toBeGreaterThan(0)
+    expect(suiteFiles(repo).filter((f) => listed.includes(f))).toEqual(listed)
+  })
+
+  it('puts in node only suite files, and every listed file stays in the DOM', () => {
+    const suite = suiteFiles(repo)
+    const node = nodeTestFiles(repo)
+    expect(node.every((f) => suite.includes(f))).toBe(true)
+    expect(node.filter((f) => DOM_BY_IMPORT.includes(f))).toEqual([])
+    expect(DOM_BY_IMPORT.every((f) => suite.includes(f))).toBe(true)
   })
 })
 

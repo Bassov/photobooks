@@ -6,12 +6,13 @@
 
 ## Touch-set & Test Plan
 
-| File                                   | Why                                                                         |
-| -------------------------------------- | --------------------------------------------------------------------------- |
-| `.github/workflows/checks.yml`         | gate config: the parallel parts + aggregate `checks`                        |
-| `vite.config.ts`                       | gate config: Vitest `node` / `dom` projects (coverage thresholds unchanged) |
-| `scripts/vitest-environments.mjs`      | the file split                                                              |
-| `scripts/vitest-environments.test.mjs` | unit tests of the split                                                     |
+| File                                   | Why                                                                                |
+| -------------------------------------- | ---------------------------------------------------------------------------------- |
+| `.github/workflows/checks.yml`         | gate config: the parallel parts + aggregate `checks`                               |
+| `vite.config.ts`                       | gate config: Vitest `node` / `dom` projects (coverage thresholds unchanged)        |
+| `tsconfig.node.json`                   | gate config: `allowJs`, so `vite.config.ts` types the `.mjs` helper from its JSDoc |
+| `scripts/vitest-environments.mjs`      | the file split                                                                     |
+| `scripts/vitest-environments.test.mjs` | unit tests of the split                                                            |
 
 - Reuse: rig `setup-node-pnpm`, `report-section-pack`, `ci-report-comment` at @v0.2.27.
 - Tests: unit tests for `needsDom` / `suiteFiles` / `nodeTestFiles`; a draft PR shows that a failing unit test, a type error, a lint error and a format error each turn `checks` red.

@@ -50,15 +50,17 @@ export const coverageExcludeGlobs = [
   'scripts/**/*.test.mjs',
 ] as const
 
-/** E2e Istanbul additionally skips workers (unit coverage still includes them). */
+/** The unit suite; scripts/vitest-environments.mjs walks the same globs. */
 const testInclude = [
   'src/**/*.{test,spec}.{ts,tsx}',
   'scripts/**/*.test.mjs',
   'uikit/src/**/*.test.ts',
 ] as const
 
+/** Suite files that run without a DOM (Vitest project `node`). */
 const nodeFiles = nodeTestFiles(dirname(fileURLToPath(import.meta.url)))
 
+/** E2e Istanbul additionally skips workers (unit coverage still includes them). */
 const e2eIstanbulExcludeGlobs = [
   ...coverageExcludeGlobs,
   'src/**/*.worker.ts',
