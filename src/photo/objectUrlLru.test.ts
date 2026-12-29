@@ -3,7 +3,64 @@ import {
   DEFERRED_REVOKE_RECHECK_MS,
   getDeferredRevokeCountForTests,
 } from '../lib/objectUrlRevoke'
-import { ObjectUrlLru } from './objectUrlLru'
+import { ByteLru, ObjectUrlLru } from './objectUrlLru'
+
+describe('ByteLru', () => {
+  const make = (budget: number, keep?: (key: string) => boolean) => {
+    const released: string[] = []
+    const lru = new ByteLru<string>(
+      () => budget,
+      (value) => {
+        released.push(value)
+      },
+      keep,
+    )
+    return { lru, released }
+  }
+
+  it('counts bytes, not pieces: the oldest leave while past the budget', () => {
+    const { lru, released } = make(10)
+    lru.set('a', 'A', 4)
+    lru.set('b', 'B', 4)
+    expect(lru.bytes).toBe(8)
+    lru.set('c', 'C', 4)
+    expect(released).toEqual(['A'])
+    expect(lru.bytes).toBe(8)
+    // a read promotes: `b` is the oldest now
+    expect(lru.get('c')).toBe('C')
+    lru.set('d', 'D', 1)
+    expect(lru.bytes).toBe(9)
+    lru.set('e', 'E', 4)
+    expect(released).toEqual(['A', 'B'])
+    expect([...lru.entries()].map(([key]) => key)).toEqual(['c', 'd', 'e'])
+  })
+
+  it('spares a kept key and the newest one past the budget', () => {
+    const { lru, released } = make(4, (key) => key === 'held')
+    lru.set('held', 'H', 4)
+    lru.set('big', 'G', 10)
+    expect(lru.has('held')).toBe(true)
+    expect(lru.has('big')).toBe(true)
+    expect(lru.bytes).toBe(14)
+    lru.set('next', 'N', 1)
+    expect(released).toEqual(['G'])
+    expect(lru.bytes).toBe(5)
+  })
+
+  it('a value set again under its key replaces it once; clear lets all go', () => {
+    const { lru, released } = make(100)
+    lru.set('a', 'A1', 3)
+    lru.set('a', 'A1', 5)
+    expect(released).toEqual([])
+    lru.set('a', 'A2', 2)
+    expect(released).toEqual(['A1'])
+    expect(lru.bytes).toBe(2)
+    lru.clear()
+    expect(released).toEqual(['A1', 'A2'])
+    expect(lru.bytes).toBe(0)
+    expect(lru.get('a')).toBeUndefined()
+  })
+})
 
 describe('ObjectUrlLru', () => {
   afterEach(() => {

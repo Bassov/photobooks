@@ -10,12 +10,44 @@ import {
 } from './assetSources'
 import type { DecodeJobPriority } from './decodeQueuePolicy'
 import { WORKING_PREVIEW_EDGE } from './imageTiers'
-import { BoundedLru, ObjectUrlLru } from './objectUrlLru'
+import { revokeObjectUrlWhenUnused } from '../lib/objectUrlRevoke'
+import { ByteLru } from './objectUrlLru'
 
-export const TIER_CACHE_CAPACITY = 48
+/** The largest supported window, in device px: 2560 × 1300 css px at density 1.5. */
+export const LARGEST_SCREEN_DEVICE_PX = 2560 * 1.5 * (1300 * 1.5)
 
-const lru = new ObjectUrlLru({ capacity: TIER_CACHE_CAPACITY })
+/**
+ * Encoded bytes of the sharp pictures one screen of device px needs, at most: a picture asks for the ladder step
+ * that covers it (up to 4 times its drawn px), and a 1280 / 2560 px JPEG or WebP of a photo is under 0.5 byte per px.
+ */
+const TIER_BYTES_PER_SCREEN_PX = 2
+
+/**
+ * The sharp pictures kept, in encoded bytes: one screen of the largest window twice (≈ 30 MB). Past it the
+ * least recently used one leaves, never one a mounted reader holds (what is in view stays for what is not).
+ */
+export const TIER_CACHE_BYTES =
+  2 * LARGEST_SCREEN_DEVICE_PX * TIER_BYTES_PER_SCREEN_PX
+
+let byteBudget = TIER_CACHE_BYTES
+
 const listeners = new Map<string, Set<() => void>>()
+
+/** A tier a mounted reader listens for (the open book's, under its scope): never thrown out for one nobody does. */
+function heldKey(key: string): boolean {
+  const at = key.lastIndexOf(':')
+  const prefix = scopedAssetKey('')
+  if (at < 0 || !key.startsWith(prefix)) {
+    return false
+  }
+  return listeners.has(`${key.slice(prefix.length, at)}${key.slice(at)}`)
+}
+
+const lru = new ByteLru<string>(
+  () => byteBudget,
+  revokeObjectUrlWhenUnused,
+  heldKey,
+)
 
 interface Inflight {
   controller: AbortController
@@ -38,11 +70,18 @@ let flushScheduled = false
  * Last encoded tier bytes per cache key for put-after-hash, bounded like the
  * URL cache: an evicted tier is re-produced by its next `requestTier`.
  */
-const lastTier = new BoundedLru<{ buffer: ArrayBuffer; mimeType: string }>({
-  capacity: TIER_CACHE_CAPACITY,
+const lastTier = new ByteLru<{ buffer: ArrayBuffer; mimeType: string }>(
+  () => byteBudget,
   // Buffers hold no external resource; dropping the reference frees them.
-  onRelease: () => undefined,
-})
+  () => undefined,
+)
+
+function keepLastTier(
+  key: string,
+  entry: { buffer: ArrayBuffer; mimeType: string },
+): void {
+  lastTier.set(key, entry, entry.buffer.byteLength)
+}
 
 /** The open book's key: equal photo ids of two books never share a picture. */
 function tierCacheKey(assetId: string, tier: number): string {
@@ -92,8 +131,35 @@ export function subscribeTier(
     if (set.size === 0) {
       listeners.delete(key)
       cancelTier(assetId, tier)
+      scheduleTrim()
     }
   }
+}
+
+let trimScheduled = false
+
+/** Let go: past the budget the cache trims after the current task (a reader mounted in the same commit keeps it). */
+function scheduleTrim(): void {
+  if (trimScheduled) {
+    return
+  }
+  trimScheduled = true
+  queueMicrotask(() => {
+    trimScheduled = false
+    lru.trim()
+  })
+}
+
+/** Test seam: shrink the byte budget (undefined restores the default). */
+export function setTierCacheByteBudgetForTests(bytes?: number): void {
+  byteBudget = bytes ?? TIER_CACHE_BYTES
+  lru.trim()
+  lastTier.trim()
+}
+
+/** Test seam: bytes of the published pictures and of the kept encodes. */
+export function getTierCacheBytesForTests(): { urls: number; kept: number } {
+  return { urls: lru.bytes, kept: lastTier.bytes }
 }
 
 export function requestTier(
@@ -130,7 +196,7 @@ export function requestTier(
         }
         if (got.ok) {
           const bytes = got.value.bytes.slice(0)
-          lastTier.set(key, { buffer: bytes, mimeType: got.value.mimeType })
+          keepLastTier(key, { buffer: bytes, mimeType: got.value.mimeType })
           pending.push({
             key,
             listenerKey: heard,
@@ -154,7 +220,7 @@ export function requestTier(
             return
           }
           const bytes = thumb.value.bytes.slice(0)
-          lastTier.set(key, { buffer: bytes, mimeType: thumb.value.mimeType })
+          keepLastTier(key, { buffer: bytes, mimeType: thumb.value.mimeType })
           pending.push({
             key,
             listenerKey: heard,
@@ -182,7 +248,7 @@ export function requestTier(
         }
         const selected = selectTierEncodeBuffers(dualTiers, result)
         const retained = selected.buffer.slice(0)
-        lastTier.set(key, {
+        keepLastTier(key, {
           buffer: retained,
           mimeType: selected.mimeType,
         })
@@ -296,7 +362,7 @@ export function seedWorkingPreview(
 ): Promise<void> {
   const key = tierCacheKey(assetId, WORKING_PREVIEW_EDGE)
   const retained = buffer.slice(0)
-  lastTier.set(key, { buffer: retained, mimeType })
+  keepLastTier(key, { buffer: retained, mimeType })
   if (cacheKey === undefined || cacheKey.length === 0) {
     return Promise.resolve()
   }
@@ -369,7 +435,7 @@ function flushPending(): void {
   for (const item of batch) {
     const blob = new Blob([item.buffer], { type: item.mimeType })
     const url = URL.createObjectURL(blob)
-    lru.set(item.key, url)
+    lru.set(item.key, url, item.buffer.byteLength)
     const set = listeners.get(item.listenerKey)
     if (set) {
       for (const listener of set) {

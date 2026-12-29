@@ -8,12 +8,13 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Endpaper } from '../../core'
-import { makeBook, makeSpread } from '../../core/testing/fixtures'
+import { makeBook, makeFrame, makeSpread } from '../../core/testing/fixtures'
 import {
   getBookStoreSnapshot,
   getSpreadIdsSnapshot,
   resetBookStore,
 } from '../../editor/bookStore'
+import * as thumbs from '../../editor/thumbCache'
 import { resetThumbCache, setThumbUrl } from '../../editor/thumbCache'
 import { clearToasts } from '../editor/state/toasts'
 import {
@@ -355,6 +356,31 @@ describe('PlanHost', () => {
         false,
       ])
     })
+  })
+
+  it('reads the thumbs of the cells past the drawn rows ahead, with no paper drawn there (book-pictures-stay)', () => {
+    stubLayout()
+    seed()
+    const { book } = getBookStoreSnapshot()
+    resetBookStore({
+      book: {
+        ...book,
+        spreads: book.spreads.map((s) =>
+          makeSpread({
+            id: s.id,
+            frames: [makeFrame({ assetId: `${s.id}1` })],
+          }),
+        ),
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    const ensure = vi.spyOn(thumbs, 'ensureThumb')
+    const { container } = render(<PlanHost />)
+    // spread `c` (row 4) is not drawn, yet its thumb is asked for
+    expect(drawnPapers(container)[4]).toBe(false)
+    expect(ensure.mock.calls.map(([id]) => id)).toContain('c1')
   })
 
   it('carries a spread by its label row in Arrange: its paper in the hand, its place faint; Esc sends it back; not in Design', () => {

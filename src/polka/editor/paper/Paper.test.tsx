@@ -182,14 +182,17 @@ describe('Paper', () => {
     expect(visible).toHaveBeenLastCalledWith('pair', ['here', 'gone', 'late'])
     expect(hold).toHaveBeenCalledTimes(1)
     expect(hold.mock.calls[0]?.[0]).toBe('pair')
-    expect([...(hold.mock.calls[0]?.[1].keys() ?? [])]).toEqual([
-      'here',
-      'gone',
-      'late',
-    ])
-    rerender(<Paper spreadId="pair" width={1680} parts={PARTS} />)
+    // 100 mm frames at 1.5 px per mm: 150 px, the 320 px thumb covers each (book-pictures-stay)
+    expect([...(hold.mock.calls[0]?.[1].keys() ?? [])]).toEqual([])
+    rerender(<Paper spreadId="pair" width={3360} parts={PARTS} />)
     expect(release).toHaveBeenCalledTimes(1)
     expect(hold).toHaveBeenCalledTimes(2)
+    // at 6 px per mm (600 px) each needs its 1280 px picture
+    expect([...(hold.mock.calls[1]?.[1] ?? [])]).toEqual([
+      ['here', 1280],
+      ['gone', 1280],
+      ['late', 1280],
+    ])
     unmount()
     expect(release).toHaveBeenCalledTimes(2)
     expect(visible).toHaveBeenLastCalledWith('pair', [])

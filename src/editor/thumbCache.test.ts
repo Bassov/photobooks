@@ -5,7 +5,7 @@ import {
   isDecodeScrollQuiet,
   resetDecodeScrollQuietForTests,
 } from '../photo/decodeScrollQuiet'
-import { makeBook } from '../core/testing/fixtures'
+import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
 import { DEFERRED_REVOKE_RECHECK_MS } from '../lib/objectUrlRevoke'
 import {
   getAssetAspectSnapshot,
@@ -755,6 +755,88 @@ describe('thumbCache', () => {
     } finally {
       img.remove()
     }
+  })
+
+  describe('the open book’s photos (book-pictures-stay)', () => {
+    const RELEASE = 1000
+    /** The open book places `placed` on its one spread. */
+    const place = (...placed: string[]) => {
+      resetBookStore({
+        book: makeBook({
+          id: 'book',
+          spreads: [
+            makeSpread({
+              id: 's1',
+              frames: placed.map((assetId, i) =>
+                makeFrame({ id: `f${String(i)}`, assetId }),
+              ),
+            }),
+          ],
+        }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+
+    it('past the budget the tray’s thumbs go first, the book’s stay with none mounted', () => {
+      mockObjectUrls('book')
+      place('p1', 'p2')
+      setThumbCacheByteBudgetForTests(4)
+      setThumbUrl('p1', bytes(1, 1), 'image/jpeg')
+      setThumbUrl('t1', bytes(2, 2), 'image/jpeg')
+      setThumbUrl('p2', bytes(3, 3), 'image/jpeg')
+      // the oldest is the book's p1: the tray's t1 went instead
+      expect(hasThumbData('p1')).toBe(true)
+      expect(hasThumbData('t1')).toBe(false)
+      expect(hasThumbData('p2')).toBe(true)
+      // the book fills the budget: a tray thumb with no tile drawn goes at once; a drawn one stays, and only then
+      // does the book's oldest go
+      setThumbUrl('t2', bytes(4, 4), 'image/jpeg')
+      expect(hasThumbData('t2')).toBe(false)
+      expect(getThumbCacheStatsForTests().bytes).toBe(4)
+      listen('t3')
+      setThumbUrl('t3', bytes(5, 5), 'image/jpeg')
+      expect(hasThumbData('t3')).toBe(true)
+      expect(hasThumbData('p1')).toBe(false)
+      expect(hasThumbData('p2')).toBe(true)
+    })
+
+    it('the book’s own photos alone past the budget: the oldest of them goes', () => {
+      mockObjectUrls('over')
+      place('p1', 'p2', 'p3')
+      setThumbCacheByteBudgetForTests(4)
+      setThumbUrl('p1', bytes(1, 1), 'image/jpeg')
+      setThumbUrl('p2', bytes(2, 2), 'image/jpeg')
+      setThumbUrl('p3', bytes(3, 3), 'image/jpeg')
+      expect(hasThumbData('p1')).toBe(false)
+      expect(hasThumbData('p3')).toBe(true)
+      expect(getThumbCacheStatsForTests().bytes).toBe(4)
+    })
+
+    it('a book photo’s URL stays made with no cell drawn; taken off the book, the sweep lets it go', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const revoke = mockObjectUrls('stay')
+      place('p1')
+      setThumbUrl('p1', bytes(1), 'image/jpeg')
+      setThumbUrl('t1', bytes(2), 'image/jpeg')
+      const offBook = subscribeThumb('p1', () => undefined)
+      const offTray = subscribeThumb('t1', () => undefined)
+      expect(getThumbUrl('p1')).toBe('blob:stay-1')
+      expect(getThumbUrl('t1')).toBe('blob:stay-2')
+      offBook()
+      offTray()
+      vi.advanceTimersByTime(RELEASE * 3)
+      // the cell drawn again gets the same URL: the picture the browser decoded
+      expect(getThumbUrl('p1')).toBe('blob:stay-1')
+      expect(revoke).toHaveBeenCalledWith('blob:stay-2')
+      expect(revoke).not.toHaveBeenCalledWith('blob:stay-1')
+      expect(vi.getTimerCount()).toBe(0)
+      place()
+      vi.advanceTimersByTime(RELEASE * 3)
+      expect(revoke).toHaveBeenCalledWith('blob:stay-1')
+      expect(getThumbCacheStatsForTests().urls).toBe(0)
+    })
   })
 
   it('keeps mounted thumbs past the byte budget', () => {

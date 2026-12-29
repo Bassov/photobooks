@@ -1,3 +1,4 @@
+import { type Book, placementCountByAsset } from '../core'
 import { getDerivedCache } from '../assets/derivedCache/instance'
 import { THUMB_PRESET_ID } from '../assets/derivedCache/presets'
 import {
@@ -35,7 +36,11 @@ import { restoreAspectFromPreview } from './previewAspect'
 import { yieldForPaint } from './relink/yieldForPaint'
 import { decodeThumbOnCacheMiss } from './thumbMissDecode'
 
-/** Hot thumb bytes kept this session; LRU past the budget (mounted stay). */
+/**
+ * Hot thumb bytes kept this session; LRU past the budget (mounted stay). The open book's own photos (pages, cover,
+ * endpapers) go last: the tray's thousands never push them out. Their bound is this budget too: a book of 120 pages
+ * with 6 photos each is 720 thumbs of at most ~60 KB (320 px), ≤ 43 MB, a third of it.
+ */
 const DEFAULT_BYTE_BUDGET = 128 * 1024 * 1024
 /** Per-frame publish budget so bulk import + scroll stays within LoAF. */
 const FLUSH_MAX_NOTIFIES = 8
@@ -73,6 +78,27 @@ const liveUrls = new Map<string, ThumbEntry>()
 /** Entries holding a URL that may be unwatched now: the next sweep frees each that nothing holds. */
 const releaseCandidates = new Map<string, ThumbEntry>()
 let releaseTimer: ReturnType<typeof setTimeout> | undefined
+/** The book changed: the next sweep looks again at every made URL (a photo taken off the book lets its URL go). */
+let relistAllUrls = false
+
+/** The photos the open book places, read once per book snapshot. */
+let bookPhotos: { book: Book; ids: ReadonlySet<string> } | undefined
+
+function bookPhotoIds(): ReadonlySet<string> {
+  const { book } = getBookStoreSnapshot()
+  if (bookPhotos?.book !== book) {
+    bookPhotos = { book, ids: new Set(placementCountByAsset(book).keys()) }
+  }
+  return bookPhotos.ids
+}
+
+/**
+ * A thumb of the open book's pages, cover or endpapers: its bytes go last past the budget and its URL stays made
+ * while the book is open, so a cell drawn again shows the picture the browser already decoded, in its first frame.
+ */
+function heldByBook(entry: ThumbEntry, scope: string): boolean {
+  return entry.scope === scope && bookPhotoIds().has(entry.assetId)
+}
 
 const assetListeners = new Map<string, Set<() => void>>()
 const publishListeners = new Set<() => void>()
@@ -169,6 +195,19 @@ subscribeAssetRemovals((assetIds) => {
  */
 bindAssetScope(() => getBookStoreSnapshot().book.id)
 subscribeBookStore(noteAssetScope)
+/** A photo taken off the book: the next sweep lets its URL go if nothing else holds it. */
+subscribeBookStore(() => {
+  if (
+    bookPhotos === undefined ||
+    bookPhotos.book === getBookStoreSnapshot().book
+  ) {
+    return
+  }
+  relistAllUrls = true
+  if (releaseTimer === undefined && liveUrls.size > 0) {
+    releaseTimer = setTimeout(sweepUrls, URL_RELEASE_MS)
+  }
+})
 
 /**
  * Another book opened: the left book's reads stop (they would store its bytes for the new one, or take its read
@@ -265,9 +304,18 @@ function scheduleUrlRelease(): void {
 function sweepUrls(): void {
   releaseTimer = undefined
   const scope = assetScope()
+  if (relistAllUrls) {
+    relistAllUrls = false
+    for (const [key, entry] of liveUrls) {
+      releaseCandidates.set(key, entry)
+    }
+  }
   for (const [key, entry] of releaseCandidates) {
-    if (entry.scope === scope && assetListeners.has(entry.assetId)) {
-      // watched again: its last unsubscribe lists it anew
+    if (
+      (entry.scope === scope && assetListeners.has(entry.assetId)) ||
+      heldByBook(entry, scope)
+    ) {
+      // watched again (its last unsubscribe lists it anew), or the open book's (a book change lists it anew)
       releaseCandidates.delete(key)
     } else if (!isObjectUrlReferenced(entry.url)) {
       releaseUrl(key, entry)
@@ -276,15 +324,26 @@ function sweepUrls(): void {
   scheduleUrlRelease()
 }
 
+/**
+ * Oldest first, past the budget: first the thumbs the open book does not place, then (only if its own photos alone
+ * pass the budget) the book's. Mounted tiles keep theirs; they are re-touched on the next mount. A left book has
+ * none mounted and holds none.
+ */
 function evictOverBudget(): void {
+  if (totalBytes <= byteBudget) {
+    return
+  }
   const scope = assetScope()
-  for (const [key, entry] of entries) {
-    if (totalBytes <= byteBudget) {
-      return
-    }
-    // Mounted tiles keep their URL; they are re-touched on the next mount. A left book has none mounted.
-    if (entry.scope !== scope || !assetListeners.has(entry.assetId)) {
-      removeEntry(key, entry)
+  const mounted = (entry: ThumbEntry): boolean =>
+    entry.scope === scope && assetListeners.has(entry.assetId)
+  for (const spareBook of [true, false]) {
+    for (const [key, entry] of entries) {
+      if (totalBytes <= byteBudget) {
+        return
+      }
+      if (!mounted(entry) && !(spareBook && heldByBook(entry, scope))) {
+        removeEntry(key, entry)
+      }
     }
   }
 }

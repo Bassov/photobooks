@@ -10,8 +10,11 @@ import {
 } from './assetSources'
 import { mockWorkerSuccess } from './photo.test-helpers'
 import {
-  TIER_CACHE_CAPACITY,
+  LARGEST_SCREEN_DEVICE_PX,
+  TIER_CACHE_BYTES,
   cancelTier,
+  getTierCacheBytesForTests,
+  setTierCacheByteBudgetForTests,
   getTierUrl,
   putCachedTierForHash,
   requestTier,
@@ -33,8 +36,12 @@ function jpeg(name: string): File {
   return new File([new Uint8Array([1])], name, { type: 'image/jpeg' })
 }
 
+/** A byte budget for the tests: their pictures are 1 byte each, so it holds this many. */
+const TEST_BUDGET = 48
+
 describe('tierCache', () => {
   afterEach(() => {
+    setTierCacheByteBudgetForTests()
     resetTierCache()
     resetAssetSources()
     resetAssetPool()
@@ -43,7 +50,14 @@ describe('tierCache', () => {
     vi.restoreAllMocks()
   })
 
-  it('publishes one object url per frame and revokes the oldest past capacity', async () => {
+  it('keeps one screen of the largest window twice, in bytes', () => {
+    expect(LARGEST_SCREEN_DEVICE_PX).toBe(3840 * 1950)
+    expect(TIER_CACHE_BYTES).toBe(4 * LARGEST_SCREEN_DEVICE_PX)
+    expect(TIER_CACHE_BYTES).toBe(29_952_000)
+  })
+
+  it('publishes one object url per frame and revokes the oldest past the byte budget', async () => {
+    setTierCacheByteBudgetForTests(TEST_BUDGET)
     const callbacks: FrameRequestCallback[] = []
     vi.stubGlobal(
       'requestAnimationFrame',
@@ -74,7 +88,7 @@ describe('tierCache', () => {
       previewMimeType: 'image/jpeg',
     })
 
-    const count = TIER_CACHE_CAPACITY + 1
+    const count = TEST_BUDGET + 1
     for (let index = 0; index < count; index += 1) {
       const assetId = `asset-${String(index)}`
       retainAssetSource(assetId, jpeg(`${assetId}.jpg`))
@@ -95,6 +109,67 @@ describe('tierCache', () => {
     )
     expect(revoke).toHaveBeenCalled()
     expect(created).toBe(count)
+  })
+
+  it('never throws out a tier a reader holds for ones nobody does; lets it go once it is let go', async () => {
+    setTierCacheByteBudgetForTests(2)
+    const callbacks: FrameRequestCallback[] = []
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        callbacks.push(cb)
+        return callbacks.length
+      },
+    )
+    let created = 0
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      created += 1
+      return `blob:held-${String(created)}`
+    })
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    mockWorkerSuccess({
+      ok: true,
+      name: 'a.jpg',
+      mimeType: 'image/jpeg',
+      byteLength: 1,
+      width: 2,
+      height: 2,
+      correctedWidth: 2,
+      correctedHeight: 2,
+      orientation: 1,
+      previewBuffer: new Uint8Array([1]).buffer,
+      previewMimeType: 'image/jpeg',
+    })
+    const settle = async () => {
+      for (let step = 0; step < 12; step += 1) {
+        await Promise.resolve()
+        for (const callback of callbacks.splice(0)) {
+          callback(0)
+        }
+      }
+    }
+    retainAssetSource('held', jpeg('held.jpg'))
+    const release = subscribeTier('held', 1280, () => undefined)
+    requestTier('held', 1280)
+    await settle()
+    expect(getTierUrl('held', 1280)).toBe('blob:held-1')
+    for (let index = 0; index < 4; index += 1) {
+      const assetId = `free-${String(index)}`
+      retainAssetSource(assetId, jpeg(`${assetId}.jpg`))
+      requestTier(assetId, 1280)
+      await settle()
+    }
+    // the held one is the oldest, yet it stays; the free ones past the budget left
+    expect(getTierUrl('held', 1280)).toBe('blob:held-1')
+    expect(getTierUrl('free-0', 1280)).toBeUndefined()
+    expect(getTierUrl('free-3', 1280)).toBe('blob:held-5')
+    expect(getTierCacheBytesForTests().urls).toBe(2)
+    release()
+    retainAssetSource('next', jpeg('next.jpg'))
+    requestTier('next', 1280)
+    await settle()
+    expect(getTierUrl('held', 1280)).toBeUndefined()
+    expect(getTierCacheBytesForTests().urls).toBe(2)
   })
 
   it('does not enqueue a second job for the same asset and tier', async () => {
@@ -457,7 +532,8 @@ describe('tierCache', () => {
     expect(new Uint8Array(stored.value.bytes)).toEqual(new Uint8Array([6]))
   })
 
-  it('keeps at most TIER_CACHE_CAPACITY tier buffers and re-produces an evicted one', async () => {
+  it('keeps tier buffers up to the byte budget and re-produces an evicted one', async () => {
+    setTierCacheByteBudgetForTests(TEST_BUDGET)
     const callbacks: FrameRequestCallback[] = []
     vi.stubGlobal(
       'requestAnimationFrame',
@@ -473,7 +549,7 @@ describe('tierCache', () => {
     const hashFor = (index: number): string =>
       index.toString(16).padStart(64, '0')
     const preset = tierPresetId(WORKING_PREVIEW_EDGE)
-    const count = TIER_CACHE_CAPACITY + 2
+    const count = TEST_BUDGET + 2
     for (let index = 0; index < count; index += 1) {
       await seedWorkingPreview(
         `asset-${String(index)}`,
@@ -489,7 +565,8 @@ describe('tierCache', () => {
         retained += 1
       }
     }
-    expect(retained).toBe(TIER_CACHE_CAPACITY)
+    expect(retained).toBe(TEST_BUDGET)
+    expect(getTierCacheBytesForTests().kept).toBe(TEST_BUDGET)
     expect((await cache.get(hashFor(0), preset)).ok).toBe(false)
     expect((await cache.get(hashFor(1), preset)).ok).toBe(false)
     expect((await cache.get(hashFor(count - 1), preset)).ok).toBe(true)

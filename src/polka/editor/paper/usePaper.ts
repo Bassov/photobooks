@@ -6,6 +6,7 @@ import {
   type ResolvedSpread,
 } from '../../../core'
 import {
+  getAssetCacheKey,
   getSpreadIdsSnapshot,
   getSpreadPaintSnapshot,
   subscribeBookStore,
@@ -27,13 +28,33 @@ import {
   tierDisplayKeyFor,
   tierNumberFromKey,
 } from '../../../editor/spreadPreviewKeys'
-import { getThumbUrl, subscribeThumb } from '../../../editor/thumbCache'
+import {
+  ensureThumb,
+  getThumbUrl,
+  subscribeThumb,
+} from '../../../editor/thumbCache'
 import {
   getTierDisplaySnapshot,
   subscribeTierDisplay,
 } from '../../../editor/tierDisplay'
 import { setSpreadVisibleAssetIds } from '../../../photo/assetPool'
 import { selectImageTier } from '../../../photo/imageTiers'
+import { THUMB_MAX_EDGE } from '../../../photo/photoEdges'
+
+/**
+ * The sharp tier a picture drawn `cssPx` long at `dpr` needs, or 0 when the 320 px thumb already covers it: a small
+ * cell of the whole book draws its thumb and asks for no 1280 px picture (no encode, no storage write or read).
+ */
+export function tierPastThumb(cssPx: number, dpr: number): number {
+  return cssPx * dpr <= THUMB_MAX_EDGE ? 0 : selectImageTier(cssPx, dpr)
+}
+
+/** Only the photos that need more than their thumb. */
+export function sharpTiersPastThumb(
+  tiers: ReadonlyMap<string, number>,
+): Map<string, number> {
+  return new Map([...tiers].filter(([, tier]) => tier > 0))
+}
 
 /** A single page's side of the fold; `undefined` for a pair. */
 export type PaperSide = 'left' | 'right' | undefined
@@ -111,15 +132,22 @@ export function usePaper(
       return
     }
     const items = snapshot.resolved.items
-    setSpreadVisibleAssetIds(spreadId, assetIdsOnSpread(items))
+    const onSpread = assetIdsOnSpread(items)
+    setSpreadVisibleAssetIds(spreadId, onSpread)
+    // the thumb first: a hot one is only touched, else it is read from the DerivedCache (or made once)
+    for (const assetId of onSpread) {
+      ensureThumb(assetId, getAssetCacheKey(assetId))
+    }
     const release = holdDisplayTiers(
       spreadId,
-      desiredTiersForItems(
-        items,
-        1,
-        positiveDevicePixelRatio(),
-        pxPerMm,
-        selectImageTier,
+      sharpTiersPastThumb(
+        desiredTiersForItems(
+          items,
+          1,
+          positiveDevicePixelRatio(),
+          pxPerMm,
+          tierPastThumb,
+        ),
       ),
     )
     return () => {
