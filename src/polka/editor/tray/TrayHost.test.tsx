@@ -4,12 +4,19 @@ import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import {
   getBookStoreSnapshot,
   resetBookStore,
+  patchAssetRecord,
   setAssetSessionMeta,
   type AssetSessionMeta,
 } from '../../../editor/bookStore'
 import { countLowResAssets } from '../../../editor/pageFillLowRes'
 import {
+  resetImportProgressForTests,
+  setImportProgress,
+} from '../../../editor/importProgressStore'
+import {
+  resetFolderRescanForTests,
   resetPhotoRootSessionForTests,
+  setFolderRescanProgressForTests,
   setPhotoAccessPhaseForTests,
 } from '../../../editor/photoRootSession'
 import { regrantPhotoFolder } from '../../../editor/projectSession'
@@ -56,14 +63,20 @@ vi.mock('../../../editor/thumbCache', async (load) => ({
   noteFilmstripScroll: vi.fn(),
 }))
 // each list the tray makes passes this spy: its calls are the lists made, its results the lists given
-const { trayPhotos } = vi.hoisted(() => ({
+const { trayPhotos, trayRenders } = vi.hoisted(() => ({
   trayPhotos:
     vi.fn<ReturnType<typeof import('./trayPhotos').trayPhotoKeeper>>(),
+  // `TrayHost` reads its fill check's first photo once per render: its calls are the tray's renders
+  trayRenders: vi.fn(),
 }))
 vi.mock('./trayPhotos', async (load) => {
   const real = await load<typeof import('./trayPhotos')>()
   return {
     ...real,
+    firstFillPhoto: (...args: Parameters<typeof real.firstFillPhoto>) => {
+      trayRenders()
+      return real.firstFillPhoto(...args)
+    },
     trayPhotoKeeper: () => {
       const keep = real.trayPhotoKeeper()
       return (...args: Parameters<typeof keep>) => {
@@ -813,5 +826,110 @@ describe('TrayHost tile tooltip (M320)', () => {
       setMode('design')
     })
     expect(tipOn('a')).toBe('d.jpg')
+  })
+})
+
+describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', () => {
+  const PHOTOS = 1000
+  const BATCH = 50
+  const BATCHES = PHOTOS / BATCH
+  const ids = Array.from({ length: PHOTOS }, (_, i) => `p${String(i)}`)
+  const counted = (completed: number) => ({
+    total: PHOTOS,
+    completed,
+    errors: [],
+    running: true,
+  })
+  /** One frame and its watchdog pass: the book's publish of the photos read in it. */
+  const nextFrame = () =>
+    act(async () => {
+      await new Promise((done) => setTimeout(done, 40))
+    })
+
+  beforeEach(() => {
+    Object.assign(URL, {
+      createObjectURL: () => 'blob:thumb',
+      revokeObjectURL: () => undefined,
+    })
+    resetBookStore({
+      book: makeBook({
+        assets: Object.fromEntries(
+          ids.map((id) => [id, { widthPx: 3600, heightPx: 2400 }]),
+        ),
+        gallery: ids,
+      }),
+      sessionMeta: new Map(ids.map((id) => [id, meta(`${id}.jpg`)])),
+      importRunning: true,
+      importExpectedCount: PHOTOS,
+    })
+  })
+
+  afterEach(() => {
+    resetImportProgressForTests()
+    resetFolderRescanForTests()
+    resetThumbCache()
+  })
+
+  it('reads back 1,000 photos in batches and draws the tray once per batch, its count as each batch lands', async () => {
+    act(() => {
+      setImportProgress(counted(0))
+    })
+    draw()
+    trayRenders.mockClear()
+    for (let batch = 0; batch < BATCHES; batch += 1) {
+      // each photo of the batch lands in its own task, as the read's results do: its record, its thumb, its count
+      for (let i = 0; i < BATCH; i += 1) {
+        const n = batch * BATCH + i
+        const id = ids[n] ?? ''
+        act(() => {
+          patchAssetRecord(id, { byteSize: n + 1 })
+          setThumbUrl(id, new ArrayBuffer(4), 'image/jpeg')
+          setImportProgress(counted(n + 1))
+        })
+      }
+      await nextFrame()
+      expect(document.body.textContent).toContain(
+        `${String((batch + 1) * BATCH)} of ${String(PHOTOS)}`,
+      )
+    }
+    // before: one draw per photo counted (1,000)
+    expect(trayRenders.mock.calls.length).toBeLessThanOrEqual(BATCHES + 2)
+  })
+
+  it('the folder check counts once per frame too; a start, an end or a new total shows at once', async () => {
+    const check = (completed: number, total = PHOTOS) => ({
+      total,
+      completed,
+      running: true,
+      phase: 'lazy' as const,
+    })
+    draw()
+    act(() => {
+      setFolderRescanProgressForTests(check(0))
+    })
+    expect(document.body.textContent).toContain('Checking photos')
+    trayRenders.mockClear()
+    for (let n = 1; n <= BATCH; n += 1) {
+      act(() => {
+        setFolderRescanProgressForTests(check(n))
+      })
+    }
+    // the counts of one frame wait for it
+    expect(trayRenders).not.toHaveBeenCalled()
+    await nextFrame()
+    expect(trayRenders).toHaveBeenCalledTimes(1)
+    expect(document.body.textContent).toContain(
+      `${String(BATCH)} of ${String(PHOTOS)}`,
+    )
+    act(() => {
+      setFolderRescanProgressForTests(check(BATCH, PHOTOS + 5))
+    })
+    expect(document.body.textContent).toContain(
+      `${String(BATCH)} of ${String(PHOTOS + 5)}`,
+    )
+    act(() => {
+      setFolderRescanProgressForTests(null)
+    })
+    expect(document.body.textContent).not.toContain('Checking photos')
   })
 })

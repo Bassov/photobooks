@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
+import { subscribeBookStore } from '../../../editor/bookStore'
 import type { ImportProgress } from '../../../editor/importPhotos'
 import {
   dismissImportError,
@@ -81,6 +82,77 @@ export function droppedErrors(
   })
 }
 
+/** A run whose count alone moved: the same kind of run over the same photos. */
+function onlyCounted(was: TrayRun | null, now: TrayRun | null): boolean {
+  return (
+    was !== null &&
+    now !== null &&
+    was.kind === now.kind &&
+    was.all === now.all &&
+    was.step === now.step
+  )
+}
+
+/** Longest wait for a frame that does not come (rAF stops in a background tab), as the book store's. */
+const TICK_WATCHDOG_MS = 32
+
+/**
+ * A progress store as the tray watches it (tray-host-renders-per-batch): a read or a check counts each photo, and
+ * every count used to draw the tray and its strip again, a thousand times for a thousand photos. A count that only
+ * grows reaches the tray once a frame, with the book's publish of the photos it counts when one comes first (one
+ * draw for both); a run that starts, ends or changes its kind or total reaches it at once.
+ */
+function perFrameTicks<T>(
+  subscribe: (listener: () => void) => () => void,
+  read: () => T,
+  runOf: (value: T) => TrayRun | null,
+): (listener: () => void) => () => void {
+  return (listener) => {
+    let told = runOf(read())
+    let frame: number | null = null
+    let watchdog: ReturnType<typeof setTimeout> | undefined
+    const settle = () => {
+      if (frame !== null) cancelAnimationFrame(frame)
+      clearTimeout(watchdog)
+      frame = null
+      watchdog = undefined
+    }
+    const tell = () => {
+      settle()
+      told = runOf(read())
+      listener()
+    }
+    const offStore = subscribe(() => {
+      if (!onlyCounted(told, runOf(read()))) {
+        tell()
+        return
+      }
+      if (frame !== null) return
+      frame = requestAnimationFrame(tell)
+      watchdog = setTimeout(tell, TICK_WATCHDOG_MS)
+    })
+    const offBook = subscribeBookStore(() => {
+      if (frame !== null) tell()
+    })
+    return () => {
+      settle()
+      offStore()
+      offBook()
+    }
+  }
+}
+
+const subscribeReadTicks = perFrameTicks(
+  subscribeImportProgress,
+  getImportProgress,
+  trayRunOf,
+)
+const subscribeCheckTicks = perFrameTicks(
+  subscribeFolderRescanProgress,
+  getFolderRescanProgress,
+  trayCheckOf,
+)
+
 /** The tray's run and the files not added, from today's import stores. */
 export function useTrayRun(): {
   run: TrayRun | null
@@ -88,7 +160,7 @@ export function useTrayRun(): {
   onLeftOut: (files: readonly LeftOutFile[]) => void
 } {
   const progress = useSyncExternalStore(
-    subscribeImportProgress,
+    subscribeReadTicks,
     getImportProgress,
     getImportProgress,
   )
@@ -98,7 +170,7 @@ export function useTrayRun(): {
     getImportErrors,
   )
   const rescan = useSyncExternalStore(
-    subscribeFolderRescanProgress,
+    subscribeCheckTicks,
     getFolderRescanProgress,
     getFolderRescanProgress,
   )
