@@ -55,7 +55,7 @@ async function decodeRealDims(assetId: string, file: File): Promise<void> {
  * that read measures them.
  */
 function photosWithoutSize(
-  readLater: readonly { relativePath: string }[] = [],
+  readLater: readonly { relativePath: string }[],
 ): string[] {
   const { book } = getBookStoreSnapshot()
   const later = new Set(readLater.map((entry) => entry.relativePath))
@@ -80,13 +80,11 @@ function photosWithoutSize(
  */
 export async function restoreMissingPixelSizes(
   isCancelled: () => boolean,
-  readLater?: readonly { relativePath: string }[],
+  readLater: readonly { relativePath: string }[],
 ): Promise<void> {
   const missing = photosWithoutSize(readLater)
   for (let at = 0; at < missing.length; at += SIZE_SLICE) {
-    if (at > 0) {
-      await yieldForPaint()
-    }
+    await yieldForPaint()
     if (isCancelled()) {
       return
     }

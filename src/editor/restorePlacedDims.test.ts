@@ -13,6 +13,9 @@ import { restoreMissingPixelSizes, SIZE_SLICE } from './restorePlacedDims'
 
 const parseJpegHead = vi.hoisted(() => vi.fn())
 const processAsset = vi.hoisted(() => vi.fn())
+const yieldForPaint = vi.hoisted(() => vi.fn(() => Promise.resolve()))
+
+vi.mock('./relink/yieldForPaint', () => ({ yieldForPaint }))
 
 vi.mock('../assets/extractAssetMetadata', () => ({
   extractAssetMetadata: () => Promise.resolve({}),
@@ -71,6 +74,27 @@ function file(name: string, type: string): File {
 
 const running = (): boolean => false
 
+/** A tray of two slices and one photo more, none measured; their ids in tray order. */
+function bigTray(): string[] {
+  const ids = Array.from(
+    { length: SIZE_SLICE * 2 + 1 },
+    (_, i) => `p${String(i)}`,
+  )
+  resetBookStore({
+    book: makeBook({
+      assets: Object.fromEntries(
+        ids.map((id) => [id, { ...identity, relativePath: `${id}.jpg` }]),
+      ),
+      gallery: ids,
+    }),
+    sessionMeta: new Map(),
+    importRunning: false,
+    importExpectedCount: 0,
+  })
+  for (const id of ids) retainAssetSource(id, file(`${id}.jpg`, 'image/jpeg'))
+  return ids
+}
+
 /** `id`'s real size is known (the manifest had it): the restore reads no file for it. */
 function measured(id: string): void {
   setAssetSessionMeta(id, {
@@ -101,6 +125,7 @@ describe('restoreMissingPixelSizes', () => {
       correctedHeight: 4000,
     })
     processAsset.mockReset()
+    yieldForPaint.mockClear()
     resetAssetSources()
     // Reloaded book: `big` fills a 300 mm page, `loose` sits in the gallery
     // only; the folder manifest had no size for either (session meta empty).
@@ -142,7 +167,7 @@ describe('restoreMissingPixelSizes', () => {
     restoreAspectFromPreview('big', jpegSof(320, 213), 'image/jpeg')
     expect(getAssetPixelSizeSnapshot('big')).toBeUndefined()
 
-    await restoreMissingPixelSizes(running)
+    await restoreMissingPixelSizes(running, [])
 
     expect(getAssetPixelSizeSnapshot('big')).toEqual({
       widthPx: 6000,
@@ -160,7 +185,7 @@ describe('restoreMissingPixelSizes', () => {
   it('a tray photo the manifest has no size for reads it too (a reload lost its size patch), placed first', async () => {
     const patch = vi.spyOn(folderManifestWrite, 'tryPatchManifestFromAsset')
 
-    await restoreMissingPixelSizes(running)
+    await restoreMissingPixelSizes(running, [])
 
     expect(parseJpegHead).toHaveBeenCalledTimes(2)
     expect(getAssetPixelSizeSnapshot('loose')).toEqual({
@@ -182,27 +207,40 @@ describe('restoreMissingPixelSizes', () => {
     expect(getAssetPixelSizeSnapshot('big')).toBeUndefined()
   })
 
-  it('measures a big tray slice by slice and stops at the next slice once cancelled', async () => {
-    const ids = Array.from(
-      { length: SIZE_SLICE * 2 + 1 },
-      (_, i) => `p${String(i)}`,
-    )
-    resetBookStore({
-      book: makeBook({
-        assets: Object.fromEntries(
-          ids.map((id) => [id, { ...identity, relativePath: `${id}.jpg` }]),
-        ),
-        gallery: ids,
-      }),
-      sessionMeta: new Map(),
-      importRunning: false,
-      importExpectedCount: 0,
+  it('measures a big tray slice by slice, handing the main thread back before each slice', async () => {
+    const ids = bigTray()
+
+    await restoreMissingPixelSizes(running, [])
+
+    expect(parseJpegHead).toHaveBeenCalledTimes(ids.length)
+    // the head pass yields after each photo; the restore once per slice (three)
+    expect(yieldForPaint).toHaveBeenCalledTimes(ids.length + 3)
+    expect(getAssetPixelSizeSnapshot(ids[SIZE_SLICE * 2] ?? '')).toEqual({
+      widthPx: 6000,
+      heightPx: 4000,
     })
-    for (const id of ids) retainAssetSource(id, file(`${id}.jpg`, 'image/jpeg'))
+  })
+
+  it('stops while a slice looks its files up once the run is cancelled', async () => {
+    bigTray()
+    let asked = 0
+    // the slice's start sees the run going, its first file's lookup sees it cancelled
+    const cancelled = () => {
+      asked += 1
+      return asked > 1
+    }
+
+    await restoreMissingPixelSizes(cancelled, [])
+
+    expect(parseJpegHead).not.toHaveBeenCalled()
+  })
+
+  it('stops at the next slice once the run is cancelled', async () => {
+    const ids = bigTray()
     // cancelled once two slices are read: the third never starts
     const cancelled = () => parseJpegHead.mock.calls.length >= SIZE_SLICE * 2
 
-    await restoreMissingPixelSizes(cancelled)
+    await restoreMissingPixelSizes(cancelled, [])
 
     expect(parseJpegHead).toHaveBeenCalledTimes(SIZE_SLICE * 2)
     expect(getAssetPixelSizeSnapshot(ids[SIZE_SLICE - 1] ?? '')).toEqual({
@@ -216,7 +254,7 @@ describe('restoreMissingPixelSizes', () => {
     measured('big')
     measured('loose')
 
-    await restoreMissingPixelSizes(running)
+    await restoreMissingPixelSizes(running, [])
 
     expect(parseJpegHead).not.toHaveBeenCalled()
     expect(getAssetPixelSizeSnapshot('big')).toEqual({
@@ -240,7 +278,7 @@ describe('restoreMissingPixelSizes', () => {
         aspect: 1.5,
       })
 
-      await restoreMissingPixelSizes(running)
+      await restoreMissingPixelSizes(running, [])
 
       expect(parseJpegHead).toHaveBeenCalledTimes(1)
       expect(getAssetPixelSizeSnapshot('big')).toEqual({
@@ -260,7 +298,7 @@ describe('restoreMissingPixelSizes', () => {
       aspect: 1,
     })
 
-    await restoreMissingPixelSizes(running)
+    await restoreMissingPixelSizes(running, [])
 
     expect(parseJpegHead).not.toHaveBeenCalled()
   })
@@ -278,7 +316,7 @@ describe('restoreMissingPixelSizes', () => {
     })
     retainAssetSource('ghost', file('ghost.jpg', 'image/jpeg'))
 
-    await restoreMissingPixelSizes(running)
+    await restoreMissingPixelSizes(running, [])
 
     expect(parseJpegHead).not.toHaveBeenCalled()
     expect(getAssetPixelSizeSnapshot('ghost')).toBeUndefined()
@@ -294,7 +332,7 @@ describe('restoreMissingPixelSizes', () => {
       orientation: 1,
     })
 
-    await restoreMissingPixelSizes(running)
+    await restoreMissingPixelSizes(running, [])
 
     expect(processAsset).toHaveBeenCalledWith(
       expect.objectContaining({ assetId: 'big:dims', maxEdge: 64 }),
@@ -314,21 +352,21 @@ describe('restoreMissingPixelSizes', () => {
     retainAssetSource('big', file('big.png', 'image/png'))
     processAsset.mockRejectedValue(new Error('decode failed'))
 
-    await expect(restoreMissingPixelSizes(running)).resolves.toBeUndefined()
+    await expect(restoreMissingPixelSizes(running, [])).resolves.toBeUndefined()
     expect(getAssetPixelSizeSnapshot('big')).toBeUndefined()
   })
 
   it('skips a placed photo whose file is not reachable', async () => {
     resetAssetSources()
 
-    await restoreMissingPixelSizes(running)
+    await restoreMissingPixelSizes(running, [])
 
     expect(parseJpegHead).not.toHaveBeenCalled()
     expect(processAsset).not.toHaveBeenCalled()
   })
 
   it('stops when the restore is cancelled', async () => {
-    await restoreMissingPixelSizes(() => true)
+    await restoreMissingPixelSizes(() => true, [])
 
     expect(parseJpegHead).not.toHaveBeenCalled()
     expect(getAssetPixelSizeSnapshot('big')).toBeUndefined()
