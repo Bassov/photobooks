@@ -193,9 +193,15 @@ subscribeAssetRemovals((assetIds) => {
  */
 bindAssetScope(() => getBookStoreSnapshot().book.id)
 subscribeBookStore(noteAssetScope)
-/** The book changed (a photo taken off it): every made URL goes on the next sweep's list, which lets go of each
- *  that nothing holds now. */
+/** The book changed: once a photo left it, every made URL goes on the next sweep's list, which lets go of each that
+ *  nothing holds now. A drag or an edit that keeps every photo lists nothing (another book opened: the scope's
+ *  listener lists them). */
+let heldBefore: ReadonlySet<string> = new Set()
 subscribeBookStore(() => {
+  const before = heldBefore
+  const now = bookPhotoIds()
+  heldBefore = now
+  if ([...before].every((id) => now.has(id))) return
   for (const [key, entry] of liveUrls) {
     releaseCandidates.set(key, entry)
   }
