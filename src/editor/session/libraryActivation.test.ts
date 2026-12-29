@@ -628,6 +628,12 @@ describe('createLibraryActivation', () => {
     expect(t.surface).toBe('editor')
     expect(t.host.store.get().actionBusy).toBe(false)
     expect(t.host.store.get().restorePending).toBe(false)
+    let checkSettled = false
+    void controller.whenFolderCheckSettled().then(() => {
+      checkSettled = true
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(checkSettled).toBe(false)
   })
 
   it('a folder check that fails after the editor opened leaves the book open', async () => {
@@ -655,7 +661,7 @@ describe('createLibraryActivation', () => {
     const waiting = controller.whenFolderCheckSettled().then(() => {
       settled = true
     })
-    await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(settled).toBe(false)
     finish()
     await waiting
