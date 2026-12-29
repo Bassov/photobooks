@@ -370,7 +370,11 @@ describe('PlanHost', () => {
           spreads: ids.map((id) =>
             makeSpread({
               id,
-              frames: [makeFrame({ assetId: photoOf(id) })],
+              // an empty frame beside the photo: it asks for no thumb
+              frames: [
+                makeFrame({ id: `${id}-photo`, assetId: photoOf(id) }),
+                makeFrame({ id: `${id}-empty` }),
+              ],
             }),
           ),
         },

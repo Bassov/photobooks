@@ -84,7 +84,6 @@ let bookPhotos: { book: Book; ids: ReadonlySet<string> } | undefined
 
 function bookPhotoIds(): ReadonlySet<string> {
   const { book } = getBookStoreSnapshot()
-  // Stryker disable next-line ConditionalExpression: a memo; reading the set again gives the same set
   if (bookPhotos?.book !== book) {
     bookPhotos = { book, ids: new Set(placementCountByAsset(book).keys()) }
   }
