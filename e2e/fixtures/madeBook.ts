@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { expectStripCount } from './trayStrip'
 
 interface StoreRead {
   importRunning: boolean
@@ -44,10 +45,8 @@ export async function fillMadeBook(page: Page, photos: number) {
       { timeout: 60_000 },
     )
     .toBe(photos)
-  await expect(tray.locator('.pk-tray-strip [data-photo]')).toHaveCount(
-    photos,
-    { timeout: 30_000 },
-  )
+  // the strip draws only the tiles in view: its row count is the photos it holds
+  await expectStripCount(tray.locator('.pk-tray-strip'), photos, 30_000)
   // a new book from a folder holds no photo of it on its pages
   expect((await storeRead(page)).placed).toBe(0)
   const fill = tray.locator('.pk-tray-fill')

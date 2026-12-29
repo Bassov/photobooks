@@ -12,6 +12,7 @@ import {
   trayTile,
 } from './fixtures/polkaSaving'
 import { standInPng } from './fixtures/samplePhotos'
+import { expectStripCount } from './fixtures/trayStrip'
 
 /* new-book-starts-empty: a book made from a folder is never laid out by the app. The editor opens on the new book
    with its empty pages, the folder's photos arrive in the tray, and nothing lands in a frame when the read ends; a
@@ -115,8 +116,8 @@ const bookRead = (page: Page): Promise<BookRead> =>
     return { gallery: book.gallery, names, importRunning, placed }
   })
 
-const tiles = (page: Page) =>
-  page.locator('.pk-frame-tray > .pk-tray .pk-tray-strip [data-photo]')
+const strip = (page: Page) =>
+  page.locator('.pk-frame-tray > .pk-tray .pk-tray-strip')
 const undo = (page: Page) => topBar(page).getByRole('button', { name: 'Undo' })
 
 /** The library `Polka` chosen, the folder `Trip` of `n` photos written; the read held from batch `holdFrom` (16
@@ -153,7 +154,8 @@ async function readToAll(page: Page, n: number) {
       { timeout: 120_000 },
     )
     .toBe(n)
-  await expect(tiles(page)).toHaveCount(n, { timeout: 30_000 })
+  // the strip draws only the tiles in view: its row count is every photo it holds
+  await expectStripCount(strip(page), n, 30_000)
 }
 
 /** The middle of the left page of the spread on the table, in page px. */

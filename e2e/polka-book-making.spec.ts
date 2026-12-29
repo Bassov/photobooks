@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import jpeg from 'jpeg-js'
 import { expect, test } from './fixtures/coverage'
 import { topBar } from './fixtures/polkaSaving'
+import { expectStripCount } from './fixtures/trayStrip'
 
 // A book made from a folder (new-book-starts-empty; it was the making of rd-prod-w2 §11 P17b, Musts K1–K5): the app
 // never lays it out. No making shows on the table (no sheet, no `Skip`, no closing toast); the editor stands on the
@@ -205,9 +206,11 @@ async function makeBook(page: Page, files: readonly FileSpec[]) {
       { timeout: 120_000 },
     )
     .toBe(files.length)
-  await expect(tray(page).locator('.pk-tray-strip [data-photo]')).toHaveCount(
+  // the strip draws only the tiles in view: its row count is every photo it holds
+  await expectStripCount(
+    tray(page).locator('.pk-tray-strip'),
     files.length,
-    { timeout: 30_000 },
+    30_000,
   )
 }
 

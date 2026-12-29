@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { dispatch } from './fixtures/polkaBookSettings'
 import { standInPng } from './fixtures/samplePhotos'
@@ -176,7 +177,8 @@ async function bookWithMissing(page: Page): Promise<string> {
     name: 'Chapter',
     letter: true,
   })
-  // the photos land on the spreads after the page count: wait for a spread holding two
+  // the tray's fill lays the photos out on the 120 pages: wait for a spread holding two
+  await fillMadeBook(page, PHOTOS.length)
   await expect
     .poll(
       async () => (await readBook(page)).spreads.some((s) => placed(s) >= 2),

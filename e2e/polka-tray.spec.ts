@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { standInPng } from './fixtures/samplePhotos'
 
@@ -287,6 +288,8 @@ test('T2 a folder change reads the photos, three files not added with their reas
   page,
 }) => {
   await makeBook(page, twelve().slice(0, 3), ['Mixed'])
+  // Trip's 3 on the pages, so they stay in the tray after the change
+  await fillMadeBook(page, 3)
   await folder(page, 'Mixed', [
     ...twelve().slice(3),
     ['scan.tiff', [0x49, 0x49, 0x2a, 0, 1, 2, 3, 4]],
@@ -424,6 +427,7 @@ test('T5 a photo only on the cover: no tick, counted unplaced', async ({
   page,
 }) => {
   await makeBook(page, twelve())
+  await fillMadeBook(page, 12)
   const f = need((await placedFrames(page))[0], 'a placed photo')
   const others = (await placedFrames(page)).filter(
     (p) => p.assetId === f.assetId,
@@ -462,6 +466,7 @@ test('T6 a tick click opens the spread with the photo picked', async ({
   page,
 }) => {
   await makeBook(page, twelve())
+  await fillMadeBook(page, 12)
   const frames = await placedFrames(page)
   const f = need(frames[frames.length - 1], 'a placed photo')
   await expect(page.locator('.po-spread')).toHaveCount(0)
