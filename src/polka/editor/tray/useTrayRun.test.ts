@@ -1,5 +1,6 @@
-import { act, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { act, cleanup, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetBookStore } from '../../../editor/bookStore'
 import {
   appendImportErrors,
   getImportErrors,
@@ -297,5 +298,130 @@ describe('useTrayRun', () => {
       setFolderRescanProgressForTests(null)
     })
     expect(result.current.run).toBeNull()
+  })
+})
+
+describe('useTrayRun while a read counts (tray-host-renders-per-batch)', () => {
+  const read = (completed: number, total = 100) => ({
+    total,
+    completed,
+    errors: [],
+    running: true,
+  })
+  const check = (completed: number, total = 100) => ({
+    total,
+    completed,
+    running: true,
+    phase: 'lazy' as const,
+  })
+  /** The hook and the number of its renders. */
+  function watch() {
+    const renders = { n: 0 }
+    const hook = renderHook(() => {
+      renders.n += 1
+      return useTrayRun()
+    })
+    return { ...hook, renders }
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    resetBookStore()
+  })
+
+  it('tells the counts of one frame once, when the frame ends', () => {
+    const { result, renders } = watch()
+    act(() => {
+      setImportProgress(read(1))
+    })
+    expect(result.current.run).toMatchObject({ done: 1, all: 100 })
+    const before = renders.n
+    for (let n = 2; n <= 9; n += 1) {
+      act(() => {
+        setImportProgress(read(n))
+      })
+    }
+    expect(renders.n).toBe(before)
+    act(() => {
+      vi.advanceTimersByTime(15)
+    })
+    expect(renders.n).toBe(before)
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(renders.n).toBe(before + 1)
+    expect(result.current.run).toMatchObject({ done: 9, all: 100 })
+    // a count after the frame waits for its own
+    act(() => {
+      setImportProgress(read(10))
+    })
+    expect(result.current.run).toMatchObject({ done: 9 })
+    act(() => {
+      vi.advanceTimersByTime(16)
+    })
+    expect(result.current.run).toMatchObject({ done: 10 })
+    expect(renders.n).toBe(before + 2)
+  })
+
+  it("a count waiting is told with the book's publish; a publish with none waiting draws nothing", () => {
+    const { result, renders } = watch()
+    act(() => {
+      setFolderRescanProgressForTests(check(1))
+    })
+    act(() => {
+      setFolderRescanProgressForTests(check(2))
+    })
+    expect(result.current.run).toMatchObject({ kind: 'check', done: 1 })
+    const before = renders.n
+    act(() => {
+      resetBookStore()
+    })
+    expect(result.current.run).toMatchObject({ kind: 'check', done: 2 })
+    expect(renders.n).toBe(before + 1)
+    // the frame's wait is over with it
+    expect(vi.getTimerCount()).toBe(0)
+    // told: the frame's end and the next publish draw nothing more
+    act(() => {
+      vi.advanceTimersByTime(16)
+      resetBookStore()
+    })
+    expect(renders.n).toBe(before + 1)
+  })
+
+  it('a new total, another kind of run or an end is told at once', () => {
+    const { result } = watch()
+    act(() => {
+      setFolderRescanProgressForTests(check(3))
+    })
+    act(() => {
+      setFolderRescanProgressForTests(check(3, 120))
+    })
+    expect(result.current.run).toMatchObject({ kind: 'check', all: 120 })
+    act(() => {
+      setFolderRescanProgressForTests({ ...check(4, 120), read: true })
+    })
+    expect(result.current.run).toMatchObject({ kind: 'read', done: 4 })
+    act(() => {
+      setFolderRescanProgressForTests(null)
+    })
+    expect(result.current.run).toBeNull()
+  })
+
+  it('leaves no frame waiting once the tray is gone', () => {
+    const { result, unmount } = watch()
+    act(() => {
+      setImportProgress(read(1))
+    })
+    act(() => {
+      setImportProgress(read(2))
+    })
+    expect(result.current.run).toMatchObject({ done: 1 })
+    expect(vi.getTimerCount()).toBe(1)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
