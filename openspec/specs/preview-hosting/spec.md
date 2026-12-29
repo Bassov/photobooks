@@ -2,23 +2,23 @@
 
 ## Purpose
 
-Provides HTTPS hosting for the Photobooks static SPA in production and on the `preview` alias of a tagged release so reviewers can exercise secure-context browser APIs against a public URL.
+Provides HTTPS hosting for the Photobooks static SPA in production and on the `preview` alias of `main` so reviewers can exercise secure-context browser APIs against a public URL.
 
 ## Requirements
 
-### Requirement: Release by tag
+### Requirement: Release by the orchestrator
 
-The site SHALL be released only by a tag `site-YYYY-MM-DD` on a `main` commit: that commit is built and uploaded under the alias `preview`, and the release is live once the alias opens and the checks of that commit are green. A pull request or a commit of `main` SHALL NOT be built or deployed by itself. The description lives in `README.md` "Hosting".
+Cloudflare SHALL build each commit of `main` once and upload it under the alias `preview`; a pull request SHALL NOT be built. Once a day, at the first check after 04:00, the orchestrator's repository SHALL make the newest `main` commit whose `checks` and `integration` are green the site, and SHALL bring the previous version back if the site does not open. The product SHALL hold no key and no workflow for it. The description lives in `README.md` "Hosting".
 
-#### Scenario: A tag releases the site
+#### Scenario: Preview shows the newest main
 
-- **WHEN** a tag `site-YYYY-MM-DD` is pushed on a `main` commit
-- **THEN** that commit is built and uploaded under the alias `preview`, and the HTTPS address of the alias serves the SPA from that build
+- **WHEN** a commit lands on `main`
+- **THEN** it is built once and uploaded under the alias `preview`, and the alias serves the SPA from that build
 
-#### Scenario: No tag, no deploy
+#### Scenario: A pull request is not built
 
-- **WHEN** a pull request is opened or updated, or a commit lands on `main`, and no tag is pushed
-- **THEN** nothing is built or uploaded for it and no preview address is posted on the pull request
+- **WHEN** a pull request is opened or updated
+- **THEN** nothing is built or uploaded for it
 
 ### Requirement: SPA client-route serving
 
