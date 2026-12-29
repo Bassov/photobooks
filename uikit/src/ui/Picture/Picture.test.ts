@@ -189,12 +189,54 @@ describe("larger over smaller", () => {
     expect(imgs(container)).toHaveLength(1)
   })
 
-  it("draws no under picture when the main one is already there", () => {
+  it("draws no under picture when the main one is already there and its element has it", () => {
+    const at = host()
+    note(`${at}05-640.webp`, "there")
+    note(`${at}05-1600.webp`, "there")
+    const proto = HTMLImageElement.prototype
+    const complete = vi.spyOn(proto, "complete", "get").mockReturnValue(true)
+    const natural = vi.spyOn(proto, "naturalWidth", "get").mockReturnValue(1600)
+    const { container } = draw({ src: `${at}05-1600.webp`, alt: "" })
+    complete.mockRestore()
+    natural.mockRestore()
+    expect(imgs(container)).toHaveLength(1)
+  })
+
+  it("keeps the narrower file under a picture there until its own element has drawn it", () => {
     const at = host()
     note(`${at}05-640.webp`, "there")
     note(`${at}05-1600.webp`, "there")
     const { container } = draw({ src: `${at}05-1600.webp`, alt: "" })
+    expect(imgs(container).map((i) => i.getAttribute("src"))).toEqual([`${at}05-640.webp`, `${at}05-1600.webp`])
+    fireEvent.load(main(container))
     expect(imgs(container)).toHaveLength(1)
+  })
+
+  it("keeps the picture it drew under a swap to an address already there until the new one is drawn (M321)", () => {
+    const before = `blob:${host()}a`
+    const after = `blob:${host()}b`
+    note(before, "there")
+    note(after, "there")
+    const { container, rerender } = draw({ src: before, alt: "" })
+    fireEvent.load(main(container))
+    expect(imgs(container)).toHaveLength(1)
+    rerender(h(Picture, { src: after, alt: "" }))
+    // the new element has no picture yet: the one drawn before lies under it, never the ground
+    expect(imgs(container).map((i) => i.getAttribute("src"))).toEqual([before, after])
+    expect(main(container).dataset.pic).toBe("there")
+    fireEvent.load(main(container))
+    expect(imgs(container).map((i) => i.getAttribute("src"))).toEqual([after])
+  })
+
+  it("lays no earlier picture under a swap to a picture still on its way", () => {
+    const before = `blob:${host()}a`
+    const after = `blob:${host()}b`
+    note(before, "there")
+    const { container, rerender } = draw({ src: before, alt: "" })
+    fireEvent.load(main(container))
+    rerender(h(Picture, { src: after, alt: "" }))
+    expect(imgs(container)).toHaveLength(1)
+    expect(main(container).dataset.pic).toBe("wait")
   })
 
   it("draws the under picture when a narrower file arrives while the main one waits", () => {

@@ -70,6 +70,33 @@ const checked = new WeakMap<HTMLImageElement, string>()
 
 const join = (base: string, extra: string | undefined) => (extra ? `${base} ${extra}` : base)
 
+/* `drawn`: this place's `<img>` has a decoded picture of `src` (complete in its ref, or its `load`). `last`: the
+   picture this place drew before a swap to an address already there; it stays under until `drawn`, because the
+   browser may give the element its own copy of the decoded file a frame later (Chromium 161), and that frame would
+   show the ground. A swap to a picture still on its way keeps the fade over the narrower file (Spec 2.2). */
+interface Shown {
+  src: string
+  still: boolean
+  faded: boolean
+  drawn: boolean
+  last: string | undefined
+}
+
+const shownOf = (src: string, state: Arrival | undefined, before: Shown | undefined): Shown => ({
+  src,
+  still: state === "there" || !fades(),
+  faded: false,
+  drawn: false,
+  last: state === "there" && before ? (before.drawn ? before.src : before.last) : undefined,
+})
+
+/** What lies under the main picture: nothing once it is there, settled and drawn; else the narrower file, or the
+ *  picture this place drew before (never under a failed one). */
+const belowOf = (pic: Arrival | "wait", cur: Shown, underText: string): string | undefined =>
+  pic === "there" && (cur.still || cur.faded) && cur.drawn
+    ? undefined
+    : underText || (pic === "failed" ? undefined : cur.last)
+
 /** The `<img class="pk-pic">` of a place (Spec 2.2): `data-pic` `wait` / `there` / `failed`; it fades in over
  *  `--t-move` when its picture arrives, except a picture there at the first paint (`data-still`), or when `fades()`
  *  is false. While it waits, a narrower file of the same picture that is there lies under it (`.pk-pic-under`)
@@ -85,11 +112,14 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
   const [stateText = "", roundText, underText = "", heldText = ""] = snap.split("\n")
   const state = stateText === "" ? undefined : (stateText as Arrival)
   const held = heldText === "" ? undefined : (heldText as "late" | "fail")
-  const [shown, setShown] = useState(() => ({ src, still: state === "there" || !fades(), faded: false }))
+  const [shown, setShown] = useState<Shown>(() => shownOf(src, state, undefined))
   let cur = shown
   if (shown.src !== src) {
-    cur = { src, still: state === "there" || !fades(), faded: false }
+    cur = shownOf(src, state, shown)
     setShown(cur)
+  }
+  const drew = () => {
+    setShown((s) => (s.src === src && !s.drawn ? { ...s, drawn: true } : s))
   }
 
   useEffect(() => {
@@ -100,7 +130,7 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
   const late = held === "late"
   const pic = late ? "wait" : state === "there" ? "there" : state === "failed" ? "failed" : "wait"
   const asked = !late && held !== "fail" && state !== "failed"
-  const below = pic === "there" && (cur.still || cur.faded) ? undefined : underText || undefined
+  const below = belowOf(pic, cur, underText)
   const main = useRef<HTMLImageElement | null>(null)
 
   /* A picture there whose fade never runs or is cancelled ends its fade, so the narrower file leaves (Spec 2.2: a
@@ -139,8 +169,10 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
     main.current = el
     if (!el || !asked || checked.get(el) === src) return
     checked.set(el, src)
+    const complete = el.complete && el.naturalWidth > 0
+    if (complete) drew()
     if (el.dataset.pic === "there") return
-    if (el.complete && el.naturalWidth > 0) {
+    if (complete) {
       el.dataset.pic = "there"
       el.dataset.still = ""
       setShown((s) => (s.src === src && !s.still ? { ...s, still: true } : s))
@@ -173,6 +205,7 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
         data-still={cur.still ? "" : undefined}
         data-over={below ? "" : undefined}
         onLoad={(e) => {
+          drew()
           note(src, "there")
           onLoad?.(e)
         }}

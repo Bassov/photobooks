@@ -1,5 +1,4 @@
-// old-code-guard: the product is unchanged; the spec's watch is synchronised for Chromium 161 under page routing
-import type { Locator, Page, Route } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { SAMPLE_FULL_WIDTH } from '../src/polka/sample/sampleSource'
 import { photoOf, photoSrc } from '../uikit/src/sample/photos'
 import { expect, test } from './fixtures/coverage'
@@ -56,23 +55,20 @@ async function boxOf(locator: Locator) {
   return need(await locator.boundingBox(), 'box')
 }
 
-/** Answers a request to the sample host with its stand-in, else 404. */
-async function answerStandIn(route: Route) {
-  const png = standInFor(route.request().url())
-  if (png === null) {
-    await route.fulfill({ status: 404, body: '' })
-    return
-  }
-  await route.fulfill({
-    status: 200,
-    contentType: 'image/png',
-    headers: { 'access-control-allow-origin': '*' },
-    body: png,
-  })
-}
-
 async function hostStandIns(page: Page) {
-  await page.route(`${SAMPLE_ORIGIN}/**`, answerStandIn)
+  await page.route(`${SAMPLE_ORIGIN}/**`, async (route) => {
+    const png = standInFor(route.request().url())
+    if (png === null) {
+      await route.fulfill({ status: 404, body: '' })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      headers: { 'access-control-allow-origin': '*' },
+      body: png,
+    })
+  })
 }
 
 const book = (page: Page) =>
@@ -252,35 +248,20 @@ async function watchImg(page: Page, selector: string) {
 
 /** Holds the sample's full file of `id` (the sharp tier's source, `SAMPLE_FULL_WIDTH`) until the returned release
  *  runs: the sharp tier cannot be made before then. Without it, a full file read and decoded while the place's thumb
- *  is still fading in makes the sharp picture the first one drawn at opacity 1, and the swap is not seen.
- *  The release answers the file with its stand-in, then takes every route of the page off: while a page
- *  routes, Chromium 161 does not draw an `<img>` given an already decoded blob address at once (it waits a frame,
- *  with no picture), which a page that does not route never sees. The sharp tier is made from the file and decoded
- *  after it arrives, so the swap happens with no route; `expectSharpNoBlink` routes the stand-ins again. */
-async function holdSharp(page: Page, id: string): Promise<() => Promise<void>> {
-  let open: () => void = () => undefined
-  const opened = new Promise<void>((resolve) => {
-    open = resolve
-  })
-  let served: () => void = () => undefined
-  const through = new Promise<void>((resolve) => {
-    served = resolve
+ *  is still fading in makes the sharp picture the first one drawn at opacity 1, and the swap is not seen. */
+async function holdSharp(page: Page, id: string): Promise<() => void> {
+  let release: () => void = () => undefined
+  const open = new Promise<void>((resolve) => {
+    release = resolve
   })
   await page.route(
     photoSrc(id.replace(/^sample-/, ''), SAMPLE_FULL_WIDTH),
     async (route) => {
-      await opened
-      // answered here, not passed on: the routes are taken off right after
-      await answerStandIn(route)
-      served()
+      await open
+      await route.fallback()
     },
   )
-  return async () => {
-    open()
-    await through
-    // the file is answered; from here no request of the page is routed
-    await page.unrouteAll({ behavior: 'wait' })
-  }
+  return release
 }
 
 /**
@@ -291,7 +272,7 @@ async function holdSharp(page: Page, id: string): Promise<() => Promise<void>> {
 async function expectSharpNoBlink(
   page: Page,
   box: Locator,
-  releaseSharp: () => Promise<void>,
+  releaseSharp: () => void,
 ) {
   const img = box.locator('img')
   // the thumb first: drawn there at opacity 1, its fade over; only then may the sharp tier be made
@@ -307,7 +288,7 @@ async function expectSharpNoBlink(
       ),
     )
     .toBe(true)
-  await releaseSharp()
+  releaseSharp()
   const fit = () =>
     img.evaluate((el) => {
       const i = el as HTMLImageElement
@@ -323,8 +304,6 @@ async function expectSharpNoBlink(
       { timeout: SHARP_MS },
     )
     .toBe(true)
-  // the swap is over: the page's later photos come from the stand-ins again (`holdSharp` took the routes off)
-  await hostStandIns(page)
   const frames = await page.evaluate(
     () => (window as WatchWindow).__imgWatch?.frames ?? [],
   )
