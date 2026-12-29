@@ -2,7 +2,11 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { genericPrintProfile, printIssues, type PrintProfile } from '../../core'
 import { largeBook, makeBook } from '../../core/testing/fixtures'
-import { getBookStoreSnapshot, resetBookStore } from '../../editor/bookStore'
+import {
+  getBookStoreSnapshot,
+  newestStep,
+  resetBookStore,
+} from '../../editor/bookStore'
 import {
   resetPrintProfilesForTests,
   savePrintProfile,
@@ -132,6 +136,33 @@ describe('BookSettingsHost', () => {
       toast?.action?.onAction?.()
     })
     expect(book().spreads).toHaveLength(13)
+  })
+
+  it('a new book of 4 pages reads 4; focus and blur add no undo step; More gives the least the shop prints', () => {
+    resetBookStore({
+      book: makeBook({
+        ...largeBook(3, 0),
+        settings: { trim: { widthMm: 297, heightMm: 210 } },
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    open()
+    const pages = screen.getByRole<HTMLInputElement>('textbox', {
+      name: 'Pages',
+    })
+    expect(pages.value).toBe('4')
+    fireEvent.focus(pages)
+    fireEvent.blur(pages)
+    expect(pages.value).toBe('4')
+    expect(book().spreads).toHaveLength(3)
+    expect(newestStep()).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Fewer' }).hasAttribute('disabled'),
+    ).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(pages.value).toBe('20')
   })
 
   it('more pages say nothing', () => {

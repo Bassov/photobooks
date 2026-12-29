@@ -293,6 +293,25 @@ test('S3: Pages from the shop’s range in twos; fewer pages put the photos back
   await expect(more(page)).toBeEnabled()
 })
 
+test('S3: a book below the least reads its own count; focus and leaving change nothing; More gives the least', async ({
+  page,
+}) => {
+  // the painter fixture's first 3 spreads: a new book's 4 pages
+  await page.goto('/?fixture=painter&spreads=3')
+  await expect(page.locator('header.pk-topbar')).toBeVisible()
+  await expect.poll(async () => (await readBook(page)).spreads).toBe(3)
+  await openSettings(page)
+  await expect(pagesField(page)).toHaveValue('4')
+  const before = await readBook(page)
+  await pagesField(page).focus()
+  await page.keyboard.press('Tab')
+  await expect(pagesField(page)).toHaveValue('4')
+  expect((await readBook(page)).spreads).toBe(before.spreads)
+  await expect(fewer(page)).toBeDisabled()
+  await more(page).click()
+  await expect(pagesField(page)).toHaveValue('20')
+})
+
 test('S3: fewer pages take the last spreads; their photos are back in the tray; Undo puts them back', async ({
   page,
 }) => {
