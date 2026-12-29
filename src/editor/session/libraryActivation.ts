@@ -220,7 +220,9 @@ export function createLibraryActivation(
     host.setEditorStatus(restoredStatus(emptiedOnLoad(loaded)))
     // The folder is restored and re-scanned behind the open editor: a caller
     // (and its busy gate) never waits on the walk; its findings emit their
-    // own notices (reopen-before-folder-check).
+    // own notices (reopen-before-folder-check). The restore reports what it
+    // finds through results (missing, access asked again); a throw is a fault
+    // of its own, which once rejected the open of a book already shown.
     const check = host.doc.activated().catch(() => undefined)
     folderCheckSettled = Promise.allSettled([folderCheckSettled, check])
     return { ok: true, value: book }
