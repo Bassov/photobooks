@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { pageLabel, type Book } from '../../../core'
 import { dispatchBookOp, getBookStoreSnapshot } from '../../../editor/bookStore'
@@ -99,6 +99,10 @@ export function useRemove(
   } | null>(null)
   const [leaving, setLeaving] = useState<readonly Leaver[]>([])
   const shown = withLeaving(photos, leaving)
+  // the same list while the same tiles leave: the strip's rows are cached per photo for as long as what they read
+  // besides it keeps its identity, so a new list per render drew every row of thousands again for each portion of a
+  // folder being read (read-leaves-the-editor-free)
+  const leavingIds = useMemo(() => leaving.map((l) => l.photo.id), [leaving])
   // the closing-up timers still pending, each with tiles leaving: cleared when the tray goes, so none touches its
   // state or the page after
   const timers = useRef(new Set<number>())
@@ -141,7 +145,7 @@ export function useRemove(
 
   return {
     photos: shown,
-    leaving: leaving.map((l) => l.photo.id),
+    leaving: leavingIds,
     remove,
     dialog: {
       photos: asking?.photos ?? [],

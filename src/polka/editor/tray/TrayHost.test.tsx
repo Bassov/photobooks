@@ -42,6 +42,7 @@ import {
 } from '../../../editor/thumbCache'
 import { createImportFileError } from '../../../photo/assetPool'
 import { defaultTile } from '../../kitFrame'
+import { CALM_MS, resetCalmForTests } from '../state/useCalm'
 import { end, getCarry, start } from '../state/carry'
 import { cancelReplace, getReplace, replaceIn } from '../state/replace'
 import { clearToasts, editorToasts } from '../state/toasts'
@@ -840,15 +841,16 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     errors: [],
     running: true,
   })
-  /** One frame and its watchdog pass: the book's publish of the photos read in it. Fake timers keep the order a
-   *  frame has: the book's frame was asked for first (by the batch's first photo), so it comes first. */
+  /** One beat of the tray (`useCalm`): the book's publish of the photos read in it and their count, drawn as one
+   *  (read-leaves-the-editor-free). */
   const nextFrame = () =>
     act(async () => {
-      await vi.advanceTimersByTimeAsync(40)
+      await vi.advanceTimersByTimeAsync(CALM_MS)
     })
 
   beforeEach(() => {
     vi.useFakeTimers()
+    resetCalmForTests()
     Object.assign(URL, {
       createObjectURL: () => 'blob:thumb',
       revokeObjectURL: () => undefined,
@@ -899,7 +901,7 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     expect(trayRenders.mock.calls.length).toBeLessThanOrEqual(BATCHES + 2)
   })
 
-  it('the folder check counts once per frame too; a start, an end or a new total shows at once', async () => {
+  it('the folder check counts once per beat too; a start or a new total shows at once, the end at the beat', async () => {
     const check = (completed: number, total = PHOTOS) => ({
       total,
       completed,
@@ -933,6 +935,7 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     act(() => {
       setFolderRescanProgressForTests(null)
     })
+    await nextFrame()
     expect(document.body.textContent).not.toContain('Checking photos')
   })
 })

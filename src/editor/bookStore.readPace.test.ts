@@ -1,0 +1,172 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Asset } from '../core'
+import {
+  enqueueGalleryAssets,
+  getAssetTimeMs,
+  getBookStoreSnapshot,
+  patchAssetRecord,
+  resetBookStore,
+  setImportRunning,
+  subscribeBookPool,
+  subscribeBookStore,
+} from './bookStore'
+
+function record(i: number, capturedAt?: string): Asset {
+  return {
+    sourceRootId: 'root',
+    relativePath: `trip/IMG_${String(i)}.jpg`,
+    byteSize: 100 + i,
+    mtimeMs: 1_000 + i,
+    ...(capturedAt === undefined ? {} : { capturedAt }),
+  }
+}
+
+/** `count` photos already read, and the read still on. */
+function readingWith(count: number): void {
+  const ids = Array.from({ length: count }, (_, i) => `p${String(i)}`)
+  resetBookStore()
+  const base = getBookStoreSnapshot().book
+  resetBookStore({
+    book: {
+      ...base,
+      assets: Object.fromEntries(ids.map((id, i) => [id, record(i)])),
+      gallery: ids,
+    },
+    sessionMeta: new Map(),
+    importRunning: true,
+    importExpectedCount: count + 1000,
+  })
+}
+
+function enqueue(from: number, count: number): void {
+  enqueueGalleryAssets(
+    Array.from({ length: count }, (_, k) => {
+      const i = from + k
+      return { assetId: `p${String(i)}`, asset: record(i) }
+    }),
+  )
+}
+
+describe('a read past its first screen', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'performance',
+      ],
+    })
+  })
+
+  afterEach(() => {
+    resetBookStore()
+    vi.useRealTimers()
+  })
+
+  it('takes every waiting photo at one 250 ms beat, not a frame at a time', () => {
+    readingWith(100)
+    const pool = vi.fn()
+    const off = subscribeBookPool(pool)
+    enqueue(100, 900)
+    vi.advanceTimersByTime(249)
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(100)
+    expect(pool).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(1000)
+    expect(pool).toHaveBeenCalledOnce()
+    off()
+  })
+
+  it('the tray hears each portion; the rest of the editor at most every 500 ms', () => {
+    readingWith(100)
+    const pool = vi.fn()
+    const general = vi.fn()
+    const offPool = subscribeBookPool(pool)
+    const offGeneral = subscribeBookStore(general)
+    enqueue(100, 10)
+    vi.advanceTimersByTime(250)
+    enqueue(110, 10)
+    vi.advanceTimersByTime(250)
+    expect(pool).toHaveBeenCalledTimes(2)
+    expect(general).not.toHaveBeenCalled()
+    // 500 ms after the first portion the rest of the editor hears both at once
+    vi.advanceTimersByTime(249)
+    expect(general).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(general).toHaveBeenCalledOnce()
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(120)
+    offPool()
+    offGeneral()
+  })
+
+  it('the read ends: everyone hears at once', () => {
+    readingWith(100)
+    const general = vi.fn()
+    const off = subscribeBookStore(general)
+    setImportRunning(false)
+    expect(general).toHaveBeenCalled()
+    off()
+  })
+
+  it('outside a read the tray and the editor hear the same publish', () => {
+    resetBookStore()
+    const pool = vi.fn()
+    const general = vi.fn()
+    const offPool = subscribeBookPool(pool)
+    const offGeneral = subscribeBookStore(general)
+    enqueue(0, 5)
+    vi.advanceTimersByTime(250)
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(5)
+    expect(pool.mock.calls.length).toBeGreaterThan(0)
+    expect(general.mock.calls.length).toBe(pool.mock.calls.length)
+    offPool()
+    offGeneral()
+  })
+
+  it("a beat's waiting patches land with its photos in one new assets map", () => {
+    readingWith(100)
+    enqueue(100, 1)
+    for (let i = 0; i < 100; i++) {
+      patchAssetRecord(`p${String(i)}`, {
+        contentHash: i.toString(16).padStart(64, '0'),
+      })
+    }
+    const before = getBookStoreSnapshot().book.assets
+    vi.advanceTimersByTime(250)
+    const after = getBookStoreSnapshot().book
+    expect(after.assets).not.toBe(before)
+    expect(after.gallery).toHaveLength(101)
+    expect(after.assets.p99?.contentHash).toBe(
+      (99).toString(16).padStart(64, '0'),
+    )
+    expect(after.assets.p100?.relativePath).toBe('trip/IMG_100.jpg')
+  })
+})
+
+describe('getAssetTimeMs', () => {
+  afterEach(() => {
+    resetBookStore()
+  })
+
+  it('reads the capture time, then the record a patch makes anew', () => {
+    resetBookStore()
+    const base = getBookStoreSnapshot().book
+    resetBookStore({
+      book: {
+        ...base,
+        assets: { a: record(0, '2024-05-01T10:00:00Z') },
+        gallery: ['a'],
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    expect(getAssetTimeMs('a')).toBe(Date.parse('2024-05-01T10:00:00Z'))
+    expect(getAssetTimeMs('a')).toBe(Date.parse('2024-05-01T10:00:00Z'))
+    patchAssetRecord('a', { capturedAt: '2025-01-02T03:04:05Z' })
+    expect(getAssetTimeMs('a')).toBe(Date.parse('2025-01-02T03:04:05Z'))
+    expect(getAssetTimeMs('none')).toBeNull()
+  })
+})

@@ -36,6 +36,7 @@ import {
   setAssetSessionMeta,
   setImportRunning,
   subscribeAssetRemovals,
+  subscribeBookPool,
   subscribeBookStore,
   subscribeGallery,
   subscribeSpread,
@@ -1153,7 +1154,8 @@ describe('bookStore', () => {
     rafQueue.shift()?.(0)
     setImportRunning(true, 2)
     const listener = vi.fn()
-    subscribeBookStore(listener)
+    // during a read the tray's channel hears each frame; the rest of the editor catches up later
+    subscribeBookPool(listener)
     listener.mockClear()
     rafQueue.length = 0
 
@@ -1291,7 +1293,7 @@ describe('bookStore', () => {
     rafQueue.shift()?.(0)
     setImportRunning(true, 1)
     const listener = vi.fn()
-    subscribeBookStore(listener)
+    subscribeBookPool(listener)
     listener.mockClear()
     rafQueue.length = 0
 

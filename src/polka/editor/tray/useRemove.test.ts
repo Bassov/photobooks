@@ -188,6 +188,19 @@ describe('useRemove', () => {
     expect(editorToasts.visible[0]?.action).toBeUndefined()
   })
 
+  it('keeps the leaving list itself across renders: the strip keeps its cached rows', () => {
+    const { result, rerender } = draw()
+    const idle = result.current.leaving
+    rerender({ photos: [...PHOTOS] })
+    expect(result.current.leaving).toBe(idle)
+    act(() => {
+      result.current.remove(['c'])
+    })
+    const leaving = result.current.leaving
+    rerender({ photos: PHOTOS.filter((p) => p.id !== 'c') })
+    expect(result.current.leaving).toBe(leaving)
+  })
+
   it('keeps the tiles as leaving for 240 ms, then lets them go', () => {
     const { result, rerender } = draw()
     act(() => {

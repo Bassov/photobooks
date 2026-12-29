@@ -23,6 +23,7 @@ import {
   resetBookStore,
   setImportRunning,
   settleAssetPatches,
+  subscribeBookPool,
   subscribeBookStore,
   subscribeGallery,
   subscribeSpread,
@@ -90,10 +91,12 @@ describe('asset patches during an import', () => {
     vi.unstubAllGlobals()
   })
 
-  it('applies 1,000 patches of one frame as one new assets object', () => {
+  it('applies 1,000 patches of one beat as one new assets object', () => {
+    // past the read's first screen the patches ride the store's 250 ms beat
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const ids = startImportWith(1000)
     const listener = vi.fn()
-    subscribeBookStore(listener)
+    subscribeBookPool(listener)
     const before = getBookStoreSnapshot().book.assets
     const seen = new Set<object>()
     for (const [i, id] of ids.entries()) {
@@ -103,7 +106,7 @@ describe('asset patches during an import', () => {
     expect(seen).toEqual(new Set([before]))
     expect(listener).not.toHaveBeenCalled()
 
-    runFrame()
+    vi.advanceTimersByTime(250)
     const after = getBookStoreSnapshot().book.assets
     expect(after).not.toBe(before)
     seen.add(after)
@@ -111,6 +114,7 @@ describe('asset patches during an import', () => {
     expect(listener).toHaveBeenCalledOnce()
     expect(after.p999?.contentHash).toBe((999).toString(16).padStart(64, '0'))
     expect(after.p999?.relativePath).toBe('trip/IMG_999.jpg')
+    vi.useRealTimers()
   })
 
   it('every reader sees a patch right after it is made', () => {

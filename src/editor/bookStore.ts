@@ -172,6 +172,8 @@ const waitingAssetPatches = new Map<string, Partial<Asset>>()
 const droppedImportIds = new Set<string>()
 
 const galleryListeners = new Set<Listener>()
+/** Told of every publish at once, a read's portions too ({@link emitPool}). */
+const poolListeners = new Set<Listener>()
 
 const DEFAULT_ASPECT = 1
 let galleryAspectsSnapshot: readonly number[] = Object.freeze([])
@@ -212,10 +214,43 @@ function assetPatchNoOp(
 }
 
 function emit(): void {
+  clearTimeout(poolCatchUpTimer)
+  poolCatchUpTimer = undefined
   syncBookUsedDecodeIds(state.book)
+  for (const listener of poolListeners) {
+    listener()
+  }
   for (const listener of listeners) {
     listener()
   }
+}
+
+/**
+ * While a folder is read, how long the store's other subscribers may go
+ * without hearing of the photos read meanwhile (read-leaves-the-editor-free).
+ */
+const POOL_CATCH_UP_MS = 500
+let poolCatchUpTimer: ReturnType<typeof setTimeout> | undefined
+
+/**
+ * Publish a change of the photo pool alone (gallery, asset records, session
+ * meta) that the read made: its own subscribers ({@link subscribeBookPool},
+ * the tray) hear it now; the others once within {@link POOL_CATCH_UP_MS}, or
+ * sooner with any other publish. Outside a read every subscriber hears it.
+ */
+function emitPool(): void {
+  if (!state.importRunning) {
+    emit()
+    return
+  }
+  syncBookUsedDecodeIds(state.book)
+  for (const listener of poolListeners) {
+    listener()
+  }
+  poolCatchUpTimer ??= setTimeout(() => {
+    poolCatchUpTimer = undefined
+    emit()
+  }, POOL_CATCH_UP_MS)
 }
 
 /**
@@ -249,23 +284,32 @@ function applyWaitingAssetPatches(): void {
 let emitCoalesceRaf: number | null = null
 
 function scheduleEmit(): void {
+  // at the read's pace the patches go with the beat's flush: one copy of `assets` for both
+  if (readPace()) {
+    scheduleFlush()
+    return
+  }
   if (emitCoalesceRaf !== null) {
     return
   }
   emitCoalesceRaf = requestAnimationFrame(() => {
     emitCoalesceRaf = null
     applyWaitingAssetPatches()
-    emit()
+    emitPool()
   })
 }
 
-/** Every waiting patch scheduled this frame's emit: none waits without it. */
+function cancelScheduledEmit(): void {
+  if (emitCoalesceRaf !== null) cancelAnimationFrame(emitCoalesceRaf)
+  emitCoalesceRaf = null
+}
+
+/** Every waiting patch, scheduled for this frame or for the read's next beat: none waits after it. */
 function flushScheduledEmit(): void {
-  if (emitCoalesceRaf === null) {
+  if (emitCoalesceRaf === null && waitingAssetPatches.size === 0) {
     return
   }
-  cancelAnimationFrame(emitCoalesceRaf)
-  emitCoalesceRaf = null
+  cancelScheduledEmit()
   applyWaitingAssetPatches()
   emit()
 }
@@ -307,7 +351,13 @@ function adaptFlushScale(costMs: number): void {
  */
 function takePendingMetaBatch(
   galleryIds: readonly string[],
+  all: boolean,
 ): Map<string, AssetSessionMeta> {
+  if (all) {
+    const batch = pendingMeta
+    pendingMeta = new Map()
+    return batch
+  }
   const batch = new Map<string, AssetSessionMeta>()
   for (const id of galleryIds) {
     const meta = pendingMeta.get(id)
@@ -380,9 +430,16 @@ function flushPendingGalleryAndMeta(): void {
     return
   }
   const started = performance.now()
-  const ids = pendingGalleryIds.splice(0, GALLERY_FLUSH_CHUNK * flushScale)
-  const metaBatch = takePendingMetaBatch(ids)
-  if (ids.length === 0 && metaBatch.size === 0) {
+  // at the read's pace a beat takes all that waits: one copy of the gallery, `assets` and the meta per beat
+  const all = readPace()
+  const ids = pendingGalleryIds.splice(
+    0,
+    all ? pendingGalleryIds.length : GALLERY_FLUSH_CHUNK * flushScale,
+  )
+  const metaBatch = takePendingMetaBatch(ids, all)
+  // the patches waiting for the beat land with it (`scheduleEmit`)
+  const patches = all && waitingAssetPatches.size > 0
+  if (ids.length === 0 && metaBatch.size === 0 && !patches) {
     if (pendingGalleryIds.length > 0 || pendingMeta.size > 0) {
       scheduleFlush()
     }
@@ -396,6 +453,8 @@ function flushPendingGalleryAndMeta(): void {
       ids,
     )
     galleryChanged = book.gallery !== state.book.gallery
+  } else if (patches) {
+    book = withFlushedAssetRecords(book, ids)
   }
   let sessionMeta = state.sessionMeta
   const metaUpdates: [string, AssetSessionMeta][] = []
@@ -431,10 +490,11 @@ function flushPendingGalleryAndMeta(): void {
   // Gallery / sessionMeta identity changes already bust aspect/name snapshots.
   notifyAffectedSpreads(prev, state)
   if (galleryChanged) {
-    emitGallery()
-  } else {
-    emit()
+    for (const listener of galleryListeners) {
+      listener()
+    }
   }
+  emitPool()
   // Subscribers queue their React render as a microtask during emit; this
   // one runs after it, so the cost covers the render this publish caused.
   queueMicrotask(() => {
@@ -474,14 +534,48 @@ function scheduleFlush(): void {
   // Clear the watchdog in `run` so a stale timer cannot flush a later batch
   // early after rAF already ran and scheduleFlush armed a new pair; the
   // generation check does the same for a stale rAF after the watchdog ran.
+  // At the read's pace the beat's timer alone runs it.
+  if (readPace()) {
+    flushWatchdogTimer = setTimeout(run, READ_BEAT_MS)
+    return
+  }
   requestAnimationFrame(run)
   flushWatchdogTimer = setTimeout(run, FLUSH_RAF_WATCHDOG_MS)
+}
+
+/** Photos in the gallery before a running read goes to its own pace: the first screen of tiles and more. */
+const READ_FIRST_SCREEN = 100
+/** The read's beat, ms: its portions, sizes and patches publish together this often, not each frame. */
+const READ_BEAT_MS = 250
+
+/**
+ * A running read past its first screen of photos publishes at its own pace
+ * (read-leaves-the-editor-free): each publish copies the gallery, `assets`
+ * and the session meta, so publishing per frame (thousands of copies of an
+ * 8,333-photo map) filled the heap and its collections held the main thread
+ * hundreds of ms at 4x. Callers that need the rows at once still flush them
+ * ({@link awaitPendingGalleryFlush}).
+ */
+function readPace(): boolean {
+  return state.importRunning && state.book.gallery.length >= READ_FIRST_SCREEN
 }
 
 export function subscribeBookStore(listener: Listener): () => void {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
+  }
+}
+
+/**
+ * Subscribe to every publish, the portions of a running read included: the
+ * tray shows photos as they are read, while {@link subscribeBookStore}'s
+ * subscribers hear of them at most once a second during a read.
+ */
+export function subscribeBookPool(listener: Listener): () => void {
+  poolListeners.add(listener)
+  return () => {
+    poolListeners.delete(listener)
   }
 }
 
@@ -804,11 +898,21 @@ export function getPlacedAssetIdsSnapshot(): ReadonlySet<string> {
 /** Epoch ms for sort-by-capture: `capturedAt`, else file mtime, else null. */
 export function getAssetTimeMs(assetId: string): number | null {
   const asset = getAssetRecord(assetId)
-  return (
-    parseCapturedAtMs(asset?.capturedAt) ??
-    (typeof asset?.mtimeMs === 'number' ? asset.mtimeMs : null)
-  )
+  if (asset === undefined) return null
+  // a record is never changed in place: its time is parsed once (the tray reads every photo's time again whenever
+  // a size lands while a folder is read; read-leaves-the-editor-free)
+  let time = timeOfRecord.get(asset)
+  if (time === undefined) {
+    time =
+      parseCapturedAtMs(asset.capturedAt) ??
+      (typeof asset.mtimeMs === 'number' ? asset.mtimeMs : null)
+    timeOfRecord.set(asset, time)
+  }
+  return time
 }
+
+/** Each asset record's time, as {@link getAssetTimeMs} read it. */
+const timeOfRecord = new WeakMap<Asset, number | null>()
 
 /** User-initiated gallery removal (placements cascade); file on disk untouched. */
 export function removeAssetFromGallery(assetId: string): void {
@@ -1711,10 +1815,9 @@ export function resetBookStore(next?: BookStoreInit): void {
   waitingAssetPatches.clear()
   droppedImportIds.clear()
   flushScheduled = false
-  if (emitCoalesceRaf !== null) {
-    cancelAnimationFrame(emitCoalesceRaf)
-    emitCoalesceRaf = null
-  }
+  cancelScheduledEmit()
+  clearTimeout(poolCatchUpTimer)
+  poolCatchUpTimer = undefined
   clearTimeout(flushWatchdogTimer)
   flushWatchdogTimer = undefined
   clearTimeout(quietFlushTimer)
