@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import {
   DPI_MIN,
@@ -163,7 +164,7 @@ const breakers: readonly [string, (p: PrintProfileInput) => unknown][] = [
 // re-run these per mutant.
 describe('print profile schema', () => {
   it('parses every valid profile, crop marks default off', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(inputArb, (input) => {
         const parsed = parsePrintProfile(input)
         assert(parsed.ok)
@@ -177,7 +178,7 @@ describe('print profile schema', () => {
   })
 
   it('round-trips through JSON unchanged', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(inputArb, (input) => {
         const first = parsePrintProfile(input)
         assert(first.ok)
@@ -192,7 +193,7 @@ describe('print profile schema', () => {
   })
 
   it.each(breakers)('rejects a profile with %s', (_name, breakIt) => {
-    fc.assert(
+    return assertProperty(
       fc.property(inputArb, (input) => {
         expect(parsePrintProfile(breakIt(input)).ok).toBe(false)
       }),

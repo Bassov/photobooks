@@ -1,4 +1,5 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import { applyBookOp, checkBookInvariants, layerOf } from '../index'
 import type { Frame } from '../schema'
@@ -157,7 +158,7 @@ describe('reorderFrames', () => {
 
   it('keeps relative order of both groups; front / back leave the set contiguous at that end', () => {
     const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.shuffledSubarray(ids),
         fc.subarray(ids),

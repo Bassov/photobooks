@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { PDFDocument } from '@cantoo/pdf-lib'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import fontkit from '@pdf-lib/fontkit'
 import { describe, expect, it } from 'vitest'
 import type { BookFontFamily } from '../../fonts/bookFonts'
@@ -93,7 +94,7 @@ describe('simpleGlyph', () => {
   })
 
   it('writes every rounded point back, contour by contour, 4-byte aligned (PBT)', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(fc.array(contour, { minLength: 1, maxLength: 4 }), (all) => {
         const bytes = simpleGlyph(all.flat())
 

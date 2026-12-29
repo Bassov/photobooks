@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import { expect, test } from 'vitest'
 import {
   CURRENT_SCHEMA_VERSION,
@@ -90,7 +91,7 @@ function migrated(input: unknown): unknown {
  */
 
 test('parse(serialize(book)) round-trips the print fields', () => {
-  fc.assert(
+  return assertProperty(
     fc.property(bookArb, (book) => {
       const result = parseBook(serializeBook(book))
       assert.equal(result.ok, true)
@@ -101,7 +102,7 @@ test('parse(serialize(book)) round-trips the print fields', () => {
 })
 
 test('v10 → v11 adds only the default print fields', () => {
-  fc.assert(
+  return assertProperty(
     fc.property(bookArb.map(asV10), (doc) => {
       expect(migrated(doc)).toEqual({
         ...doc,
@@ -115,7 +116,7 @@ test('v10 → v11 adds only the default print fields', () => {
 })
 
 test('migrate is idempotent and parses as the current shape', () => {
-  fc.assert(
+  return assertProperty(
     fc.property(fc.oneof(bookArb, bookArb.map(asV10)), (doc) => {
       const once = migrated(structuredClone(doc))
       assert.deepStrictEqual(migrated(structuredClone(once)), once)

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import { applyBookOp, checkBookInvariants, type BookOp } from '../core'
 import type { Book, Frame, Spread } from '../core'
 import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
@@ -240,7 +241,7 @@ function step(run: Run, intent: Intent): Run {
 
 describe('live caption anchors under random user ops', () => {
   it('never trip bad-text-anchor, including undo and redo', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(fc.array(intentArb, { maxLength: 40 }), (intents) => {
         let run: Run = { book: initialBook(), history: EMPTY_HISTORY }
         for (const intent of intents) {

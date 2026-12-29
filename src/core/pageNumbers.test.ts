@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import {
   applyBookOp,
   folioText,
@@ -102,7 +103,7 @@ describe('formatPageNumber', () => {
   })
 
   it('roman round-trips 1–999 in canonical form (PBT)', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(fc.integer({ min: 1, max: 999 }), (n) => {
         const upper = formatPageNumber(n, 'upper-roman') ?? ''
         expect(parseRoman(upper)).toBe(n)
@@ -196,7 +197,7 @@ describe('pageNumberItems: A5, margins 15, safe 5', () => {
 
   it('keeps every rect inside its page safe area for margins 0–40 (PBT)', () => {
     const mm = fc.integer({ min: 0, max: 40 })
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.integer({ min: 50, max: 500 }),
         fc.integer({ min: 50, max: 500 }),
@@ -316,7 +317,7 @@ describe('folioText', () => {
   })
 
   it('counts pages − skipped folios and renumbers on reorder (PBT)', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.integer({ min: 1, max: 12 }),
         fc.boolean(),

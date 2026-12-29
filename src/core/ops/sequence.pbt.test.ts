@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { parseBook } from '../parse'
 import type { Book } from '../schema'
 import { applyTemplate } from '../templates/apply'
@@ -46,7 +47,7 @@ function parses(book: Book): void {
 describe('editor command sequences', () => {
   it('keeps the book valid and equal to the model after every step', () => {
     assertAgrees(setup().model, initialBook())
-    fc.assert(
+    return assertProperty(
       fc.property(bookCommands({ parse: parses }), (commands) => {
         fc.modelRun(setup, commands)
       }),
@@ -54,7 +55,7 @@ describe('editor command sequences', () => {
     )
   })
 
-  it('catches a swap that drops a placement and shrinks it', () => {
+  it('catches a swap that drops a placement and shrinks it', async () => {
     const buggy = (book: Book, op: BookOp): Book => {
       const next = applyBookOp(book, op)
       if (op.type !== 'swap' || next === book) {
@@ -66,15 +67,27 @@ describe('editor command sequences', () => {
         frameId: op.frameIdB,
       })
     }
-    const result = fc.check(
-      fc.property(bookCommands({ apply: buggy, parse: parses }), (commands) => {
-        fc.modelRun(setup, commands)
-      }),
-      { seed: runs.seed, numRuns: 1000 },
-    )
-    expect(result.failed).toBe(true)
-    const [shrunk] = result.counterexample ?? [[]]
-    expect([...shrunk].length).toBeLessThanOrEqual(5)
+    // fast-check 5 has no `fc.check`: the run must reject, and the last
+    // failing run is the shrunk counterexample it reports.
+    let shrunkLength: number | undefined
+    await expect(
+      assertProperty(
+        fc.property(
+          bookCommands({ apply: buggy, parse: parses }),
+          (commands) => {
+            try {
+              fc.modelRun(setup, commands)
+            } catch (error) {
+              shrunkLength = [...commands].length
+              throw error
+            }
+          },
+        ),
+        { seed: runs.seed, numRuns: 1000 },
+      ),
+    ).rejects.toThrow()
+    expect(shrunkLength).toBeDefined()
+    expect(shrunkLength).toBeLessThanOrEqual(5)
   }, 30_000)
 
   // Shrunk sequences from past failures are replayed here verbatim.

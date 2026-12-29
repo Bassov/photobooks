@@ -1,5 +1,6 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { getSpreadSizeMm } from '../geometry/spreadSize'
 import { makeBook, makeSpread } from '../testing/fixtures'
 import type { AspectClass } from './aspect'
@@ -133,7 +134,7 @@ describe('layoutsThatSuit', () => {
           pages: fc.constantFrom<1 | 2>(1, 2),
         }),
       )
-    fc.assert(
+    return assertProperty(
       fc.property(arbCase, ({ input, index, pages }) => {
         const book = makeBook({
           settings: {
