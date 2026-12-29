@@ -5,10 +5,13 @@ export type RelinkStatus = AssetMatchStatus
 
 type Listener = () => void
 
-const statuses = new Map<string, RelinkStatus>()
+/** The statuses; once published they are the snapshot, and the next change writes a copy (copy on write): a publish
+ *  makes at most one copy of the Map, however many photos it changes (relink-detect-linear). */
+let statuses = new Map<string, RelinkStatus>()
+let statusesShared = true
 const foundIds = new Set<string>()
 /** Immutable snapshots for useSyncExternalStore (same Map/Set identity never updates). */
-let statusesSnapshot: ReadonlyMap<string, RelinkStatus> = new Map()
+let statusesSnapshot: ReadonlyMap<string, RelinkStatus> = statuses
 let foundSnapshot: ReadonlySet<string> = new Set()
 const listeners = new Set<Listener>()
 let dialogOpen = false
@@ -26,8 +29,17 @@ function emit(): void {
   }
 }
 
+function writableStatuses(): Map<string, RelinkStatus> {
+  if (statusesShared) {
+    statuses = new Map(statuses)
+    statusesShared = false
+  }
+  return statuses
+}
+
 function publishStatuses(): void {
-  statusesSnapshot = new Map(statuses)
+  statusesSnapshot = statuses
+  statusesShared = true
   emit()
 }
 
@@ -117,10 +129,9 @@ export function replaceRelinkStatuses(
   next: ReadonlyMap<string, RelinkStatus>,
 ): void {
   if (sameStatuses(next)) return
-  statuses.clear()
-  for (const [id, status] of next) {
-    statuses.set(id, status)
-  }
+  // the caller may keep and change `next`: the store holds its own copy, which is the publish's one copy
+  statuses = new Map(next)
+  statusesShared = false
   publishStatuses()
 }
 
@@ -128,8 +139,36 @@ export function patchRelinkStatus(assetId: string, status: RelinkStatus): void {
   if (statuses.get(assetId) === status) {
     return
   }
-  statuses.set(assetId, status)
+  writableStatuses().set(assetId, status)
   publishStatuses()
+}
+
+let publishFrame: number | null = null
+
+function cancelPublishFrame(): void {
+  if (publishFrame !== null) {
+    cancelAnimationFrame(publishFrame)
+    publishFrame = null
+  }
+}
+
+/** Drop the statuses of `assetIds`. The store reads them gone at once; the snapshot is published on the next frame,
+ *  once for every drop of that frame: files attach one by one in their own tasks, and a snapshot per file copied
+ *  the whole map of thousands of missing photos per file (relink-detect-linear). Ids without a status change nothing. */
+export function dropRelinkStatuses(assetIds: Iterable<string>): void {
+  let changed = false
+  for (const id of assetIds) {
+    if (statuses.has(id)) {
+      writableStatuses().delete(id)
+      changed = true
+    }
+  }
+  if (!changed || publishFrame !== null) return
+  publishFrame = requestAnimationFrame(() => {
+    publishFrame = null
+    // another publish since the drop already holds it
+    if (!statusesShared) publishStatuses()
+  })
 }
 
 export function problemAssetIds(): string[] {
@@ -154,9 +193,11 @@ export function missingCount(): number {
 
 export function resetRelinkStore(): void {
   progressBatcher.reset()
-  statuses.clear()
+  cancelPublishFrame()
+  statuses = new Map()
+  statusesShared = true
   foundIds.clear()
-  statusesSnapshot = new Map()
+  statusesSnapshot = statuses
   foundSnapshot = new Set()
   dialogOpen = false
   progress = null
