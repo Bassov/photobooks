@@ -63,45 +63,76 @@ const flingToEnd = (page: Page) =>
       }),
   )
 
-/** `COUNT` JPEGs of camera-like decode work (small bodies) and `extra`, read in from the folder `Trip`. */
-async function folderOf(page: Page, extra: readonly Entry[] = []) {
+/** `COUNT` JPEGs of camera-like decode work (small bodies) and `extra`, read in from the folder `Trip`; `photos`
+ *  of them are the book's photos (a damaged file is none). */
+async function folderOf(
+  page: Page,
+  extra: readonly Entry[] = [],
+  photos = COUNT + extra.length,
+) {
   const list = [...entries(COUNT, 'photo', 'jpg'), ...extra]
   await stageBook(page, [smoothJpeg(2400, 1600), heicStub()], list)
   await chooseFolder(page)
-  await settledWith(page, list.length, 240_000)
-  await folderWritten(page, list.length)
+  await settledWith(page, photos, 240_000)
+  await folderWritten(page, photos)
 }
 
-test('a damaged HEIC far outside the view of 1,000 photos is named not added, and its tile is not a photo', async ({
-  page,
-}) => {
-  test.setTimeout(300_000)
-  const heic: Entry = { name: 'zz-phone.heic', body: 1 }
-  await folderOf(page, [heic])
-  const { names } = await bookOf(page)
-  const heicId = Object.keys(names).find((id) => names[id] === heic.name) ?? ''
-  // the strip never scrolled: the HEIC's tile is a thousand tiles away, not drawn
-  expect(await page.locator(STRIP).evaluate((el) => el.scrollLeft)).toBe(0)
-  expect(await inView(page)).not.toContain(heicId)
-  await expect(page.locator(`${STRIP} [data-photo="${heicId}"]`)).toHaveCount(0)
+/** "N not added" names `name` (on the read that met it: as a HEIC Chrome cannot open; a reload names it by the
+ *  folder's remembered failure); no photo of the book or tile of the tray is it. */
+async function namedNotPhoto(page: Page, name: string, asHeic = true) {
   const link = leftOutLink(page)
   await expect(link).toHaveAccessibleName('1 not added', { timeout: 30_000 })
   await link.click()
-  const named = page.getByRole('dialog')
-  await expect(named).toContainText(heic.name)
-  await expect(named).toContainText('HEIC, which Chrome cannot open')
+  const named = page.getByRole('dialog', { name: 'Files not added' })
+  await expect(named).toContainText(name)
+  if (asHeic)
+    await expect(named).toContainText('HEIC, which Chrome cannot open')
   await page.keyboard.press('Escape')
-  // its tile, once drawn, stays without a picture; every JPEG keeps its own
+  await expect(named).toBeHidden()
+  const book = await bookOf(page)
+  expect(book.gallery.map((id) => book.names[id])).not.toContain(name)
+  expect((await trayTiles(page)).map((t) => t.name)).not.toContain(name)
+}
+
+test('a damaged HEIC far outside the view of 1,000 photos is named not added and is never offered as a photo, reloads included', async ({
+  page,
+}) => {
+  test.setTimeout(420_000)
+  const heic: Entry = { name: 'zz-phone.heic', body: 1 }
+  await folderOf(page, [heic], COUNT)
+  // the strip never scrolled: the HEIC would stand a thousand tiles away, not drawn
+  expect(await page.locator(STRIP).evaluate((el) => el.scrollLeft)).toBe(0)
+  await namedNotPhoto(page, heic.name)
+  // the folder's end, drawn: every tile there is a JPEG with its own picture
   await flingToEnd(page)
   await expect
     .poll(
-      async () =>
-        (await trayTiles(page))
-          .filter((t) => t.id === heicId || !t.painted)
-          .map((t) => ({ name: t.name, painted: t.painted })),
+      async () => (await trayTiles(page)).filter((t) => !t.painted).length,
       { timeout: 60_000 },
     )
-    .toEqual([{ name: heic.name, painted: false }])
+    .toBe(0)
+  // a reload keeps it named and out of the tray
+  await saveAndOpen(page, COUNT)
+  await namedNotPhoto(page, heic.name, false)
+})
+
+test('a reload in the middle of the read: the damaged HEIC is still named not added and is no photo', async ({
+  page,
+}) => {
+  test.setTimeout(420_000)
+  const heic: Entry = { name: 'aa-phone.heic', body: 1 }
+  const list = [heic, ...entries(COUNT, 'photo', 'jpg')]
+  await stageBook(page, [smoothJpeg(2400, 1600), heicStub()], list)
+  await chooseFolder(page)
+  // the HEIC, the folder's first file, is named while the read still runs; the page reloads then
+  await expect(leftOutLink(page)).toHaveAccessibleName('1 not added', {
+    timeout: 120_000,
+  })
+  expect((await bookOf(page)).importRunning).toBe(true)
+  await page.reload()
+  await settledWith(page, COUNT, 240_000)
+  await folderWritten(page, COUNT)
+  await namedNotPhoto(page, heic.name, false)
 })
 
 test('a fling to the end of 1,000 photos: the pictures there come first; after idle every thumb is stored, a reload shows them at once', async ({
