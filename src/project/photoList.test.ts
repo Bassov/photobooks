@@ -3,12 +3,18 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { parseBook, serializeBook, type Book } from '../core'
+import { emptiedOnLoad, parseBook, serializeBook, type Book } from '../core'
 import { processBookLoadRequest, type BookLoadResponse } from './fsa/bookLoad'
 import { loadBookTextSync } from './fsa/bookLoadWorkerClient'
 import { createFsaLibraryStorage } from './fsa/fsaLibraryStorage'
 import type { LibraryDirectoryHandle } from './fsa/handles'
-import { BOOK_JSON, BOOKS_DIR, PHOTOS_JSON } from './fsa/layout'
+import {
+  BOOK_JSON,
+  BOOKS_DIR,
+  bookDirectoryExists,
+  PHOTOS_JSON,
+  readPhotoListText,
+} from './fsa/layout'
 import {
   createMemoryDirectory,
   readMemoryFileText,
@@ -18,8 +24,8 @@ import {
   hasPhotoList,
   joinPhotoList,
   mayHavePhotoList,
-  splitPhotoList,
 } from './photoList'
+import { splitPhotoList } from './photoList.test-helpers'
 
 /*
  * A book whose tray lies in `photos.json` (e2e/fixtures/v11-photo-list):
@@ -391,13 +397,88 @@ describe('the four old libraries split and join back equal', () => {
       }),
       ID,
     )
-    expect(rows).toEqual({
-      gallery: ['b', 'a'],
-      assets: { a: { byteSize: 1 }, b: {} },
-    })
+    expect(rows).toEqual([
+      { id: 'b', asset: {} },
+      { id: 'a', asset: { byteSize: 1 } },
+    ])
+    // Each guard on its own: ids that are not a usable key, though a record exists.
+    expect(
+      checkPhotoList(
+        JSON.stringify({
+          version: 1,
+          bookId: ID,
+          gallery: [7, '', '__proto__', 'bad', 'good'],
+          assets: JSON.parse(
+            '{"7":{},"":{},"__proto__":{},"bad":{"widthPx":0},"good":{}}',
+          ) as unknown,
+        }),
+        ID,
+      ),
+    ).toEqual([{ id: 'good', asset: {} }])
     const small = parsed(fixtureJson(BOOK_JSON))
-    const empty = joinPhotoList(small, { gallery: [], assets: {} })
+    const empty = joinPhotoList(small, [])
     expect(empty.gallery).toEqual([ROSE, BENCH])
     expect(empty.assets).toEqual(small.assets)
+  })
+
+  it('splits the fixture book back into its two files', async () => {
+    const { bookJson, photosJson } = splitPhotoList(await open(await library()))
+    expect(bookJson.gallery).toEqual([ROSE, BENCH])
+    expect(Object.keys(bookJson.assets as Json)).toEqual([ROSE, BENCH])
+    expect(photosJson.gallery).toEqual(FULL_TRAY)
+    expect(Object.keys(photosJson.assets).sort()).toEqual([...FULL_TRAY].sort())
+  })
+
+  it('keeps the count of photos the parse emptied on the joined book', () => {
+    const raw = fixtureJson(BOOK_JSON)
+    raw.assets = { [BENCH]: (raw.assets as Json)[BENCH] }
+    raw.gallery = [BENCH]
+    const loaded = loadedBook(
+      processBookLoadRequest({
+        id: 'dead',
+        text: JSON.stringify(raw),
+        photoList: {
+          kind: 'read',
+          text: JSON.stringify(fixtureJson(PHOTOS_JSON)),
+        },
+      }),
+    )
+    expect(loaded.gallery).toEqual([POND, ROSE, GATE, BENCH, HERON])
+    expect(emptiedOnLoad(loaded)).toBe(1)
+  })
+})
+
+describe('reading photos.json', () => {
+  it('gives its text, gone for a missing file or book, and creates nothing', async () => {
+    const root = await library()
+    expect(await readPhotoListText(root, ID)).toEqual({
+      kind: 'read',
+      text: readFileSync(join(FIXTURE, ...LIST_PATH), 'utf8'),
+    })
+    expect(await readPhotoListText(root, 'no-such-book')).toEqual({
+      kind: 'gone',
+    })
+    expect(await bookDirectoryExists(root, 'no-such-book')).toBe(false)
+    const failed = await readPhotoListText(failingOn(root, PHOTOS_JSON), ID)
+    expect(failed).toMatchObject({
+      kind: 'unread',
+      error: { name: 'NotReadableError' },
+    })
+  })
+
+  it('hands the loader a failed read without its error, only for a book that names a list', async () => {
+    const seen: unknown[] = []
+    const root = failingOn(await library(), PHOTOS_JSON)
+    const storage = createFsaLibraryStorage({
+      root,
+      loadBookText: (text, photoList) => {
+        seen.push(photoList)
+        return loadBookTextSync(text, photoList)
+      },
+    })
+    await expect(storage.loadBook(ID)).rejects.toMatchObject({
+      name: 'NotReadableError',
+    })
+    expect(seen).toEqual([{ kind: 'unread' }])
   })
 })

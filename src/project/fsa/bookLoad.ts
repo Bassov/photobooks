@@ -1,4 +1,9 @@
-import { noteEmptiedOnLoad, parseBook, type Book } from '../../core'
+import {
+  emptiedOnLoad,
+  noteEmptiedOnLoad,
+  parseBook,
+  type Book,
+} from '../../core'
 import {
   checkPhotoList,
   hasPhotoList,
@@ -10,7 +15,7 @@ export interface BookLoadRequest {
   id: string
   text: string
   /** `photos.json` beside the book; read only when `book.json` has `photoList`. */
-  photoList?: PhotoListText
+  photoList?: PhotoListText | undefined
 }
 
 export type BookLoadResponse =
@@ -59,8 +64,6 @@ export function processBookLoadRequest(
     return loaded
   }
   const book = joinPhotoList(result.book, rows)
-  if (result.emptied !== undefined) {
-    noteEmptiedOnLoad(book, result.emptied)
-  }
+  noteEmptiedOnLoad(book, emptiedOnLoad(result.book))
   return { ...loaded, book }
 }

@@ -244,7 +244,6 @@ describe('book load worker recovery', () => {
       list,
       undefined,
     ])
-    expect(worker?.posted[1]).not.toHaveProperty('photoList')
     worker?.replyAll()
     await expect(withList).resolves.toMatchObject({ ok: true })
     await expect(bare).resolves.toMatchObject({ ok: true })

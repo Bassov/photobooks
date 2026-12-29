@@ -97,11 +97,7 @@ export function createBookLoadWorker(
       const target = ensureWorker()
       requestCounter += 1
       const id = `book-load-${String(requestCounter)}`
-      const request: BookLoadRequest = {
-        id,
-        text,
-        ...(photoList === undefined ? {} : { photoList }),
-      }
+      const request: BookLoadRequest = { id, text, photoList }
       return new Promise<BookLoadResponse>((resolve, reject) => {
         const timer = setTimeout(() => {
           fail('Book load worker timed out')
@@ -153,7 +149,7 @@ export function loadBookTextSync(
     processBookLoadRequest({
       id: `sync-${String(requestCounter)}`,
       text,
-      ...(photoList === undefined ? {} : { photoList }),
+      photoList,
     }),
   )
 }
