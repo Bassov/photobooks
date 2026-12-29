@@ -182,14 +182,25 @@ async function heapMb(page: Page): Promise<number> {
  * The cause itself, bounded (perf-thumb-warm-slice): after the new-tab reopen the LoAF budget alone no longer tells
  * a tray that mounts every photo from one that mounts its view (CI perf of the old tray: green). So the gate also
  * holds (a) the photo rows mounted in the strip to its view (about 21 at 1440 px; the old tray mounts all 1000) and
- * (b) the live JS heap after a collection (about 44 MB with the drawn window; 207 MB with the old tray). Called
- * outside the LoAF window only: the forced collection is a long task of its own.
+ * (b) the live JS heap after a collection (about 25 MB with the drawn window; 76 MB with the old tray at the reopen).
+ * Before the fling only the rows are counted (`expectRowsBounded`): a forced collection there would clear the
+ * garbage the fling must carry and hide its GC pressure (Q-71: no forced GC). The collection runs only after the
+ * fling and its LoAF judgement (`expectTrayBounded`), where it cannot change what the window saw.
  */
 const MAX_MOUNTED_ROWS = 60
 const MAX_LIVE_HEAP_MB = 100
 
-async function expectTrayBounded(page: Page, label: string): Promise<void> {
+async function expectRowsBounded(page: Page, label: string): Promise<number> {
   const rows = await page.locator(`${STRIP} [data-photo]`).count()
+  console.log(`${label}: ${String(rows)} photo rows mounted`)
+  expect(rows, `${label}: photo rows mounted in the strip`).toBeLessThanOrEqual(
+    MAX_MOUNTED_ROWS,
+  )
+  return rows
+}
+
+async function expectTrayBounded(page: Page, label: string): Promise<void> {
+  const rows = await expectRowsBounded(page, label)
   const client = await page.context().newCDPSession(page)
   await client.send('HeapProfiler.collectGarbage')
   const { usedSize } = await client.send('Runtime.getHeapUsage')
@@ -197,9 +208,6 @@ async function expectTrayBounded(page: Page, label: string): Promise<void> {
   const liveMb = Math.round(usedSize / 1e5) / 10
   console.log(
     `${label}: ${String(rows)} photo rows mounted, live heap ${String(liveMb)} MB`,
-  )
-  expect(rows, `${label}: photo rows mounted in the strip`).toBeLessThanOrEqual(
-    MAX_MOUNTED_ROWS,
   )
   expect(liveMb, `${label}: live JS heap, MB`).toBeLessThanOrEqual(
     MAX_LIVE_HEAP_MB,
@@ -470,7 +478,7 @@ test.describe('frame-budget gates', () => {
       '/?perf=1&holdBulkHydrate=1',
     )
     await applyCpuThrottling(reopened)
-    await expectTrayBounded(reopened, 'polka thumb-warm-slice after the reopen')
+    await expectRowsBounded(reopened, 'polka thumb-warm-slice after the reopen')
     await reopened.evaluate(() => {
       window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
     })
