@@ -112,8 +112,8 @@ type Listener = () => void
 let photoAccessPhase: PhotoAccessPhase = 'idle'
 let photoAccessRefused = false
 let photoFolderChecking = false
-/** Counts the folder checks begun: only the latest one ends the check (a book switch begins another). */
-let folderCheckEpoch = 0
+/** The folder check begun last: only it ends the check (a book switch begins another). */
+let folderCheckOwner: object | null = null
 let photoFolderLabel: string | null = null
 let boundSourceRootId: string | null = null
 /**
@@ -165,8 +165,7 @@ export function resetPhotoRootSessionForTests(): void {
   boundSourceRootId = null
   withheldRelinkRoots.clear()
   photoFolderChecking = false
-  // Stryker disable next-line AssignmentOperator: counting down also leaves a running check's end with nothing to end
-  folderCheckEpoch += 1
+  folderCheckOwner = null
   emit()
 }
 
@@ -189,8 +188,7 @@ function setFolderChecking(checking: boolean): void {
 
 /** Test-only: begin (true) or end (false) a folder check without reading a folder. */
 export function setPhotoFolderCheckingForTests(checking: boolean): void {
-  // Stryker disable next-line AssignmentOperator: counting down also gives this check a number no running one has
-  folderCheckEpoch += 1
+  folderCheckOwner = {}
   setFolderChecking(checking)
 }
 
@@ -202,12 +200,11 @@ export function setPhotoFolderCheckingForTests(checking: boolean): void {
  * check takes over; the earlier one then ends nothing.
  */
 async function runFolderCheck(check: () => Promise<unknown>): Promise<void> {
-  // Stryker disable next-line AssignmentOperator: counting down gives each check its own number just as well
-  folderCheckEpoch += 1
-  const epoch = folderCheckEpoch
+  const mine = {}
+  folderCheckOwner = mine
   setFolderChecking(true)
   /** No later check has begun since this one. */
-  const latest = (): boolean => folderCheckEpoch === epoch
+  const latest = (): boolean => folderCheckOwner === mine
   const end = (): void => {
     if (latest()) {
       setFolderChecking(false)
