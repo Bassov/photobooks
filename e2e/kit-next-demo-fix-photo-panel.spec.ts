@@ -69,11 +69,42 @@ async function photoBox(page: Page) {
   return boxOf((await heroSlot(page)).locator('img'))
 }
 
-/** The slot's painted pixels, as a PNG. */
+/** The slot's painted pixels, as a PNG, once its own picture is drawn: a narrower file of the same photo lies under
+ *  it (`.pk-pic-under`) until the paper's file is there, so one `img`, `data-pic="there"`. */
 async function shot(page: Page, id = 'hero') {
   const slot = await heroSlot(page, id)
+  await expect(slot.locator('img')).toHaveCount(1)
+  await expect(slot.locator('img')).toHaveAttribute('data-pic', 'there')
   await expect(slot.locator('img')).toHaveJSProperty('complete', true)
   return slot.screenshot({ animations: 'disabled' })
+}
+
+/** The share of two shots' pixels that differ by more than raster rounding (a channel off by over 8 of 255): the
+ *  same picture drawn again after Fit (its file decoded at another scale) can come back 1 off in a few pixels. */
+function unlike(page: Page, a: Buffer, b: Buffer) {
+  return page.evaluate(
+    async ([a64, b64]) => {
+      const pixels = async (png: string) => {
+        const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
+        const img = await createImageBitmap(new Blob([bytes]))
+        const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d')
+        if (ctx === null) throw new Error('no 2d context')
+        ctx.drawImage(img, 0, 0)
+        return ctx.getImageData(0, 0, img.width, img.height).data
+      }
+      const [x, y] = [await pixels(a64), await pixels(b64)]
+      if (x.length !== y.length) return 1
+      let off = 0
+      for (let i = 0; i < x.length; i += 4) {
+        const d = [0, 1, 2].map((c) =>
+          Math.abs((x[i + c] ?? 0) - (y[i + c] ?? 0)),
+        )
+        off += Math.max(...d) > 8 ? 1 : 0
+      }
+      return off / (x.length / 4)
+    },
+    [a.toString('base64'), b.toString('base64')] as const,
+  )
 }
 
 async function setZoom(page: Page, value: number) {
@@ -113,13 +144,14 @@ test('Fill ↔ Fit changes the photo painted in the frame', async ({ page }) => 
   const fill = await shot(page, 's1')
   const fitFill = panel(page).getByRole('radiogroup', { name: 'Fill or fit' })
   await fitFill.getByRole('radio', { name: 'Fit' }).click()
+  // Fit: the paper shows in the 11 % beside the whole photo (about a tenth of the frame's pixels change)
   await expect
-    .poll(async () => (await shot(page, 's1')).equals(fill))
-    .toBe(false)
+    .poll(async () => unlike(page, await shot(page, 's1'), fill))
+    .toBeGreaterThan(0.05)
   await fitFill.getByRole('radio', { name: 'Fill' }).click()
   await expect
-    .poll(async () => (await shot(page, 's1')).equals(fill))
-    .toBe(true)
+    .poll(async () => unlike(page, await shot(page, 's1'), fill))
+    .toBe(0)
 })
 
 test('Remove from frame empties the frame on the page', async ({ page }) => {
