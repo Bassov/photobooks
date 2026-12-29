@@ -86,7 +86,10 @@ export const PLACES = 6
  *  and not yet in a frame, then the places still to come. */
 export function readingStrip(photos: readonly TrayPhoto[], run: TrayRun) {
   return {
-    read: photos.slice(0, run.done).map((p) => ({ ...p, placed: false, missing: false })),
+    // a photo already unplaced and not missing is kept as it is: the strip's rows are cached per photo object
+    read: photos
+      .slice(0, run.done)
+      .map((p) => (!p.placed && p.missing !== true ? p : { ...p, placed: false, missing: false })),
     places: Math.min(PLACES, Math.max(0, run.all - run.done)),
   }
 }

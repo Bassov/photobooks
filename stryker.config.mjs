@@ -26,8 +26,6 @@ const config = {
     '!src/**/*.test-helpers.ts',
     '!src/core/testing/**',
     '!src/project/fsa/bookLoad.worker.ts',
-    // Browser FSA dual-path: high NoCoverage; locked by unit + e2e.
-    '!src/assets/scanWalk.ts',
   ],
   ignorePatterns: [
     '.local_dev',

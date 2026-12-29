@@ -4,6 +4,7 @@ import { createMemoryAssetDirectory } from './fsa/memoryDirectory'
 import {
   finalizeMemoryScanEntries,
   SCAN_GET_FILE_CONCURRENCY,
+  SCAN_PORTION_WAIT_MS,
   walkAssetDirectory,
 } from './scanWalk'
 
@@ -41,6 +42,47 @@ function browserDirectory(
     async *entries() {
       for (const child of children) {
         await Promise.resolve()
+        yield child
+      }
+    },
+  } as unknown as FileSystemDirectoryHandle
+}
+
+function namedFileHandle(name: string, getFile: () => Promise<File>) {
+  return { kind: 'file' as const, name, getFile }
+}
+
+/** A browser folder without `entries()`: it lists through `values()` only. */
+function valuesDirectory(
+  name: string,
+  children: readonly { name: string }[],
+): FileSystemDirectoryHandle {
+  return {
+    kind: 'directory',
+    name,
+    getDirectoryHandle: () => Promise.reject(new Error('unused')),
+    async *values() {
+      for (const child of children) {
+        await Promise.resolve()
+        yield child
+      }
+    },
+  } as unknown as FileSystemDirectoryHandle
+}
+
+/** A browser folder that logs `list <path>` as it hands each child over. */
+function loggedDirectory(
+  events: string[],
+  prefix: string,
+  children: readonly (readonly [string, unknown])[],
+): FileSystemDirectoryHandle {
+  return {
+    kind: 'directory',
+    getDirectoryHandle: () => Promise.reject(new Error('unused')),
+    async *entries() {
+      for (const child of children) {
+        await Promise.resolve()
+        events.push(`list ${prefix}${child[0]}`)
         yield child
       }
     },
@@ -152,6 +194,147 @@ describe('scanWalk', () => {
       mtimeMs: 103,
       file: files[3],
     })
+  })
+
+  it('a heard walk lists nested browser folders, also those listed by values() only, and asks a first photo without onFirst', async () => {
+    const deep = new File([new Uint8Array(2)], 'deep.jpg', { lastModified: 5 })
+    const top = new File([new Uint8Array(1)], 'a.jpg', { lastModified: 1 })
+    const root = valuesDirectory('', [
+      valuesDirectory('sub', [
+        namedFileHandle('deep.jpg', () => Promise.resolve(deep)),
+      ]),
+      namedFileHandle('a.jpg', () => Promise.resolve(top)),
+    ])
+    const asked: string[] = []
+    const portions: string[][] = []
+
+    const entries = await walkAssetDirectory(root, '', {
+      isFirst: (path) => {
+        asked.push(path)
+        return true
+      },
+      onPortion: (portion) =>
+        portions.push(portion.map((entry) => entry.relativePath)),
+    })
+
+    expect(asked).toEqual(['sub/deep.jpg'])
+    expect(entries).toEqual([
+      { relativePath: 'a.jpg', byteSize: 1, mtimeMs: 1, file: top },
+      { relativePath: 'sub/deep.jpg', byteSize: 2, mtimeMs: 5, file: deep },
+    ])
+    expect(portions.flat()).toEqual(['a.jpg', 'sub/deep.jpg'])
+  })
+
+  it('a walk nobody hears lists nested browser folders listed by values() only', async () => {
+    const deep = new File([new Uint8Array(2)], 'deep.jpg', { lastModified: 5 })
+    const root = valuesDirectory('', [
+      valuesDirectory('sub', [
+        namedFileHandle('deep.jpg', () => Promise.resolve(deep)),
+      ]),
+    ])
+
+    expect(await walkAssetDirectory(root)).toEqual([
+      { relativePath: 'sub/deep.jpg', byteSize: 2, mtimeMs: 5, file: deep },
+    ])
+  })
+
+  it('a walk nobody hears reads a folder’s files before the listing goes on; a heard one lists first', async () => {
+    const events: string[] = []
+    const logged = (path: string) =>
+      browserFileHandle(() => {
+        events.push(`read ${path}`)
+        return Promise.resolve(new File(['x'], path))
+      })
+    const tree = () =>
+      loggedDirectory(events, '', [
+        [
+          'sub',
+          loggedDirectory(events, 'sub/', [['a.jpg', logged('sub/a.jpg')]]),
+        ],
+        ['x.jpg', logged('x.jpg')],
+      ])
+
+    await walkAssetDirectory(tree())
+    const whole = events.splice(0)
+    await walkAssetDirectory(tree(), '', { onPortion: () => undefined })
+
+    expect(whole).toEqual([
+      'list sub',
+      'list sub/a.jpg',
+      'read sub/a.jpg',
+      'list x.jpg',
+      'read x.jpg',
+    ])
+    expect(events).toEqual([
+      'list sub',
+      'list sub/a.jpg',
+      'list x.jpg',
+      'read sub/a.jpg',
+      'read x.jpg',
+    ])
+  })
+
+  it('a freshly loaded walk sorts what a browser folder lists out of order', async () => {
+    vi.resetModules()
+    const fresh = await import('./scanWalk')
+    const root = browserDirectory(
+      ['c.jpg', 'a.jpg', 'b.jpg'].map(
+        (name) =>
+          [
+            name,
+            browserFileHandle(() => Promise.resolve(new File(['x'], name))),
+          ] as const,
+      ),
+    )
+
+    const whole = await fresh.walkAssetDirectory(root)
+    const heard = await fresh.walkAssetDirectory(root, '', {
+      onPortion: () => undefined,
+    })
+
+    expect(whole.map((entry) => entry.relativePath)).toEqual([
+      'a.jpg',
+      'b.jpg',
+      'c.jpg',
+    ])
+    expect(heard.map((entry) => entry.relativePath)).toEqual([
+      'a.jpg',
+      'b.jpg',
+      'c.jpg',
+    ])
+  })
+
+  it('hands a portion over once exactly the portion wait has passed', async () => {
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const root = browserDirectory([
+      [
+        'a.jpg',
+        browserFileHandle(() => {
+          now = SCAN_PORTION_WAIT_MS
+          return Promise.resolve(new File(['x'], 'a.jpg'))
+        }),
+      ],
+      [
+        'b.jpg',
+        browserFileHandle(
+          () =>
+            new Promise<File>((resolve) => {
+              setTimeout(() => {
+                resolve(new File(['x'], 'b.jpg'))
+              }, 0)
+            }),
+        ),
+      ],
+    ])
+    const portions: string[][] = []
+
+    await walkAssetDirectory(root, '', {
+      onPortion: (portion) =>
+        portions.push(portion.map((entry) => entry.relativePath)),
+    })
+
+    expect(portions).toEqual([['a.jpg'], ['b.jpg']])
   })
 
   it('sorts memory file tables by relative path', () => {
