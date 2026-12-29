@@ -118,6 +118,21 @@ describe('autoDetect', () => {
     const spy = vi.spyOn(detect, 'detectMissingAssets')
     syncRelinkAutoDetect()
     expect(spy).not.toHaveBeenCalled()
+
+    // another gallery array of the same ids keeps the key; another id makes a new one
+    const withGallery = (gallery: string[]) => {
+      const s = getBookStoreSnapshot()
+      resetBookStore({ ...s, book: { ...s.book, gallery } })
+    }
+    withGallery(['a1'])
+    syncRelinkAutoDetect()
+    expect(spy).not.toHaveBeenCalled()
+    withGallery(['a1', 'b2'])
+    syncRelinkAutoDetect()
+    expect(spy).toHaveBeenCalledTimes(1)
+    withGallery(['a1'])
+    syncRelinkAutoDetect()
+    expect(spy).toHaveBeenCalledTimes(2)
   })
 
   it('skips when restorePending or permission-required', () => {
