@@ -523,11 +523,11 @@ function mergePatches(
 async function flushPatches(
   sourceRootId: string,
   queue: RootWriteQueue,
-): Promise<void> {
+): Promise<StorageResult<void>> {
   const { patches, waiters } = takePending(queue)
   if (patches.length === 0) {
     // A walk persist or an earlier flush already wrote them.
-    return
+    return { ok: true, value: undefined }
   }
   const got = await readStoredManifest(sourceRootId, queue.options)
   // Missing manifest → seed one so later scans can merge.
@@ -541,23 +541,27 @@ async function flushPatches(
   for (const resolve of waiters) {
     resolve(result)
   }
+  return result
 }
 
 /** Queue a write of whatever is pending when it runs (none → no write). */
-function requestFlush(queue: RootWriteQueue): Promise<void> {
+function requestFlush(queue: RootWriteQueue): Promise<StorageResult<void>> {
   return runSerialized(queue, () => flushPatches(queue.sourceRootId, queue))
 }
 
 /**
  * Write every unwritten patch of this IDB now (one write per root).
- * Call when the book is left; page hide already does it.
+ * Call when the book is left; page hide already does it. The first failed
+ * root write is the result (the other roots are still written).
  */
-export function flushFolderManifestPatches(
+export async function flushFolderManifestPatches(
   options?: SourceRootEntryIndexOptions,
-): Promise<void> {
+): Promise<StorageResult<void>> {
   const roots = writeQueues.get(idbKeyOf(options))
-  const runs = [...(roots?.values() ?? [])].map(requestFlush)
-  return Promise.all(runs).then(() => undefined)
+  const results = await Promise.all(
+    [...(roots?.values() ?? [])].map(requestFlush),
+  )
+  return results.find((r) => !r.ok) ?? { ok: true, value: undefined }
 }
 
 let pageHideInstalled = false

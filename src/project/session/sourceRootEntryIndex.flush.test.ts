@@ -259,6 +259,22 @@ describe('folder record write cadence', () => {
     expect(stored?.entries['p-3.jpg']?.width).toBe(103)
   })
 
+  it('flushFolderManifestPatches reports a failed write; nothing pending is ok', async () => {
+    const mod = await freshModule()
+    const idb = countingIdb()
+    const scanned = scannedPaths(2)
+    const idle = mod.flushFolderManifestPatches({ entryIndexIdb: idb })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(await idle).toEqual({ ok: true, value: undefined })
+
+    idb.set = () => Promise.reject(new Error('quota'))
+    const patched = Promise.all(patchAll(mod, 'root-fail', scanned, idb))
+    const flushed = mod.flushFolderManifestPatches({ entryIndexIdb: idb })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(await flushed).toMatchObject({ ok: false })
+    expect((await patched).every((r) => (r as { ok: boolean }).ok)).toBe(false)
+  })
+
   it('a reload mid-read loses only unwritten patches; the next scan completes the record', async () => {
     const store = new Map<string, unknown>()
     const before = await freshModule()
@@ -412,6 +428,6 @@ describe('folder record write cadence', () => {
     ).toHaveLength(1)
     await expect(
       mod.flushFolderManifestPatches({ entryIndexIdb: countingIdb() }),
-    ).resolves.toBeUndefined()
+    ).resolves.toEqual({ ok: true, value: undefined })
   })
 })
