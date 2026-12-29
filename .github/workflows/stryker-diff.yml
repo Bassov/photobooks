@@ -20,7 +20,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Node and pnpm
-        uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.27
+        uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.30
 
       # A PR mutates its changed files of the risky list only
       # (scripts/stryker-scope.mjs); stryker-full mutates the rest by night and
@@ -59,7 +59,7 @@ jobs:
 
       - name: Pack mutation section
         if: always()
-        uses: Bassov/ts-agent-rig/.github/actions/report-section-pack@v0.2.27
+        uses: Bassov/ts-agent-rig/.github/actions/report-section-pack@v0.2.30
         with:
           section: mutation
           step-outcome: ${{ steps.mutate.outcome }}
@@ -71,7 +71,7 @@ jobs:
   ci-comment:
     needs: stryker-diff
     if: always() && github.event_name == 'pull_request' && needs['stryker-diff'].result != 'cancelled'
-    uses: Bassov/ts-agent-rig/.github/workflows/ci-report-comment.yml@v0.2.27
+    uses: Bassov/ts-agent-rig/.github/workflows/ci-report-comment.yml@v0.2.30
     with:
       section: mutation
       artifact-name: ci-section-mutation
