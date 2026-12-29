@@ -75,8 +75,12 @@ async function answer(
 workerScope.onmessage = (event: MessageEvent<ScanWorkerRequest>) => {
   const request = event.data
   if (request.kind === 'resume') {
-    held.get(request.id)?.()
+    // the id comes from a message: call only a held walk's own resume, never whatever the key finds
+    const resume = held.get(request.id)
     held.delete(request.id)
+    if (typeof resume === 'function') {
+      resume()
+    }
     return
   }
   void (async () => {
