@@ -54,10 +54,14 @@ const scrollTo = (page: Page, to: number) =>
     to,
   )
 
-/** Tiles in the view whose picture is not painted. */
-async function emptyInView(page: Page) {
+/**
+ * Tiles in the view whose picture is not painted. Right after a jump the virtualizer may not have drawn the rows
+ * for the new scroll position yet (it redraws on the scroll event, a frame or more later): the view is then
+ * (nearly) empty of tiles, and that reads as "not settled", never as "no empty tile".
+ */
+async function emptyInView(page: Page): Promise<string[] | 'rows not drawn'> {
   const shown = new Set(await inView(page))
-  expect(shown.size).toBeGreaterThan(3)
+  if (shown.size <= 3) return 'rows not drawn'
   return (await trayTiles(page))
     .filter((t) => shown.has(t.id) && !t.painted)
     .map((t) => t.id)
