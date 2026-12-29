@@ -96,19 +96,14 @@ export function focusOf(
   return ids.length === 0 ? undefined : Math.min(at.index, ids.length - 1)
 }
 
-function leftFrom(view: ViewState): LeftAt | null {
+/** The cell of a view off the whole book: the cover, its endpaper, else its spread (where it stands now, else where
+ *  it stood as it was opened). */
+function leftFrom(view: ViewState): LeftAt {
   if (view.view === 'cover') return { kind: 'cover' }
-  if (view.view === 'endpaper' && view.endpaper !== null)
-    return { kind: 'endpaper', side: view.endpaper }
-  if (view.view === 'spread' && view.spreadId !== null) {
-    const index = getSpreadIdsSnapshot().indexOf(view.spreadId)
-    return {
-      kind: 'spread',
-      spreadId: view.spreadId,
-      index: index >= 0 ? index : openedAt,
-    }
-  }
-  return null
+  if (view.endpaper !== null) return { kind: 'endpaper', side: view.endpaper }
+  const spreadId = view.spreadId ?? ''
+  const index = getSpreadIdsSnapshot().indexOf(spreadId)
+  return { kind: 'spread', spreadId, index: index < 0 ? openedAt : index }
 }
 
 /** `‹ Whole book` and Esc: from a spread, the cover or an endpaper back to the whole book, which focuses that cell

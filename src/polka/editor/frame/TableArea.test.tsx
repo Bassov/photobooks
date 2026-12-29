@@ -63,7 +63,9 @@ function draw() {
 
 describe('TableArea', () => {
   it('a spread opened with the focus lost (its cell gone with the whole book): the table takes it; a kept focus stays', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
     const { rerender } = draw()
+    expect(focus).not.toHaveBeenCalled()
     act(() => {
       open('s1')
     })
@@ -75,6 +77,8 @@ describe('TableArea', () => {
     const table = document.querySelector<HTMLElement>('.po-table-spread')
     expect(document.activeElement).toBe(table)
     expect(table?.tabIndex).toBe(-1)
+    // the camera's view does not scroll to it
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
     cleanup()
     resetView()
     const pager = document.createElement('button')
@@ -86,6 +90,7 @@ describe('TableArea', () => {
     })
     expect(document.activeElement).toBe(pager)
     pager.remove()
+    focus.mockRestore()
   })
 
   it('the Layouts sheet’s sentence stands on the status line when no gesture speaks; a gesture’s line comes first', () => {

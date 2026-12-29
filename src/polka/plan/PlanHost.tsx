@@ -279,7 +279,7 @@ export function PlanHost() {
           onOpenEndpaper={openEndpaper}
           shuffleOff={() => true}
           singlePages
-          {...(focusAt === undefined ? {} : { focusAt })}
+          focusAt={focusAt}
           onOpen={(i) => {
             const id = ids[i]
             if (id !== undefined) open(id)

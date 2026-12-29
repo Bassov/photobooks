@@ -42,15 +42,14 @@ export function TableArea({
   const { view } = useView()
   const trim = useSyncExternalStore(subscribeBookStore, readTrim, readTrim)
   const onTable = useRef<HTMLDivElement>(null)
-  const shown = view === 'spread' || spread ? (turn ?? view) : null
+  const shown = turn ?? view
   // a spread opened from the whole book (Enter on its cell): the cell is gone with the book and the focus with it,
   // so the table takes it and the next Tab reaches the spread's own controls, not the top of the page. Only a focus
-  // that was lost: a pager's button pressed keeps its own.
+  // that was lost: a pager's button pressed keeps its own. (The ref is set on a spread's table only.)
   useLayoutEffect(() => {
     const el = onTable.current
-    if (shown === null || !el) return
-    const at = document.activeElement
-    if (at === null || at === document.body) el.focus({ preventScroll: true })
+    if (el && document.activeElement === document.body)
+      el.focus({ preventScroll: true })
   }, [shown])
   const line = useTableStatus()
   const said = useSheetSaid()

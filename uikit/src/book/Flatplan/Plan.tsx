@@ -62,7 +62,7 @@ export interface PlanViewProps {
   /** The cell that has the keyboard's focus as the book opens: a spread by index (a scenario's WB04), the cover, or
    *  an endpaper by its side (the product's way back from a spread, the cover or an endpaper). The cell is focused
    *  once, as the book mounts, which scrolls it into view before the first paint. */
-  focusAt?: PlanFocus
+  focusAt?: PlanFocus | undefined
   /** The frame's mode (rd-masters M1): in Design 12 px above the grid, its rows 16 apart, and each spread's `tag`
    *  at the right end of its label. Default Arrange: as rd-book's, no tag. */
   mode?: FrameMode
