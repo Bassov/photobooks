@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { pageLabel, type Book } from '../../../core'
 import { dispatchBookOp, getBookStoreSnapshot } from '../../../editor/bookStore'
+import { getPhotoRootSessionSnapshot } from '../../../editor/photoRootSession'
+import { getRelinkStatuses } from '../../../editor/relink/statusStore'
 import type { RemovedPhoto, RemovePhotosDialogProps } from '../../kitBook'
 import type { TrayPhoto } from '../../kitFrame'
 import { say } from '../state/toasts'
@@ -27,6 +29,21 @@ export function pagesOf(book: Book, assetId: string): string | null {
     s.frames.some((f) => f.assetId === assetId),
   )
   return i < 0 ? null : pageLabel(i, book.spreads.length)
+}
+
+/** The photo's file is missing from the book's folder, as the missing files list reads it; a folder that only waits
+ *  for access holds its files still. */
+export function fileMissing(assetId: string): boolean {
+  return (
+    getPhotoRootSessionSnapshot().photoAccessPhase !== 'permission-required' &&
+    getRelinkStatuses().get(assetId) === 'missing'
+  )
+}
+
+/** A photo the question asks about: its pages and whether its file is missing. */
+export function removedPhoto(book: Book, assetId: string): RemovedPhoto {
+  const pages = pagesOf(book, assetId)
+  return fileMissing(assetId) ? { pages, missing: true } : { pages }
 }
 
 /** A tile closing up: its photo as the tray last had it and its place in the tray's photos. */
@@ -117,7 +134,7 @@ export function useRemove(
 
   const remove = (ids: readonly string[]) => {
     const book = getBookStoreSnapshot().book
-    const asked = ids.map((id) => ({ pages: pagesOf(book, id) }))
+    const asked = ids.map((id) => removedPhoto(book, id))
     if (asked.some((p) => p.pages !== null)) setAsking({ ids, photos: asked })
     else go(ids)
   }
