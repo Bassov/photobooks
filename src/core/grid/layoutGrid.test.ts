@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { assert, describe, expect, it } from 'vitest'
 import { resolveParentGrid, spreadParent } from '../parentSpreads'
 import type { Book, ParentSpread, Spread } from '../schema'
@@ -188,7 +189,7 @@ describe('resolveLayoutGrid properties', () => {
   }
 
   it('cells tile the content box', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(arbBook, (a) => {
         const { book, index } = build(a)
         for (const page of resolveLayoutGrid(book, index).pages) {
@@ -216,7 +217,7 @@ describe('resolveLayoutGrid properties', () => {
   })
 
   it('facing pages mirror about the spine', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(arbBook, (a) => {
         const count = Math.max(3, a.spreads)
         const { book } = build({ ...a, spreads: count })
@@ -358,7 +359,7 @@ describe('master (parent) level', () => {
   }
 
   it('effectiveGrid values equal resolveParentGrid; sources name the winning level', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const { book, spread } = build(s)
         const chain = resolveParentGrid(book, spread)
@@ -387,7 +388,7 @@ describe('master (parent) level', () => {
   })
 
   it('every field is spread ?? master ?? book and its source names that level', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         arbGrid,
         fc.option(arbPartial, { nil: undefined }),
@@ -429,7 +430,7 @@ describe('master (parent) level', () => {
   })
 
   it('a master grid edit reaches the cached resolved grid of its spreads', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const { book, index, spread } = build(s)
         resolveLayoutGrid(book, index)

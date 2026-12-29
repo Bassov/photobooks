@@ -2,7 +2,7 @@
   "name": "photobooks-ui-kit",
   "private": true,
   "version": "0.10.0",
-  "description": "Photobooks UI/UX reference kit: one page per roadmap feature with a live demo and UX notes.",
+  "description": "Photobooks UI/UX reference kit: one page per screen and feature with a live demo and UX notes.",
   "type": "module",
   "engines": {
     "node": ">=20.11"

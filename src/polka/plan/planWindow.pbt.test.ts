@@ -1,5 +1,6 @@
 import { fc } from '@fast-check/vitest'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { planWindow } from './planWindow'
 
 /** Rows whose box `[r·stride, r·stride + row)` meets `[top, top + view)`. */
@@ -29,7 +30,7 @@ const input = fc.record({
 
 describe('planWindow (property)', () => {
   it('draws every visible row and at most the visible rows + 2', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(input, (args) => {
         const w = planWindow(args)
         const rows = Math.ceil(args.count / args.columns)

@@ -1,5 +1,6 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { getSpreadPageCount, getSpreadSizeMm } from '../geometry/spreadSize'
 import type { Book } from '../schema'
 import { makeBook, makeSpread } from '../testing/fixtures'
@@ -109,7 +110,7 @@ const WIDE: LayoutSlotPct = { x: 0, y: 0, w: 90, h: 5 }
 
 describe('bestTemplateId with saved templates (PBT)', () => {
   it('picks the first candidate with the best score, builtins first, same shape only', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         arbTarget,
         arbPhotos,
@@ -137,7 +138,7 @@ describe('bestTemplateId with saved templates (PBT)', () => {
   })
 
   it('an exact saved fit wins unless a builtin already fits exactly; the other shape never', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(arbTarget, arbPhotos, ({ book, index }, photos) => {
         const pages = pagesOf(book, index)
         const slots = photos.map((photo) =>
@@ -163,7 +164,7 @@ describe('bestTemplateId with saved templates (PBT)', () => {
   })
 
   it('a saved copy of the builtin pick ties, so the builtin stays', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(arbTarget, arbPhotos, ({ book, index }, photos) => {
         const builtin = bestTemplateId(book, index, photos, [])
         if (!isTemplateId(builtin)) {

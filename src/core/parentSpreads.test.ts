@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import {
   type Book,
@@ -420,7 +421,7 @@ describe('parent resolution (property)', () => {
   }
 
   it('parent None (or unknown) yields the book grid under the spread override', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const { book, spread, parentApplies } = build(s)
         const grid = resolveParentGrid(book, spread)
@@ -444,7 +445,7 @@ describe('parent resolution (property)', () => {
   })
 
   it('hidden / overridden parent items never appear; spread items are always on top', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const { book, spread, parentApplies } = build(s)
         const suppressed = new Set([...s.hiddenIds, ...s.frameCopies])
@@ -486,7 +487,7 @@ describe('parent resolution (property)', () => {
   })
 
   it('guides are parent guides minus hidden / overridden, then copies, then the spread', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const { book, spread, parentApplies } = build(s)
         const suppressed = new Set([...s.hiddenIds, ...s.guideCopies])
@@ -644,7 +645,7 @@ describe('parent overrides ops (property)', () => {
   }
 
   it('override then reset restores the spread; a suppressed item leaves the book', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, pick, (s, id) => {
         const book = build(s)
         const overridden = override(book, id)
@@ -666,7 +667,7 @@ describe('parent overrides ops (property)', () => {
   })
 
   it('hide hides the item and its copy; reset brings the parent item back', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, pick, (s, id) => {
         const book = build(s)
         const hidden = applyBookOp(book, {
@@ -691,7 +692,7 @@ describe('parent overrides ops (property)', () => {
   })
 
   it('reset spread to parent drops every override', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, (s) => {
         const book = build(s)
         const next = applyBookOp(book, {
@@ -714,7 +715,7 @@ describe('parent overrides ops (property)', () => {
   })
 
   it('a parent switch keeps copies as own frames below the own frames, in order', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         scenario,
         fc.constantFrom<string | null>(null, 'p2'),
@@ -764,7 +765,7 @@ describe('parent overrides ops (property)', () => {
   })
 
   it('frame ops edit a copy in place and keep the template', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         scenario,
         fc.constantFrom(...parentFrameIds),
@@ -833,7 +834,7 @@ describe('viewGuides (property)', () => {
     )
 
   it('maps parent guides onto the page, in range, after suppression; keeps the rest', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(scenario, ({ base, parentGuides, ownGuides }) => {
         const index = base.at % base.spreadCount
         const spreads = Array.from({ length: base.spreadCount }, (_, n) =>

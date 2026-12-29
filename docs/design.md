@@ -1,6 +1,6 @@
 # Polka design language
 
-The kit at `/uikit/` (source `uikit/src`) is the source of truth for the interface. Accept and look from `uikit#/demo`. Reference a page with `UI ref: uikit#/screen/<id>`, `uikit#/feature/<slug>`, `uikit#/full/<id>` or `uikit#/components/<section>`. The old kit is kept on the Archive page, `/uikit/#/archive`. The product is still in the old design until phase P rebuilds it: see `docs/design-old.md`.
+The kit at `/uikit/` (source `uikit/src`) is the source of truth for the interface. Accept and look from `uikit#/demo`. Reference a page with `UI ref: uikit#/screen/<id>`, `uikit#/feature/<slug>`, `uikit#/full/<id>` or `uikit#/components/<section>`. The design before Polka is kept as history on the Archive page, `/uikit/#/archive`.
 
 The tables below are written from the kit's files (`uikit/src/styles/tokens.css`, `uikit/src/styles/type.css`, `uikit/src/ui/`, `uikit/src/components-page/sections/`, `uikit/src/pages/index.ts`); `scripts/design-doc.test.mjs` checks that every token, component folder and screen id is named here.
 
@@ -262,4 +262,4 @@ Short, plain, local-first. Prefer verbs users do (“Grant access”, “Open li
 ## Not in the new design
 
 - No radio buttons and no two-ended range slider (program D10.1).
-- No walkthrough until after phase P (program D10.3).
+- No walkthrough yet (program D10.3).

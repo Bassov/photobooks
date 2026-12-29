@@ -88,7 +88,7 @@ export function ArchivePage() {
       <p className="pk-arch-foot">
         The archive’s own address is <code>/uikit/archive/</code>. Its pages keep the addresses they had (
         <code>#/demo</code>, <code>#/feature/&lt;slug&gt;</code>, <code>#/screen/&lt;id&gt;</code>, <code>#/guide</code>
-        ), and the product’s tests and <code>docs/design-old.md</code> cite them until the product is rebuilt.
+        ). The archive is the design before Polka, kept as history.
       </p>
     </div>
   )

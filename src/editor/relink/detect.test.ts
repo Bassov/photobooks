@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { retainAssetSource, resetAssetSources } from '../../photo/assetSources'
+import {
+  releaseAssetSource,
+  retainAssetSource,
+  resetAssetSources,
+} from '../../photo/assetSources'
 import {
   getBookStoreSnapshot,
   patchAssetRecord,
@@ -10,7 +14,7 @@ import {
   resetPhotoRootSessionForTests,
   setPhotoAccessPhaseForTests,
 } from '../photoRootSession'
-import { detectMissingAssets } from './detect'
+import { detectAttachedAssets, detectMissingAssets } from './detect'
 import {
   getRelinkStatus,
   isRelinkDialogOpen,
@@ -29,6 +33,30 @@ function seedBook(gallery: string[], assets: Record<string, object>): void {
     importExpectedCount: 0,
   })
 }
+
+describe('detectAttachedAssets', () => {
+  afterEach(() => {
+    resetRelinkStore()
+    resetAssetSources()
+    resetBookStore()
+  })
+
+  it('takes the mark off only the attached photos that have their File; one let go again stays missing', () => {
+    seedBook(['a', 'b', 'c'], {
+      a: { sourceRootId: 'root', relativePath: 'a.jpg' },
+      b: { sourceRootId: 'root', relativePath: 'b.jpg' },
+      c: { sourceRootId: 'root', relativePath: 'c.jpg' },
+    })
+    detectMissingAssets({ openDialog: false })
+    retainAssetSource('a', new File([new Uint8Array([1])], 'a.jpg'))
+    retainAssetSource('b', new File([new Uint8Array([1])], 'b.jpg'))
+    releaseAssetSource('b')
+    detectAttachedAssets(new Set(['a', 'b']))
+    expect(getRelinkStatus('a')).toBeUndefined()
+    expect(getRelinkStatus('b')).toBe('missing')
+    expect(getRelinkStatus('c')).toBe('missing')
+  })
+})
 
 describe('detectMissingAssets', () => {
   afterEach(() => {

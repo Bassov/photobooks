@@ -1,4 +1,10 @@
+import path from 'node:path'
 import { loadGates } from '@albasov/ts-agent-rig/load-gates'
+import {
+  riskyMutate,
+  srcTopEntries,
+  wantsPrScope,
+} from './scripts/stryker-scope.mjs'
 import { parseShardIndex, shardMutate } from './scripts/stryker-shards.mjs'
 
 const gates = loadGates()
@@ -20,10 +26,8 @@ const config = {
     '!src/**/*.test-helpers.ts',
     '!src/core/testing/**',
     '!src/project/fsa/bookLoad.worker.ts',
-    '!src/editor/photoRootSession.ts',
-    // Browser FSA / e2e doubles: high NoCoverage dual-paths; locked by unit + e2e.
+    // Browser FSA dual-path: high NoCoverage; locked by unit + e2e.
     '!src/assets/scanWalk.ts',
-    '!src/photo/directoryHandleFromFiles.ts',
   ],
   ignorePatterns: [
     '.local_dev',
@@ -55,6 +59,16 @@ const config = {
   // Capped, the runner hits OOM alone and Stryker restarts it (normal runners
   // stay under 1 GB).
   testRunnerNodeArgs: ['--max-old-space-size=1536'],
+}
+
+// PR run (`STRYKER_PR_SCOPE=risky`, set by .github/workflows/stryker-diff.yml):
+// the rig's diff planner reads this `mutate`, so a changed file outside
+// scripts/stryker-scope.mjs RISKY is left to the nightly run.
+if (wantsPrScope(process.env)) {
+  config.mutate = riskyMutate(
+    config.mutate,
+    srcTopEntries(path.join(import.meta.dirname, 'src')),
+  )
 }
 
 // Nightly shard: one slice of `mutate`; the merge job applies `break` once to

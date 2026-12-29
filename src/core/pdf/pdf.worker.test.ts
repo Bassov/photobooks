@@ -1,7 +1,7 @@
 import { PDFDocument } from '@cantoo/pdf-lib'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { fc } from '@fast-check/vitest'
+import { fc, test } from '@fast-check/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { genericPrintProfile } from '../print/genericProfile'
 import type { Book } from '../schema'
@@ -211,44 +211,43 @@ describe('runPdfPaint', () => {
     expect(doneOf(posts.at(-1)?.message).sheets).toBe(2)
   })
 
-  it('posts one progress message per page, in order, then the PDF', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.integer({ min: 0, max: 6 }),
-        fc.integer({ min: 1, max: 16 }),
-        fc.boolean(),
-        async (spreads, min, marks) => {
-          const custom = {
-            ...genericPrintProfile(),
-            id: 'shop',
-            output:
-              spreads % 2 === 0 ? ('pages' as const) : ('spreads' as const),
-            pageCount: { min, step: 1, max: 200 },
-          }
-          const posts = await run({
-            book: makeBook({
-              spreads: Array.from({ length: spreads }, (_, index) =>
-                makeSpread({ id: `s${String(index)}`, frames: [] }),
-              ),
-              printProfile: { id: 'shop', overrides: {} },
-            }),
-            printProfiles: [custom],
-            photos: {},
-            marks,
-          })
+  test.prop(
+    [
+      fc.integer({ min: 0, max: 6 }),
+      fc.integer({ min: 1, max: 16 }),
+      fc.boolean(),
+    ],
+    { seed: gates.pbt.seed, numRuns: 30 },
+  )(
+    'posts one progress message per page, in order, then the PDF',
+    async (spreads, min, marks) => {
+      const custom = {
+        ...genericPrintProfile(),
+        id: 'shop',
+        output: spreads % 2 === 0 ? ('pages' as const) : ('spreads' as const),
+        pageCount: { min, step: 1, max: 200 },
+      }
+      const posts = await run({
+        book: makeBook({
+          spreads: Array.from({ length: spreads }, (_, index) =>
+            makeSpread({ id: `s${String(index)}`, frames: [] }),
+          ),
+          printProfile: { id: 'shop', overrides: {} },
+        }),
+        printProfiles: [custom],
+        photos: {},
+        marks,
+      })
 
-          const { sheets } = doneOf(posts.at(-1)?.message)
-          expect(withoutChunks(posts).slice(0, -1)).toEqual(
-            Array.from({ length: sheets }, (_, index) => ({
-              message: { progress: { painted: index + 1, sheets } },
-              transfer: [],
-            })),
-          )
-        },
-      ),
-      { seed: gates.pbt.seed, numRuns: 30 },
-    )
-  })
+      const { sheets } = doneOf(posts.at(-1)?.message)
+      expect(withoutChunks(posts).slice(0, -1)).toEqual(
+        Array.from({ length: sheets }, (_, index) => ({
+          message: { progress: { painted: index + 1, sheets } },
+          transfer: [],
+        })),
+      )
+    },
+  )
 
   it('answers a worker message with a posted PDF', async () => {
     const posts: unknown[][] = []

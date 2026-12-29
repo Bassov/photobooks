@@ -10,7 +10,7 @@ import {
 } from '@cantoo/pdf-lib'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { fc } from '@fast-check/vitest'
+import { fc, test } from '@fast-check/vitest'
 import { describe, expect, it } from 'vitest'
 import { pagesOf } from '../pages'
 import { genericPrintProfile } from '../print/genericProfile'
@@ -626,24 +626,18 @@ describe('paintBookPdf below the profile minimum', () => {
     }
   })
 
-  it('prints max(book pages, profile minimum) pages', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.integer({ min: 0, max: 8 }),
-        fc.integer({ min: 1, max: 24 }),
-        async (spreads, min) => {
-          const { result, doc } = await paint(
-            bookOf(spreads),
-            withMin(pagesProfile, min),
-            bytes,
-          )
-          const pages = Math.max(pagesOf(spreads), min)
-          expect(result.sheets).toBe(pages)
-          expect(doc.getPageCount()).toBe(pages)
-        },
-      ),
-      { seed: gates.pbt.seed, numRuns: 30 },
+  test.prop([fc.integer({ min: 0, max: 8 }), fc.integer({ min: 1, max: 24 })], {
+    seed: gates.pbt.seed,
+    numRuns: 30,
+  })('prints max(book pages, profile minimum) pages', async (spreads, min) => {
+    const { result, doc } = await paint(
+      bookOf(spreads),
+      withMin(pagesProfile, min),
+      bytes,
     )
+    const pages = Math.max(pagesOf(spreads), min)
+    expect(result.sheets).toBe(pages)
+    expect(doc.getPageCount()).toBe(pages)
   })
 })
 

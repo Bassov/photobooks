@@ -1,4 +1,5 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import { sourceCropRect } from '../geometry/cropRect'
 import {
@@ -132,7 +133,7 @@ describe('moveFrames', () => {
 
   it('PBT: locked never move and each frame equals folding moveFrame', () => {
     const delta = fc.double({ min: -500, max: 500, noNaN: true })
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.array(fc.tuple(fc.boolean(), fc.boolean()), {
           minLength: 1,
@@ -667,9 +668,9 @@ describe('resizeFrameKeepPhoto', () => {
       }),
     )
 
-  it('PBT: the photo stays put unless the clamp acts; Fill always covers', () => {
+  it('PBT: the photo stays put unless the clamp acts; Fill always covers', async () => {
     let idle = 0
-    fc.assert(
+    await assertProperty(
       fc.property(
         frameArb,
         // Handle drags: each rect edge moves by up to 30 mm.

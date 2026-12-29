@@ -47,8 +47,15 @@ jobs:
     if: always() && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # The daily finding is one open issue, edited in place each night.
+      issues: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          # git blame names the PR that brought each finding's line.
+          fetch-depth: 0
 
       - name: Setup Node and pnpm
         uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.27
@@ -69,6 +76,26 @@ jobs:
             pnpm exec ts-rig-ci stryker-summary
           else
             echo "No mutation report produced." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Survivors in day-only files (scripts/stryker-scope.mjs) on lines
+      # brought since the PR check narrowed: a PR no longer mutates them.
+      - name: Daily finding
+        if: always() && hashFiles('reports/mutation/mutation.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          count=$(node scripts/stryker-daily-finding.mjs reports/mutation/mutation.json reports/mutation/finding.md)
+          cat reports/mutation/finding.md >> "$GITHUB_STEP_SUMMARY"
+          title="Daily mutation finding"
+          num=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ "$count" = "0" ]; then
+            if [ -n "$num" ]; then gh issue close "$num" --comment "No finding in $RUN_URL."; fi
+          elif [ -n "$num" ]; then
+            gh issue edit "$num" --body-file reports/mutation/finding.md
+          else
+            gh issue create --title "$title" --body-file reports/mutation/finding.md
           fi
 
       - name: Upload Stryker report

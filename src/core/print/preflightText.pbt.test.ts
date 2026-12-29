@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import {
   PREFLIGHT_RULE_IDS,
   PREFLIGHT_SEVERITIES,
@@ -59,7 +60,7 @@ const inputArb = fc.record({
 
 describe('preflightRows (properties)', () => {
   it('orders rows errors → warnings → info', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(inputArb, ({ issues, colors }) => {
         const ranks = preflightRows({ issues, colors, profile }).map(
           ({ severity }) => PREFLIGHT_SEVERITIES.indexOf(severity),
@@ -71,7 +72,7 @@ describe('preflightRows (properties)', () => {
   })
 
   it('puts every input issue in exactly one row', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(inputArb, ({ issues, colors }) => {
         const rows = preflightRows({ issues, colors, profile })
         const ids = rows.map(({ id }) => id)
@@ -92,7 +93,7 @@ describe('preflightRows (properties)', () => {
   })
 
   it('cover rows have scope cover and no pages, after the interior rows of their severity', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(inputArb, ({ issues, colors }) => {
         const rows = preflightRows({ issues, colors, profile })
         for (const [index, row] of rows.entries()) {
@@ -113,7 +114,7 @@ describe('preflightRows (properties)', () => {
   })
 
   it('lists at most five pages, then +n with n = the rest', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.uniqueArray(pageArb, { minLength: 1, maxLength: 30 }),
         (pages) => {

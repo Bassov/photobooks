@@ -1,5 +1,5 @@
 import { IDBFactory } from 'fake-indexeddb'
-import fc from 'fast-check'
+import { fc, test } from '@fast-check/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sha256HexSync } from '../assets/sha256Sync'
 import {
@@ -206,46 +206,46 @@ describe('runPublish', () => {
     })
   })
 
-  it('a bad key fails, marks hosting failed, and no post carries a credential', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.stringMatching(/^[A-Za-z0-9]{20,30}$/),
-        fc.stringMatching(/^[A-Za-z0-9/+=]{40,50}$/),
-        async (accessKeyId, secretAccessKey) => {
-          const credentials = { ...CREDENTIALS, accessKeyId, secretAccessKey }
-          const factory = await connected(credentials)
-          const r2 = createFakeR2()
-          r2.setOverride((method) =>
-            method === 'PUT' ? s3Error(403, 'InvalidAccessKeyId') : undefined,
-          )
-          const publishRequest = request('book-a')
+  test.prop(
+    [
+      fc.stringMatching(/^[A-Za-z0-9]{20,30}$/),
+      fc.stringMatching(/^[A-Za-z0-9/+=]{40,50}$/),
+    ],
+    { numRuns: 5 },
+  )(
+    'a bad key fails, marks hosting failed, and no post carries a credential',
+    async (accessKeyId, secretAccessKey) => {
+      const credentials = { ...CREDENTIALS, accessKeyId, secretAccessKey }
+      const factory = await connected(credentials)
+      const r2 = createFakeR2()
+      r2.setOverride((method) =>
+        method === 'PUT' ? s3Error(403, 'InvalidAccessKeyId') : undefined,
+      )
+      const publishRequest = request('book-a')
 
-          const posts = await run(publishRequest, factory, r2)
+      const posts = await run(publishRequest, factory, r2)
 
-          expect(posts.at(-1)?.message).toEqual({
-            failed: {
-              code: 'key',
-              status: 403,
-              message:
-                "Cloudflare doesn't recognise this key. It may have been deleted or rolled. Replace the token.",
-              sent: 0,
-              total: expect.any(Number),
-            },
-          })
-          expect(await createCredentialStore(factory).loadStatus()).toEqual({
-            checkedAtMs: NOW.getTime(),
-            ok: false,
-            code: 'key',
-            message: expect.any(String),
-          })
-          const wire = JSON.stringify([publishRequest, ...posts])
-          expect(wire).not.toContain(secretAccessKey)
-          expect(wire).not.toContain(accessKeyId)
+      expect(posts.at(-1)?.message).toEqual({
+        failed: {
+          code: 'key',
+          status: 403,
+          message:
+            "Cloudflare doesn't recognise this key. It may have been deleted or rolled. Replace the token.",
+          sent: 0,
+          total: expect.any(Number),
         },
-      ),
-      { numRuns: 5 },
-    )
-  })
+      })
+      expect(await createCredentialStore(factory).loadStatus()).toEqual({
+        checkedAtMs: NOW.getTime(),
+        ok: false,
+        code: 'key',
+        message: expect.any(String),
+      })
+      const wire = JSON.stringify([publishRequest, ...posts])
+      expect(wire).not.toContain(secretAccessKey)
+      expect(wire).not.toContain(accessKeyId)
+    },
+  )
 
   it('a 503 failure leaves the hosting status unchanged', async () => {
     const factory = await connected()

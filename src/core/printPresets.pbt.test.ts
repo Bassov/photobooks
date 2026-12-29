@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import {
   bookPrintProfile,
   genericPrintProfile,
@@ -23,7 +24,7 @@ const mm = fc.double({ min: 0, max: 20, noNaN: true })
 
 describe('profile resolution order (property, D6)', () => {
   it('built-in → library custom → snapshot → Generic with an issue', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.boolean(),
         fc.boolean(),
@@ -63,7 +64,7 @@ describe('profile resolution order (property, D6)', () => {
 
 describe('setPrintProfile (property, D4)', () => {
   it('clamps the bleed, takes the safe margin, keeps the rest and is idempotent', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(mm, mm, mm, mm, (bleedMm, a, b, safeMarginMm) => {
         const profile = makeCustomPrintProfile({
           bleedMinMm: Math.min(a, b),

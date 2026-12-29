@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
+import { assertProperty } from '../../../testFixtures/assertProperty.test-helpers'
 import type { ResolvedItem, ResolvedSpread } from '../../../core'
 import { paperFrames, slotFrames } from './frames'
 
@@ -85,7 +86,7 @@ describe('paperFrames', () => {
   })
 
   it('scales back to the frame in mm (property)', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.integer({ min: 0, max: 400 }),
         fc.integer({ min: 0, max: 150 }),

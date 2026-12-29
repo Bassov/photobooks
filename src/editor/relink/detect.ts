@@ -1,11 +1,53 @@
+import type { Asset } from '../../core'
 import { getAssetSource } from '../../photo/assetSources'
 import { getBookStoreSnapshot } from '../bookStore'
 import { withheldPhotoRootId } from '../photoRootSession'
 import {
+  dropRelinkStatuses,
   replaceRelinkStatuses,
   setRelinkDialogOpen,
   type RelinkStatus,
 } from './statusStore'
+
+/** A gallery photo with durable identity, no live session File, and not in a folder Chrome withholds. */
+export function isMissingAsset(
+  asset: Asset | undefined,
+  assetId: string,
+  withheld: string | null,
+): boolean {
+  if (asset === undefined) {
+    return false
+  }
+  const hasIdentity =
+    asset.contentHash !== undefined ||
+    asset.relativePath !== undefined ||
+    asset.sourceRootId !== undefined
+  if (!hasIdentity) {
+    return false
+  }
+  if (getAssetSource(assetId) !== undefined) {
+    return false
+  }
+  // with no withheld folder (null) no photo's root (a string or none) is it
+  return asset.sourceRootId !== withheld
+}
+
+/**
+ * Mark only the photos whose File just attached: each one that is no longer missing loses its mark.
+ * A file attaching costs that file's photo, not a walk of the whole gallery (relink-detect-linear). The caller
+ * (`syncRelinkAutoDetect`) calls it only out of an import, like the full detect.
+ */
+export function detectAttachedAssets(assetIds: ReadonlySet<string>): void {
+  const assets = getBookStoreSnapshot().book.assets
+  const withheld = withheldPhotoRootId()
+  const found: string[] = []
+  for (const assetId of assetIds) {
+    if (!isMissingAsset(assets[assetId], assetId, withheld)) {
+      found.push(assetId)
+    }
+  }
+  dropRelinkStatuses(found)
+}
 
 /**
  * Mark gallery assets that have durable identity but no live session File as
@@ -28,24 +70,9 @@ export function detectMissingAssets(options?: { openDialog?: boolean }): {
   const withheld = withheldPhotoRootId()
 
   for (const assetId of book.gallery) {
-    const asset = book.assets[assetId]
-    if (asset === undefined) {
-      continue
+    if (isMissingAsset(book.assets[assetId], assetId, withheld)) {
+      next.set(assetId, 'missing')
     }
-    const hasIdentity =
-      asset.contentHash !== undefined ||
-      asset.relativePath !== undefined ||
-      asset.sourceRootId !== undefined
-    if (!hasIdentity) {
-      continue
-    }
-    if (getAssetSource(assetId) !== undefined) {
-      continue
-    }
-    if (withheld !== null && asset.sourceRootId === withheld) {
-      continue
-    }
-    next.set(assetId, 'missing')
   }
 
   replaceRelinkStatuses(next)

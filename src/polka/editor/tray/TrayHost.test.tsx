@@ -197,11 +197,9 @@ describe('TrayHost', () => {
 
     withGallery(gallery)
     expect(installThumbBackgroundWarm).toHaveBeenCalledTimes(1)
-    // a photo the lane fails to decode stays in the tray as the import left it (gray tile, read again when shown;
-    // never dropped or reported not added by the lane)
-    expect(installThumbBackgroundWarm).toHaveBeenCalledWith({
-      keepImportOnFailure: true,
-    })
+    // a photo the lane fails to decode goes to its import, which names it not added: the drawn tiles alone ask, so
+    // the lane is how a file far from the view is named (thumbs-for-drawn-tiles)
+    expect(installThumbBackgroundWarm).toHaveBeenCalledWith()
     // passive: the listener never holds a fling back
     expect(listen).toHaveBeenCalledWith('scroll', expect.any(Function), {
       capture: true,
@@ -607,18 +605,18 @@ describe('TrayHost', () => {
     ).toContain('1 photo is not in')
   })
 
-  it('asks for each photo thumb and shows one that lands', async () => {
+  it('each drawn tile asks for its own thumb and shows one that lands', async () => {
     Object.assign(URL, {
       createObjectURL: () => 'blob:thumb-b',
       revokeObjectURL: () => undefined,
     })
     const { unmount } = draw()
-    expect(vi.mocked(ensureThumb).mock.calls.map(([id]) => id)).toEqual([
-      'a',
-      'b',
-      'c',
-      'd',
-    ])
+    expect(
+      vi
+        .mocked(ensureThumb)
+        .mock.calls.map(([id]) => id)
+        .sort(),
+    ).toEqual(['a', 'b', 'c', 'd'])
     act(() => {
       setThumbUrl('b', new ArrayBuffer(4), 'image/jpeg')
     })
@@ -633,7 +631,7 @@ describe('TrayHost', () => {
         book: { ...book(), gallery: [...book().gallery, 'e'] },
       })
     })
-    expect(vi.mocked(ensureThumb).mock.calls.at(-1)?.[0]).toBe('e')
+    expect(vi.mocked(ensureThumb).mock.calls.map(([id]) => id)).toContain('e')
     // a thumb that lands draws its tile: the tray's photos are not made again, the other tiles keep their pictures
     const lists = vi.mocked(trayPhotos).mock.calls.length
     const other = tileOf('a').querySelector('img')
@@ -654,6 +652,28 @@ describe('TrayHost', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(getThumbPublishGeneration()).toBe(before)
     resetThumbCache()
+  })
+
+  it('with 1,000 photos fewer than 100 thumbs are asked for before the strip scrolls (thumbs-for-drawn-tiles)', () => {
+    const ids = Array.from({ length: 1000 }, (_, i) => `p${String(i)}`)
+    resetBookStore({
+      ...getBookStoreSnapshot(),
+      book: makeBook({
+        assets: Object.fromEntries(
+          ids.map((id) => [id, { widthPx: 3600, heightPx: 2400 }]),
+        ),
+        gallery: ids,
+      }),
+      sessionMeta: new Map(ids.map((id) => [id, meta(`${id}.jpg`)])),
+    })
+    draw()
+    const asked = new Set(vi.mocked(ensureThumb).mock.calls.map(([id]) => id))
+    // the tiles drawn ask, each for its own photo; the warm lane, not the tray, makes the others in idle time
+    expect(asked.size).toBeGreaterThan(0)
+    expect(asked.size).toBeLessThan(100)
+    expect(vi.mocked(ensureThumb).mock.calls.length).toBeLessThan(100)
+    for (const id of asked)
+      expect(document.querySelector(`[data-photo="${id}"]`)).not.toBeNull()
   })
 
   it('keeps the tray height under its key and forgets it on a double click', async () => {
