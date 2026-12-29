@@ -85,16 +85,12 @@ export function droppedErrors(
 /** A run whose count alone moved: the same kind of run over the same photos. */
 function onlyCounted(was: TrayRun | null, now: TrayRun | null): boolean {
   return (
-    was !== null &&
-    now !== null &&
-    was.kind === now.kind &&
-    was.all === now.all &&
-    was.step === now.step
+    was !== null && now !== null && was.kind === now.kind && was.all === now.all
   )
 }
 
-/** Longest wait for a frame that does not come (rAF stops in a background tab), as the book store's. */
-const TICK_WATCHDOG_MS = 32
+/** About a frame: the counts of this long are told as one. */
+const TICK_MS = 16
 
 /**
  * A progress store as the tray watches it (tray-host-renders-per-batch): a read or a check counts each photo, and
@@ -109,33 +105,22 @@ function perFrameTicks<T>(
 ): (listener: () => void) => () => void {
   return (listener) => {
     let told = runOf(read())
-    let frame: number | null = null
-    let watchdog: ReturnType<typeof setTimeout> | undefined
-    const settle = () => {
-      if (frame !== null) cancelAnimationFrame(frame)
-      clearTimeout(watchdog)
-      frame = null
-      watchdog = undefined
-    }
+    let wait: ReturnType<typeof setTimeout> | undefined
     const tell = () => {
-      settle()
+      clearTimeout(wait)
+      wait = undefined
       told = runOf(read())
       listener()
     }
     const offStore = subscribe(() => {
-      if (!onlyCounted(told, runOf(read()))) {
-        tell()
-        return
-      }
-      if (frame !== null) return
-      frame = requestAnimationFrame(tell)
-      watchdog = setTimeout(tell, TICK_WATCHDOG_MS)
+      if (!onlyCounted(told, runOf(read()))) tell()
+      else wait ??= setTimeout(tell, TICK_MS)
     })
     const offBook = subscribeBookStore(() => {
-      if (frame !== null) tell()
+      if (wait !== undefined) tell()
     })
     return () => {
-      settle()
+      clearTimeout(wait)
       offStore()
       offBook()
     }
