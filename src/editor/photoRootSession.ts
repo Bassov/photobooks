@@ -1767,6 +1767,11 @@ export interface FolderImportBatchOptions {
   isCancelled?: () => boolean
   /** Batches of the same folder read already read before this call (a read in portions); the read-hold seam counts on from it. */
   batchOffset?: number
+  /**
+   * More entries of the same read as a walk hands them over: called each time the entries so far are read, `null`
+   * once there are no more. The read stays one run (one set-up of its indexes, one import flag) over the whole walk.
+   */
+  more?: () => Promise<readonly ScannedEntry[] | null>
 }
 
 function toImportResult(result: {
@@ -1832,24 +1837,17 @@ async function batchFiles(
   directory: AssetDirectoryHandle | FileSystemDirectoryHandle,
   slice: readonly ScannedEntry[],
 ): Promise<File[]> {
+  // the slice is one capped batch: its lookups run side by side, the Files keep its order
   const found = await Promise.all(
     slice.map(async (entry) => {
       const walked = entry.file
       if (walked !== undefined && (await stillReadable(walked))) {
         return fileWithRelativePath(walked, entry.relativePath)
       }
-      return null
+      return resolveRelativeFile(directory, entry.relativePath)
     }),
   )
-  const files: File[] = []
-  for (const [i, entry] of slice.entries()) {
-    const file =
-      found[i] ?? (await resolveRelativeFile(directory, entry.relativePath))
-    if (file !== null) {
-      files.push(file)
-    }
-  }
-  return files
+  return found.filter((file): file is File => file !== null)
 }
 
 /**
@@ -1861,21 +1859,39 @@ export async function importScannedEntriesInBatches(
   entries: readonly ScannedEntry[],
   options: FolderImportBatchOptions,
 ): Promise<ImportPhotoResult> {
-  if (entries.length === 0) {
+  const more = options.more
+  if (entries.length === 0 && more === undefined) {
     return { imported: 0, errors: [], skipped: 0 }
   }
   const owner = batchedReadOwner()
   const shouldStop = (): boolean =>
     owner.lost() || options.isCancelled?.() === true
+  // every entry of the read so far: grows as `more` hands the walk's next entries over
+  const queue: ScannedEntry[] = [...entries]
+  let moreToCome = more !== undefined
+  /** Take the walk's next entries once those so far are read; false once the walk has none left. */
+  const takeMore = async (): Promise<boolean> => {
+    const next = moreToCome ? await (more?.() ?? null) : null
+    if (next === null) {
+      moreToCome = false
+      return false
+    }
+    // an empty hand-over is taken too: the loop finds nothing new to read and asks again
+    queue.push(...next)
+    // The rows the walk listed for them are still queued for a frame: they land in the gallery first, so the
+    // read's index (built once) takes them in as appended rows and each file finds its own row, not a new one.
+    await awaitPendingGalleryFlush(yieldForPaint)
+    return true
+  }
   options.onProgress({
-    total: entries.length,
+    total: queue.length,
     completed: 0,
     errors: [],
     running: true,
   })
   // Hold importRunning for the whole multi-wave import so list-first
   // placeholders are not treated as missing between importPhotoFiles calls.
-  setImportRunning(true, entries.length)
+  setImportRunning(true, queue.length)
   let imported = 0
   let skipped = 0
   const errors: ImportFileError[] = []
@@ -1887,57 +1903,47 @@ export async function importScannedEntriesInBatches(
   // One set of path and duplicate indexes for the whole read, not per batch.
   const readIndex = createImportReadIndex()
   try {
-    for (
-      let offset = 0;
-      offset < entries.length;
-      offset += FOLDER_IMPORT_BATCH_SIZE
-    ) {
-      await readHold(batchOffsetOf(options) + offset / FOLDER_IMPORT_BATCH_SIZE)
-      const slice = entries.slice(offset, offset + FOLDER_IMPORT_BATCH_SIZE)
+    let offset = 0
+    let batch = 0
+    for (;;) {
+      if (offset >= queue.length) {
+        // what was handed over is read: take what the walk found meanwhile, in the same run
+        // (a read stopped meanwhile stops at the next batch's check)
+        if (!(await takeMore())) {
+          break
+        }
+        continue
+      }
+      await readHold(batchOffsetOf(options) + batch)
+      batch += 1
+      const start = offset
+      const slice = queue.slice(start, start + FOLDER_IMPORT_BATCH_SIZE)
+      // a batch cut short by the end of what was handed over: the next starts where it ends
+      offset = start + slice.length
+      const total = queue.length
       const files = await batchFiles(directory, slice)
       if (shouldStop()) {
         interrupted = true
         break
       }
       options.onProgress({
-        total: entries.length,
-        completed: Math.min(entries.length, offset + slice.length),
+        total,
+        completed: offset,
         errors: [...errors],
         running: true,
       })
       if (files.length > 0) {
         resolvedAny = true
         const result = await runChromeImport(files, {
-          source: 'folder',
-          sourceRootId: options.sourceRootId,
-          ...(options.libraryBacked !== undefined
-            ? { libraryBacked: options.libraryBacked }
-            : {}),
-          ...(options.listAlreadyEnqueued === true
-            ? { listAlreadyEnqueued: true }
-            : {}),
+          ...folderReadOf(options),
           manageImportRunning: false,
           readIndex,
           awaitPriorHashes,
-          onProgress: (progress) => {
-            if (progress === null) {
-              const moreBatches =
-                offset + FOLDER_IMPORT_BATCH_SIZE < entries.length
-              if (!moreBatches) {
-                options.onProgress(null)
-              }
-              return
-            }
-            options.onProgress({
-              total: entries.length,
-              completed: Math.min(
-                entries.length,
-                offset + Math.max(progress.completed, 1),
-              ),
-              errors: [...errors, ...progress.errors],
-              running: true,
-            })
-          },
+          onProgress: batchProgress(options.onProgress, errors, {
+            start,
+            total,
+            last: () => offset >= queue.length && !moreToCome,
+          }),
           onErrors: (batchErrors) => {
             errors.push(...batchErrors)
             options.onErrors(batchErrors)
@@ -1978,8 +1984,55 @@ export async function importScannedEntriesInBatches(
     options.onProgress(null)
     return { imported: 0, errors: [], skipped: 0 }
   }
-  reportReadEnd(options.onProgress, entries.length, errors)
+  reportReadEnd(options.onProgress, queue.length, errors)
   return { imported, skipped, errors: [...errors] }
+}
+
+/** What every batch of a folder read tells its chrome import: the folder, and how the list was made. */
+function folderReadOf(options: FolderImportBatchOptions): {
+  source: 'folder'
+  sourceRootId: string
+  libraryBacked?: boolean
+  listAlreadyEnqueued?: true
+} {
+  return {
+    source: 'folder',
+    sourceRootId: options.sourceRootId,
+    ...(options.libraryBacked !== undefined
+      ? { libraryBacked: options.libraryBacked }
+      : {}),
+    ...(options.listAlreadyEnqueued === true
+      ? { listAlreadyEnqueued: true }
+      : {}),
+  }
+}
+
+/**
+ * One batch's progress as the whole read's: its count goes on from the batch's `start`; its end clears the line
+ * only when it is the read's `last` batch.
+ */
+function batchProgress(
+  onProgress: FolderImportBatchOptions['onProgress'],
+  errors: readonly ImportFileError[],
+  batch: { start: number; total: number; last: () => boolean },
+): (progress: ImportProgress | null) => void {
+  return (progress) => {
+    if (progress === null) {
+      if (batch.last()) {
+        onProgress(null)
+      }
+      return
+    }
+    onProgress({
+      total: batch.total,
+      completed: Math.min(
+        batch.total,
+        batch.start + Math.max(progress.completed, 1),
+      ),
+      errors: [...errors, ...progress.errors],
+      running: true,
+    })
+  }
 }
 
 /** A read that went to its end: progress clears, or stays up with the files that failed. */

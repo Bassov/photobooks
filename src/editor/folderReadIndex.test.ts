@@ -9,7 +9,9 @@ import * as resolveModule from '../assets/resolveRelativeFile'
 import { stubScanWorker } from '../assets/scanWorkerMock.test-helpers'
 import type { Asset } from '../core'
 import * as bookStore from './bookStore'
+import { enqueueScannedGalleryList } from './enqueueScannedGalleryList'
 import {
+  awaitPendingGalleryFlush,
   getBookStoreSnapshot,
   removeFailedImportAsset,
   resetBookStore,
@@ -171,6 +173,117 @@ describe('a folder read builds its indexes once', () => {
     // Every file found its own placeholder, none minted a second row.
     expect(decoded).toEqual(entries.map((_, i) => `id-${String(i)}`))
     expect(getBookStoreSnapshot().book.gallery).toHaveLength(160)
+  })
+
+  it('reads a walk handed over in portions in one run: each index built once, batches and count on across portions', async () => {
+    const { tree, entries } = await walkedFolder(160)
+    const decoded = stubDecode()
+    const reuseIndex = vi.spyOn(importBodyReads, 'buildReuseIndex')
+    const matcher = vi.spyOn(bookStore, 'getGalleryScanMatcher')
+    // the walk's portions after its first: 40 (a batch cut short at 8), none, then the rest
+    const portions: (readonly ScannedEntry[] | null)[] = [
+      entries.slice(20, 60),
+      [],
+      entries.slice(60),
+      null,
+    ]
+    const more = vi.fn(() => Promise.resolve(portions.shift() ?? null))
+    const held: number[] = []
+    window.__pbHoldRead = (batch) => {
+      held.push(batch)
+      return undefined
+    }
+    const told: { total: number; completed: number }[] = []
+
+    try {
+      const result = await importScannedEntriesInBatches(
+        tree.root,
+        entries.slice(0, 20),
+        {
+          sourceRootId: ROOT,
+          libraryBacked: true,
+          listAlreadyEnqueued: true,
+          more,
+          onProgress: (progress) => {
+            if (progress !== null) told.push(progress)
+          },
+          onErrors: vi.fn(),
+        },
+      )
+      expect(result.errors).toEqual([])
+    } finally {
+      delete window.__pbHoldRead
+    }
+
+    expect(reuseIndex).toHaveBeenCalledTimes(1)
+    expect(matcher).toHaveBeenCalledTimes(1)
+    expect(more).toHaveBeenCalledTimes(4)
+    // 20 = 16 + 4, 40 = 16 + 16 + 8, 100 = 6 × 16 + 4: one batch count over the whole walk
+    expect(held).toEqual(Array.from({ length: 12 }, (_, i) => i))
+    expect(decoded).toEqual(entries.map((_, i) => `id-${String(i)}`))
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(160)
+    const totals = told.map((progress) => progress.total)
+    expect(totals).toEqual([...totals].sort((a, b) => a - b))
+    expect(told.at(-1)).toEqual(
+      expect.objectContaining({ total: 160, completed: 160 }),
+    )
+    expect(getBookStoreSnapshot().importRunning).toBe(false)
+  })
+
+  it('a walk that lists each portion as it hands it over: every file finds its own row, none is added twice', async () => {
+    const { tree, entries } = await walkedFolder(100)
+    // nothing listed yet: each portion's rows are listed as the walk hands it over
+    resetBookStore()
+    stubDecode()
+    const portions = [
+      entries.slice(0, 30),
+      entries.slice(30, 70),
+      entries.slice(70),
+    ]
+    const hand = (): readonly ScannedEntry[] | null => {
+      const portion = portions.shift()
+      if (portion === undefined) {
+        return null
+      }
+      enqueueScannedGalleryList(ROOT, portion)
+      return portion
+    }
+    const first = need(hand() ?? undefined)
+
+    await importScannedEntriesInBatches(tree.root, first, {
+      sourceRootId: ROOT,
+      libraryBacked: true,
+      listAlreadyEnqueued: true,
+      more: () => Promise.resolve(hand()),
+      onProgress: vi.fn(),
+      onErrors: vi.fn(),
+    })
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+
+    const { gallery, assets } = getBookStoreSnapshot().book
+    const paths = gallery.map((id) => assets[id]?.relativePath)
+    expect(paths).toHaveLength(100)
+    expect(new Set(paths).size).toBe(100)
+  })
+
+  it('a read given no entries takes them all from its walk, then ends', async () => {
+    const { tree, entries } = await walkedFolder(3)
+    const decoded = stubDecode()
+
+    const result = await importScannedEntriesInBatches(tree.root, [], {
+      sourceRootId: ROOT,
+      libraryBacked: true,
+      listAlreadyEnqueued: true,
+      more: vi
+        .fn<() => Promise<readonly ScannedEntry[] | null>>()
+        .mockResolvedValueOnce(entries)
+        .mockResolvedValue(null),
+      onProgress: vi.fn(),
+      onErrors: vi.fn(),
+    })
+
+    expect(result.errors).toEqual([])
+    expect(decoded).toEqual(['id-0', 'id-1', 'id-2'])
   })
 
   it('resolves a file changed since the walk again and takes it as it is now', async () => {
