@@ -38,17 +38,28 @@ interface ListContext {
 const byPath = (a: { relativePath: string }, b: { relativePath: string }) =>
   a.relativePath.localeCompare(b.relativePath)
 
+/** A walk heard as it goes (its first photo or its portions); otherwise the whole walk is all it answers. */
+function isHeard(hooks: WalkHooks): boolean {
+  return hooks.onFirst !== undefined || hooks.onPortion !== undefined
+}
+
 /**
- * Walk a directory handle tree into domain scanned entries (worker-safe): the
- * names are listed first (the first photo is met there), then the files are
- * read in the final order, so the portions come in it too (a tray filled from
- * them is in the order a whole walk would give).
+ * Walk a directory handle tree into domain scanned entries (worker-safe). A
+ * walk heard as it goes lists the names first (the first photo is met there),
+ * then reads the files in the final order, so the portions come in it too (a
+ * tray filled from them is in the order a whole walk would give). A walk
+ * nobody hears (a folder check) reads each directory's files as it lists
+ * them, as it always did: listing the whole tree first made a folder check of
+ * thousands of photos finish later (polka-reopen-before-folder-check).
  */
 export async function walkAssetDirectory(
   directory: AssetDirectoryHandle | FileSystemDirectoryHandle,
   prefix = '',
   hooks: WalkHooks = {},
 ): Promise<WalkedEntry[]> {
+  if (!isHeard(hooks)) {
+    return walkWhole(directory, prefix)
+  }
   const context: ListContext = { listed: [], hooks, firstMet: false }
   if (isBrowserDirectoryHandle(directory)) {
     await listBrowserInto(directory, prefix, context)
@@ -199,6 +210,87 @@ async function readListed(
   await Promise.all(Array.from({ length: SCAN_GET_FILE_CONCURRENCY }, lane))
   handOver(1)
   return out
+}
+
+/** The whole walk: each directory's files are read once it is listed (its subdirectories first). */
+async function walkWhole(
+  directory: AssetDirectoryHandle | FileSystemDirectoryHandle,
+  prefix: string,
+): Promise<WalkedEntry[]> {
+  const out: WalkedEntry[] = []
+  if (isBrowserDirectoryHandle(directory)) {
+    await walkBrowserInto(directory, prefix, out)
+  } else {
+    await walkInto(directory, prefix, out)
+  }
+  out.sort(byPath)
+  return out
+}
+
+async function walkInto(
+  directory: AssetDirectoryHandle,
+  prefix: string,
+  out: WalkedEntry[],
+): Promise<void> {
+  const files: PendingFile[] = []
+  for await (const [name, handle] of asAsyncEntries(directory.entries())) {
+    const relativePath = prefix.length > 0 ? `${prefix}/${name}` : name
+    if (isAssetDirectoryHandle(handle)) {
+      await walkInto(handle, relativePath, out)
+      continue
+    }
+    files.push({ relativePath, handle })
+  }
+  await pushScannedFiles(files, out)
+}
+
+async function walkBrowserInto(
+  directory: FileSystemDirectoryHandle,
+  prefix: string,
+  out: WalkedEntry[],
+): Promise<void> {
+  const files: PendingFile[] = []
+  for await (const [name, handle] of browserDirectoryEntries(directory)) {
+    const relativePath = prefix.length > 0 ? `${prefix}/${name}` : name
+    if (handle.kind === 'directory') {
+      await walkBrowserInto(
+        handle as FileSystemDirectoryHandle,
+        relativePath,
+        out,
+      )
+      continue
+    }
+    files.push({ relativePath, handle: handle as FileSystemFileHandle })
+  }
+  await pushScannedFiles(files, out)
+}
+
+/**
+ * `getFile()` one directory's files with bounded parallelism. Entries keep the
+ * live `File` so rescan verify need not resolve each path again.
+ */
+async function pushScannedFiles(
+  files: readonly PendingFile[],
+  out: WalkedEntry[],
+): Promise<void> {
+  // Lanes share one iterator, so each file is taken exactly once.
+  const queue = files.values()
+  const lane = async (): Promise<void> => {
+    for (const { relativePath, handle } of queue) {
+      try {
+        const file = await handle.getFile()
+        out.push({
+          relativePath,
+          byteSize: file.size,
+          mtimeMs: file.lastModified,
+          file,
+        })
+      } catch {
+        // Skip unreadable entries silently: the scan drops them, nothing reports them.
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: SCAN_GET_FILE_CONCURRENCY }, lane))
 }
 
 /** Normalize a pre-listed memory file table into sorted scanned entries. */
