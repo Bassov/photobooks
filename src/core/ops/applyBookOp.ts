@@ -502,30 +502,68 @@ export function applyBookOp(book: Book, op: BookOp): Book {
   return normaliseAnchors(book, applyRaw(book, op))
 }
 
-const GALLERY_OP_TYPES: ReadonlySet<BookOp['type']> = new Set([
+type OpOf<T extends BookOp['type']> = Extract<BookOp, { type: T }>
+
+/** The op a family guard (`opFamily`) lets through. */
+type FamilyOp<Guard> = Guard extends (
+  op: BookOp,
+) => op is OpOf<infer T extends BookOp['type']>
+  ? OpOf<T>
+  : never
+
+/** A type guard for one family of ops, from the family's op types. */
+function opFamily<T extends BookOp['type']>(...types: T[]) {
+  const family: ReadonlySet<BookOp['type']> = new Set(types)
+  return (op: BookOp): op is OpOf<T> => family.has(op.type)
+}
+
+/**
+ * Dispatches an op to its family. Each family's switch is exhaustive over
+ * its types, and the last one takes every op no family above it claims.
+ */
+function applyRaw(book: Book, op: BookOp): Book {
+  if (isGalleryOp(op)) {
+    return applyGalleryOp(book, op)
+  }
+  if (isPlacementOp(op)) {
+    return applyPlacementOp(book, op)
+  }
+  if (isSpreadOp(op)) {
+    return applySpreadOp(book, op)
+  }
+  if (isCoverOp(op)) {
+    return applyCoverOp(book, op)
+  }
+  if (isBookSettingsOp(op)) {
+    return applyBookSettingsOp(book, op)
+  }
+  if (isFrameLookOp(op)) {
+    return applyFrameLookOp(book, op)
+  }
+  if (isGridOp(op)) {
+    return applyGridOp(book, op)
+  }
+  if (isParentOp(op)) {
+    return applyParentOp(book, op)
+  }
+  if (isFrameContentOp(op)) {
+    return applyFrameContentOp(book, op)
+  }
+  if (isFrameGeometryOp(op)) {
+    return applyFrameGeometryOp(book, op)
+  }
+  return applyFrameArrangeOp(book, op)
+}
+
+const isGalleryOp = opFamily(
   'addToGallery',
   'removeFromGallery',
   'removeManyFromGallery',
   'forgetRemovedPhotos',
-] satisfies GalleryOp['type'][])
-
-type GalleryOp = Extract<
-  BookOp,
-  {
-    type:
-      | 'addToGallery'
-      | 'removeFromGallery'
-      | 'removeManyFromGallery'
-      | 'forgetRemovedPhotos'
-  }
->
-
-function isGalleryOp(op: BookOp): op is GalleryOp {
-  return GALLERY_OP_TYPES.has(op.type)
-}
+)
 
 /** The tray's ops: gallery ids, asset records and the removed-files list. */
-function applyGalleryOp(book: Book, op: GalleryOp): Book {
+function applyGalleryOp(book: Book, op: FamilyOp<typeof isGalleryOp>): Book {
   switch (op.type) {
     case 'addToGallery':
       return addToGallery(book, op.assetIds)
@@ -538,10 +576,25 @@ function applyGalleryOp(book: Book, op: GalleryOp): Book {
   }
 }
 
-function applyRaw(book: Book, op: BookOp): Book {
-  if (isGalleryOp(op)) {
-    return applyGalleryOp(book, op)
-  }
+const isPlacementOp = opFamily(
+  'place',
+  'replace',
+  'unplace',
+  'fillSpread',
+  'insertSpreadWithAssets',
+  'fillBook',
+  'setCrop',
+  'setFit',
+  'resetCrop',
+  'swap',
+  'applyTemplate',
+)
+
+/** Photos into frames, their crop and fit, and whole-spread fills. */
+function applyPlacementOp(
+  book: Book,
+  op: FamilyOp<typeof isPlacementOp>,
+): Book {
   switch (op.type) {
     case 'place':
       return placeAsset(book, op.spreadId, op.frameId, op.assetId)
@@ -571,6 +624,20 @@ function applyRaw(book: Book, op: BookOp): Book {
       )
     case 'applyTemplate':
       return applyTemplate(book, op.spreadId, op.templateId)
+  }
+}
+
+const isSpreadOp = opFamily(
+  'addSpread',
+  'removeSpread',
+  'setPageCount',
+  'duplicateSpread',
+  'moveSpread',
+)
+
+/** Spreads added, removed, duplicated or moved; the page count. */
+function applySpreadOp(book: Book, op: FamilyOp<typeof isSpreadOp>): Book {
+  switch (op.type) {
     case 'addSpread': {
       const options: { index?: number; id?: string; templateId?: string } = {}
       if (op.index !== undefined) {
@@ -596,6 +663,19 @@ function applyRaw(book: Book, op: BookOp): Book {
       )
     case 'moveSpread':
       return moveSpread(book, op.spreadId, op.toIndex)
+  }
+}
+
+const isCoverOp = opFamily(
+  'setCoverText',
+  'setCoverPhoto',
+  'setCoverCrop',
+  'removeCoverPhoto',
+  'setCoverStyle',
+)
+
+function applyCoverOp(book: Book, op: FamilyOp<typeof isCoverOp>): Book {
+  switch (op.type) {
     case 'setCoverText':
       return setCoverText(book, op.panel, op.text)
     case 'setCoverPhoto':
@@ -606,6 +686,29 @@ function applyRaw(book: Book, op: BookOp): Book {
       return removeCoverPhoto(book)
     case 'setCoverStyle':
       return setCoverStyle(book, op.patch)
+  }
+}
+
+const isBookSettingsOp = opFamily(
+  'setTrim',
+  'setPrintProfile',
+  'refreshPrintProfile',
+  'setEndpapersEnabled',
+  'setEndpapersSame',
+  'setEndpaperPhoto',
+  'setEndpaperCrop',
+  'setPageColor',
+  'setPageNumbering',
+  'setBookPageNumbers',
+  'setTitle',
+)
+
+/** Book-wide settings: trim, print profile, endpapers, page look, title. */
+function applyBookSettingsOp(
+  book: Book,
+  op: FamilyOp<typeof isBookSettingsOp>,
+): Book {
+  switch (op.type) {
     case 'setTrim':
       return syncPageNumbers(
         setTrim(book, { widthMm: op.widthMm, heightMm: op.heightMm }),
@@ -624,6 +727,33 @@ function applyRaw(book: Book, op: BookOp): Book {
       return setEndpaperCrop(book, op.side, op.crop)
     case 'setPageColor':
       return setPageColor(book, op.color)
+    case 'setPageNumbering':
+      return setPageNumbering(book, op.patch)
+    case 'setBookPageNumbers':
+      return setBookPageNumbers(book, op)
+    case 'setTitle': {
+      if (book.title === op.title) {
+        return book
+      }
+      return { ...book, title: op.title }
+    }
+  }
+}
+
+const isFrameLookOp = opFamily(
+  'setFrameCaption',
+  'setFrameAdjust',
+  'applyFrameStyle',
+  'editFrameStyle',
+  'newFrameStyle',
+)
+
+/** A frame's caption, adjustments and frame styles. */
+function applyFrameLookOp(
+  book: Book,
+  op: FamilyOp<typeof isFrameLookOp>,
+): Book {
+  switch (op.type) {
     case 'setFrameCaption':
       return setFrameCaption(book, op.spreadId, op.frameId, op.caption)
     case 'setFrameAdjust':
@@ -634,6 +764,24 @@ function applyRaw(book: Book, op: BookOp): Book {
       return editFrameStyle(book, op.styleId, op.patch)
     case 'newFrameStyle':
       return newFrameStyleFromFrame(book, op.spreadId, op.frameId, op.name)
+  }
+}
+
+const isGridOp = opFamily(
+  'setBookGrid',
+  'setSpreadGrid',
+  'resetSpreadGrid',
+  'resetSpreadGridFields',
+  'addGuide',
+  'moveGuide',
+  'removeGuide',
+  'applyCustomLayout',
+  'setSpreadBackground',
+)
+
+/** Layout grids, guides, custom layouts and the spread background. */
+function applyGridOp(book: Book, op: FamilyOp<typeof isGridOp>): Book {
+  switch (op.type) {
     // Grid edits reaching a parent move its folios with the margins.
     case 'setBookGrid':
       return syncPageNumbers(setBookGrid(book, op.patch))
@@ -665,6 +813,27 @@ function applyRaw(book: Book, op: BookOp): Book {
       )
     case 'setSpreadBackground':
       return setSpreadBackground(book, op.spreadId, op.color)
+  }
+}
+
+const isParentOp = opFamily(
+  'setSpreadParent',
+  'addParent',
+  'renameParent',
+  'removeParent',
+  'setDefaultParent',
+  'overrideParentFrame',
+  'overrideParentGuide',
+  'hideParentItem',
+  'resetParentItem',
+  'resetSpreadToParent',
+  'moveParentPhotosToSpreads',
+  'setParentPageNumbers',
+)
+
+/** Parents, their items on spreads, and spreads tied to them. */
+function applyParentOp(book: Book, op: FamilyOp<typeof isParentOp>): Book {
+  switch (op.type) {
     case 'setSpreadParent':
       return setSpreadParent(book, op.spreadId, op.parentId)
     case 'addParent':
@@ -689,10 +858,25 @@ function applyRaw(book: Book, op: BookOp): Book {
       return parentPhotosToSpreads(book)
     case 'setParentPageNumbers':
       return setParentPageNumbers(book, op.parentId, op.position)
-    case 'setPageNumbering':
-      return setPageNumbering(book, op.patch)
-    case 'setBookPageNumbers':
-      return setBookPageNumbers(book, op)
+  }
+}
+
+const isFrameContentOp = opFamily(
+  'addFrame',
+  'addTextFrame',
+  'editText',
+  'setTextLive',
+  'setTextAnchor',
+  'setTextStyle',
+  'setTextAlign',
+)
+
+/** New frames and the text of text frames. */
+function applyFrameContentOp(
+  book: Book,
+  op: FamilyOp<typeof isFrameContentOp>,
+): Book {
+  switch (op.type) {
     case 'addFrame':
       return addFrame(book, op.spreadId, op.rect, op.id)
     case 'addTextFrame':
@@ -707,6 +891,27 @@ function applyRaw(book: Book, op: BookOp): Book {
       return setTextStyle(book, op.spreadId, op.frameId, op.styleId)
     case 'setTextAlign':
       return setTextAlign(book, op.spreadId, op.frameId, op.align)
+  }
+}
+
+const isFrameGeometryOp = opFamily(
+  'removeFrames',
+  'pasteFrames',
+  'duplicateFrames',
+  'setFrameRect',
+  'moveFrame',
+  'moveFrames',
+  'resizeFrame',
+  'resizeFrameKeepPhoto',
+  'rotateFrame',
+)
+
+/** Frames removed, pasted, duplicated, moved, resized or rotated. */
+function applyFrameGeometryOp(
+  book: Book,
+  op: FamilyOp<typeof isFrameGeometryOp>,
+): Book {
+  switch (op.type) {
     case 'removeFrames':
       return removeFrames(book, op.spreadId, op.frameIds)
     case 'pasteFrames':
@@ -744,6 +949,28 @@ function applyRaw(book: Book, op: BookOp): Book {
       )
     case 'rotateFrame':
       return rotateFrame(book, op.spreadId, op.frameId, op.rotationDeg)
+  }
+}
+
+/** The ops no family above claims: frame order, locks, align, distribute. */
+type FrameArrangeOp = Exclude<
+  BookOp,
+  FamilyOp<
+    | typeof isGalleryOp
+    | typeof isPlacementOp
+    | typeof isSpreadOp
+    | typeof isCoverOp
+    | typeof isBookSettingsOp
+    | typeof isFrameLookOp
+    | typeof isGridOp
+    | typeof isParentOp
+    | typeof isFrameContentOp
+    | typeof isFrameGeometryOp
+  >
+>
+
+function applyFrameArrangeOp(book: Book, op: FrameArrangeOp): Book {
+  switch (op.type) {
     case 'reorderFrame':
       return reorderFrame(book, op.spreadId, op.frameId, op.move)
     case 'reorderFrames':
@@ -756,11 +983,5 @@ function applyRaw(book: Book, op: BookOp): Book {
       return alignFrames(book, op.spreadId, op.frameIds, op.edge)
     case 'distributeFrames':
       return distributeFrames(book, op.spreadId, op.frameIds, op.axis)
-    case 'setTitle': {
-      if (book.title === op.title) {
-        return book
-      }
-      return { ...book, title: op.title }
-    }
   }
 }
