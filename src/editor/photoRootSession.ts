@@ -1795,16 +1795,14 @@ export async function importScannedEntriesInBatches(
   let moreToCome = more !== undefined
   /** Take the walk's next entries once those so far are read; false once the walk has none left. */
   const takeMore = async (): Promise<boolean> => {
-    while (more !== undefined && moreToCome) {
-      const next = await more()
-      if (next === null) {
-        moreToCome = false
-      } else if (next.length > 0) {
-        queue.push(...next)
-        return true
-      }
+    const next = moreToCome ? await (more?.() ?? null) : null
+    if (next === null) {
+      moreToCome = false
+      return false
     }
-    return false
+    // an empty hand-over is taken too: the loop finds nothing new to read and asks again
+    queue.push(...next)
+    return true
   }
   options.onProgress({
     total: queue.length,
@@ -1831,11 +1829,8 @@ export async function importScannedEntriesInBatches(
     for (;;) {
       if (offset >= queue.length) {
         // what was handed over is read: take what the walk found meanwhile, in the same run
+        // (a read stopped meanwhile stops at the next batch's check)
         if (!(await takeMore())) {
-          break
-        }
-        if (shouldStop()) {
-          interrupted = true
           break
         }
         continue

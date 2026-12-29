@@ -1171,6 +1171,67 @@ describe('a book made at the folder’s first photo', () => {
     resolve.mockRestore()
   })
 
+  it('another book opened while a portion is read: the making is over then, not once the walk ends', async () => {
+    const walk = drivenWalk()
+    let read!: (value: unknown) => void
+    io.importEntries.mockReturnValueOnce(
+      new Promise((resolve) => {
+        read = resolve
+      }),
+    )
+    const made = vi.fn()
+
+    void makeBookFromFolder(folder('Trip')).then(made)
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg')
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledTimes(1)
+    })
+    resetBookStore({
+      book: { ...makeBook(), id: 'other-book' },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    walk.portion('b.jpg')
+    read({ imported: 1, skipped: 0, errors: [] })
+
+    // the walk has not ended
+    await vi.waitFor(() => {
+      expect(made).toHaveBeenCalled()
+    })
+    expect(io.persistIndex).not.toHaveBeenCalled()
+  })
+
+  it('a read with failed files says so, not that files were skipped', async () => {
+    const walk = drivenWalk()
+    io.importEntries.mockResolvedValue({
+      imported: 0,
+      skipped: 0,
+      errors: [
+        createImportFileError({
+          name: 'a.jpg',
+          reason: 'decode-failed',
+          message: 'bad',
+        }),
+      ],
+    })
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg', 'notes.txt')
+    walk.end()
+    await result
+
+    expect(getEditorStatus()).not.toBe('1 non-image file skipped')
+  })
+
   it('a walk that fails after the book opened keeps what was read and the read’s mark', async () => {
     const walk = drivenWalk()
 

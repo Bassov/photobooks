@@ -318,14 +318,18 @@ async function readWalkInPortions(
   const { onImportProgress, onErrors, stillOpen } = read
   let found = 0
   let skipped = 0
-  const say = (progress: ImportProgress): void => {
+  const say = ({
+    completed,
+    errors,
+  }: Pick<ImportProgress, 'completed' | 'errors'>): void => {
     onImportProgress({
-      ...progress,
-      total: Math.max(found, progress.completed, 1),
+      total: Math.max(found, completed, 1),
+      completed,
+      errors,
       running: true,
     })
   }
-  say({ total: 0, completed: 0, errors: [], running: true })
+  say({ completed: 0, errors: [] })
   // Let the tray mount before the first photos land.
   await yieldForPaint()
   await yieldForPaint()
@@ -365,6 +369,7 @@ async function readWalkInPortions(
     },
     onErrors,
   })
+  // another book is open: the read is over now, not when the walk ends
   if (!stillOpen()) {
     return null
   }
