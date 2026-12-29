@@ -14,6 +14,9 @@ import {
 import { detectMissingAssets } from './detect'
 import { shouldDetectOnActivation } from './relinkModel'
 
+/** Files that attach within this long clear their missing marks in one detect. */
+export const RETAIN_DETECT_WAIT_MS = 50
+
 let lastKey = ''
 let installed = false
 let keyedGallery: readonly string[] | null = null
@@ -112,9 +115,19 @@ export function installRelinkAutoDetect(): () => void {
   const unsubBook = subscribeBookStore(() => {
     syncRelinkAutoDetect()
   })
-  // a File that attaches after the last store publish (a rescan's verify after `Allow access`) clears its mark
+  // A File that attaches after the last store publish (a rescan's verify after `Allow access`) clears its mark.
+  // The files of a check attach one by one: one detect (a walk of the gallery and a publish of the marks) per
+  // attach made the check of a reopened book of thousands slower than its tray could clear (thousands read
+  // missing for many seconds; polka-test-library-folder), so the attaches of RETAIN_DETECT_WAIT_MS ask once.
+  let retainTimer: ReturnType<typeof setTimeout> | null = null
   const unsubSources = subscribeAssetSourceRetains(() => {
-    syncRelinkAutoDetect()
+    if (retainTimer !== null) {
+      return
+    }
+    retainTimer = setTimeout(() => {
+      retainTimer = null
+      syncRelinkAutoDetect()
+    }, RETAIN_DETECT_WAIT_MS)
   })
   // Chrome's ask for the photo folder settles after the first detect: its photos are only not yet allowed
   const unsubPhotoRoot = subscribePhotoRootSession(() => {
@@ -124,6 +137,10 @@ export function installRelinkAutoDetect(): () => void {
     unsubSession()
     unsubBook()
     unsubSources()
+    if (retainTimer !== null) {
+      clearTimeout(retainTimer)
+      retainTimer = null
+    }
     unsubPhotoRoot()
     installed = false
   }

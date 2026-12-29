@@ -9,6 +9,7 @@ import {
 import * as projectSession from '../projectSession'
 import {
   installRelinkAutoDetect,
+  RETAIN_DETECT_WAIT_MS,
   relinkDetectKey,
   resetRelinkAutoDetect,
   syncRelinkAutoDetect,
@@ -230,12 +231,13 @@ describe('autoDetect', () => {
       restorePending: false,
       accessPhase: 'idle',
     })
+    vi.useFakeTimers()
     const off = installRelinkAutoDetect()
     try {
       expect(getRelinkStatus('a1')).toBe('missing')
       // `Allow access`: the rescan's verify retains the File after the last publish
       retainAssetSource('a1', new File([new Uint8Array([1])], 'a1.jpg'))
-      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(RETAIN_DETECT_WAIT_MS)
       expect(getRelinkStatus('a1')).toBeUndefined()
     } finally {
       off()
@@ -243,8 +245,57 @@ describe('autoDetect', () => {
     // uninstalled: a retain no longer detects
     const spy = vi.spyOn(detect, 'detectMissingAssets')
     retainAssetSource('a1', new File([new Uint8Array([2])], 'a1.jpg'))
-    await Promise.resolve()
+    await vi.advanceTimersByTimeAsync(RETAIN_DETECT_WAIT_MS)
     expect(spy).not.toHaveBeenCalled()
+    vi.useRealTimers()
+  })
+
+  it('files that attach one by one within the wait clear their marks in one detect', async () => {
+    const ids = ['a1', 'a2', 'a3']
+    resetBookStore({
+      book: {
+        ...getBookStoreSnapshot().book,
+        gallery: ids,
+        assets: Object.fromEntries(
+          ids.map((id) => [
+            id,
+            { sourceRootId: 'root', relativePath: `${id}.jpg` },
+          ]),
+        ),
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    vi.spyOn(projectSession, 'getProjectSessionSnapshot').mockReturnValue({
+      ...projectSession.getProjectSessionSnapshot(),
+      surface: 'editor',
+      bookId: 'book-1',
+      restorePending: false,
+      accessPhase: 'idle',
+    })
+    vi.useFakeTimers()
+    const off = installRelinkAutoDetect()
+    try {
+      const spy = vi.spyOn(detect, 'detectMissingAssets')
+      for (const id of ids) {
+        retainAssetSource(id, new File([new Uint8Array([1])], `${id}.jpg`))
+        // each attach in its own task, as a check's verify lands them
+        await vi.advanceTimersByTimeAsync(1)
+      }
+      expect(spy).not.toHaveBeenCalled()
+      expect(getRelinkStatus('a1')).toBe('missing')
+      await vi.advanceTimersByTimeAsync(RETAIN_DETECT_WAIT_MS)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(ids.map(getRelinkStatus)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ])
+    } finally {
+      off()
+      vi.useRealTimers()
+    }
   })
 
   it('installRelinkAutoDetect is idempotent and uninstalls', () => {
