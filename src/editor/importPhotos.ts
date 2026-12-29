@@ -20,6 +20,7 @@ import {
   enqueueGalleryAssets,
   getAssetCacheKey,
   getAssetRecord,
+  getAssetRecordOrQueued,
   getBookStoreSnapshot,
   getGalleryScanMatcher,
   getPlacedAssetIdsSnapshot,
@@ -328,7 +329,10 @@ function applyImportResult(result: {
 }
 
 function discardFailedImport(assetId: string): void {
-  tryMarkManifestDecodeFailed(getAssetRecord(assetId))
+  // The record may still wait for the gallery's next flush (a big read, a
+  // scrolling strip): its identity is known already, the folder remembers it
+  // now, else a reload reads the file as a photo again.
+  tryMarkManifestDecodeFailed(getAssetRecordOrQueued(assetId))
   // Placed before its first decode (Fill book, a strip drag): keep it, like
   // the rescan's "keep placed" sweep. Removing would unplace it in every
   // frame and wipe undo; the frame shows it as it can. A making still under
