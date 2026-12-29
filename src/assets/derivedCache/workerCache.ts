@@ -89,7 +89,7 @@ function run(
 export interface DerivedCachePort {
   postMessage: (message: DerivedCacheWorkerRequest) => void
   addEventListener: (
-    type: 'message' | 'error',
+    type: 'message' | 'error' | 'messageerror',
     listener: (event: MessageEvent<DerivedCacheWorkerResponse>) => void,
   ) => void
 }
@@ -118,11 +118,14 @@ export async function connectWorkerDerivedCache(
     if (reply.ok) waiting.resolve(reply.value)
     else waiting.reject(new Error(reply.error))
   })
-  port.addEventListener('error', () => {
+  // a reply that cannot be read leaves its caller waiting for good: the worker counts as lost then too
+  const lose = () => {
     lost = new Error('derived-cache worker failed')
     for (const waiting of pending.values()) waiting.reject(lost)
     pending.clear()
-  })
+  }
+  port.addEventListener('error', lose)
+  port.addEventListener('messageerror', lose)
   const call = <T>(
     message: WithoutId<DerivedCacheWorkerRequest>,
   ): Promise<T> => {
@@ -130,7 +133,13 @@ export async function connectWorkerDerivedCache(
     const id = nextId++
     return new Promise<T>((resolve, reject) => {
       pending.set(id, { resolve: resolve as (value: unknown) => void, reject })
-      port.postMessage({ ...message, id })
+      try {
+        port.postMessage({ ...message, id })
+      } catch (error) {
+        // not cloneable: this request only
+        pending.delete(id)
+        reject(error instanceof Error ? error : new Error(String(error)))
+      }
     })
   }
   await call<true>({ op: 'open' })

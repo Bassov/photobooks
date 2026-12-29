@@ -17,9 +17,10 @@ type Listener = (event: MessageEvent<DerivedCacheWorkerResponse>) => void
 
 /** A worker stand-in: requests and replies cross as structured clones (a reply's transfer list moves its buffers). */
 function fakeWorker(open: () => Promise<DerivedCache>) {
-  const listeners: Record<'message' | 'error', Listener[]> = {
+  const listeners: Record<'message' | 'error' | 'messageerror', Listener[]> = {
     message: [],
     error: [],
+    messageerror: [],
   }
   const sent: DerivedCacheWorkerRequest[] = []
   const transferred: Transferable[][] = []
@@ -39,8 +40,8 @@ function fakeWorker(open: () => Promise<DerivedCache>) {
       listeners[type].push(listener)
     },
   }
-  const fail = () => {
-    for (const l of listeners.error) l(new MessageEvent('error'))
+  const fail = (type: 'error' | 'messageerror' = 'error') => {
+    for (const l of listeners[type]) l(new MessageEvent(type))
   }
   return { port, sent, transferred, fail }
 }
@@ -107,6 +108,30 @@ describe('worker DerivedCache', () => {
     expect(await cache.clear()).toEqual({ ok: false, code: 'corrupted' })
     // a lost worker is not asked again
     expect(live.sent.map((m) => m.op)).toEqual(['open'])
+  })
+
+  it('counts an unreadable reply as a lost worker', async () => {
+    const live = fakeWorker(() => Promise.resolve(createMemoryDerivedCache()))
+    const cache = await connectWorkerDerivedCache(live.port)
+    live.fail('messageerror')
+    expect(await cache.has(HASH, 'thumb')).toBe(false)
+    expect(live.sent.map((m) => m.op)).toEqual(['open'])
+  })
+
+  it('fails only the request that cannot be sent', async () => {
+    const live = fakeWorker(() => Promise.resolve(createMemoryDerivedCache()))
+    const cache = await connectWorkerDerivedCache(live.port)
+    const uncloneable = {
+      bytes: new ArrayBuffer(1),
+      mimeType: 'image/jpeg',
+      extra: () => undefined,
+    }
+    expect(await cache.put(HASH, 'thumb', uncloneable)).toEqual({
+      ok: false,
+      code: 'corrupted',
+    })
+    expect(await cache.has(HASH, 'thumb')).toBe(false)
+    expect(live.sent.map((m) => m.op)).toEqual(['open', 'put', 'has'])
   })
 
   it('names the worker-side error of a request', async () => {
