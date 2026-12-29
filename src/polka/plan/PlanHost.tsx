@@ -21,8 +21,15 @@ import { CoverFaceHost } from '../cover/CoverFaceHost'
 import { masterTag } from '../editor/masters/masterTag'
 import { TakeProvider } from '../editor/masters/TakeProvider'
 import { MastersAbove } from '../editor/slots/Masters'
+import { getCarry, subscribeCarry } from '../editor/state/carry'
 import { useMode } from '../editor/state/mode'
-import { open, openCover, openEndpaper } from '../editor/state/view'
+import {
+  focusOf,
+  getLeftAt,
+  open,
+  openCover,
+  openEndpaper,
+} from '../editor/state/view'
 import { asLaid, sheetOf } from '../cover/endpaperModel'
 import { SheetImage } from '../cover/SheetImage'
 import { useSharpUrl } from '../cover/useSharpUrl'
@@ -44,6 +51,10 @@ import { CarriedSpread } from './CarriedSpread'
 import { useSpreadCarry } from './useSpreadCarry'
 
 const PARTS: PaperParts = { Box: PaperBox, Slot }
+
+/** Photos are in the hand (from the tray or a frame; P13): a spread's paper takes none, only a gap does. A boolean,
+ *  so the whole book draws again as a carry starts and ends, not as it moves from place to place. */
+const photosCarried = () => getCarry().what?.kind === 'photos'
 /** One spread's paper in its cell: drawn while its row is in the window, at the measured width. The kit's cell
  *  keeps its paper slot across its renders, so the place comes from the host's store, not from props. */
 function CellPaper({
@@ -221,6 +232,9 @@ export function PlanHost() {
     [kitCells, book, revision],
   )
   const ids = book.spreads.map((s) => s.id)
+  // back from a spread, the cover or an endpaper: that cell has the focus and is in view as the book is first drawn
+  // (the kit focuses it as it mounts, before `useMeasure` reads the scroll, so the papers in view are drawn first)
+  const [focusAt] = useState(() => focusOf(getLeftAt(), ids))
   const { widthMm, heightMm } = book.settings.trim
   const lead = Math.max(
     0,
@@ -233,6 +247,12 @@ export function PlanHost() {
   const carry = useSpreadCarry(host, lead, ids.length)
   const hand = carry.hand
   const handId = hand === null ? undefined : ids[hand.index]
+  // photos carried from the tray over the book: no paper lifts (the store's carry ends at the drop and at Esc)
+  const photos = useSyncExternalStore(
+    subscribeCarry,
+    photosCarried,
+    photosCarried,
+  )
   return (
     <div
       ref={host}
@@ -270,12 +290,13 @@ export function PlanHost() {
           onOpenEndpaper={openEndpaper}
           shuffleOff={() => true}
           singlePages
+          focusAt={focusAt}
           onOpen={(i) => {
             const id = ids[i]
             if (id !== undefined) open(id)
           }}
           actions={spreadActions}
-          carrying={hand !== null && hand.back === null}
+          carrying={photos || (hand !== null && hand.back === null)}
           gap={hand?.gap ?? null}
           gapWord={null}
           {...(hand === null ? {} : { source: hand.index })}

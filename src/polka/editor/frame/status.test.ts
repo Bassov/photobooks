@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   fillBookStatus,
   leftInFilmstripStatus,
+  openedStatus,
   restoredStatus,
   STATUS_FRAME_DRAG,
 } from '../../../editor/editorStatus'
@@ -109,6 +110,16 @@ describe('tableStatus', () => {
     )
     expect(tableStatus(restoredStatus(0))).toBeNull()
     expect(tableStatus('x Book restored. 1 photo can’t be found')).toBeNull()
+  })
+
+  it('a book opened without its photo list says so on the line, in one sentence', () => {
+    const line =
+      'The photo list could not be read. Photos on your pages are safe.'
+    expect(tableStatus(openedStatus(0, true))).toBe(line)
+    // the lost list wins over the photos a damaged save lost: one line
+    expect(tableStatus(openedStatus(2, true))).toBe(line)
+    expect(openedStatus(2, false)).toBe(restoredStatus(2))
+    expect(tableStatus(openedStatus(0, false))).toBeNull()
   })
 
   it('a turning angle stands on the line, its degrees the live value', () => {

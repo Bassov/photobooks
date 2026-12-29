@@ -20,7 +20,9 @@ import { StartToasts, useProjectSnapshot } from '../start/startState'
 /** `libraryId`'s books, read on mount, on `revision` and on `relist()`;
  *  `null` until its first listing is back. A listing that fails keeps the
  *  books as they were and says so (§6); an answer for another library or an
- *  older read is dropped. */
+ *  older read is dropped. When the tab is shown again the books are read
+ *  quietly: the books stand meanwhile, a failure keeps them and says
+ *  nothing. */
 function useLibraryListing(
   libraryId: string | null,
   revision: number,
@@ -29,13 +31,18 @@ function useLibraryListing(
   const [listed, setListed] = useState<(Listing & { id: string }) | null>(null)
   const [before] = useState(lastListing)
   const [tick, setTick] = useState(0)
+  // the latest read begun: a quiet answer that a later read overtook is dropped
+  const latest = useRef<object | null>(null)
   useEffect(() => {
     if (libraryId === null) {
       return
     }
     let live = true
+    const read = {}
+    latest.current = read
     void listLibraryBooks().then((result) => {
-      if (!live) {
+      // a quiet read begun later has the last word here too
+      if (!live || read !== latest.current) {
         return
       }
       if (result.ok) {
@@ -56,6 +63,33 @@ function useLibraryListing(
       live = false
     }
   }, [libraryId, revision, tick, toasts])
+  // the tab is shown again: another tab may have renamed, made or removed a
+  // book. Read quietly: the books stand meanwhile, a failure says nothing;
+  // the tiles are keyed by book, so the same books move nothing
+  useEffect(() => {
+    if (libraryId === null) {
+      return
+    }
+    const shown = () => {
+      if (document.visibilityState !== 'visible') {
+        return
+      }
+      const read = {}
+      latest.current = read
+      void listLibraryBooks().then((result) => {
+        // a read begun later (another library's too) has the last word
+        if (!result.ok || read !== latest.current) {
+          return
+        }
+        rememberListing(result.value)
+        setListed({ id: libraryId, books: result.value, at: Date.now() })
+      })
+    }
+    document.addEventListener('visibilitychange', shown)
+    return () => {
+      document.removeEventListener('visibilitychange', shown)
+    }
+  }, [libraryId])
   return {
     listing: listed !== null && listed.id === libraryId ? listed : null,
     places: placesOf(listed?.books ?? before),

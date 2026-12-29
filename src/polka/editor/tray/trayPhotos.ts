@@ -21,9 +21,9 @@ export interface TraySource {
 
 /** The photos in a frame of a spread. The cover, its spine, the endpapers and the masters are not counted (plan
  *  §7.4): a photo only there stays unplaced in the tray. */
-export function spreadPlacedIds(book: Book): ReadonlySet<string> {
+export function spreadPlacedIds(spreads: Book['spreads']): ReadonlySet<string> {
   const placed = new Set<string>()
-  for (const spread of book.spreads) {
+  for (const spread of spreads) {
     for (const frame of spread.frames) {
       if (frame.assetId !== undefined) placed.add(frame.assetId)
     }
@@ -54,28 +54,165 @@ export function trayFileName(
   return path.slice(path.lastIndexOf('/') + 1) || id
 }
 
+/** One gallery photo as the kit's tray photo. */
+function trayPhoto(
+  book: Book,
+  id: string,
+  placed: boolean,
+  source: TraySource,
+): TrayPhoto {
+  const file = source.name(id)
+  return {
+    id,
+    file,
+    // the photo's description when it carries one (the kit's sample does), else its file name
+    alt: book.assets[id]?.meta?.title ?? file,
+    ratio: photoRatio(book, id),
+    placed,
+    lowRes: source.lowRes(id),
+    taken: source.timeMs(id) ?? UNDATED,
+    // the tile reads its picture from the thumb cache itself (`TrayHost`'s `pictures`)
+    src: '',
+    missing: source.missing(id),
+  }
+}
+
 /** The book's gallery as the kit's tray photos, in added order (the kit sorts and filters). */
 export function trayPhotos(
   book: Book,
   placed: ReadonlySet<string>,
   source: TraySource,
 ): TrayPhoto[] {
-  return book.gallery.map((id) => {
-    const file = source.name(id)
-    return {
-      id,
-      file,
-      // the photo's description when it carries one (the kit's sample does), else its file name
-      alt: book.assets[id]?.meta?.title ?? file,
-      ratio: photoRatio(book, id),
-      placed: placed.has(id),
-      lowRes: source.lowRes(id),
-      taken: source.timeMs(id) ?? UNDATED,
-      // the tile reads its picture from the thumb cache itself (`TrayHost`'s `pictures`)
-      src: '',
-      missing: source.missing(id),
+  return book.gallery.map((id) => trayPhoto(book, id, placed.has(id), source))
+}
+
+/** Two tray photos that read the same, field by field (`src` is always empty). */
+function samePhoto(a: TrayPhoto, b: TrayPhoto): boolean {
+  return (
+    a.file === b.file &&
+    a.alt === b.alt &&
+    a.ratio === b.ratio &&
+    a.placed === b.placed &&
+    a.lowRes === b.lowRes &&
+    a.taken === b.taken &&
+    a.missing === b.missing
+  )
+}
+
+/** What a kept tray photo was made from. */
+interface Kept {
+  asset: Book['assets'][string] | undefined
+  photo: TrayPhoto
+}
+
+/** A kept entry made from the photo's present asset record and placed mark. */
+function keeps(
+  was: Kept,
+  book: Book,
+  id: string,
+  placed: ReadonlySet<string>,
+): boolean {
+  return was.asset === book.assets[id] && was.photo.placed === placed.has(id)
+}
+
+/** The photo made again, the kept one when it reads the same; `kept` holds it after. */
+function remake(
+  was: Kept | undefined,
+  book: Book,
+  id: string,
+  placed: ReadonlySet<string>,
+  source: TraySource,
+  kept: Map<string, Kept>,
+): TrayPhoto {
+  const asset = book.assets[id]
+  // the same record under another source: read the source's marks first, make nothing while they are the same
+  if (
+    was !== undefined &&
+    was.asset === asset &&
+    readsSame(was.photo, id, placed, source)
+  )
+    return was.photo
+  const made = trayPhoto(book, id, placed.has(id), source)
+  if (was === undefined) {
+    kept.set(id, { asset, photo: made })
+    return made
+  }
+  was.asset = asset
+  if (!samePhoto(was.photo, made)) was.photo = made
+  return was.photo
+}
+
+/** A photo made from the same asset record whose name, marks and time read as `source` says now. */
+function readsSame(
+  photo: TrayPhoto,
+  id: string,
+  placed: ReadonlySet<string>,
+  source: TraySource,
+): boolean {
+  return (
+    photo.placed === placed.has(id) &&
+    photo.missing === source.missing(id) &&
+    photo.lowRes === source.lowRes(id) &&
+    photo.taken === (source.timeMs(id) ?? UNDATED) &&
+    photo.file === source.name(id)
+  )
+}
+
+/**
+ * `trayPhotos` that derives only the photos that changed (tray-derives-changed-photos): while a folder is read each
+ * portion, each landed size and each landed thumb used to make every entry of thousands again, and the list compared
+ * field by field then was most of the import's busy time and garbage. An entry whose asset record and placed mark are
+ * the ones it was made from, under the same `source`, is kept as it is, unread; any other is made again and kept
+ * when it reads the same. With no entry changed and the same order the list itself is the one given before.
+ */
+export function trayPhotoKeeper(): (
+  book: Book,
+  placed: ReadonlySet<string>,
+  source: TraySource,
+) => readonly TrayPhoto[] {
+  // kept entries are patched in place: an unchanged photo costs no allocation (the gate's GC frame was this garbage)
+  const kept = new Map<string, Kept>()
+  let keptSource: TraySource | null = null
+  // no list given before: the first call makes its own
+  let list: readonly TrayPhoto[] = Array.of<TrayPhoto>()
+  return (book, placed, source) => {
+    const sameSource = source === keptSource
+    keptSource = source
+    const { gallery } = book
+    // the new list, begun only at the first entry that is not the one given before
+    let photos: TrayPhoto[] | null =
+      gallery.length === list.length ? null : list.slice(0, 0)
+    for (let i = 0; i < gallery.length; i += 1) {
+      const id = gallery[i] ?? ''
+      const was = kept.get(id)
+      const photo =
+        was !== undefined && sameSource && keeps(was, book, id, placed)
+          ? was.photo
+          : remake(was, book, id, placed, source, kept)
+      if (photos === null && photo !== list[i]) photos = list.slice(0, i)
+      photos?.push(photo)
     }
-  })
+    if (photos === null) return list
+    // photos taken out of the gallery are forgotten
+    if (kept.size > gallery.length) {
+      const now = new Set(gallery)
+      for (const id of kept.keys()) if (!now.has(id)) kept.delete(id)
+    }
+    list = photos
+    return list
+  }
+}
+
+/** The first photo `Fill empty frames` would place in added order (unplaced, its file there), or null: the fill
+ *  check reads only this one, so the whole fill order is worked out on the press, not on every book change. */
+export function firstFillPhoto(
+  book: Book,
+  placed: ReadonlySet<string>,
+  source: Pick<TraySource, 'missing'>,
+): string | null {
+  return (
+    book.gallery.find((id) => !placed.has(id) && !source.missing(id)) ?? null
+  )
 }
 
 /** `Fill empty frames`: the unplaced photos whose files are there, in the tray's present order. */
@@ -138,15 +275,15 @@ export function nextSpreadFrame(
   return frames[(at + 1) % frames.length] ?? null
 }
 
-/** Why `Fill empty frames` does nothing (the kit's words), or null when it places photos: the first of `usable`
- *  finds an empty frame or a new spread within `maxPages`. */
+/** Why `Fill empty frames` does nothing (the kit's words), or null when it places photos: `first`, the first photo a
+ *  fill would place (`firstFillPhoto`), finds an empty frame or a new spread within `maxPages`. */
 export function fillOff(
   book: Book,
-  usable: readonly string[],
+  first: string | null,
   maxPages: number,
 ): string | null {
-  if (usable.length === 0) return 'Every photo is placed'
-  const plan = planFillBook(book, usable.slice(0, 1), maxPages)
+  if (first === null) return 'Every photo is placed'
+  const plan = planFillBook(book, [first], maxPages)
   return plan.intoFrames === 0 && plan.onNewSpreads === 0
     ? 'No empty frames in the book'
     : null

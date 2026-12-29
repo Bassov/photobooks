@@ -58,7 +58,10 @@ export function BookTitle({ value, onRename, onDraft, defaultEditing = false }: 
         onHoverStart={measure}
         onFocus={measure}
         onKeyDown={(e) => {
+          // F2 is ours (Enter and Space are the button's press); every other key goes on to the editor's keys
+          // ("?", Ctrl Z): React Aria stops a key here otherwise
           if (e.key === "F2") setEditing(true)
+          else e.continuePropagation()
         }}
       >
         {value}

@@ -1095,8 +1095,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   'regrantLibrary: permission unavailable, picker cancel': [
     `regrantLibrary → not-found | ${REGRANT_PENDING}`,
   ],
-  // Nothing pending: the picker binds a library and adopts the current book.
-  'regrantLibrary: nothing remembered': [`regrantLibrary → ok | ${ADOPTED}`],
+  // Nothing pending: the picker binds a library and shows its shelf.
+  'regrantLibrary: nothing remembered': [`regrantLibrary → ok | ${HOME_OPEN}`],
   'regrantLibrary: mid-session (save failed on permission)': [
     `regrantLibrary → ok | ${EDITOR_OPEN}`,
     `settle → - | ${EDITOR_OPEN}`,

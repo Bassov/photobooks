@@ -1,6 +1,51 @@
 import { Rect, type Key } from "react-aria-components"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { DIVIDER, STRIP_GAP, StripLayout, stripBoxes, unmeasuredReach, type StripLayoutOptions } from "./stripLayout"
+import {
+  DIVIDER,
+  STRIP_GAP,
+  StripLayout,
+  sidewaysWheel,
+  stripBoxes,
+  unmeasuredReach,
+  type StripLayoutOptions,
+  type StripWheel,
+} from "./stripLayout"
+
+describe("sidewaysWheel: a plain wheel over the strip moves it sideways", () => {
+  const wheel = (over: Partial<StripWheel>): StripWheel => ({
+    deltaX: 0,
+    deltaY: 0,
+    deltaMode: 0,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    ...over,
+  })
+  const page = vi.fn(() => 500)
+
+  it("turns the up-down wheel into px sideways, in pixels, lines (16 px) and pages (the strip's width)", () => {
+    expect(sidewaysWheel(wheel({ deltaY: 100 }), page)).toBe(100)
+    expect(sidewaysWheel(wheel({ deltaY: -100, deltaX: 30 }), page)).toBe(-100)
+    expect(page).not.toHaveBeenCalled()
+    expect(sidewaysWheel(wheel({ deltaY: 3, deltaMode: 1 }), page)).toBe(48)
+    expect(sidewaysWheel(wheel({ deltaY: -1, deltaMode: 2 }), page)).toBe(-500)
+    expect(page).toHaveBeenCalledTimes(1)
+  })
+
+  it("leaves a sideways swipe (also an even one), Shift, Ctrl and ⌘ to the browser", () => {
+    expect(sidewaysWheel(wheel({ deltaX: 40, deltaY: 10 }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaX: 10, deltaY: 10 }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaX: 0, deltaY: 0 }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaY: 100, shiftKey: true }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaY: 100, ctrlKey: true }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaY: 100, metaKey: true }), page)).toBeNull()
+  })
+
+  it("takes no wheel it cannot count", () => {
+    expect(sidewaysWheel(wheel({ deltaY: Number.NaN, deltaX: 0 }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaY: Infinity, deltaMode: 0 }), page)).toBeNull()
+  })
+})
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -74,8 +119,12 @@ function layoutOf(a: number, b: number, view: number, persisted: readonly Key[] 
   return layout
 }
 
-const keysIn = (layout: StripLayout, x: number, width: number) =>
-  layout.getVisibleLayoutInfos(new Rect(x, 0, width, 10)).map((i) => i.key)
+/** The keys drawn for the view at `x`, `width` wide; `rect` is what React Aria asks for (the view by default). */
+const keysIn = (layout: StripLayout, x: number, width: number, rect = new Rect(x, 0, width, 10)) => {
+  const virtualizer = layout.virtualizer as unknown as { visibleRect: Rect }
+  virtualizer.visibleRect = new Rect(x, 0, width, 10)
+  return layout.getVisibleLayoutInfos(rect).map((i) => i.key)
+}
 
 describe("StripLayout: the tray strip's layout for React Aria's Virtualizer", () => {
   it("lays out every tile at once: a key far off has its place (Home, End, the keys)", () => {
@@ -92,6 +141,18 @@ describe("StripLayout: the tray strip's layout for React Aria's Virtualizer", ()
     const keys = keysIn(layout, 1800, 180)
     expect(keys[0]).toBe("unplaced")
     expect(keys.slice(1)).toEqual(Array.from({ length: 31 }, (_, i) => `u${String(90 + i)}`))
+  })
+
+  it("reaches from the view, not from React Aria's rect widened on the side the strip moves to (thumb-warm-slice)", () => {
+    const layout = layoutOf(1000, 0, 180)
+    const drawn = Array.from({ length: 31 }, (_, i) => `u${String(90 + i)}`)
+    // moving on, React Aria asks for the view and a third of it after; moving back, a third of it before
+    expect(keysIn(layout, 1800, 180, new Rect(1800, 0, 240, 10)).slice(1)).toEqual(drawn)
+    expect(keysIn(layout, 1800, 180, new Rect(1740, 0, 240, 10)).slice(1)).toEqual(drawn)
+    // so a fling that turns draws only the tiles its step brings, as any other frame of it
+    const before = new Set(keysIn(layout, 1890, 180, new Rect(1890, 0, 240, 10)))
+    const turned = keysIn(layout, 1800, 180, new Rect(1740, 0, 240, 10)).filter((k) => !before.has(k))
+    expect(turned).toEqual(["u90", "u91", "u92", "u93", "u94"])
   })
 
   it("keeps the focused tile drawn when it leaves the view, in the strip's order", () => {

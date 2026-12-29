@@ -168,7 +168,8 @@ export function useMissingReview(
     // the cover's row asks with the pages of the frame its file stands in
     const pages = asking === COVER_ROW ? framePages(book, cover)[0] : f?.where.replace(/^pages /, "")
     return {
-      photos: pages === undefined ? [] : [{ pages }],
+      // the row's file is missing: the question does not say it stays in the folder
+      photos: pages === undefined ? [] : [{ pages, missing: true }],
       folder: SAMPLE_BOOK.folder,
       isOpen: asking !== null,
       onOpenChange: (o) => {

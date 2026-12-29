@@ -1,3 +1,4 @@
+import type { Asset } from '../core'
 import { measureHandlerSync } from '../perf/measureHandler'
 import {
   runImportBatch,
@@ -26,6 +27,7 @@ import {
   removeFailedImportAsset,
   setAssetSessionMeta,
   setImportRunning,
+  subscribeAssetRemovals,
 } from './bookStore'
 import { getSelectedAssetId, setSelectedAssetId } from './gallerySelection'
 import {
@@ -83,6 +85,116 @@ export interface ImportPhotoOptions {
    * Default true (single-call imports set and clear the flag).
    */
   manageImportRunning?: boolean
+  /**
+   * The indexes of a read in several calls (a folder read in portions): built
+   * once and kept up to date, instead of over the whole gallery per call.
+   */
+  readIndex?: ImportReadIndex | undefined
+}
+
+type GalleryScanMatcher = ReturnType<typeof getGalleryScanMatcher>
+
+/**
+ * The path and duplicate indexes of one multi-call read (see
+ * {@link createImportReadIndex}). `dispose` once the read ends.
+ */
+export interface ImportReadIndex {
+  /** Gallery ids by path + size + date ({@link buildReuseIndex}). */
+  pathIndex: () => ReadonlyMap<string, string>
+  /** The list-first pairing ({@link getGalleryScanMatcher}). */
+  listed: () => GalleryScanMatcher
+  dispose: () => void
+}
+
+/** The ids `next` appends to `prev`; null when `next` dropped or reordered some of `prev`. */
+function appendedGalleryIds(
+  prev: readonly string[],
+  next: readonly string[],
+): readonly string[] | null {
+  // a shorter `next` misses an id of `prev` (undefined) in this loop
+  for (let i = 0; i < prev.length; i += 1) {
+    if (prev[i] !== next[i]) {
+      return null
+    }
+  }
+  return next.slice(prev.length)
+}
+
+/**
+ * The indexes a folder read looks its files up in, built once for the read
+ * and kept up to date as photos land: ids appended to the gallery join them;
+ * a removal (or a gallery that lost or reordered ids) builds them again, so
+ * every lookup answers as indexes built over the gallery of that moment.
+ */
+export function createImportReadIndex(): ImportReadIndex {
+  // The gallery both indexes answer for; null: build them again.
+  let gallery: readonly string[] | null = null
+  let path: Map<string, string> | null = null
+  let matcher: GalleryScanMatcher | null = null
+  const unsubscribe = subscribeAssetRemovals(() => {
+    gallery = null
+  })
+
+  const extend = (
+    appended: readonly string[],
+    assets: Readonly<Record<string, Asset | undefined>>,
+  ): void => {
+    for (const assetId of appended) {
+      const asset = assets[assetId]
+      if (asset?.relativePath === undefined) {
+        continue
+      }
+      const relativePath = asset.relativePath
+      if (asset.byteSize === undefined || asset.mtimeMs === undefined) {
+        // Paired by its path alone: only a fresh pairing tells it right.
+        if (relativePath !== '') {
+          matcher = null
+        }
+        continue
+      }
+      const key = reuseIdentityKey(relativePath, asset.byteSize, asset.mtimeMs)
+      if (path?.has(key) === false) {
+        path.set(key, assetId)
+      }
+      matcher?.remember(assetId, {
+        sourceRootId: asset.sourceRootId,
+        relativePath,
+        byteSize: asset.byteSize,
+        mtimeMs: asset.mtimeMs,
+      })
+    }
+  }
+
+  const sync = (): void => {
+    const book = getBookStoreSnapshot().book
+    if (gallery === book.gallery) {
+      return
+    }
+    const appended =
+      gallery === null ? null : appendedGalleryIds(gallery, book.gallery)
+    if (appended === null) {
+      path = null
+      matcher = null
+    } else {
+      extend(appended, book.assets)
+    }
+    gallery = book.gallery
+  }
+
+  return {
+    pathIndex: () => {
+      sync()
+      const book = getBookStoreSnapshot().book
+      path ??= buildReuseIndex(book.gallery, book.assets)
+      return path
+    },
+    listed: () => {
+      sync()
+      matcher ??= getGalleryScanMatcher()
+      return matcher
+    },
+    dispose: unsubscribe,
+  }
 }
 
 export interface ImportPhotoResult {
@@ -290,6 +402,30 @@ function reusedAssetId(
   )
 }
 
+/** The indexes one import call looks its files up in: the read's own, else built over the gallery now. */
+function lookupIndexes(
+  readIndex: ImportReadIndex | undefined,
+  libraryBacked: boolean,
+  listAlreadyEnqueued: boolean,
+): {
+  pathIndex: ReadonlyMap<string, string> | null
+  listed: GalleryScanMatcher | null
+} {
+  const book = getBookStoreSnapshot().book
+  // List-first placeholders must resolve by path even in session (non-library)
+  // editors — otherwise import mints a second id and thumbs never bind.
+  const pathIndex =
+    libraryBacked || listAlreadyEnqueued
+      ? (readIndex?.pathIndex() ?? buildReuseIndex(book.gallery, book.assets))
+      : null
+  // The list-first pass paired each file with its gallery id; the same
+  // pairing finds it (another file of the same name has its own id).
+  const listed = listAlreadyEnqueued
+    ? (readIndex?.listed() ?? getGalleryScanMatcher())
+    : null
+  return { pathIndex, listed }
+}
+
 async function importPhotoFilesInner(
   files: readonly File[],
   options: ImportPhotoOptions,
@@ -344,16 +480,11 @@ async function importPhotoFilesInner(
     setImportRunning(true, progressTotal)
   }
   try {
-    const book = getBookStoreSnapshot().book
-    // List-first placeholders must resolve by path even in session (non-library)
-    // editors — otherwise import mints a second id and thumbs never bind.
-    const pathIndex =
-      libraryBacked || listAlreadyEnqueued
-        ? buildReuseIndex(book.gallery, book.assets)
-        : null
-    // The list-first pass paired each file with its gallery id; the same
-    // pairing finds it (another file of the same name has its own id).
-    const listed = listAlreadyEnqueued ? getGalleryScanMatcher() : null
+    const { pathIndex, listed } = lookupIndexes(
+      options.readIndex,
+      libraryBacked,
+      listAlreadyEnqueued,
+    )
 
     const immediate: PreparedEntry[] = []
 

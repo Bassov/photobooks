@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { emptiedOnLoad, serializeBook } from '../../core'
 import { makeBook } from '../../core/testing/fixtures'
+import { listLostOnLoad } from '../photoList'
 import { processBookLoadRequest, type BookLoadRequest } from './bookLoad'
 import {
   BOOK_LOAD_TIMEOUT_MS,
@@ -113,6 +114,25 @@ describe('book load worker recovery', () => {
     const loaded = await pending
     expect(loaded).toMatchObject({ ok: true, emptied: 1 })
     expect(loaded.ok && emptiedOnLoad(loaded.book)).toBe(1)
+    client.terminate()
+  })
+
+  it('notes a lost photo list on the cloned reply', async () => {
+    const { factory, workers } = manualFactory()
+    const client = createBookLoadWorker(factory)
+    const text = JSON.stringify({
+      ...(serializeBook(makeBook({ id: 'listed' })) as object),
+      photoList: { count: 3 },
+    })
+    const pending = client.loadBookText(text, { kind: 'gone' })
+    const request = workers[0]?.posted.splice(0)[0]
+    const reply = structuredClone(
+      processBookLoadRequest(request ?? { id: '', text: '' }),
+    )
+    workers[0]?.emit('message', new MessageEvent('message', { data: reply }))
+    const loaded = await pending
+    expect(loaded).toMatchObject({ ok: true, listLost: true })
+    expect(loaded.ok && listLostOnLoad(loaded.book)).toBe(true)
     client.terminate()
   })
 

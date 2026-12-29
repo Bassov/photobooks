@@ -460,14 +460,14 @@ test('R2 a turn by →, by a press on the right page: the label follows', async 
   await open(page)
   await page.keyboard.press('ArrowRight')
   await at(page, 1)
-  await expect(num(page)).toHaveText(/^1–2 \//)
+  await expect(num(page)).toHaveText(/^1 \//)
   const right = need(await front(page).locator('.ps-rd-r').boundingBox())
   await page.mouse.click(
     right.x + right.width * 0.8,
     right.y + right.height / 2,
   )
   await at(page, 2)
-  await expect(num(page)).toHaveText(/^3–4 \//)
+  await expect(num(page)).toHaveText(/^2–3 \//)
   await page.keyboard.press('ArrowLeft')
   await at(page, 1)
 })
@@ -709,7 +709,7 @@ test.describe('R9 the phone, 390 × 844', () => {
       await expect(num(page)).not.toHaveText(labels.at(-1) ?? 'Title')
       labels.push((await num(page).textContent()) ?? '')
     }
-    expect(labels.slice(0, 3)).toEqual(['2 / 10', '3 / 10', '5–6 / 10'])
+    expect(labels.slice(0, 3)).toEqual(['1 / 8', '2 / 8', '4–5 / 8'])
     const got = await parts(page, ['.ps-rd-bar', '.ps-rd-num'])
     near(
       got[0] ?? { x: 0, y: 0, width: 0, height: 0 },
