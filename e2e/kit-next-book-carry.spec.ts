@@ -4,6 +4,7 @@ import { photoOf, photoSrc, sampleOf } from '../uikit/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { resting } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
+import { drawnTile } from './fixtures/trayStrip'
 
 // The new kit's photos in the pointer's hand (redesign stage rd-book, item B5): Designer spec `rd-book` 3 (`Carried`:
 // width clamp(110, source, 168), −2°, radius 2, the lifted shadow; the fan 8 / 7 px 5°, 16 / 14 px 10°; the count
@@ -94,6 +95,7 @@ const slot = (page: Page, i: number, pages?: string) =>
   spread(page, pages).locator(`.pk-slot[data-slot="${String(i)}"]`)
 const carried = (page: Page) => page.locator('.pk-carried')
 const status = (page: Page) => page.locator('.pk-table-status')
+const strip = (page: Page) => page.locator('.pk-tray-strip')
 const tile = (page: Page, id: keyof typeof TILE) =>
   page
     .getByRole('region', { name: 'Photos' })
@@ -220,6 +222,8 @@ test.describe('drag-place-replace: carrying', () => {
     await expect(carried(page)).toHaveCount(0)
     await expectPhoto(page, 3, photoSrc('90', 1600))
     await expect(slot(page, 3)).not.toHaveAttribute('data-target', '')
+    // the strip draws the tiles near its view (perf-thumb-warm-slice): 90 among the placed, scrolled to
+    await drawnTile(strip(page), '90')
     await expect(tile(page, '90')).toHaveAttribute('data-placed', '')
     await expect.poll(() => css(tile(page, '90'), 'opacity')).toBe('0.38')
     // the photo that was there is unplaced now; the count holds
@@ -228,6 +232,7 @@ test.describe('drag-place-replace: carrying', () => {
     await expect(page.locator('.pk-pif')).toHaveCount(0)
     await page.keyboard.press('Control+z')
     await expectPhoto(page, 3, tall)
+    await drawnTile(strip(page), '90')
     await expect(tile(page, '90')).not.toHaveAttribute('data-placed', '')
   })
 

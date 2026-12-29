@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
+import { drawnTile } from './fixtures/trayStrip'
 import { expect, test } from './fixtures/coverage'
 
 // Photos in Design in the new kit (redesign stage rd-design, item D18): Designer spec `rd-design` 4.0, 4.8, 5
@@ -49,6 +50,9 @@ const paper = (page: Page) => page.locator('.pk-design-paper')
 const frame = (page: Page, id: string) => page.locator(`[data-frame="${id}"]`)
 const tile = (page: Page, id: string) =>
   page.locator(`.pk-tray-strip [data-photo="${id}"]`)
+/** A tile the strip may not draw yet (it draws the tiles near its view): scrolled to. */
+const farTile = (page: Page, id: string) =>
+  drawnTile(page.locator('.pk-tray-strip'), id)
 /** A photo drawn on the spread, by its number, at any width of the sample book's host (`…/NN-160.webp`). */
 const placed = (page: Page, nn: string) =>
   page.locator(`.pk-design-paper img[src*="/${nn}-"]`)
@@ -150,7 +154,9 @@ test('PD03: Place photo… picks; a click on a tile fills the frame and ends pic
   await expect(head(page).getByRole('heading', { level: 2 })).toHaveText(
     'Photo',
   )
-  await expect(tile(page, SPARE).locator('.pk-tile-mark')).toHaveCount(1)
+  await expect(
+    (await farTile(page, SPARE)).locator('.pk-tile-mark'),
+  ).toHaveCount(1)
   await expect(tray(page)).toContainText('91 of 91 placed')
   // Undo gives the empty frame back
   await page.locator('.pk-design-table').focus()
@@ -177,7 +183,7 @@ test('D18: from one line, Place photo… shows the photos; Esc ends picking and 
   await frame(page, 's1').click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Replace photo…' }).click()
   await expect(status(page)).toHaveText(REPLACING)
-  await tile(page, '22').click()
+  await (await farTile(page, '22')).click()
   await expect(placed(page, '22')).toHaveCount(1)
   // 88, `s1`'s photo, gone from the spread
   await expect(placed(page, '88')).toHaveCount(0)

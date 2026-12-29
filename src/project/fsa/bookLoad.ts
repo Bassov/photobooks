@@ -1,14 +1,32 @@
-import { parseBook, type Book } from '../../core'
+import {
+  emptiedOnLoad,
+  noteEmptiedOnLoad,
+  parseBook,
+  type Book,
+} from '../../core'
+import {
+  checkPhotoList,
+  hasPhotoList,
+  joinPhotoList,
+  type PhotoListText,
+} from '../photoList'
 
 export interface BookLoadRequest {
   id: string
   text: string
+  /** `photos.json` beside the book; read only when `book.json` has `photoList`. */
+  photoList?: PhotoListText | undefined
 }
 
 export type BookLoadResponse =
   /** `emptied`: dead photos the parse dropped (absent for a clean book). */
   | { ok: true; id: string; book: Book; emptied?: number }
-  | { ok: false; id: string; code: 'corrupted' | 'newer-schema' }
+  /** `photo-list-unread`: the book needs its list and reading it failed. */
+  | {
+      ok: false
+      id: string
+      code: 'corrupted' | 'newer-schema' | 'photo-list-unread'
+    }
 
 export function processBookLoadRequest(
   request: BookLoadRequest,
@@ -20,6 +38,7 @@ export function processBookLoadRequest(
     return { ok: false, id: request.id, code: 'corrupted' }
   }
 
+  // `book.json` is checked on its own: its list can never stop the open.
   const result = parseBook(parsed)
   if (!result.ok) {
     if (result.code === 'newer-schema') {
@@ -28,5 +47,23 @@ export function processBookLoadRequest(
     return { ok: false, id: request.id, code: 'corrupted' }
   }
   // `emptied` rides along when the parse dropped dead photos.
-  return { ...result, id: request.id }
+  const loaded = { ...result, id: request.id }
+  if (!hasPhotoList(parsed)) {
+    return loaded
+  }
+  const list = request.photoList
+  if (list?.kind === 'unread') {
+    // Opening with a short tray could save it over a good list.
+    return { ok: false, id: request.id, code: 'photo-list-unread' }
+  }
+  const rows =
+    list?.kind === 'read'
+      ? checkPhotoList(list.text, result.book.id)
+      : undefined
+  if (rows === undefined) {
+    return loaded
+  }
+  const book = joinPhotoList(result.book, rows)
+  noteEmptiedOnLoad(book, emptiedOnLoad(result.book))
+  return { ...loaded, book }
 }

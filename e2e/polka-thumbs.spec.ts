@@ -5,7 +5,7 @@ import {
   ensurePhotoFixtures,
   photoFixturePaths,
 } from './fixtures/ensurePhotoFixtures'
-import { leftOutLink } from './fixtures/polkaImport'
+import { bookOf, leftOutLink, offSampleHost } from './fixtures/polkaImport'
 import {
   bandedJpeg,
   browserTrayFling,
@@ -13,6 +13,7 @@ import {
   derivedThumbCount,
   entries,
   folderWritten,
+  saveAll,
   saveAndOpen,
   settledWith,
   stageBook,
@@ -22,12 +23,15 @@ import {
   trayTiles,
   type Entry,
 } from './fixtures/polkaPhotoPipeline'
+import { drawnTile } from './fixtures/trayStrip'
 import { PERF_BUDGETS } from './perf/budgets'
 import { assertFlingLoafBudget } from './perf/flingLoafGate'
 import {
   applyCpuThrottling,
   browserAssertNoLoaf,
   browserBeginLoafScenarioWindow,
+  browserStartLoafScripts,
+  browserTakeLoafScripts,
   waitFrames,
 } from './perf/perfFixture'
 
@@ -117,6 +121,136 @@ async function flingShowsNoPlaceholder(page: Page) {
   expect(probe).toMatchObject({ placeholderFrames: 0, maxPlaceholders: 0 })
 }
 
+/**
+ * Ctrl S, the import's tab closed, then `url` opened in a new tab of the same context (same storage, the closed tab's
+ * session state), throttled from its first byte as the same-tab reopen was, `count` photos back. Returns the new tab.
+ *
+ * A measurement fix, not a loosening (perf-thumb-warm-slice, Owner Q-71): a reopen in the same tab keeps the same
+ * renderer and its V8 heap, which still holds about 90 MB of the 1000-photo import session's garbage (1.6–2 MB of
+ * it live) at `page.goto`. V8's major GC of that garbage, not the reopened book's work, was the one long frame left
+ * in the fling. A user who opens a saved book starts in a fresh tab or a fresh browser; the new tab measures that.
+ * The budget, the judgement, the fling, its frames and the throttle are the same.
+ */
+async function saveAndOpenInNewTab(
+  page: Page,
+  count: number,
+  url: string,
+): Promise<Page> {
+  await saveAll(page)
+  // the open book is the tab's own (`sessionStorage`): the new tab starts with the closed tab's, as a reload would
+  const tabState = await page.evaluate(() =>
+    Array.from({ length: sessionStorage.length }, (_, i) => {
+      const key = sessionStorage.key(i) ?? ''
+      return [key, sessionStorage.getItem(key) ?? ''] as const
+    }),
+  )
+  const context = page.context()
+  await page.close()
+  const reopened = await context.newPage()
+  await reopened.addInitScript((entries) => {
+    for (const [key, value] of entries) sessionStorage.setItem(key, value)
+  }, tabState)
+  await offSampleHost(reopened)
+  await applyCpuThrottling(reopened)
+  await reopened.goto(url)
+  await settledWith(reopened, count)
+  return reopened
+}
+
+/**
+ * Opens the gate's LoAF window with script attribution beside it (perf-thumb-warm-slice: the gate's long frame is
+ * learnt from CI's own output). Returns the window's start on the page clock and the JS heap in use then.
+ */
+async function beginAttributedWindow(
+  page: Page,
+): Promise<{ start: number; heapMb: number }> {
+  await page.evaluate(browserStartLoafScripts)
+  await page.evaluate(browserBeginLoafScenarioWindow)
+  const start = await page.evaluate(() => performance.now())
+  return { start, heapMb: await heapMb(page) }
+}
+
+/** The page's JS heap in use, MB (a drop across the window = a full GC in it). */
+async function heapMb(page: Page): Promise<number> {
+  const client = await page.context().newCDPSession(page)
+  const { usedSize } = await client.send('Runtime.getHeapUsage')
+  await client.detach()
+  return Math.round(usedSize / 1e5) / 10
+}
+
+/**
+ * The cause itself, bounded (perf-thumb-warm-slice): after the new-tab reopen the LoAF budget alone no longer tells
+ * a tray that mounts every photo from one that mounts its view (CI perf of the old tray: green). So the gate also
+ * holds (a) the photo rows mounted in the strip to its view (about 21 at 1440 px; the old tray mounts all 1000) and
+ * (b) the live JS heap after a collection (about 25 MB with the drawn window; 76 MB with the old tray at the reopen).
+ * Before the fling only the rows are counted (`expectRowsBounded`): a forced collection there would clear the
+ * garbage the fling must carry and hide its GC pressure (Q-71: no forced GC). The collection runs only after the
+ * fling and its LoAF judgement (`expectTrayBounded`), where it cannot change what the window saw.
+ */
+const MAX_MOUNTED_ROWS = 60
+const MAX_LIVE_HEAP_MB = 100
+
+async function expectRowsBounded(page: Page, label: string): Promise<number> {
+  const rows = await page.locator(`${STRIP} [data-photo]`).count()
+  console.log(`${label}: ${String(rows)} photo rows mounted`)
+  expect(rows, `${label}: photo rows mounted in the strip`).toBeLessThanOrEqual(
+    MAX_MOUNTED_ROWS,
+  )
+  return rows
+}
+
+async function expectTrayBounded(page: Page, label: string): Promise<void> {
+  const rows = await expectRowsBounded(page, label)
+  const client = await page.context().newCDPSession(page)
+  await client.send('HeapProfiler.collectGarbage')
+  const { usedSize } = await client.send('Runtime.getHeapUsage')
+  await client.detach()
+  const liveMb = Math.round(usedSize / 1e5) / 10
+  console.log(
+    `${label}: ${String(rows)} photo rows mounted, live heap ${String(liveMb)} MB`,
+  )
+  expect(liveMb, `${label}: live JS heap, MB`).toBeLessThanOrEqual(
+    MAX_LIVE_HEAP_MB,
+  )
+}
+
+/**
+ * Prints each LoAF over 5 ms blocking since `beginAttributedWindow`, red or green, before the gate judges: its start
+ * (ms from the window's start; below 0 = before it), blocking, the render phase (rAF, observers) and style/layout
+ * times, its scripts' time (forced layout within) and its scripts; and the JS heap at the window's start and end.
+ */
+async function logLongFrames(
+  page: Page,
+  label: string,
+  opened: { start: number; heapMb: number },
+) {
+  const windowStart = opened.start
+  const heapEnd = await heapMb(page)
+  const rows = await page.evaluate(browserTakeLoafScripts)
+  const long = rows
+    .filter((row) => row.blocking > 5)
+    .map(({ timing: t, blocking, scripts }) => {
+      const end = t.start + t.duration
+      return {
+        start: Math.round(t.start - windowStart),
+        blocking,
+        duration: Math.round(t.duration),
+        render:
+          t.renderStart > 0
+            ? Math.round(t.styleAndLayoutStart - t.renderStart)
+            : 0,
+        styleLayout:
+          t.renderStart > 0 ? Math.round(end - t.styleAndLayoutStart) : 0,
+        scriptMs: Math.round(t.scripts),
+        forcedMs: Math.round(t.forced),
+        scripts,
+      }
+    })
+  console.log(
+    `${label} loaf: ${String(rows.length)} entries, ${String(long.length)} over 5 ms, heap ${String(opened.heapMb)} → ${String(heapEnd)} MB ${JSON.stringify(long)}`,
+  )
+}
+
 test.beforeAll(() => {
   ensurePhotoFixtures({ includeLargeJpeg: false })
 })
@@ -139,6 +273,10 @@ test('a folder at rest: every JPEG gets a stored thumb without the strip scrolli
     .poll(() => derivedThumbCount(page), { timeout: 120_000 })
     .toBe(COUNT)
   expect(await page.locator(STRIP).evaluate((el) => el.scrollLeft)).toBe(0)
+  // the strip draws the tiles near its view (perf-thumb-warm-slice): read by the HEIC's tile
+  const { names } = await bookOf(page)
+  const heicId = Object.keys(names).find((id) => names[id] === heic.name)
+  await drawnTile(page.locator(STRIP), heicId ?? '')
   // every JPEG tile paints; the HEIC (no decoder) is a tile without a picture, and, as every unreadable file
   // since #1456, it is named once under "not added" with its HEIC reason (polka-tray T2)
   await expect
@@ -230,7 +368,9 @@ test.describe('frame-budget gates', () => {
     page,
   }) => {
     test.setTimeout(300_000)
-    const COUNT = 200
+    // 400, not 200: the drawn-window tray makes 120 of 200 thumbs before the window opens (CI, perf-thumb-warm-slice);
+    // with 400 thumbs are still being made in it
+    const COUNT = 400
     await stageBook(
       page,
       [bandedJpeg(3000, 2000)],
@@ -246,6 +386,9 @@ test.describe('frame-budget gates', () => {
       .poll(async () => (await thumbStats(page)).entries, { timeout: 60_000 })
       .toBeGreaterThan(0)
     const before = (await thumbStats(page)).entries
+    console.log(
+      `polka thumb-background-warm: ${String(before)} of ${String(COUNT)} thumbs made when the window opens`,
+    )
     expect(before).toBeLessThan(COUNT / 2)
     await page.evaluate(browserBeginLoafScenarioWindow)
     const strip = page.locator(STRIP)
@@ -288,30 +431,35 @@ test.describe('frame-budget gates', () => {
     await book(page, [png()], entries(COUNT, 'bulk', 'png'), '&perf=1')
     await allCached(page, COUNT)
     await applyCpuThrottling(page)
-    // the read-back held at boot until the strip stands
-    await saveAndOpen(page, COUNT, '/?perf=1&holdBulkHydrate=1')
-    await applyCpuThrottling(page)
-    expect((await thumbStats(page)).state).toBe('idle')
-    await page.evaluate(() => {
+    // the read-back held at boot until the strip stands; the book reopened in a new tab (`saveAndOpenInNewTab`)
+    const reopened = await saveAndOpenInNewTab(
+      page,
+      COUNT,
+      '/?perf=1&holdBulkHydrate=1',
+    )
+    await applyCpuThrottling(reopened)
+    expect((await thumbStats(reopened)).state).toBe('idle')
+    await reopened.evaluate(() => {
       window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
     })
     await expect
-      .poll(async () => (await thumbStats(page)).state, {
+      .poll(async () => (await thumbStats(reopened)).state, {
         intervals: [16],
         timeout: 30_000,
       })
       .toBe('running')
-    await page.evaluate(browserBeginLoafScenarioWindow)
+    const windowStart = await beginAttributedWindow(reopened)
     // held to a fling's worth of frames: under throttle each re-render of the tray is a long frame
-    const probe = await page.evaluate(browserTrayFling, {
+    const probe = await reopened.evaluate(browserTrayFling, {
       strip: STRIP,
       step: FLING_STEP_PX,
       maxFrames: 240,
     })
+    await logLongFrames(reopened, 'polka thumb-bulk-hydrate', windowStart)
     expect(probe.frames).toBeGreaterThan(10)
-    await assertFlingLoafBudget(page)
+    await assertFlingLoafBudget(reopened)
     await expect
-      .poll(() => thumbStats(page), { timeout: 60_000 })
+      .poll(() => thumbStats(reopened), { timeout: 60_000 })
       .toMatchObject({ entries: COUNT, state: 'done' })
   })
 
@@ -323,22 +471,30 @@ test.describe('frame-budget gates', () => {
     await book(page, [png()], entries(COUNT, 'slice', 'png'), '&perf=1')
     await allCached(page, COUNT)
     await applyCpuThrottling(page)
-    await saveAndOpen(page, COUNT, '/?perf=1&holdBulkHydrate=1')
-    await applyCpuThrottling(page)
-    await page.evaluate(() => {
+    // the book reopened in a new tab (`saveAndOpenInNewTab`)
+    const reopened = await saveAndOpenInNewTab(
+      page,
+      COUNT,
+      '/?perf=1&holdBulkHydrate=1',
+    )
+    await applyCpuThrottling(reopened)
+    await expectRowsBounded(reopened, 'polka thumb-warm-slice after the reopen')
+    await reopened.evaluate(() => {
       window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
     })
-    await page.evaluate(browserBeginLoafScenarioWindow)
+    const windowStart = await beginAttributedWindow(reopened)
     // the old in-file fling's 480 px per frame, held to its frames' worth of the strip
-    const probe = await page.evaluate(browserTrayFling, {
+    const probe = await reopened.evaluate(browserTrayFling, {
       strip: STRIP,
       step: 480,
       maxFrames: 240,
     })
+    await logLongFrames(reopened, 'polka thumb-warm-slice', windowStart)
     expect(probe.frames).toBeGreaterThan(10)
-    await assertFlingLoafBudget(page)
+    await assertFlingLoafBudget(reopened)
+    await expectTrayBounded(reopened, 'polka thumb-warm-slice after the fling')
     await expect
-      .poll(() => thumbStats(page), { timeout: 240_000 })
+      .poll(() => thumbStats(reopened), { timeout: 240_000 })
       .toMatchObject({ entries: COUNT, pending: 0, state: 'done' })
   })
 })

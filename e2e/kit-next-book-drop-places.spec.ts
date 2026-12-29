@@ -4,6 +4,7 @@ import { animationsSettled } from './fixtures/animationsSettled'
 import { pixelsAt } from './fixtures/paintProbe'
 import { resting } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
+import { drawnTile } from './fixtures/trayStrip'
 
 // The new kit's places that take tray photos (redesign stage rd-book, item B6): Designer spec `rd-book` 3 (`DropWord`:
 // yellow, ink 600 12.5 / 1, padding 6 10, radius 8, the contact shadow, 11 px / 5 7 / 6 in a cell; `InsertLine`: 3 px,
@@ -179,6 +180,8 @@ test.describe('drag-place-replace: the white of a page (DP04)', () => {
     await expect(img(0)).toHaveAttribute('src', photoSrc('88', 1600))
     await expect(img(1)).toHaveAttribute('src', photoSrc('10', 1600))
     await expect(spread(page).locator('.pk-pagedrop')).toHaveCount(0)
+    // the strip draws the tiles near its view (perf-thumb-warm-slice): 88 among the placed, scrolled to
+    await drawnTile(page.locator('.pk-tray-strip'), '88')
     await expect(tile(page, photoOf('88').alt)).toHaveAttribute(
       'data-placed',
       '',
@@ -189,6 +192,7 @@ test.describe('drag-place-replace: the white of a page (DP04)', () => {
     await expect(spread(page)).toHaveAttribute('data-layout', 'planned-5-right')
     await expect(spread(page).locator('img')).toHaveCount(1)
     await expect(img(0)).toHaveAttribute('src', photoSrc('10', 1600))
+    await drawnTile(page.locator('.pk-tray-strip'), '88')
     await expect(tile(page, photoOf('88').alt)).not.toHaveAttribute(
       'data-placed',
       '',
@@ -365,6 +369,7 @@ test.describe('drag-place-replace: the whole book (DP05, DP07)', () => {
       'src',
       photoSrc('88', 640),
     )
+    await drawnTile(page.locator('.pk-tray-strip'), '88')
     await expect(tile(page, photoOf('88').alt)).toHaveAttribute(
       'data-placed',
       '',
