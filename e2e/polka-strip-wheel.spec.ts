@@ -85,6 +85,20 @@ async function wheelsSideways(page: Page, sel = STRIP, minRoom = 1000) {
   await expect
     .poll(async () => (await where(page)).left)
     .toBeGreaterThanOrEqual(start.room - 1)
+  // the virtualized strip has drawn its tiles where the wheel brought it: a tile under its middle and its right end
+  await expect
+    .poll(() =>
+      page.locator(sel).evaluate((strip) => {
+        const r = strip.getBoundingClientRect()
+        const y = r.top + r.height / 2
+        return [r.left + r.width / 2, r.right - 40].every((x) =>
+          document
+            .elementsFromPoint(x, y)
+            .some((e) => e.closest('[role="row"]') && strip.contains(e)),
+        )
+      }),
+    )
+    .toBe(true)
   await page.mouse.wheel(0, 300)
   const end = await where(page)
   expect(end.camera).toBe(start.camera)
