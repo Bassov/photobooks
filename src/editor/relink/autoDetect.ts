@@ -1,7 +1,4 @@
-import {
-  getAssetSource,
-  subscribeAssetSourceRetains,
-} from '../../photo/assetSources'
+import { subscribeAssetSourceRetains } from '../../photo/assetSources'
 import { getBookStoreSnapshot, subscribeBookStore } from '../bookStore'
 import {
   subscribePhotoRootSession,
@@ -11,7 +8,7 @@ import {
   getProjectSessionSnapshot,
   subscribeProjectSession,
 } from '../projectSession'
-import { detectMissingAssets } from './detect'
+import { detectAttachedAssets, detectMissingAssets } from './detect'
 import { shouldDetectOnActivation } from './relinkModel'
 
 let lastKey = ''
@@ -36,24 +33,26 @@ function galleryKeyOf(gallery: readonly string[]): string {
   return `g${String(gallerySerial)}`
 }
 
-/** Pure key for deduping auto-detect across session/gallery/source changes. */
+/** Pure key for deduping auto-detect across session/gallery changes. The files that attach are not in it: they are
+ *  marked one by one (`detectAttachedAssets`), and counting the gallery's sources on every store publish walked
+ *  thousands of photos per attached file (relink-detect-linear). */
 export function relinkDetectKey(
   bookId: string | null,
   galleryKey: string,
   importRunning: boolean,
-  sourcedCount: number,
   withheldRootId: string | null = null,
 ): string {
-  const base = `${bookId ?? ''}:${galleryKey}:${importRunning ? '1' : '0'}:${String(sourcedCount)}`
+  const base = `${bookId ?? ''}:${galleryKey}:${importRunning ? '1' : '0'}`
   return withheldRootId === null ? base : `${base}:withheld:${withheldRootId}`
 }
 
 /**
  * Run detect when the active library-backed book needs it. Idempotent per
- * bookId+gallery+source key so React re-renders cannot loop, but a later
- * AssetSource attach re-runs detect and clears false missings.
+ * bookId+gallery key so React re-renders cannot loop. `attached` are the photos
+ * whose File just attached: with the key unchanged only they lose their false
+ * missing marks; a changed key runs the whole detect.
  */
-export function syncRelinkAutoDetect(): void {
+export function syncRelinkAutoDetect(attached?: ReadonlySet<string>): void {
   const project = getProjectSessionSnapshot()
   if (
     !shouldDetectOnActivation({
@@ -63,28 +62,27 @@ export function syncRelinkAutoDetect(): void {
       accessPhase: project.accessPhase,
     })
   ) {
+    // files that attach meanwhile are not marked one by one: the first detect after runs whole
+    lastKey = ''
     return
   }
   const store = getBookStoreSnapshot()
   if (store.importRunning) {
+    lastKey = ''
     return
   }
   const gallery = store.book.gallery
   const galleryKey = galleryKeyOf(gallery)
-  let sourcedCount = 0
-  for (const id of gallery) {
-    if (getAssetSource(id) !== undefined) {
-      sourcedCount += 1
-    }
-  }
   const key = relinkDetectKey(
     project.bookId,
     galleryKey,
     store.importRunning,
-    sourcedCount,
     withheldPhotoRootId(),
   )
   if (key === lastKey) {
+    if (attached !== undefined) {
+      detectAttachedAssets(attached)
+    }
     return
   }
   lastKey = key
@@ -113,8 +111,8 @@ export function installRelinkAutoDetect(): () => void {
     syncRelinkAutoDetect()
   })
   // a File that attaches after the last store publish (a rescan's verify after `Allow access`) clears its mark
-  const unsubSources = subscribeAssetSourceRetains(() => {
-    syncRelinkAutoDetect()
+  const unsubSources = subscribeAssetSourceRetains((assetIds) => {
+    syncRelinkAutoDetect(assetIds)
   })
   // Chrome's ask for the photo folder settles after the first detect: its photos are only not yet allowed
   const unsubPhotoRoot = subscribePhotoRootSession(() => {

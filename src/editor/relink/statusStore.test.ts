@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   clearRelinkFound,
+  dropRelinkStatuses,
   getFoundRelinkIds,
   getRelinkProgress,
   getRelinkStatus,
@@ -188,4 +189,112 @@ describe('relink statusStore', () => {
     replaceRelinkStatuses(new Map([['a', 'missing']]))
     expect(listener).not.toHaveBeenCalled()
   })
+
+  it('a published snapshot never changes: the next patch writes a copy', () => {
+    const empty = getRelinkStatuses()
+    patchRelinkStatus('a', 'missing')
+    expect(empty.size).toBe(0)
+    const one = getRelinkStatuses()
+    patchRelinkStatus('b', 'missing')
+    expect([...one]).toEqual([['a', 'missing']])
+    const caller = new Map<string, 'missing'>([['c', 'missing']])
+    replaceRelinkStatuses(caller)
+    const replaced = getRelinkStatuses()
+    // the caller's map is not the store's
+    caller.set('d', 'missing')
+    patchRelinkStatus('e', 'missing')
+    expect([...replaced]).toEqual([['c', 'missing']])
+    expect(getRelinkStatus('d')).toBeUndefined()
+    // a reset store's snapshot does not change either
+    resetRelinkStore()
+    const reset = getRelinkStatuses()
+    patchRelinkStatus('a', 'missing')
+    expect(reset.size).toBe(0)
+  })
+
+  it('drops read gone at once and publish once on the next frame', async () => {
+    replaceRelinkStatuses(
+      new Map([
+        ['a', 'missing'],
+        ['b', 'missing'],
+        ['c', 'missing'],
+      ]),
+    )
+    const before = getRelinkStatuses()
+    const listener = vi.fn()
+    const off = subscribeRelink(listener)
+    dropRelinkStatuses(['a'])
+    dropRelinkStatuses(['b', 'zz'])
+    expect(getRelinkStatus('a')).toBeUndefined()
+    expect(missingCount()).toBe(1)
+    expect(getRelinkStatuses()).toBe(before)
+    expect(listener).not.toHaveBeenCalled()
+    await nextFrame()
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect([...getRelinkStatuses()]).toEqual([['c', 'missing']])
+    expect([...before].map(([id]) => id)).toEqual(['a', 'b', 'c'])
+    // ids without a status publish nothing
+    dropRelinkStatuses(['zz'])
+    await nextFrame()
+    expect(listener).toHaveBeenCalledTimes(1)
+    // a publish before the frame holds the drop: the frame publishes nothing more
+    dropRelinkStatuses(['c'])
+    patchRelinkStatus('d', 'missing')
+    expect(listener).toHaveBeenCalledTimes(2)
+    expect([...getRelinkStatuses()]).toEqual([['d', 'missing']])
+    await nextFrame()
+    expect(listener).toHaveBeenCalledTimes(2)
+    off()
+  })
+
+  it('the drops of one frame ask for one frame; drops that change nothing ask for none', async () => {
+    replaceRelinkStatuses(
+      new Map([
+        ['a', 'missing'],
+        ['b', 'missing'],
+      ]),
+    )
+    const frames = vi.spyOn(globalThis, 'requestAnimationFrame')
+    dropRelinkStatuses(['zz'])
+    expect(frames).not.toHaveBeenCalled()
+    dropRelinkStatuses(['a'])
+    dropRelinkStatuses(['b'])
+    expect(frames).toHaveBeenCalledTimes(1)
+    await nextFrame()
+    expect(getRelinkStatuses().size).toBe(0)
+    frames.mockRestore()
+  })
+
+  it('a reset before the frame leaves the frame nothing to publish; a later drop still publishes', async () => {
+    replaceRelinkStatuses(new Map([['a', 'missing']]))
+    dropRelinkStatuses(['a'])
+    resetRelinkStore()
+    const listener = vi.fn()
+    const off = subscribeRelink(listener)
+    await nextFrame()
+    expect(listener).not.toHaveBeenCalled()
+    replaceRelinkStatuses(new Map([['x', 'missing']]))
+    dropRelinkStatuses(['x'])
+    await nextFrame()
+    expect(getRelinkStatuses().size).toBe(0)
+    expect(listener).toHaveBeenCalledTimes(2)
+    off()
+  })
+
+  it("a fresh store's first patch leaves its first snapshot empty", async () => {
+    vi.resetModules()
+    const fresh = await import('./statusStore')
+    const first = fresh.getRelinkStatuses()
+    fresh.patchRelinkStatus('a', 'missing')
+    expect(first.size).toBe(0)
+    expect(fresh.getRelinkStatuses().size).toBe(1)
+  })
 })
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      resolve()
+    })
+  })
+}
