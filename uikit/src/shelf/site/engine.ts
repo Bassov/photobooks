@@ -188,6 +188,9 @@ export interface Book {
   /** How many views the book has (title, its spreads, end: `book3d.ts` `viewsOf`) while `spreads` is still empty:
    *  a book whose pages are drawn by a `face` and not opened yet. */
   views?: number
+  /** The first and the last spread are single pages (page 1 on the right, the last on the left), as a printed
+   *  product book's: the reader's labels read 1, 2–3 … and the total is 2 × (spreads − 1). Unset: two a spread. */
+  singleEnds?: boolean
   /** set by the sample library (demo/books.ts) */
   role?: "shelf" | "hero"
   folder?: string | null

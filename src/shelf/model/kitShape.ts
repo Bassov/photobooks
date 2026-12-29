@@ -77,6 +77,8 @@ export interface Book {
   pageCount: number
   /** Views (title, spreads, end) while `spreads` is still empty: the book is not opened yet. */
   views: number
+  /** First and last spread are single pages (`src/core/pages.ts` `pageLabel` / `pagesOf`): the kit numbers them so. */
+  singleEnds: true
 }
 
 export interface ShelfOwner {

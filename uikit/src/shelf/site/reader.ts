@@ -7,7 +7,7 @@
 // "preview"`, spec rd-shelf 4.7): the way back reads `Close the book` and there is no `Copy link`.
 import "./reader.css"
 import { askAgain } from "./arrive"
-import { renderViewSide, viewLabel, viewsOf, zoomFiles, type View } from "./book3d"
+import { pagesTotal, renderViewSide, spreadPages, viewLabel, viewsOf, zoomFiles, type View } from "./book3d"
 import { dropFaces, renderCover, renderSpread, type Book, type FaceOf, type PhotosById } from "./engine"
 import { createFullscreen, moved } from "./fullscreen"
 import { createPlay } from "./play"
@@ -691,10 +691,9 @@ export function createReader(
     const { v, side } = entryAt(at)
     onView?.(v)
     // the counter says what is on the screen: one page number when one page is shown
-    const view = views[v],
-      total = bk.spreads.length * 2
-    num.textContent =
-      view?.kind !== "spread" ? viewLabel(bk, v) : side === "B" ? `${view.spread * 2 + 1}–${view.spread * 2 + 2} / ${total}` : `${view.spread * 2 + (side === "L" ? 1 : 2)} / ${total}`
+    const view = views[v]
+    const one = view?.kind === "spread" && side !== "B" ? spreadPages(bk, view.spread)[side] : 0
+    num.textContent = view?.kind !== "spread" ? viewLabel(bk, v) : `${one ? String(one) : viewLabel(bk, v)} / ${String(pagesTotal(bk))}`
     markTab(v)
     // the end card goes away on a turn back: a focused command on it hands focus to the reader
     if (v !== views.length - 1 && endEl.contains(document.activeElement)) front.focus({ preventScroll: true })

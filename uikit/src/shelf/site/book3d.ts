@@ -114,13 +114,29 @@ export function viewsOf(book: Book): View[] {
   const n = !book.spreads.length && book.views ? Math.max(0, book.views - 2) : book.spreads.length
   return [{ kind: "title" }, ...Array.from({ length: n }, (_, i): View => ({ kind: "spread", spread: i })), { kind: "end" }]
 }
+// The page numbers on the left and the right of spread `i` (0: that side has no page). A sample book prints two
+// pages a spread (1–2, 3–4…); a book whose first and last spreads are single pages (`singleEnds`, the product's)
+// has 1 alone on the right, then 2–3, 4–5… and its last page alone on the left.
+export function spreadPages(book: Book, i: number): { L: number; R: number } {
+  if (!book.singleEnds) return { L: i * 2 + 1, R: i * 2 + 2 }
+  if (i === 0) return { L: 0, R: 1 }
+  if (i === viewsOf(book).length - 3) return { L: i * 2, R: 0 }
+  return { L: i * 2, R: i * 2 + 1 }
+}
+// The pages of the whole book, as its spreads count them.
+export function pagesTotal(book: Book): number {
+  const n = viewsOf(book).length - 2
+  if (!book.singleEnds) return n * 2
+  return n <= 1 ? n : 2 * (n - 1)
+}
 export function viewLabel(book: Book, v: number): string {
   const views = viewsOf(book)
   const view = views[v]
   if (!view) return ""
   if (view.kind === "title") return "Title"
   if (view.kind === "end") return "End"
-  return `${view.spread * 2 + 1}–${view.spread * 2 + 2}`
+  const { L, R } = spreadPages(book, view.spread)
+  return [L, R].filter((p) => p > 0).join("–")
 }
 const div = (cls: string, html?: string | null): HTMLDivElement => {
   const e = document.createElement("div")
