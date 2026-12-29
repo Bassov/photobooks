@@ -13,6 +13,10 @@ declare global {
 
 const SAMPLE_HOST = 'https://polka-demo-photos.photobooks-bassov.workers.dev/'
 
+/** The demo book's photo host is cut off for `page` (a book made here never reaches it). */
+export const offSampleHost = (page: Page) =>
+  page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
+
 /** A file of an OPFS folder: its path inside the folder (`trip/a.jpg` makes `trip`) and its bytes. */
 export type FolderFile = readonly [path: string, bytes: readonly number[]]
 
@@ -145,7 +149,7 @@ export async function startBook(
   query = '',
 ) {
   await stubPicker(page, ['Polka', 'Trip', ...more])
-  await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
+  await offSampleHost(page)
   await page.goto(`/${query.replace(/^&/, '?')}`)
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(

@@ -12,6 +12,7 @@ import {
   topBar,
 } from './fixtures/polkaSaving'
 import { standInPng } from './fixtures/samplePhotos'
+import { drawnTile, expectStripCount } from './fixtures/trayStrip'
 
 /* polka-saving-reopen: the old `open-save` persistence on Polka. A book made from a folder, saved by Ctrl S, opens
    again after a reload with every photo in the tray (painted at the start, middle and end of the strip) and the
@@ -118,7 +119,7 @@ const bookRead = (page: Page): Promise<BookRead> =>
   })
 
 const tray = (page: Page) => page.locator('.pk-frame-tray > .pk-tray')
-const tiles = (page: Page) => tray(page).locator('.pk-tray-strip [data-photo]')
+const strip = (page: Page) => tray(page).locator('.pk-tray-strip')
 
 /** The book made from the folder `Trip` in the library `Polka` (`n` photos); the making over. */
 async function makeBook(page: Page, n: number) {
@@ -158,14 +159,13 @@ const near = (a: number[] | undefined, b: number[], tol = 24) =>
 /** The tray's tiles at the start, middle and end of the strip each paint their own photo. */
 async function expectTilesPainted(page: Page) {
   const { gallery, names, placed } = await bookRead(page)
-  await expect(tiles(page)).toHaveCount(gallery.length, { timeout: 30_000 })
+  await expectStripCount(strip(page), gallery.length, 30_000)
   // a placed photo's tile is drawn faded: the unplaced ones show their own colour
   const inFrames = new Set(placed.map((p) => p.split('=')[1]))
   const free = gallery.filter((id) => !inFrames.has(id))
   for (const at of [0, Math.floor(free.length / 2), free.length - 1]) {
     const id = free[at] ?? ''
-    const el = tray(page).locator(`.pk-tray-strip [data-photo="${id}"]`)
-    await el.scrollIntoViewIfNeeded()
+    const el = await drawnTile(strip(page), id)
     const i = Number(/p(\d+)/.exec(names[id] ?? '')?.[1]) - 1
     await expect
       .poll(
@@ -360,5 +360,5 @@ test('a reload while the folder is read keeps what was read; Polka reads the res
   ).toHaveCount(0)
   const { gallery, names } = await bookRead(page)
   expect(new Set(gallery.map((id) => names[id])).size).toBe(n)
-  await expect(tiles(page)).toHaveCount(n)
+  await expectStripCount(strip(page), n)
 })

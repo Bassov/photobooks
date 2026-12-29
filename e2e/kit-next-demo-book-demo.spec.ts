@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { drawnTile } from './fixtures/trayStrip'
 
 // Checks motion end states (hover / press / fade / flight): run with motion on.
 test.use({ reducedMotion: 'no-preference' })
@@ -98,7 +99,8 @@ test('check 5: the sample book`s facts on every screen of #/demo, one session', 
   const cover91 = photos
     .getByRole('rowgroup', { name: 'Placed' })
     .locator('[data-photo="91"]')
-  await cover91.scrollIntoViewIfNeeded()
+  // the strip draws the tiles near its view (perf-thumb-warm-slice): scrolled to 91
+  await drawnTile(photos.locator('.pk-tray-strip'), '91')
   await expect(cover91).toHaveAttribute('data-placed', '')
   await expect(cover91.locator('.pk-tile-mark')).toBeVisible()
   // nothing to fill at rest: the tray's Fill empty frames is off

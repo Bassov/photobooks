@@ -41,6 +41,25 @@ function tilesIn(node: Node): Element[] {
 }
 
 /**
+ * A tile whose photo changed in place (`record`, its `data-photo`): the strip is virtualized, and a row it reuses
+ * draws another photo in the same element. The photo it drew leaves `inView`, and the element is watched again (a
+ * fresh first entry for the photo it draws now). Returns whether a photo left.
+ */
+function redrawn(
+  record: MutationRecord,
+  seen: IntersectionObserver,
+  inView: Set<string>,
+): boolean {
+  const tile = record.target
+  if (tile instanceof Element) {
+    seen.unobserve(tile)
+    // a row taken out in the same batch is not watched again; the photo it drew leaves all the same
+    if (tile.isConnected && tile.matches(TILE)) seen.observe(tile)
+  }
+  return record.oldValue !== null && inView.delete(record.oldValue)
+}
+
+/**
  * The tiles in the tray strip's view and just beside it (`BESIDE_VIEW`), as the old filmstrip's scrollport window:
  * both thumb queues serve them first (the cache's reads, `setThumbViewportProvider`; the decode pool's now lane,
  * `setTrayViewAssetIds`), so a stopped strip paints its tiles while the folder is still read. A tile that leaves
@@ -93,6 +112,10 @@ export function watchStripView(tray: Element): () => void {
     if (findStrip() || seen === null) return
     let left = false
     for (const record of records) {
+      if (record.type === 'attributes') {
+        left = redrawn(record, seen, inView) || left
+        continue
+      }
       for (const node of record.addedNodes)
         for (const tile of tilesIn(node)) seen.observe(tile)
       // a tile moved (between the strip's parts) is back by now: it stays watched
@@ -106,7 +129,12 @@ export function watchStripView(tray: Element): () => void {
     }
     if (left) changed()
   })
-  mounts.observe(tray, { childList: true, subtree: true })
+  mounts.observe(tray, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ['data-photo'],
+    attributeOldValue: true,
+  })
   const offProvider = setThumbViewportProvider(() => [...inView])
   findStrip()
   return () => {
