@@ -191,6 +191,16 @@ describe('SetupHost', () => {
     expect(tokenField().value).toBe('')
   })
 
+  it('a press the machine turns away (no check ran) after an offline stop: the field stays empty', async () => {
+    draw(OFFLINE)
+    press()
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(machine.start).toHaveBeenCalledExactlyOnceWith(TOKEN)
+    expect(tokenField().value).toBe('')
+  })
+
   it('offline, but something new typed meanwhile: their text stays', async () => {
     draw()
     const end = checkEnds(OFFLINE)

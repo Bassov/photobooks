@@ -5,7 +5,7 @@ import { focusAfter, setupView, tokenKept, tokenRight } from './setupModel'
 import { useSetup } from './useSetup'
 
 /** Puts the token back in its field as if typed, so the kit's field follows it (`Continue` on): the element's own
- *  value setter (React's tracker would swallow the change), then an `input` event. Nothing else holds the token. */
+ *  value setter (React's tracker would swallow the change), then an `input` event, whose handler keeps only whether its shape is right. */
 function putBack(field: HTMLInputElement, token: string): void {
   Object.getOwnPropertyDescriptor(
     HTMLInputElement.prototype,
@@ -54,13 +54,17 @@ export function SetupHost({
     }
     const token = field.value
     field.value = ''
+    const before = setup.getState()
     void setup.start(token).then(() => {
-      // a failure that says nothing about the token: back into the same field, if it is still drawn and empty (the
-      // kit lets go of the ref once the field is gone: the panel closed, the other way, step 1 left)
+      // a check that ran (not one `start` turned away) and failed saying nothing about the token: back into the same
+      // field, if it is still drawn and empty (the kit lets go of the ref once the field is gone: the panel closed,
+      // the other way, step 1 left)
+      const now = setup.getState()
       if (
+        now !== before &&
         tokenRef.current === field &&
         field.value === '' &&
-        tokenKept(setup.getState())
+        tokenKept(now)
       ) {
         putBack(field, token)
       }
