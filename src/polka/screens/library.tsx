@@ -3,7 +3,6 @@ import {
   listLibraryBooks,
   STORAGE_UNAVAILABLE_MESSAGE,
 } from '../../editor/projectSession'
-import type { BookSummary } from '../../project'
 import { ToastQueue } from '../kit'
 import { useUnderToasts } from '../settings/settingsHost'
 import { BooksScreen } from '../start/BooksScreen'
@@ -18,23 +17,12 @@ import {
 import { FirstRunScreen } from '../start/FirstRunScreen'
 import { StartToasts, useProjectSnapshot } from '../start/startState'
 
-/** Two listings with the same books in the same order, field for field. */
-function sameBooks(
-  a: readonly BookSummary[],
-  b: readonly BookSummary[],
-): boolean {
-  return (
-    a.length === b.length &&
-    a.every((book, i) => JSON.stringify(book) === JSON.stringify(b[i]))
-  )
-}
-
 /** `libraryId`'s books, read on mount, on `revision` and on `relist()`;
  *  `null` until its first listing is back. A listing that fails keeps the
  *  books as they were and says so (§6); an answer for another library or an
  *  older read is dropped. When the tab is shown again the books are read
- *  quietly: a new listing replaces the old one only when it differs, a
- *  failure keeps it and says nothing. */
+ *  quietly: the books stand meanwhile, a failure keeps them and says
+ *  nothing. */
 function useLibraryListing(
   libraryId: string | null,
   revision: number,
@@ -44,13 +32,13 @@ function useLibraryListing(
   const [before] = useState(lastListing)
   const [tick, setTick] = useState(0)
   // the latest read begun: a quiet answer that a later read overtook is dropped
-  const reads = useRef(0)
+  const latest = useRef<object | null>(null)
   useEffect(() => {
     if (libraryId === null) {
       return
     }
     let live = true
-    reads.current += 1
+    latest.current = {}
     void listLibraryBooks().then((result) => {
       if (!live) {
         return
@@ -74,36 +62,29 @@ function useLibraryListing(
     }
   }, [libraryId, revision, tick, toasts])
   // the tab is shown again: another tab may have renamed, made or removed a
-  // book. Read quietly: the books stand meanwhile, a failure says nothing,
-  // the same books keep the listing as it was (nothing moves)
+  // book. Read quietly: the books stand meanwhile, a failure says nothing;
+  // the tiles are keyed by book, so the same books move nothing
   useEffect(() => {
     if (libraryId === null) {
       return
     }
-    let live = true
     const shown = () => {
       if (document.visibilityState !== 'visible') {
         return
       }
-      reads.current += 1
-      const read = reads.current
+      const read = {}
+      latest.current = read
       void listLibraryBooks().then((result) => {
-        if (!live || !result.ok || read !== reads.current) {
+        // a read begun later (another library's too) has the last word
+        if (!result.ok || read !== latest.current) {
           return
         }
-        const books = result.value
-        setListed((was) => {
-          if (was?.id !== libraryId || sameBooks(was.books, books)) {
-            return was
-          }
-          rememberListing(books)
-          return { id: libraryId, books, at: Date.now() }
-        })
+        rememberListing(result.value)
+        setListed({ id: libraryId, books: result.value, at: Date.now() })
       })
     }
     document.addEventListener('visibilitychange', shown)
     return () => {
-      live = false
       document.removeEventListener('visibilitychange', shown)
     }
   }, [libraryId])

@@ -497,6 +497,42 @@ describe('LibraryScreen', () => {
       expect(screen.queryByRole('button', { name: 'Open Ruby' })).toBeNull()
     })
 
+    it('a quiet answer for a library that was left is dropped', async () => {
+      await opening([RUBY])
+      let quiet: (v: { ok: true; value: readonly unknown[] }) => void = () =>
+        undefined
+      session.listLibraryBooks
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            quiet = resolve
+          }),
+        )
+        .mockResolvedValueOnce({ ok: true, value: [LAKE] })
+      await show()
+      act(() => {
+        session.patch({ libraryId: 'other' })
+      })
+      await screen.findByRole('button', { name: 'Open Lake' })
+
+      await act(async () => {
+        quiet({ ok: true, value: [RUBY] })
+        await Promise.resolve()
+      })
+      expect(screen.queryByRole('button', { name: 'Open Ruby' })).toBeNull()
+    })
+
+    it('reads nothing while the library is away', async () => {
+      session.patch({
+        surface: 'library',
+        libraryId: 'lib',
+        accessPhase: 'permission-required',
+      })
+      render(<LibraryScreen />)
+
+      await show()
+      expect(session.listLibraryBooks).not.toHaveBeenCalled()
+    })
+
     it('leaves the listener when the screen goes', async () => {
       await opening([RUBY])
       cleanup()
