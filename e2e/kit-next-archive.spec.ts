@@ -267,8 +267,10 @@ test.describe('at 1440 × 900', () => {
       '#/feature/<slug>',
       '#/screen/<id>',
       '#/guide',
-      'docs/design-old.md',
     ])
+    await expect(page.locator('.pk-arch-foot')).toContainText(
+      'The archive is the design before Polka, kept as history.',
+    )
   })
 
   test('3: boxes of spec 3.5 at 1440, no scroll', async ({ page }) => {

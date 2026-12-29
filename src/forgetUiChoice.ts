@@ -1,4 +1,4 @@
-/** Where the old `?ui=polka|old` switch remembered its choice. */
+/** Where the removed interface switch remembered its choice. */
 export const UI_CHOICE_KEY = 'photobooks.ui.tree.v1'
 
 /**
