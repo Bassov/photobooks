@@ -56,12 +56,28 @@ describe('isPerfPath', () => {
     'e2e/perf/perfFixture.ts',
     'e2e/some-frame-pacing.spec.ts',
     'playwright.config.ts',
+    'src/polka/editor/tray/trayPhotos.ts',
+    'src/polka/editor/tray/TrayHost.tsx',
+    'src/polka/editor/spread/SpreadHost.tsx',
+    'src/polka/start/StartScreen.tsx',
+    'src/polka/finish/FinishScreen.tsx',
+    'src/site/SiteSlide.tsx',
+    'src/shelf/shelf.ts',
+    'src/core/book.ts',
+    'src/editor/bookStore.ts',
+    'src/main.tsx',
+    'index.html',
+    'site.html',
+    'vite.config.ts',
+    'src/render/SpreadView.test.tsx',
   ])('is in scope: %s', (file) => {
     expect(isPerfPath(file)).toBe(true)
   })
 
   it.each([
-    'src/core/book.ts',
+    'src/polka/editor/tray/trayPhotos.test.ts',
+    'src/polka/editor/tray/TrayHost.test.tsx',
+    'src/core/book.test.ts',
     'docs/agent-loop.md',
     'e2e/book-titles.spec.ts',
   ])('is out of scope: %s', (file) => {
