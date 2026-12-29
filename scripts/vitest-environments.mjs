@@ -20,6 +20,7 @@ export const DOM_BY_IMPORT = [
   'src/editor/importReadIndex.test.ts',
   'src/editor/layoutCatalog.test.ts',
   'src/editor/multiDrop.test.ts',
+  'src/editor/projectSession.leaveLateEdit.test.ts',
   'src/editor/projectSession.phase.test.ts',
   'src/editor/projectSession.saveThrow.test.ts',
   'src/editor/relink/detect.test.ts',
