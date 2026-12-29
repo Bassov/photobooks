@@ -81,6 +81,7 @@ function shelve(entry: ShelfEntry): Shelved {
     ink: entry.spine.ink,
     pageCount: entry.pageCount,
     views: shelvedViewsOf(entry.pageCount),
+    singleEnds: true,
   }
   return { book, photo }
 }
