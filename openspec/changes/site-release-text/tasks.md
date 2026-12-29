@@ -4,4 +4,4 @@
 
 ## Manual test scenarios
 
-N/A: documents only; `git grep -n -i 'site-YYYY\|release by tag\|tagged release'` finds nothing.
+N/A: documents only; the grep from the task finds nothing outside archives.

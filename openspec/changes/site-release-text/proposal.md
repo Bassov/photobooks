@@ -8,4 +8,4 @@ Task: site-release-text — The documents say how the site is released now (scop
 
 ### Delta / Risk
 
-- `preview-hosting` requirement "Release by tag" becomes "Release by the orchestrator"; `README.md` "Hosting" is shortened to match.
+- the `preview-hosting` release requirement now describes the orchestrator's daily release; `README.md` "Hosting" is shortened to match.

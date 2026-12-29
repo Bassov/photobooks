@@ -72,7 +72,7 @@ The Worker serves `dist/` as a SPA (`wrangler.jsonc`). Static asset requests are
 
 Production URL (Workers Free, assets-only): https://photobooks.photobooks-bassov.workers.dev
 
-**Release.** Cloudflare builds each commit of `main` once (`pnpm install && pnpm build`, output `./dist`) and only uploads it under the alias `preview`: https://preview-photobooks.photobooks-bassov.workers.dev shows the newest `main`. A pull request is not built. Once a day, at the first check after 04:00, the newest `main` commit with green `checks` and `integration` becomes the site; if the site does not open, the previous version returns. The orchestrator's repository does this; the product holds no key and no workflow for it.
+**Release.** Cloudflare builds each `main` commit once and uploads it as alias `preview` (https://preview-photobooks.photobooks-bassov.workers.dev, newest `main`); pull requests are not built. Daily, at the first check after 04:00, the newest `main` commit with green `checks` and `integration` becomes the site; if it does not open, the previous one returns. The orchestrator's repository does this; the product has no key or workflow.
 
 Local deploy (requires `wrangler login` or API token):
 
