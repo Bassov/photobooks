@@ -94,6 +94,39 @@ test.describe('Start: the first run by keyboard (T-80)', () => {
     expect(
       await photoButton(page).evaluate((el) => el.matches(':focus-visible')),
     ).toBe(true)
+
+    // Enter again asks for the photos: the folder dialog opens a second time
+    await page.keyboard.press('Enter')
+    await expect.poll(() => page.evaluate(() => window.__pickerCalls)).toBe(2)
+  })
+
+  test('a library that already has books opens on its shelf with no focus taken', async ({
+    page,
+  }) => {
+    await stubPicker(page, ['Polka'])
+    await openProduct(page)
+    await libraryButton(page).click()
+    await expect(photoButton(page)).toBeVisible()
+    await page.evaluate(async () => {
+      const api = window.__photobooksProject
+      if (!api) throw new Error('no test api')
+      const made = await api.createBookInLibrary('Trip', {
+        trim: { widthMm: 200, heightMm: 200 },
+      })
+      if (!made.ok) throw new Error(made.code)
+      await api.leaveEditorForLibrary()
+    })
+    await expect(
+      page.getByRole('heading', { name: 'Your books' }),
+    ).toBeVisible()
+
+    await page.reload()
+    await expect(
+      page.getByRole('heading', { name: 'Your books' }),
+    ).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Your books' })).toBeVisible()
+
+    expect(await focused(page)).toBe('body')
   })
 
   test('the folder dialog closed without a choice leaves the focus on the first button', async ({
