@@ -3,6 +3,7 @@ import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
 import { resetAssetSources, retainAssetSource } from '../photo/assetSources'
 import {
   getAssetPixelSizeSnapshot,
+  getBookStoreSnapshot,
   getSpreadPaintSnapshot,
   resetBookStore,
   setAssetSessionMeta,
@@ -206,6 +207,34 @@ describe('restoreMissingPixelSizes', () => {
     expect(parseJpegHead).not.toHaveBeenCalled()
     expect(getAssetPixelSizeSnapshot('big')).toBeUndefined()
   })
+
+  it.each([
+    ['its size', 6000, 4000, 1],
+    ['a 1 px placeholder', 1, 1, 2],
+  ])(
+    'a tray photo whose book record keeps %s: the file is read only for a placeholder (a placed one is read anyway)',
+    async (_label, widthPx, heightPx, reads) => {
+      const { book } = getBookStoreSnapshot()
+      resetBookStore({
+        book: {
+          ...book,
+          assets: Object.fromEntries(
+            Object.entries(book.assets).map(([id, asset]) => [
+              id,
+              { ...asset, widthPx, heightPx },
+            ]),
+          ),
+        },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+
+      await restoreMissingPixelSizes(running, [])
+
+      expect(parseJpegHead).toHaveBeenCalledTimes(reads)
+    },
+  )
 
   it('measures a big tray slice by slice, handing the main thread back before each slice', async () => {
     const ids = bigTray()

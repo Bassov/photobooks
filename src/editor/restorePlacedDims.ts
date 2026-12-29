@@ -1,4 +1,4 @@
-import { placementCountByAsset } from '../core'
+import { placementCountByAsset, type Asset } from '../core'
 import { processAsset } from '../photo/assetPool'
 import { isJpegLikeFile } from '../photo/mime'
 import {
@@ -20,6 +20,14 @@ function lacksRealDims(assetId: string): boolean {
   const meta = getLatestAssetSessionMeta(assetId)
   return (
     meta === undefined || meta.correctedWidth <= 1 || meta.correctedHeight <= 1
+  )
+}
+
+function bookKeepsSize(asset: Asset): boolean {
+  return (
+    asset.widthPx !== undefined &&
+    asset.heightPx !== undefined &&
+    (asset.widthPx > 1 || asset.heightPx > 1)
   )
 }
 
@@ -59,13 +67,18 @@ function photosWithoutSize(
 ): string[] {
   const { book } = getBookStoreSnapshot()
   const later = new Set(readLater.map((entry) => entry.relativePath))
-  const ids = new Set([...placementCountByAsset(book).keys(), ...book.gallery])
+  const placed = new Set(placementCountByAsset(book).keys())
+  const ids = new Set([...placed, ...book.gallery])
   return [...ids].filter((assetId) => {
     const asset = book.assets[assetId]
     return (
       asset !== undefined &&
       !later.has(asset.relativePath ?? '') &&
-      lacksRealDims(assetId)
+      lacksRealDims(assetId) &&
+      // A tray photo whose book record keeps its size is measured already: a
+      // big book opened without its manifest reads no file per tray photo
+      // (that read would hold up the check's end: no-missing-before-the-check).
+      (placed.has(assetId) || !bookKeepsSize(asset))
     )
   })
 }
