@@ -1,0 +1,52 @@
+# The monthly test finding: tests that repeat another test word for word, or
+# only check a constant (`expect(CONSTANT).toBe(literal)`), guard no
+# behaviour. The rig's test-audit lists them in one open issue for the queue,
+# edited in place each month and closed when there is none. Nothing is
+# deleted here: deleting a test file is a PR with the Owner's word
+# (`test-file-deleted` in pr-policy).
+name: test-audit
+
+on:
+  schedule:
+    - cron: '0 6 1 * *'
+  workflow_dispatch:
+
+concurrency:
+  group: test-audit-${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  finding:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # Pinned to the rig PR head (v0.2.30) until the package pin moves; the
+      # script uses Node built-ins only, so nothing is installed.
+      - uses: actions/checkout@v7
+        with:
+          repository: Bassov/ts-agent-rig
+          ref: 29972eff7f881f7fd47d675840459c64ff03fdd5
+          path: .rig
+
+      - name: Monthly test finding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          count=$(node .rig/src/test-audit.mjs --root . --out "$RUNNER_TEMP/test-finding.md")
+          cat "$RUNNER_TEMP/test-finding.md" >> "$GITHUB_STEP_SUMMARY"
+          title="Monthly test finding"
+          num=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ "$count" = "0" ]; then
+            if [ -n "$num" ]; then gh issue close "$num" --comment "No finding in $RUN_URL."; fi
+          elif [ -n "$num" ]; then
+            gh issue edit "$num" --body-file "$RUNNER_TEMP/test-finding.md"
+          else
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/test-finding.md"
+          fi
