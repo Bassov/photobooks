@@ -307,6 +307,43 @@ describe('folder record write cadence', () => {
     expect(entries['p-199.jpg']?.width).toBe(299)
   })
 
+  it('a decode-failed mark is written on idle, so a reload before the timer keeps it', async () => {
+    const store = new Map<string, unknown>()
+    const before = await freshModule()
+    const idb = countingIdb(store)
+    const scanned = scannedPaths(5)
+    const seeded = before.persistScannedEntryIndex('root-broken', scanned, {
+      entryIndexIdb: idb,
+    })
+    await vi.runAllTimersAsync()
+    await seeded
+
+    // Dims patches arm the slow timer first; the broken file must not wait for it.
+    void Promise.all(patchAll(before, 'root-broken', scanned.slice(0, 2), idb))
+    const marked = before.patchManifestDecodeFailed(
+      'root-broken',
+      scannedAt(4),
+      { entryIndexIdb: idb },
+    )
+    // Idle timeout (500 ms) passes, the timed write (3 s) does not.
+    await vi.advanceTimersByTimeAsync(600)
+    expect(await marked).toEqual({ ok: true, value: undefined })
+
+    // Reload: module state is gone; the scan does not decode it again.
+    vi.clearAllTimers()
+    const after = await freshModule()
+    const rescanned = after.persistScannedEntryIndex('root-broken', scanned, {
+      entryIndexIdb: countingIdb(store),
+    })
+    await vi.runAllTimersAsync()
+    expect((await rescanned).ok).toBe(true)
+    const entries =
+      after.parseFolderManifest(store.get('root-broken'))?.entries ?? {}
+    expect(entries['p-4.jpg']?.decodeFailed).toBe(true)
+    // The dims patches queued with it rode the same write.
+    expect(entries['p-0.jpg']?.width).toBe(100)
+  })
+
   it('clearing a folder drops its unwritten patches: no write seeds it again', async () => {
     const mod = await freshModule()
     const idb = countingIdb()

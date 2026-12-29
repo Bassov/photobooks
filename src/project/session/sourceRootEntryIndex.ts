@@ -388,6 +388,8 @@ interface RootWriteQueue {
   waiters: ((result: StorageResult<void>) => void)[]
   tail: Promise<void>
   cancelTimer: (() => void) | null
+  /** The pending flush runs on the next idle (a decode-failed mark waits). */
+  timerPrompt: boolean
 }
 
 /** Queues keyed by IDB handle (default IDB shares one key), then root id. */
@@ -426,6 +428,7 @@ function rootWriteQueue(
       waiters: [],
       tail: Promise.resolve(),
       cancelTimer: null,
+      timerPrompt: false,
     }
     roots.set(sourceRootId, queue)
     allQueues.add(queue)
@@ -479,6 +482,7 @@ function takePending(queue: RootWriteQueue): {
 } {
   queue.cancelTimer?.()
   queue.cancelTimer = null
+  queue.timerPrompt = false
   const patches = [...queue.pending.values()]
   const waiters = queue.waiters
   queue.pending = new Map()
@@ -639,7 +643,9 @@ export function patchManifestDimensions(
 
 /**
  * Remember that import decode failed for this path+size+mtime, so reload
- * keeps it out of the gallery. Same coalesced queue as dims patches; a walk
+ * keeps it out of the gallery. Same coalesced queue as dims patches, but
+ * written on the next idle (no timer wait): a reload right after must
+ * keep it, and a scan does not restore it. A walk
  * that sees a new size/mtime drops the flag (retry).
  */
 export function patchManifestDecodeFailed(
@@ -678,10 +684,22 @@ function queuePatch(
     patch,
   )
   installPageHideFlush()
-  // One timer per root: patches arriving meanwhile join its write.
-  queue.cancelTimer ??= scheduleDeferred(() => {
+  const run = () => {
     queue.cancelTimer = null
+    queue.timerPrompt = false
     void requestFlush(queue)
-  })
+  }
+  if ('decodeFailed' in patch) {
+    // A scan never restores this mark (the file is not decoded again),
+    // so it is written on the next idle, not after the timer.
+    if (!queue.timerPrompt) {
+      queue.cancelTimer?.()
+      queue.cancelTimer = scheduleIdle(run)
+      queue.timerPrompt = true
+    }
+    return done
+  }
+  // One timer per root: patches arriving meanwhile join its write.
+  queue.cancelTimer ??= scheduleDeferred(run)
   return done
 }
