@@ -587,6 +587,207 @@ function cached(dir, manifest) {
   )
 }
 
+/* The big folder (big-folder-gate): one photo folder, no library, as big as the one the Owner's editor slowed on:
+   12,300 files in 30 nested folders, of them 8,333 JPEG (480 px, but one folder of 200 at 4000 × 3000), 20 HEIC
+   stubs of 32 bytes (Chromium decodes no HEIC: each is "not added"), and 3,947 files the app does not read (RAW,
+   xmp sidecars, video and system files). The identity of a photo is its path, size and mtime, so the files share a
+   bank of bodies: a spec sends each body once and writes the folder in the page (`bigFolder` below). */
+
+/** Bump when the files of the big folder change: a cached folder of another version is made again. */
+export const FOLDER_VERSION = 1
+export const BIG_FOLDER = {
+  name: 'big-folder',
+  files: 12_300,
+  photos: 8_333,
+  large: 200,
+  heic: 20,
+  raw: 3_000,
+  xmp: 600,
+  video: 300,
+  folders: 30,
+}
+const SMALL = { landscape: [480, 320], portrait: [320, 480] }
+const LARGE = { landscape: [4000, 3000], portrait: [3000, 4000] }
+
+/** The 30 folders: five months, each with five days (`2024-01`, `2024-01/day-1`, …), in that order. */
+export function bigFolderDirs() {
+  const dirs = []
+  for (let m = 1; m <= 5; m += 1) {
+    const month = `2024-${pad(m, 2)}`
+    dirs.push(month)
+    for (let d = 1; d <= 5; d += 1) dirs.push(`${month}/day-${String(d)}`)
+  }
+  return dirs
+}
+
+/** A HEIC stub: the 32-byte `ftyp heic` box alone. */
+export function heicStub() {
+  const box = Buffer.alloc(32)
+  box.writeUInt32BE(32, 0)
+  box.write('ftypheic', 4, 'ascii')
+  box.write('mif1heicmsf1hevc', 16, 'ascii')
+  return box
+}
+
+const seeded = (head, size, rand) =>
+  Buffer.concat([
+    Buffer.from(head, 'latin1'),
+    Buffer.from(Array.from({ length: size }, () => Math.floor(rand() * 256))),
+  ])
+
+/** The bodies of the big folder: `kind` names what each is, the files point at them by index. */
+function bigFolderBodies(seed) {
+  const rand = random(seed)
+  const jpegOf = ([width, height], k) =>
+    withExif(
+      Buffer.from(
+        jpeg.encode(
+          {
+            data: picture(
+              width,
+              height,
+              random(seed ^ Math.imul(k + 1, 0x9e3779b1)),
+            ),
+            width,
+            height,
+          },
+          80,
+        ).data,
+      ),
+      exifDate(k),
+    )
+  const bodies = []
+  for (let k = 0; k < BANK_SIZE; k += 1)
+    bodies.push({
+      kind: 'small',
+      ext: 'jpg',
+      bytes: jpegOf(k % 2 === 0 ? SMALL.landscape : SMALL.portrait, k),
+    })
+  bodies.push({
+    kind: 'large',
+    ext: 'jpg',
+    bytes: jpegOf(LARGE.landscape, 100),
+  })
+  bodies.push({ kind: 'large', ext: 'jpg', bytes: jpegOf(LARGE.portrait, 101) })
+  bodies.push({ kind: 'heic', ext: 'heic', bytes: heicStub() })
+  bodies.push({ kind: 'raw', ext: 'cr2', bytes: seeded('II*\0', 4092, rand) })
+  bodies.push({
+    kind: 'xmp',
+    ext: 'xmp',
+    bytes: Buffer.from(
+      '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/></x:xmpmeta>\n',
+    ),
+  })
+  bodies.push({
+    kind: 'video',
+    ext: 'mov',
+    bytes: seeded('\0\0\0\x14ftypqt  \0\0\0\0qt  ', 2028, rand),
+  })
+  bodies.push({
+    kind: 'system',
+    ext: 'bin',
+    bytes: seeded('\0\0\0\x01Bud1', 1016, rand),
+  })
+  bodies.push({
+    kind: 'system',
+    ext: 'ini',
+    bytes: Buffer.from(
+      '[.ShellClassInfo]\r\nIconResource=C:\\Windows\\System32\\imageres.dll,-3\r\n',
+    ),
+  })
+  return bodies
+}
+
+/** Every file of the big folder (path inside the folder, index of its body), folder by folder. */
+export function bigFolderEntries(bodies) {
+  const of = (kind) => bodies.flatMap((b, i) => (b.kind === kind ? [i] : []))
+  const [small, large, [heic], [raw], [xmp], [video], [dsStore, ini]] = [
+    of('small'),
+    of('large'),
+    of('heic'),
+    of('raw'),
+    of('xmp'),
+    of('video'),
+    of('system'),
+  ]
+  const dirs = bigFolderDirs()
+  const bigDir = dirs[14] // `2024-03/day-2`: the walk meets it in the middle
+  const others = dirs.filter((d) => d !== bigDir)
+  const byDir = new Map(dirs.map((d) => [d, []]))
+  const add = (dir, name, body) =>
+    byDir.get(dir).push({ path: `${dir}/${name}`, body })
+  const smallCount = BIG_FOLDER.photos - BIG_FOLDER.large
+  for (let i = 0; i < smallCount; i += 1) {
+    const dir = others[i % others.length]
+    const name = `IMG_${pad(i + 1, 5)}`
+    add(dir, `${name}.JPG`, small[i % small.length])
+    if (i < BIG_FOLDER.raw) add(dir, `${name}.CR2`, raw)
+    if (i < BIG_FOLDER.xmp) add(dir, `${name}.CR2.xmp`, xmp)
+  }
+  for (let i = 0; i < BIG_FOLDER.large; i += 1)
+    add(bigDir, `DSC_${pad(i + 1, 4)}.jpg`, large[i % large.length])
+  for (let i = 0; i < BIG_FOLDER.heic; i += 1)
+    add(others[i], `IMG_${pad(90_001 + i, 5)}.HEIC`, heic)
+  for (let i = 0; i < BIG_FOLDER.video; i += 1)
+    add(others[i % others.length], `MVI_${pad(i + 1, 4)}.MOV`, video)
+  // system files: `.DS_Store` in every folder, `Thumbs.db` in ten, `desktop.ini` in seven
+  dirs.forEach((dir, i) => {
+    add(dir, '.DS_Store', dsStore)
+    if (i % 3 === 0) add(dir, 'Thumbs.db', dsStore)
+    if (i % 4 === 1 && i < 28) add(dir, 'desktop.ini', ini)
+  })
+  return dirs.flatMap((d) => byDir.get(d))
+}
+
+/**
+ * The big folder on disk at `<cacheDir>/big-folder` (made when missing or of another version): `bodies/<k>.<ext>`
+ * and `manifest.json` (the bodies' files and every file of the folder). A spec writes it into the page itself.
+ * @returns {{ dir: string, manifest: { version: number, name: string, bodies: string[], sizes: number[], entries: { path: string, body: number }[] }, fresh: boolean, ms: number }}
+ */
+export function buildBigFolder({
+  cacheDir = DEFAULT_CACHE_DIR,
+  root = process.cwd(),
+} = {}) {
+  const started = performance.now()
+  const dir = path.resolve(root, cacheDir, BIG_FOLDER.name)
+  const prior = readManifest(dir)
+  const done = (manifest, fresh) => ({
+    dir,
+    manifest,
+    fresh,
+    ms: performance.now() - started,
+  })
+  if (
+    prior !== null &&
+    prior.version === FOLDER_VERSION &&
+    prior.bodies.every((file, k) => {
+      try {
+        return fs.statSync(path.join(dir, file)).size === prior.sizes[k]
+      } catch {
+        return false
+      }
+    })
+  )
+    return done(prior, false)
+  const bodies = bigFolderBodies(seedOf(BIG_FOLDER.name))
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(path.join(dir, 'bodies'), { recursive: true })
+  const files = bodies.map((b, k) => `bodies/${pad(k, 2)}-${b.kind}.${b.ext}`)
+  bodies.forEach((b, k) => fs.writeFileSync(path.join(dir, files[k]), b.bytes))
+  const manifest = {
+    version: FOLDER_VERSION,
+    name: BIG_FOLDER.name,
+    bodies: files,
+    sizes: bodies.map((b) => b.bytes.length),
+    entries: bigFolderEntries(bodies),
+  }
+  fs.writeFileSync(
+    path.join(dir, 'manifest.json'),
+    `${JSON.stringify(manifest)}\n`,
+  )
+  return done(manifest, true)
+}
+
 /**
  * The library `name` on disk at `<cacheDir>/<name>` (made when missing or of another version). `fresh`: made now.
  * @returns {{ dir: string, manifest: Manifest, fresh: boolean, ms: number }}
