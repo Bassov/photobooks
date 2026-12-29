@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
-import { expectBookMade } from './fixtures/madeBook'
+import { fillMadeBook } from './fixtures/madeBook'
 import { standInPng } from './fixtures/samplePhotos'
 
 // T-66: the question before a photo leaves the book says nothing false of its file. A file deleted from the photo
@@ -81,7 +81,7 @@ async function settled(page: Page) {
   await expect.poll(() => importRunning(page), { timeout: 30_000 }).toBe(false)
 }
 
-/** `/`, the library `Polka`, a book from the OPFS folder `Trip`; then its first placed photo's file is deleted from
+/** `/`, the library `Polka`, a book from the OPFS folder `Trip`, filled with `Fill empty frames`; then its first placed photo's file is deleted from
  *  disk and the book opened again: that photo is missing. */
 async function bookWithOneGone(page: Page) {
   await page.addInitScript(() => {
@@ -117,7 +117,8 @@ async function bookWithOneGone(page: Page) {
   }, FILES)
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
   await settled(page)
-  await expectBookMade(page, FILES.length)
+  // the book from a folder starts empty: the person fills its frames (new-book-starts-empty)
+  await fillMadeBook(page, FILES.length)
   const photos = await placed(page)
   const [gone, kept] = photos
   if (gone === undefined || kept === undefined)
