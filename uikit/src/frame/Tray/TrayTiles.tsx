@@ -140,9 +140,11 @@ export const TrayTiles = memo(function TrayTiles({
       // the tiles after a leaving one slide into its place as it narrows (Tray.css)
       data-leaving={leavingKeys.size > 0 ? "" : undefined}
       // choosing is a selection that never stands: it is taken as the press starts, before the strip scrolls
-      // a tile half in view into view (an action, taken on release, would be lost to that scroll)
+      // a tile half in view into view (an action, taken on release, would be lost to that scroll). Toggle while
+      // choosing: a replace selection follows the keyboard focus, so Tab or an arrow would place the tile it
+      // lands on; a toggle is taken only by a press (a pointer as it starts, Enter or Space)
       selectionMode={onChoose ? "single" : "multiple"}
-      selectionBehavior="replace"
+      selectionBehavior={onChoose ? "toggle" : "replace"}
       selectedKeys={onChoose ? NONE : selected}
       onSelectionChange={(keys) => {
         if (!onChoose) {
