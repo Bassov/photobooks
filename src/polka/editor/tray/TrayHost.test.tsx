@@ -840,13 +840,15 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     errors: [],
     running: true,
   })
-  /** One frame and its watchdog pass: the book's publish of the photos read in it. */
+  /** One frame and its watchdog pass: the book's publish of the photos read in it. Fake timers keep the order a
+   *  frame has: the book's frame was asked for first (by the batch's first photo), so it comes first. */
   const nextFrame = () =>
     act(async () => {
-      await new Promise((done) => setTimeout(done, 40))
+      await vi.advanceTimersByTimeAsync(40)
     })
 
   beforeEach(() => {
+    vi.useFakeTimers()
     Object.assign(URL, {
       createObjectURL: () => 'blob:thumb',
       revokeObjectURL: () => undefined,
@@ -868,6 +870,7 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     resetImportProgressForTests()
     resetFolderRescanForTests()
     resetThumbCache()
+    vi.useRealTimers()
   })
 
   it('reads back 1,000 photos in batches and draws the tray once per batch, its count as each batch lands', async () => {
