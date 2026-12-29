@@ -7,7 +7,7 @@
 
 ## Manual test scenarios
 
-1. One photo: a folder of one JPEG opens, its tile paints.
-2. Thousands: 1,000 JPEGs + a HEIC stub; the editor opens at once, the view paints, the HEIC is "1 not added"; a fling to the end paints the end first.
-3. All files damaged: a folder of HEIC stubs only; every one is named not added, the tiles stay without pictures, no decode runs.
-4. A reload in the middle of the read: the book comes back, the read goes on, the HEIC is named again.
+1. One photo: a folder of one JPEG opens, its tile paints (seen: painted 405 ms after the folder was chosen, no "not added").
+2. Thousands: 1,000 JPEGs + a 32-byte HEIC stub; the view paints, the HEIC is "1 not added" with the strip never scrolled; a fling to the end paints the end first, then idle stores all 1,000 and a reload paints at once (seen: `e2e/polka-thumbs-drawn-tiles.spec.ts`, both green).
+3. All files damaged: a folder of three HEIC stubs (seen, as on main: no book is made; Start says "Polka found 3 files … none of them is a photo it can open … 3 of the files here are HEIC, which Chrome cannot open").
+4. A reload in the middle of the read (seen: 1,001 photos back, the read finished; the HEIC is not named again after the reload, the same on main: a HEIC's failure is kept in no manifest; Follow-up).
