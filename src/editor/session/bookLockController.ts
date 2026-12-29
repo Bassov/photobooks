@@ -95,7 +95,7 @@ interface BookLockActivationPort {
     libraryId: string,
     handle: SessionDirectoryHandle,
     storage: LibraryStorage,
-    mode: 'adopt' | 'open',
+    mode: 'browse',
   ) => Promise<StorageResult<void>>
   activateLoadedBook: (book: Book) => Promise<StorageResult<Book>>
 }
@@ -256,38 +256,42 @@ export function createBookLockController(
       host.store.get().regrantLibraryId ??
       host.readPersistedIds().libraryId ??
       (await host.resolveLibraryIdForHandle(handle))
+    // Bind without opening a book: the shelf, unless this tab knows its book
+    // (spec "Permission-required re-grant"); never the library's first book.
     const bound = await host.activation.bindLibrary(
       nextId,
       handle,
       nextStorage,
-      'open',
+      'browse',
     )
     if (!bound.ok) {
       return bound
     }
-    const bookToOpen = targetBookId
     host.store.apply(regrantSettled())
     setHomeError(null)
     const storageAfterBind = host.store.get().storage
-    if (
-      bookToOpen &&
-      storageAfterBind &&
-      host.store.get().bookId !== bookToOpen
-    ) {
-      const loaded = await storageAfterBind.loadBook(bookToOpen)
-      if (loaded.ok) {
-        const activated = await host.activation.activateLoadedBook(loaded.value)
-        if (!activated.ok) {
-          setHomeError(
-            host.humanMessageForCode(
-              activated.code,
-              'Could not open the book after grant.',
-            ),
-          )
-          return { ok: false, code: activated.code }
-        }
-      }
+    if (targetBookId === null || storageAfterBind === null) {
+      host.store.emit()
+      return { ok: true, value: undefined }
     }
+    const loaded = await storageAfterBind.loadBook(targetBookId)
+    const activated = loaded.ok
+      ? await host.activation.activateLoadedBook(loaded.value)
+      : loaded
+    if (!activated.ok) {
+      // The shelf with its message: the library is back, the book is not.
+      host.store.apply({ surface: 'library' })
+      host.setEditorStatus('')
+      setHomeError(
+        host.humanMessageForCode(
+          activated.code,
+          'Could not open the book after grant.',
+        ),
+      )
+      return { ok: false, code: activated.code }
+    }
+    host.store.apply({ surface: 'editor' })
+    host.store.emit()
     return { ok: true, value: undefined }
   }
 

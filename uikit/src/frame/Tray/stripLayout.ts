@@ -9,6 +9,30 @@ export const DIVIDER = 4 + 1 + 4 + STRIP_GAP
 /** How far a strip whose view is not measured yet is drawn from its start: the window's width, px. */
 export const unmeasuredReach = (): number => (typeof window === "undefined" ? 0 : window.innerWidth)
 
+/** A wheel in lines (Firefox) as pixels (as the table's camera counts it). */
+const WHEEL_LINE_PX = 16
+
+/** What of a wheel event the strip reads. */
+export interface StripWheel {
+  deltaX: number
+  deltaY: number
+  deltaMode: number
+  ctrlKey: boolean
+  metaKey: boolean
+  shiftKey: boolean
+}
+
+/** How far a wheel over the strip moves it sideways, px (spec filmstrip "Mouse wheel scrolls the filmstrip
+ *  sideways"): a wheel whose up-down turn is the stronger one; `null` leaves the event to the browser — a
+ *  sideways swipe (the strip scrolls itself), Shift (the browser turns it sideways), Ctrl or ⌘ (not the strip's).
+ *  `pagePx` is read only for a wheel counted in pages. */
+export function sidewaysWheel(e: StripWheel, pagePx: () => number): number | null {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return null
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return null
+  const dy = e.deltaMode === 1 ? e.deltaY * WHEEL_LINE_PX : e.deltaMode === 2 ? e.deltaY * pagePx() : e.deltaY
+  return Number.isFinite(dy) ? dy : null
+}
+
 /** One tile of a part: its key, its width over its height, and whether it is leaving (no width, no gap: the tiles
  *  after it close up). */
 export interface StripTile {
