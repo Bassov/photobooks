@@ -165,6 +165,7 @@ export function resetPhotoRootSessionForTests(): void {
   boundSourceRootId = null
   withheldRelinkRoots.clear()
   photoFolderChecking = false
+  // Stryker disable next-line AssignmentOperator: counting down also leaves a running check's end with nothing to end
   folderCheckEpoch += 1
   emit()
 }
@@ -188,6 +189,7 @@ function setFolderChecking(checking: boolean): void {
 
 /** Test-only: begin (true) or end (false) a folder check without reading a folder. */
 export function setPhotoFolderCheckingForTests(checking: boolean): void {
+  // Stryker disable next-line AssignmentOperator: counting down also gives this check a number no running one has
   folderCheckEpoch += 1
   setFolderChecking(checking)
 }
@@ -200,6 +202,7 @@ export function setPhotoFolderCheckingForTests(checking: boolean): void {
  * check takes over; the earlier one then ends nothing.
  */
 async function runFolderCheck(check: () => Promise<unknown>): Promise<void> {
+  // Stryker disable next-line AssignmentOperator: counting down gives each check its own number just as well
   folderCheckEpoch += 1
   const epoch = folderCheckEpoch
   setFolderChecking(true)

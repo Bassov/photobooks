@@ -672,6 +672,10 @@ describe('photoRootSession bind/restore', () => {
     // before any await: the open's first detect already sees the check
     expect(getPhotoRootSessionSnapshot().photoFolderChecking).toBe(true)
     await restoring
+    // the restore is over, its re-scan's lazy read is not: the check goes on
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(photoFolderCheckRunning()).toBe(true)
     await awaitFolderRescanForTests()
     await vi.waitFor(() => {
       expect(photoFolderCheckRunning()).toBe(false)
@@ -688,6 +692,14 @@ describe('photoRootSession bind/restore', () => {
     await Promise.resolve()
     expect(photoFolderCheckRunning()).toBe(true)
     setPhotoFolderCheckingForTests(false)
+  })
+
+  it('a reopen whose restore throws ends its check (the fault is the caller’s to report)', async () => {
+    vi.mocked(sourceRootHandles.getBookPhotoRoot).mockRejectedValueOnce(
+      new Error('idb gone'),
+    )
+    await expect(restorePhotoFolderForActiveBook()).rejects.toThrow('idb gone')
+    expect(photoFolderCheckRunning()).toBe(false)
   })
 
   it('a reopen whose folder Chrome asks again for ends its check at once (the photos wait for Allow access)', async () => {
