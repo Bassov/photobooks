@@ -131,7 +131,6 @@ export function replaceRelinkStatuses(
   if (sameStatuses(next)) return
   // the caller may keep and change `next`: the store holds its own copy, which is the publish's one copy
   statuses = new Map(next)
-  statusesShared = false
   publishStatuses()
 }
 
@@ -156,14 +155,13 @@ function cancelPublishFrame(): void {
  *  once for every drop of that frame: files attach one by one in their own tasks, and a snapshot per file copied
  *  the whole map of thousands of missing photos per file (relink-detect-linear). Ids without a status change nothing. */
 export function dropRelinkStatuses(assetIds: Iterable<string>): void {
-  let changed = false
   for (const id of assetIds) {
     if (statuses.has(id)) {
       writableStatuses().delete(id)
-      changed = true
     }
   }
-  if (!changed || publishFrame !== null) return
+  // nothing unpublished (no drop changed a status), or a frame already publishes it
+  if (statusesShared || publishFrame !== null) return
   publishFrame = requestAnimationFrame(() => {
     publishFrame = null
     // another publish since the drop already holds it

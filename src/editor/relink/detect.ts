@@ -4,7 +4,6 @@ import { getBookStoreSnapshot } from '../bookStore'
 import { withheldPhotoRootId } from '../photoRootSession'
 import {
   dropRelinkStatuses,
-  getRelinkStatus,
   replaceRelinkStatuses,
   setRelinkDialogOpen,
   type RelinkStatus,
@@ -29,26 +28,21 @@ export function isMissingAsset(
   if (getAssetSource(assetId) !== undefined) {
     return false
   }
-  return withheld === null || asset.sourceRootId !== withheld
+  // with no withheld folder (null) no photo's root (a string or none) is it
+  return asset.sourceRootId !== withheld
 }
 
 /**
- * Mark only the photos whose File just attached: each one that is no longer missing loses its mark, in one publish.
- * A file attaching costs that file's photo, not a walk of the whole gallery (relink-detect-linear). Mid-import nothing
- * changes, like the full detect.
+ * Mark only the photos whose File just attached: each one that is no longer missing loses its mark.
+ * A file attaching costs that file's photo, not a walk of the whole gallery (relink-detect-linear). The caller
+ * (`syncRelinkAutoDetect`) calls it only out of an import, like the full detect.
  */
 export function detectAttachedAssets(assetIds: ReadonlySet<string>): void {
-  const store = getBookStoreSnapshot()
-  if (store.importRunning) {
-    return
-  }
+  const assets = getBookStoreSnapshot().book.assets
   const withheld = withheldPhotoRootId()
   const found: string[] = []
   for (const assetId of assetIds) {
-    if (
-      getRelinkStatus(assetId) !== undefined &&
-      !isMissingAsset(store.book.assets[assetId], assetId, withheld)
-    ) {
+    if (!isMissingAsset(assets[assetId], assetId, withheld)) {
       found.push(assetId)
     }
   }
