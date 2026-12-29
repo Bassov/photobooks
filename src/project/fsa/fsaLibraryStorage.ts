@@ -204,7 +204,6 @@ export function createFsaLibraryStorage(
         if (!loaded.ok) {
           if (loaded.code === 'photo-list-unread') {
             // As a failed book.json read: no short tray to save over the list.
-            // Stryker disable next-line ConditionalExpression,OptionalChaining: the worker answers so only to an unread list
             throw list?.kind === 'unread'
               ? list.error
               : new Error('Photo list read failed')

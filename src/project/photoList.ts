@@ -26,12 +26,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function parseJson(text: string): unknown {
+  let parsed: unknown
   try {
-    return JSON.parse(text) as unknown
+    parsed = JSON.parse(text) as unknown
   } catch {
-    // Stryker disable next-line BlockStatement: an empty catch returns undefined too
-    return undefined
+    // Not JSON: no list.
   }
+  return parsed
 }
 
 /**
@@ -102,7 +103,7 @@ export function joinPhotoList(book: Book, rows: readonly PhotoListRow[]): Book {
     ReturnType<typeof removedPhotoMatcher>
   >([...roots].map((root) => [root, removedPhotoMatcher(book, root)]))
   const removed = (asset: Asset): boolean => {
-    // Stryker disable next-line StringLiteral,LogicalOperator: no removed row has an empty path
+    // No removed row has an empty path: a photo without a file matches none.
     const relativePath = asset.relativePath ?? ''
     return (
       byRoot.get(asset.sourceRootId)?.({
