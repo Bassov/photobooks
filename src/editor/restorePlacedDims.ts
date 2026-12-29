@@ -54,7 +54,7 @@ async function decodeRealDims(assetId: string, file: File): Promise<void> {
  * aspect). `readLater` are the files the rescan's own read takes up next:
  * that read measures them.
  */
-export function photosWithoutSize(
+function photosWithoutSize(
   readLater: readonly { relativePath: string }[] = [],
 ): string[] {
   const { book } = getBookStoreSnapshot()
