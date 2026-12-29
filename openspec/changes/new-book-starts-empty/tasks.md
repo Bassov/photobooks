@@ -1,10 +1,10 @@
 ## Implementation
 
-- [x] 1. `createAndImport` makes no making, no sort and no fill: a plain `folder` read, its progress on the tray's reading line (`src/editor/session/bookFromFolder.ts`; unit `a new book starts empty`).
-- [x] 2. `placeResumedMaking` removed; a `making` mark reads on without a fill (`src/editor/photoRootSession.ts`; unit `a making mark of an earlier version reads on as a plain read`).
+- [x] 1. `createAndImport` makes no making, no sort and no fill: a plain `folder` read, its progress on the tray's reading line (`src/editor/session/bookFromFolder.ts`; test `src/editor/session/bookFromFolder.test.ts` `a new book starts empty`).
+- [x] 2. `placeResumedMaking` removed; a `making` mark reads on without a fill (`src/editor/photoRootSession.ts`; test `src/editor/photoRootSession.test.ts` `a making mark of an earlier version reads on as a plain read`).
 - [x] 3. The sample's fill moves to `src/polka/sample/placeMadeBook.ts` with its order tests (`placeMadeBook.test.ts`).
 - [x] 4. e2e `polka-new-book-starts-empty.spec.ts`: 40 photos read, none placed, Undo off; a photo placed during the read and a reload; an old `making` mark — the first two fail on `origin/main`.
-- [x] 5. Made-book e2e fill through the tray's button (`e2e/fixtures/madeBook.ts` `fillMadeBook`); folder-making specs rewritten to the empty book (`polka-book-making`, `polka-making-left`, `polka-thumbs-fling`).
+- [x] 5. Made-book e2e fill through the tray's button (`e2e/fixtures/madeBook.ts` `fillMadeBook`); folder-making specs rewritten to the empty book (`e2e/polka-book-making.spec.ts`, `e2e/polka-making-left.spec.ts`, `e2e/polka-thumbs-fling.spec.ts`).
 
 ## Manual test scenarios
 
