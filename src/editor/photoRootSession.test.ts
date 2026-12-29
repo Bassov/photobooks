@@ -32,6 +32,7 @@ import {
   getPhotoRootSessionSnapshot,
   persistBoundPhotoFolder,
   photoFolderActionLabel,
+  photoFolderCheckRunning,
   registerBoundPhotoFolderSource,
   regrantPhotoFolder,
   regrantSamePhotoFolder,
@@ -41,6 +42,7 @@ import {
   restorePhotoFolderForActiveBook,
   setFolderRescanProgressForTests,
   setPhotoAccessPhaseForTests,
+  setPhotoFolderCheckingForTests,
   startFolderRescan,
   withheldPhotoRootId,
   withheldRelinkRootsForTests,
@@ -647,6 +649,75 @@ describe('photoRootSession bind/restore', () => {
     expect(getAssetSource('asset-1')?.name).toBe('shot.jpg')
   })
 
+  it('a reopen checks the folder from its first moment to the end of the re-scan, and a later check owns the end', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    directory.writeFile('shot.jpg', new Uint8Array([9, 9, 9]))
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    const book = getBookStoreSnapshot().book
+    resetBookStore({
+      book: {
+        ...book,
+        gallery: ['asset-1'],
+        assets: { 'asset-1': { sourceRootId, relativePath: 'shot.jpg' } },
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    clearRegisteredAssetSources()
+    resetPhotoRootSessionForTests()
+    expect(photoFolderCheckRunning()).toBe(false)
+
+    const restoring = restorePhotoFolderForActiveBook()
+    // before any await: the open's first detect already sees the check
+    expect(getPhotoRootSessionSnapshot().photoFolderChecking).toBe(true)
+    await restoring
+    // the restore is over, its re-scan's lazy read is not: the check goes on
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(photoFolderCheckRunning()).toBe(true)
+    await awaitFolderRescanForTests()
+    await vi.waitFor(() => {
+      expect(photoFolderCheckRunning()).toBe(false)
+    })
+    expect(getPhotoRootSessionSnapshot().photoFolderChecking).toBe(false)
+    expect(getAssetSource('asset-1')?.name).toBe('shot.jpg')
+
+    // a check begun meanwhile (another book's open) is not ended by the earlier one
+    clearRegisteredAssetSources()
+    const earlier = restorePhotoFolderForActiveBook()
+    setPhotoFolderCheckingForTests(true)
+    await earlier
+    await awaitFolderRescanForTests()
+    await Promise.resolve()
+    expect(photoFolderCheckRunning()).toBe(true)
+    setPhotoFolderCheckingForTests(false)
+  })
+
+  it('a reopen whose restore throws ends its check (the fault is the caller’s to report)', async () => {
+    vi.mocked(sourceRootHandles.getBookPhotoRoot).mockRejectedValueOnce(
+      new Error('idb gone'),
+    )
+    await expect(restorePhotoFolderForActiveBook()).rejects.toThrow('idb gone')
+    expect(photoFolderCheckRunning()).toBe(false)
+  })
+
+  it('a reopen whose folder Chrome asks again for ends its check at once (the photos wait for Allow access)', async () => {
+    const directory = createFakeBrowserDirectory({
+      name: 'Trip',
+      initialPermission: 'prompt',
+    })
+    await bindPhotoFolder({ directory })
+    directory.setPermission('prompt')
+    clearRegisteredAssetSources()
+    resetPhotoRootSessionForTests()
+    await restorePhotoFolderForActiveBook()
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      photoAccessPhase: 'permission-required',
+      photoFolderChecking: false,
+    })
+  })
+
   it('a refused regrant keeps the folder withheld, says it was refused and can ask again', async () => {
     const directory = createFakeBrowserDirectory({
       name: 'Trip',
@@ -749,6 +820,15 @@ describe('photoRootSession bind/restore', () => {
       resetAssetSources()
       resetPhotoRootSessionForTests()
       await restorePhotoFolderForActiveBook()
+      await checkEnded()
+    }
+
+    /** A photo is called missing only once the folder check (its re-scan's lazy read too) has ended. */
+    async function checkEnded() {
+      await awaitFolderRescanForTests()
+      await vi.waitFor(() => {
+        expect(photoFolderCheckRunning()).toBe(false)
+      })
     }
 
     const ask = (handle: FileSystemDirectoryHandle) =>
@@ -931,6 +1011,7 @@ describe('photoRootSession bind/restore', () => {
       })
       expect(getAssetSource('t')?.name).toBe('t.jpg')
       expect(getAssetSource('a')).toBeUndefined()
+      await checkEnded()
       expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
       // asked once: not again this session, the handle stays for the next opening
       expect(withheldRelinkRootsForTests()).toEqual([])
@@ -968,6 +1049,7 @@ describe('photoRootSession bind/restore', () => {
       ])
       expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe('idle')
       expect(getAssetSource('a')).toBeUndefined()
+      await checkEnded()
       expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
       expect(
         (await sourceRootHandles.peekSourceRootHandle('relink-away')).ok,
@@ -996,6 +1078,7 @@ describe('photoRootSession bind/restore', () => {
       expect(await regrantPhotoFolder(asked)).toBe('granted')
       expect(asked.mock.calls.map(([handle]) => handle.name)).toEqual(['Trip'])
       expect(getPhotoRootSessionSnapshot().photoAccessPhase).toBe('idle')
+      await checkEnded()
       expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
     })
 

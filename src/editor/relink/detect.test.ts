@@ -13,6 +13,7 @@ import {
 import {
   resetPhotoRootSessionForTests,
   setPhotoAccessPhaseForTests,
+  setPhotoFolderCheckingForTests,
 } from '../photoRootSession'
 import { detectAttachedAssets, detectMissingAssets } from './detect'
 import {
@@ -163,6 +164,26 @@ describe('detectMissingAssets', () => {
     // allowed again but its files still absent: missing then
     expect(detectMissingAssets({ openDialog: false }).missing).toBe(3)
     expect(getRelinkStatus('withheld')).toBe('missing')
+  })
+
+  it('marks nothing while the folder check runs, drops the marks made before it, and marks the absent file once it ends', () => {
+    seedBook(['a', 'b'], {
+      a: { sourceRootId: 'root-test', relativePath: 'a.jpg' },
+      b: { relativePath: 'b.jpg' },
+    })
+    expect(detectMissingAssets({ openDialog: false }).missing).toBe(2)
+    setPhotoFolderCheckingForTests(true)
+    try {
+      expect(detectMissingAssets({ openDialog: true }).missing).toBe(0)
+      expect(getRelinkStatus('a')).toBeUndefined()
+      expect(getRelinkStatus('b')).toBeUndefined()
+    } finally {
+      setPhotoFolderCheckingForTests(false)
+    }
+    retainAssetSource('a', new File(['x'], 'a.jpg'))
+    expect(detectMissingAssets({ openDialog: false }).missing).toBe(1)
+    expect(getRelinkStatus('a')).toBeUndefined()
+    expect(getRelinkStatus('b')).toBe('missing')
   })
 
   it('does not mark missing while import is running', () => {

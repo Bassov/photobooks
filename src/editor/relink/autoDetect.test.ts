@@ -6,6 +6,7 @@ import { getBookStoreSnapshot, resetBookStore } from '../bookStore'
 import {
   resetPhotoRootSessionForTests,
   setPhotoAccessPhaseForTests,
+  setPhotoFolderCheckingForTests,
 } from '../photoRootSession'
 import * as projectSession from '../projectSession'
 import {
@@ -45,6 +46,12 @@ describe('autoDetect', () => {
     expect(relinkDetectKey('book-1', 'x', true)).toBe('book-1:x:1')
     expect(relinkDetectKey('book-1', 'x', false, 'root-1')).toBe(
       'book-1:x:0:withheld:root-1',
+    )
+    expect(relinkDetectKey('book-1', 'x', false, null, true)).toBe(
+      'book-1:x:0:checking',
+    )
+    expect(relinkDetectKey('book-1', 'x', false, 'root-1', true)).toBe(
+      'book-1:x:0:withheld:root-1:checking',
     )
   })
 
@@ -208,6 +215,45 @@ describe('autoDetect', () => {
     setPhotoAccessPhaseForTests('permission-required', 'Trip')
     resetPhotoRootSessionForTests()
     expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('an installed detect marks nothing while the folder check runs and marks the absent file the moment it ends', () => {
+    resetBookStore({
+      book: {
+        ...getBookStoreSnapshot().book,
+        gallery: ['a1', 'a2'],
+        assets: {
+          a1: { sourceRootId: 'root-test', relativePath: 'a1.jpg' },
+          a2: { sourceRootId: 'root-test', relativePath: 'a2.jpg' },
+        },
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    vi.spyOn(projectSession, 'getProjectSessionSnapshot').mockReturnValue({
+      ...projectSession.getProjectSessionSnapshot(),
+      surface: 'editor',
+      bookId: 'book-1',
+      restorePending: false,
+      accessPhase: 'idle',
+    })
+    const off = installRelinkAutoDetect()
+    try {
+      // the open's first detect ran before the check began: the check takes those marks off
+      expect(getRelinkStatus('a1')).toBe('missing')
+      setPhotoFolderCheckingForTests(true)
+      expect(getRelinkStatuses().size).toBe(0)
+      // a file the check finds attaches: still nothing marked
+      retainAssetSource('a1', new File(['x'], 'a1.jpg'))
+      expect(getRelinkStatuses().size).toBe(0)
+      setPhotoFolderCheckingForTests(false)
+      expect(getRelinkStatus('a1')).toBeUndefined()
+      expect(getRelinkStatus('a2')).toBe('missing')
+    } finally {
+      off()
+      resetPhotoRootSessionForTests()
+    }
   })
 
   it('syncRelinkAutoDetect is a no-op on home', () => {

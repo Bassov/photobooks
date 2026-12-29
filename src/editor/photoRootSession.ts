@@ -103,12 +103,17 @@ export interface PhotoRootSessionSnapshot {
   photoAccessRefused: boolean
   photoFolderLabel: string | null
   hasPhotoFolder: boolean
+  /** The open book's folders are being checked (restore, re-scan, its lazy read): a photo with no file yet is not known yet, not missing. */
+  photoFolderChecking: boolean
 }
 
 type Listener = () => void
 
 let photoAccessPhase: PhotoAccessPhase = 'idle'
 let photoAccessRefused = false
+let photoFolderChecking = false
+/** The folder check begun last: only it ends the check (a book switch begins another). */
+let folderCheckOwner: object | null = null
 let photoFolderLabel: string | null = null
 let boundSourceRootId: string | null = null
 /**
@@ -128,6 +133,7 @@ function buildPhotoRootSessionSnapshot(): PhotoRootSessionSnapshot {
     photoAccessRefused,
     photoFolderLabel,
     hasPhotoFolder: boundSourceRootId !== null || photoFolderLabel !== null,
+    photoFolderChecking,
   }
 }
 
@@ -158,7 +164,71 @@ export function resetPhotoRootSessionForTests(): void {
   photoFolderLabel = null
   boundSourceRootId = null
   withheldRelinkRoots.clear()
+  photoFolderChecking = false
+  folderCheckOwner = null
   emit()
+}
+
+/** The folder check after an open (or an Allow access) has not ended: no photo is known missing yet. */
+export function photoFolderCheckRunning(): boolean {
+  return photoFolderChecking
+}
+
+/**
+ * Publish the check's begin or end alone: the other fields stay as last
+ * published (a restore of a left book sets them without publishing).
+ */
+function setFolderChecking(checking: boolean): void {
+  photoFolderChecking = checking
+  snapshot = { ...snapshot, photoFolderChecking }
+  for (const listener of listeners) {
+    listener()
+  }
+}
+
+/** Test-only: begin (true) or end (false) a folder check without reading a folder. */
+export function setPhotoFolderCheckingForTests(checking: boolean): void {
+  folderCheckOwner = {}
+  setFolderChecking(checking)
+}
+
+/**
+ * Run `check` as the open book's folder check: it begins at once (before any
+ * await, so the open's first detect already sees it) and ends after the
+ * re-scan's lazy read too, which goes on after `startFolderRescan` resolves
+ * (the caller still waits on `check` only, never on that read). A later
+ * check takes over; the earlier one then ends nothing.
+ */
+async function runFolderCheck(check: () => Promise<unknown>): Promise<void> {
+  const mine = {}
+  folderCheckOwner = mine
+  setFolderChecking(true)
+  /** No later check has begun since this one. */
+  const latest = (): boolean => folderCheckOwner === mine
+  const end = (): void => {
+    if (latest()) {
+      setFolderChecking(false)
+    }
+  }
+  try {
+    await check()
+  } catch (error) {
+    end()
+    throw error
+  }
+  const lazyRead: Promise<void> | null = activeRun
+  if (lazyRead === null) {
+    end()
+    return
+  }
+  void (async () => {
+    let run: Promise<void> | null = lazyRead
+    while (run !== null && latest()) {
+      await run.catch(() => undefined)
+      // a run begun meanwhile (Check for new photos) is the check's too
+      run = activeRun
+    }
+  })().finally(end)
 }
 
 /** The photo folder Chrome asks again for (`Allow access to …` stands), else null: its photos are not missing,
@@ -547,7 +617,10 @@ async function clearBoundPhotoFolder(options?: {
 export async function restorePhotoFolderForActiveBook(): Promise<void> {
   // the photo folder and the folders photos were relinked from open side by side
   withheldRelinkRoots.clear()
-  await Promise.all([restoreBookPhotoFolder(), restoreRelinkFolders()])
+  // until the folders are looked at, a photo with no file yet is not known yet (no-missing-before-the-check)
+  await runFolderCheck(() =>
+    Promise.all([restoreBookPhotoFolder(), restoreRelinkFolders()]),
+  )
 }
 
 async function restoreBookPhotoFolder(): Promise<void> {
@@ -817,10 +890,13 @@ export async function regrantPhotoFolder(
     if (left()) {
       return 'unavailable'
     }
-    await Promise.all([
-      grantAndRescan(resolvedId, handle, binding.ok ? binding.value : null),
-      readRelinkFolders(),
-    ])
+    // allowed again: its photos are not known until the folder is read (no-missing-before-the-check)
+    await runFolderCheck(() =>
+      Promise.all([
+        grantAndRescan(resolvedId, handle, binding.ok ? binding.value : null),
+        readRelinkFolders(),
+      ]),
+    )
     return 'granted'
   }
   if (state === 'denied') {
