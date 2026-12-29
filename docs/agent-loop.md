@@ -70,7 +70,7 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 ### 12 · Thin finish
 
-- `pnpm -s agent finish --title "…" --body-file …` — push + create/update PR only. CI evidence: read failures with `gh run view <id> --log-failed` (or `pnpm agent ci-brief`) and fetch artifacts with `gh run download <id> -n <name> -D .cache/agent/ci`.
+- `pnpm -s agent finish --title "…" --body-file …` — push + create/update PR only. From rig v0.2.29, before the push it runs the e2e specs the branch adds or changes 16 times on the built app (functional lane, `--max-failures=1`; `E2E_PREPUSH_REPEATS` overrides, `0` = off). A failed repeat stops at stage `e2e-repeat` with nothing pushed: make the spec deterministic, commit, run finish again; never quarantine your own spec. The 16 is measured (four weeks of main flakes, all about 1 in 160 runs; 16 repeats miss a 1-in-4 flake with 1 % chance, ~5 min for a median spec). CI evidence: read failures with `gh run view <id> --log-failed` (or `pnpm agent ci-brief`) and fetch artifacts with `gh run download <id> -n <name> -D .cache/agent/ci`.
 
 ### 13 · CI fix (fresh session)
 
