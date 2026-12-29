@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "bookId": "photo-list-book",
+  "gallery": [
+    "asset-3-pond.jpg",
+    "asset-1-rose.jpg",
+    "asset-4-gate.jpg",
+    "asset-2-bench.jpg",
+    "asset-5-heron.jpg"
+  ],
+  "assets": {
+    "asset-1-rose.jpg": {
+      "sourceRootId": "root-pond",
+      "relativePath": "rose.jpg",
+      "byteSize": 833,
+      "mtimeMs": 1798387643482
+    },
+    "asset-2-bench.jpg": {
+      "sourceRootId": "root-pond",
+      "relativePath": "bench.jpg",
+      "byteSize": 88,
+      "mtimeMs": 1798387643479
+    },
+    "asset-3-pond.jpg": {
+      "sourceRootId": "root-pond",
+      "relativePath": "pond.jpg",
+      "byteSize": 1210,
+      "mtimeMs": 1798387643401,
+      "widthPx": 4000,
+      "heightPx": 3000
+    },
+    "asset-4-gate.jpg": {
+      "sourceRootId": "root-pond",
+      "relativePath": "gate.jpg",
+      "byteSize": 640,
+      "mtimeMs": 1798387643470
+    },
+    "asset-5-heron.jpg": {
+      "sourceRootId": "root-pond",
+      "relativePath": "birds/heron.jpg",
+      "byteSize": 2048,
+      "mtimeMs": 1798387643499,
+      "capturedAt": "2026-05-14T06:10:00.000Z"
+    }
+  }
+}

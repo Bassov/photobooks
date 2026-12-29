@@ -4,7 +4,7 @@ import {
   type MemoryAssetSource,
 } from '../assets'
 import { tryCacheKeyFromAsset } from '../assets/cacheKey'
-import { getBookStoreSnapshot } from './bookStore'
+import { getAssetRecord } from './bookStore'
 import { trackHashJob } from './pendingHashes'
 import {
   getRegisteredAssetSource,
@@ -47,7 +47,7 @@ function putIdentityCaches(
   relativePath: string,
   sourceRootId: string,
 ): void {
-  const asset = getBookStoreSnapshot().book.assets[assetId]
+  const asset = getAssetRecord(assetId)
   const cacheKey = tryCacheKeyFromAsset({
     sourceRootId: asset?.sourceRootId ?? sourceRootId,
     relativePath: asset?.relativePath ?? relativePath,

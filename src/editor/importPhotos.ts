@@ -18,6 +18,7 @@ import type { ExifOrientation } from '../photo/types'
 import {
   enqueueGalleryAssets,
   getAssetCacheKey,
+  getAssetRecord,
   getBookStoreSnapshot,
   getGalleryScanMatcher,
   getPlacedAssetIdsSnapshot,
@@ -122,8 +123,7 @@ function enqueueNewLibraryIdentity(
       },
       asset: {
         sourceRootId:
-          getBookStoreSnapshot().book.assets[entry.assetId]?.sourceRootId ??
-          batchRootId,
+          getAssetRecord(entry.assetId)?.sourceRootId ?? batchRootId,
         relativePath: entry.relativePath,
         byteSize: entry.file.size,
         mtimeMs: entry.file.lastModified,
@@ -163,14 +163,11 @@ function applyImportResult(result: {
       orientation: result.orientation as ExifOrientation,
       aspect: result.correctedWidth / Math.max(1, result.correctedHeight),
     })
-    tryPatchManifestFromAsset(
-      getBookStoreSnapshot().book.assets[result.assetId],
-      {
-        width: result.correctedWidth,
-        height: result.correctedHeight,
-        orientation: result.orientation,
-      },
-    )
+    tryPatchManifestFromAsset(getAssetRecord(result.assetId), {
+      width: result.correctedWidth,
+      height: result.correctedHeight,
+      orientation: result.orientation,
+    })
   }
   const cacheKey = getAssetCacheKey(result.assetId)
   setThumbUrl(
@@ -194,7 +191,7 @@ function applyImportResult(result: {
   }
   // Library seed once decode lands — memory roots keep the File (no body
   // read); FSA roots only put identity-keyed caches.
-  const asset = getBookStoreSnapshot().book.assets[result.assetId]
+  const asset = getAssetRecord(result.assetId)
   const file = getAssetSource(result.assetId)
   const sourceRootId = asset?.sourceRootId
   const relativePath = asset?.relativePath
@@ -217,7 +214,7 @@ function applyImportResult(result: {
 }
 
 function discardFailedImport(assetId: string): void {
-  tryMarkManifestDecodeFailed(getBookStoreSnapshot().book.assets[assetId])
+  tryMarkManifestDecodeFailed(getAssetRecord(assetId))
   // Placed before its first decode (Fill book, a strip drag): keep it, like
   // the rescan's "keep placed" sweep. Removing would unplace it in every
   // frame and wipe undo; the frame shows it as it can. A making still under

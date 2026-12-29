@@ -1,7 +1,38 @@
-import { memo } from "react"
-import { GridListSection, type Key, type Selection } from "react-aria-components"
+import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react"
+import { GridListSection, Virtualizer, type Key, type Selection } from "react-aria-components"
 import { PhotoTile, PhotoTiles, type TilePictures } from "../../ui/PhotoTile/PhotoTile"
+import { StripLayout, type StripLayoutOptions } from "./stripLayout"
 import type { TrayPhoto } from "./trayModel"
+
+/** A place still to come is drawn as a 3:2 photo. */
+const PLACE_RATIO = 1.5
+/** The tile's height before the strip is measured (PhotoTile.css `.pk-tiles`). */
+const TILE_H = 64
+
+/** The strip's content height, the tiles' one height (`--tile-h`, a fraction of a px at most window heights):
+ *  read once as the strip mounts and again when it resizes (the tray's handle). */
+function useTileHeight(strip: RefObject<HTMLDivElement | null>): number {
+  const [tileH, setTileH] = useState(TILE_H)
+  useLayoutEffect(() => {
+    const el = strip.current
+    if (!el) return
+    const cs = getComputedStyle(el)
+    // the computed height is the layout's own (a demo frame scaled by a transform does not change it)
+    const pad = cs.boxSizing === "border-box" ? parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) : 0
+    const first = parseFloat(cs.height) - pad
+    if (first > 0) setTileH(first)
+    if (typeof ResizeObserver === "undefined") return
+    const ro = new ResizeObserver((entries) => {
+      const h = entries[0]?.contentRect.height ?? 0
+      if (h > 0) setTileH(h)
+    })
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+    }
+  }, [strip])
+  return tileH
+}
 
 export interface TrayTilesProps {
   /** The strip's two parts, in their order: the unplaced first, then the placed. */
@@ -68,7 +99,10 @@ function sameTiles(a: TrayTilesProps, b: TrayTilesProps) {
 const NO_PLACES: readonly string[] = []
 const NONE: Selection = new Set<Key>()
 
-/** The tray's strip: its photos as tiles in the unplaced and placed parts (spec 4.2). */
+/** The tray's strip: its photos as tiles in the unplaced and placed parts (spec 4.2). Virtualized: React Aria's
+ *  collection holds every photo (the keys, a Shift run, Home and End, the count assistive tech reads,
+ *  `aria-rowcount`), while only the tiles in the view and near it are drawn (`StripLayout`): a strip of a thousand
+ *  drawn rows held a heap whose collection stalled a fling (perf-thumb-warm-slice). */
 export const TrayTiles = memo(function TrayTiles({
   unplaced,
   placed,
@@ -86,10 +120,25 @@ export const TrayTiles = memo(function TrayTiles({
 }: TrayTilesProps) {
   const placeIds = places === 0 ? NO_PLACES : Array.from({ length: places }, (_, i) => `place-${String(i)}`)
   const gone = (id: string) => leaving?.includes(id) ?? false
+  const strip = useRef<HTMLDivElement>(null)
+  const tileH = useTileHeight(strip)
+  const ratioOf = useMemo(() => {
+    const ratios = new Map<Key, number>([...unplaced, ...placed].map((p) => [p.id, p.ratio]))
+    return (key: Key) => ratios.get(key) ?? PLACE_RATIO
+  }, [unplaced, placed])
+  const leavingKeys = useMemo(() => new Set<Key>(leaving ?? []), [leaving])
+  const layoutOptions = useMemo<StripLayoutOptions>(
+    () => ({ tileH, ratioOf, leaving: leavingKeys }),
+    [tileH, ratioOf, leavingKeys],
+  )
   return (
+    <Virtualizer layout={StripLayout} layoutOptions={layoutOptions}>
     <PhotoTiles
+      ref={strip}
       aria-label="Photo strip"
       className="pk-tray-strip"
+      // the tiles after a leaving one slide into its place as it narrows (Tray.css)
+      data-leaving={leavingKeys.size > 0 ? "" : undefined}
       // choosing is a selection that never stands: it is taken as the press starts, before the strip scrolls
       // a tile half in view into view (an action, taken on release, would be lost to that scroll)
       selectionMode={onChoose ? "single" : "multiple"}
@@ -107,12 +156,14 @@ export const TrayTiles = memo(function TrayTiles({
     >
       {[unplaced, placed]
         .filter((part) => part.length > 0 || (part === unplaced && places > 0))
-        .map((part) => (
+        .map((part, i) => (
           <GridListSection
             key={part === placed ? "placed" : "unplaced"}
             id={part === placed ? "placed" : "unplaced"}
             aria-label={reading ? "Read" : part === placed ? "Placed" : "Unplaced"}
             className="pk-tray-sec"
+            // the part after the first opens with the divider
+            data-after={i > 0 ? "" : undefined}
           >
             {part.map((p) => (
               <PhotoTile
@@ -147,6 +198,7 @@ export const TrayTiles = memo(function TrayTiles({
           </GridListSection>
         ))}
     </PhotoTiles>
+    </Virtualizer>
   )
 }, sameTiles)
 

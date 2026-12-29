@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { main, withRatchetBase } from './with-ratchet-base.mjs'
+import { main, route, withRatchetBase } from './with-ratchet-base.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const WRAPPER = path.join(here, 'with-ratchet-base.mjs')
@@ -128,5 +128,22 @@ describe('with-ratchet-base', () => {
     const kill = 'process.kill(process.pid, "SIGKILL")'
 
     expect(main([process.execPath, '-e', kill])).toBe(1)
+  })
+})
+
+describe('route', () => {
+  it('sends agent library to the test-library script under node, its arguments after it', () => {
+    expect(route(['agent', 'library', 'shelf', '--no-open'])).toEqual([
+      process.execPath,
+      [path.join(here, 'test-library-open.mjs'), 'shelf', '--no-open'],
+    ])
+  })
+
+  it.each([
+    [['agent', 'preflight', '--slug', 'x']],
+    [['ts-rig-check']],
+    [['library', 'shelf']],
+  ])('runs %j as given', (argv) => {
+    expect(route(argv)).toEqual([argv[0], argv.slice(1)])
   })
 })

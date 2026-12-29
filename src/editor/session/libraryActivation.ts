@@ -72,7 +72,10 @@ interface LibraryActivationDocPort {
    */
   resetOpenBookState: (book?: Book) => void
   clearAssetSources: () => void
-  /** After a book is in the editor: leave copy and photo-folder restore. */
+  /**
+   * After a book is in the editor: leave copy and photo-folder restore. Runs
+   * behind the open editor; the activation does not await it.
+   */
   activated: () => Promise<void>
 }
 
@@ -138,6 +141,8 @@ export interface LibraryActivation {
   tryRestore: () => Promise<StorageResult<Book | null>>
   /** Settles once every restore started so far has landed (test seams wait on it). */
   whenRestoreSettled: () => Promise<void>
+  /** Settles once every folder check started behind an opened book has landed (test seams wait on it). */
+  whenFolderCheckSettled: () => Promise<void>
   /** After a `not-found` read of the open library: flag it missing when its folder is gone. */
   checkLibraryFolder: () => Promise<void>
   setHost: (next: LibraryActivationHost) => void
@@ -154,6 +159,8 @@ export function createLibraryActivation(
   let host = initialHost
   // Settles when the last `tryRestore` lands; binds wait so it cannot clear them.
   let restoreSettled: Promise<unknown> = Promise.resolve()
+  // Settles when every folder check started behind an opened book has landed.
+  let folderCheckSettled: Promise<unknown> = Promise.resolve()
   // The library the last change of folder left (`Switch back`).
   let leftLibrary: BoundLibrary | null = null
 
@@ -211,7 +218,13 @@ export function createLibraryActivation(
     setStatus({ kind: 'open', libraryId, bookId: book.id })
     host.store.apply({ surface: 'editor' })
     host.setEditorStatus(restoredStatus(emptiedOnLoad(loaded)))
-    await host.doc.activated()
+    // The folder is restored and re-scanned behind the open editor: a caller
+    // (and its busy gate) never waits on the walk; its findings emit their
+    // own notices (reopen-before-folder-check). The restore reports what it
+    // finds through results (missing, access asked again); a throw is a fault
+    // of its own, which once rejected the open of a book already shown.
+    const check = host.doc.activated().catch(() => undefined)
+    folderCheckSettled = Promise.allSettled([folderCheckSettled, check])
     return { ok: true, value: book }
   }
 
@@ -897,6 +910,9 @@ export function createLibraryActivation(
     tryRestore,
     async whenRestoreSettled(): Promise<void> {
       await restoreSettled
+    },
+    async whenFolderCheckSettled(): Promise<void> {
+      await folderCheckSettled
     },
     checkLibraryFolder,
     setHost(next): void {

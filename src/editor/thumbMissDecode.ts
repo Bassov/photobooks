@@ -10,7 +10,7 @@ import {
   retainAssetSource,
 } from '../photo/assetSources'
 import { getRegisteredAssetSource } from './assetSourceRegistry'
-import { getBookStoreSnapshot } from './bookStore'
+import { getAssetRecord } from './bookStore'
 import { restoreAspectFromDecode } from './previewAspect'
 
 export interface DecodedThumb {
@@ -29,7 +29,7 @@ export async function sourceFileFor(
   if (retained !== undefined) {
     return retained
   }
-  const asset = getBookStoreSnapshot().book.assets[assetId]
+  const asset = getAssetRecord(assetId)
   const rootId = asset?.sourceRootId
   const relativePath = asset?.relativePath
   if (rootId === undefined || relativePath === undefined) {

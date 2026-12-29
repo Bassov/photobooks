@@ -56,6 +56,7 @@ import {
 import {
   awaitPendingGalleryFlush,
   dispatchBookOp,
+  getAssetRecord,
   getBookStoreSnapshot,
   patchAssetRecord,
   removeFailedImportAssets,
@@ -209,7 +210,7 @@ async function attachRelinkFolder(
     (assetId) => book.assets[assetId]?.sourceRootId === rootId,
   )
   await mapWithConcurrency(ids, IMPORT_BODY_READ_CAP, async (assetId) => {
-    const asset = getBookStoreSnapshot().book.assets[assetId]
+    const asset = getAssetRecord(assetId)
     const path = asset?.relativePath
     if (asset === undefined || path === undefined || path === '') return
     const resolved = await source.resolveFile(rootId, path)
@@ -1058,7 +1059,7 @@ function reportKnownDecodeFailures(
 }
 
 function assetRecordFor(ref: RescanAssetRef): Asset {
-  const existing = getBookStoreSnapshot().book.assets[ref.assetId]
+  const existing = getAssetRecord(ref.assetId)
   if (existing !== undefined) {
     return existing
   }

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { designOf } from '../../core/coverDesign'
 import { makeBook } from '../../core/testing/fixtures'
 import { sampleSiteInput } from '../../site/sampleSite'
@@ -15,7 +15,7 @@ import {
   type ShelfData,
 } from './bookOf'
 import { pagesOf } from '../../core/pages'
-import { coverOf } from './coverOf'
+import { coverOf, type ShelfEntry } from './coverOf'
 import { makeHrefOf, ownerOf } from './owner'
 import { photoOf } from './photos'
 
@@ -23,7 +23,13 @@ import { photoOf } from './photos'
 // site's import graph (the door opens runtime modules only).
 const kit = Object.values(
   import.meta.glob<{
-    mountShelf: (host: HTMLElement, opts: ShelfData) => { destroy: () => void }
+    mountShelf: (
+      host: HTMLElement,
+      opts: ShelfData,
+    ) => {
+      destroy: () => void
+      select: (i: number, o?: { instant?: boolean }) => void
+    }
   }>('../../../uikit/src/shelf/site/shelf.ts', { eager: true }),
 )[0]
 
@@ -61,6 +67,46 @@ describe('the published catalog as the shelf', () => {
     document.body.append(host)
     const shelf = kit?.mountShelf(host, data)
     expect(host.querySelectorAll('.ps-app')).toHaveLength(1)
+    shelf?.destroy()
+    host.remove()
+  })
+
+  it('mounts a shelf of two books, one with a photo design and no cover photo, and both stand on it', async () => {
+    const two: ShelfEntry[] = [
+      entry(),
+      {
+        ...entry(),
+        id: 'no-cover',
+        href: 'books/00000000000000ab/',
+        title: 'No cover photo yet',
+        cover: null,
+        design: 'photo',
+      },
+    ]
+    const data = shelfDataOf(SITE, two, '')
+    expect(data.books[1]?.cover).toMatchObject({ design: 'A', photoId: '' })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const shelf = kit?.mountShelf(host, data)
+    const slugs = () =>
+      new Set(
+        [...host.querySelectorAll<HTMLElement>('.ps-b3d')].map(
+          (b) => b.dataset.slug,
+        ),
+      )
+    // the shelf builds the books in sight a frame after the fonts are ready;
+    // taking the second into the hand builds it (and the book held in hand)
+    await vi.waitFor(() => {
+      expect(slugs().size).toBeGreaterThan(0)
+    })
+    shelf?.select(1, { instant: true })
+    await vi.waitFor(() => {
+      expect(slugs()).toEqual(new Set(data.books.map((b) => b.slug)))
+    })
+    const bare = host.querySelector('.ps-b3d[data-slug="00000000000000ab"]')
+    expect(bare?.querySelector('.ps-pb-cover.is-bare')).not.toBeNull()
+    expect(bare?.querySelector('.ps-pb-cover img')).toBeNull()
+    expect(bare?.textContent).toContain('No cover photo yet')
     shelf?.destroy()
     host.remove()
   })

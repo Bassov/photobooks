@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { openDemo } from './fixtures/demoWindow'
+import { drawnTile } from './fixtures/trayStrip'
 
 // Round 89 (rd-demo-book p2, M270–M272): the tray's placed count follows the book and the cover as they stand
 // (hand-off rd-demo-book 3 and 4.8; one source, `book/demo/trayOf.ts`). A photo is placed in a frame of a spread
@@ -53,8 +54,9 @@ const opacity = (l: Locator) => l.evaluate((el) => getComputedStyle(el).opacity)
 
 /** The tile's place in the tray: its `placed` mark and the paint that says it (0.38 placed, 1 in the tray). */
 async function expectTile(page: Page, id: string, placed: boolean) {
+  // the strip draws the tiles near its view (perf-thumb-warm-slice): scrolled to the tile
+  await drawnTile(photos(page).locator('.pk-tray-strip'), id)
   const t = tile(page, id)
-  await t.scrollIntoViewIfNeeded()
   if (placed) await expect(t).toHaveAttribute('data-placed', '')
   else await expect(t).not.toHaveAttribute('data-placed', /.*/)
   await expect.poll(() => opacity(t)).toBe(placed ? '0.38' : '1')

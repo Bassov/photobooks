@@ -1,7 +1,11 @@
 import { placementCountByAsset } from '../core'
 import { processAsset } from '../photo/assetPool'
 import { isJpegLikeFile } from '../photo/mime'
-import { getBookStoreSnapshot, getLatestAssetSessionMeta } from './bookStore'
+import {
+  getAssetRecord,
+  getBookStoreSnapshot,
+  getLatestAssetSessionMeta,
+} from './bookStore'
 import { tryPatchManifestFromAsset } from './folderManifestWrite'
 import { runJpegHeadPass, type JpegHeadPassEntry } from './jpegHeadPass'
 import { restoreAspectFromDecode } from './previewAspect'
@@ -27,7 +31,7 @@ async function decodeRealDims(assetId: string, file: File): Promise<void> {
       result.correctedWidth,
       result.correctedHeight,
     )
-    tryPatchManifestFromAsset(getBookStoreSnapshot().book.assets[assetId], {
+    tryPatchManifestFromAsset(getAssetRecord(assetId), {
       width: result.correctedWidth,
       height: result.correctedHeight,
       orientation: result.orientation,

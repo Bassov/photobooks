@@ -2,7 +2,7 @@ import { assetScope } from '../photo/assetSources'
 import type { JpegHeadParseResult } from '../photo/jpegHead'
 import { isJpegLikeFile } from '../photo/mime'
 import {
-  getBookStoreSnapshot,
+  getAssetRecord,
   getLatestAssetSessionMeta,
   patchAssetRecord,
   setAssetSessionMeta,
@@ -42,7 +42,7 @@ function applyHeadDims(
     orientation: parsed.orientation,
     aspect: parsed.correctedWidth / Math.max(1, parsed.correctedHeight),
   })
-  tryPatchManifestFromAsset(getBookStoreSnapshot().book.assets[entry.assetId], {
+  tryPatchManifestFromAsset(getAssetRecord(entry.assetId), {
     width: parsed.correctedWidth,
     height: parsed.correctedHeight,
     orientation: parsed.orientation,
@@ -78,8 +78,7 @@ export async function runJpegHeadPass(
         existing.correctedHeight > 1
       const hasThumb = hasThumbData(entry.assetId)
       // `meta` is written with `capturedAt`, so it marks the head as read.
-      const hasMetadata =
-        getBookStoreSnapshot().book.assets[entry.assetId]?.meta !== undefined
+      const hasMetadata = getAssetRecord(entry.assetId)?.meta !== undefined
       if (hasRealDims && hasThumb && hasMetadata) {
         return
       }

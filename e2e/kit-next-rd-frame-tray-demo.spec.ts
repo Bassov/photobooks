@@ -123,7 +123,8 @@ async function expectFullTray(page: Page, x0: number, y0: number, w: number) {
     width: w - 241 - 350,
     height: 76,
   })
-  await expect(tiles(page)).toHaveCount(PHOTOS)
+  // the strip draws the tiles near its view (perf-thumb-warm-slice): the grid counts every photo
+  await expect(strip(page)).toHaveAttribute('aria-rowcount', String(PHOTOS))
   await expectBox(tiles(page).first(), {
     x: x0 + 243,
     y: y(16.05),
@@ -272,5 +273,5 @@ test('Making the book (`30` / `31` row 1): the reading row from 23 of 38, painte
   await expect(prog(page)).toHaveCount(0)
   await expect(sortChip(page)).toHaveText('Added order')
   await expect(fill(page)).toBeEnabled()
-  await expect(tiles(page)).toHaveCount(PHOTOS)
+  await expect(strip(page)).toHaveAttribute('aria-rowcount', String(PHOTOS))
 })

@@ -52,6 +52,9 @@ beforeEach(() => {
       observe() {
         return undefined
       }
+      unobserve() {
+        return undefined
+      }
       disconnect() {
         return undefined
       }

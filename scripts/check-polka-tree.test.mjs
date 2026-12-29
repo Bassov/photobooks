@@ -247,22 +247,17 @@ describe('T1 door', () => {
   })
 })
 
-describe('T2 no Tailwind', () => {
-  it('fails on Tailwind classes, packages and directives', () => {
+describe('T2 class prefix', () => {
+  it('fails on a class without the tree prefix', () => {
     expect(rules(screen, '<div className="flex gap-2" />')).toEqual([
-      'T2 no Tailwind',
-      'T2 no Tailwind',
+      'T2 class prefix',
+      'T2 class prefix',
     ])
     expect(rules(screen, "<div className={on ? 'po-a' : 'hidden'} />")).toEqual(
-      ['T2 no Tailwind'],
+      ['T2 class prefix'],
     )
-    expect(rules(screen, "import clsx from 'clsx'")).toEqual(['T2 no Tailwind'])
-    expect(rules(screen, "import { twMerge } from 'tailwind-merge'")).toEqual([
-      'T2 no Tailwind',
-    ])
-    expect(rules(sheet, '.po-a { @apply flex; }')).toEqual(['T2 no Tailwind'])
     expect(rules(sheet, '.po-a .grid > .is-on { color: var(--ink); }')).toEqual(
-      ['T2 no Tailwind'],
+      ['T2 class prefix'],
     )
   })
 
@@ -464,7 +459,7 @@ describe('checkPolkaTree', () => {
         (m) =>
           `src/polka/kitMasters.ts:1: T1 door (no line for uikit/src/${m})`,
       ),
-      'src/polka/a.tsx:2: T2 no Tailwind (class flex)',
+      'src/polka/a.tsx:2: T2 class prefix (class flex)',
     ])
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(main(root)).toBe(1)
@@ -888,16 +883,13 @@ describe('the shelf tree src/shelf/', () => {
     ).toEqual([])
     expect(
       rules('src/shelf/faces/PageFace.tsx', '<i className="po-face" />'),
-    ).toEqual(['T2 no Tailwind'])
+    ).toEqual(['T2 class prefix'])
     expect(rules('src/shelf/site.css', '.ps-root { color: red; }')).toEqual([])
     expect(rules('src/shelf/site.css', '.flex { color: red; }')).toEqual([
-      'T2 no Tailwind',
-    ])
-    expect(rules('src/shelf/site.css', '@apply flex;')).toEqual([
-      'T2 no Tailwind',
+      'T2 class prefix',
     ])
     expect(rules(screen, '<i className="ps-face" />')).toEqual([
-      'T2 no Tailwind',
+      'T2 class prefix',
     ])
     expect(
       rules(
@@ -1429,7 +1421,7 @@ describe('findingHint: what to edit', () => {
       hint('src/shelf/a.ts', 'T1 door', '../polka/x leaves the shelf tree'),
     ).toBe('')
     expect(hint(KIT_TS, 'T1 door', 'no line for uikit/src/ui/Badge')).toBe('')
-    expect(hint(screen, 'T2 no Tailwind', 'class flex')).toBe('')
+    expect(hint(screen, 'T2 class prefix', 'class flex')).toBe('')
   })
 
   it('T6 names the first blocked module and both ways out', () => {

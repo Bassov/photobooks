@@ -4,6 +4,7 @@ import { cacheKeyFromIdentity } from '../assets/cacheKey'
 import {
   enqueueGalleryAssets,
   getBookStoreSnapshot,
+  patchAssetRecord,
   resetBookStore,
 } from './bookStore'
 import {
@@ -119,6 +120,49 @@ describe('seedLibraryImport', () => {
     expect(arrayBufferSpy).not.toHaveBeenCalled()
     expect(putCachedThumbForHash).toHaveBeenCalledWith('asset-fsa', expectedKey)
     expect(putCachedTierForHash).toHaveBeenCalledWith('asset-fsa', expectedKey)
+  })
+
+  it('seedAndHashEntry keys the caches by a root patch still waiting for its frame', async () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1)
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    const file = new File([new Uint8Array([1, 2, 3])], 'm.jpg', {
+      lastModified: 5,
+    })
+    const book = getBookStoreSnapshot().book
+    resetBookStore({
+      book: {
+        ...book,
+        gallery: ['moved'],
+        assets: {
+          moved: {
+            sourceRootId: 'old-root',
+            relativePath: 'm.jpg',
+            byteSize: file.size,
+            mtimeMs: 5,
+          },
+        },
+      },
+      sessionMeta: new Map(),
+      importRunning: true,
+      importExpectedCount: 1,
+    })
+    // A rescan found the photo under the new folder (enqueueScannedGalleryList).
+    patchAssetRecord('moved', { sourceRootId: 'new-root' })
+    await seedAndHashEntry({
+      assetId: 'moved',
+      file,
+      relativePath: 'm.jpg',
+      sourceRootId: 'new-root',
+    })
+    await awaitPendingHashes()
+    const expectedKey = cacheKeyFromIdentity({
+      sourceRootId: 'new-root',
+      relativePath: 'm.jpg',
+      byteSize: file.size,
+      mtimeMs: 5,
+    })
+    expect(putCachedThumbForHash).toHaveBeenCalledWith('moved', expectedKey)
+    expect(putCachedTierForHash).toHaveBeenCalledWith('moved', expectedKey)
   })
 
   it('seedAndHashEntry skips identity puts when the asset has no cache key', async () => {

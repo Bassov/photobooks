@@ -226,3 +226,8 @@
 .pk-site .ps-pb-cover-D.ps-pb-face-back { background: var(--cloth); }
 .pk-site .ps-pb-cover-D.ps-pb-face-back .ps-pb-cover-mark { bottom: calc(11cqh - 1cqw); }
 .pk-site .ps-pb-cover-D.ps-pb-face-back .ps-pb-dot { opacity: 1; background: var(--y); }
+
+/* a cover with no photo yet (renderCover's `is-bare`): the design's photo place is the book's cloth, and type that
+   stood on the photo is stamped on it (A's front title, A's and D's spine); D keeps its band */
+.pk-site .ps-pb-cover-A.is-bare.ps-pb-face-front, .pk-site .ps-pb-cover-D.is-bare .ps-pb-cover-top { background: var(--cloth); }
+.pk-site .ps-pb-cover-A.is-bare .ps-pb-cover-low, .pk-site .ps-pb-cover-A.is-bare.ps-pb-face-spine, .pk-site .ps-pb-cover-D.is-bare.ps-pb-face-spine { color: var(--stamp); }

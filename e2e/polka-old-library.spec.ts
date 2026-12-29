@@ -6,6 +6,7 @@ import { expect, type Page } from '@playwright/test'
 import { test } from './fixtures/coverage'
 import { polkaBookReady, polkaTopBar } from './fixtures/polkaHost'
 import { snapshot } from './fixtures/polkaSaving'
+import { openTestLibrary } from './fixtures/testLibrary'
 
 /* A library made by older versions (e2e/fixtures/old-libraries) opened in Polka: every book is listed and opens
    with the same pages, photos, crops and texts, its photos missing (no folder) and nothing to repair; the next
@@ -32,17 +33,6 @@ interface RawBook {
   removedPhotos?: unknown
 }
 
-/** Every old book of the fixtures (one library folder, the v1 `library.json`). */
-function oldBooks(): { dir: string; text: string }[] {
-  return readdirSync(FIXTURES).flatMap((library) => {
-    const books = join(FIXTURES, library, 'books')
-    return readdirSync(books).map((dir) => ({
-      dir,
-      text: readFileSync(join(books, dir, 'book.json'), 'utf8'),
-    }))
-  })
-}
-
 const raw = (dir: string): RawBook =>
   JSON.parse(
     readFileSync(
@@ -58,46 +48,6 @@ const raw = (dir: string): RawBook =>
       'utf8',
     ),
   ) as RawBook
-
-async function seedOldLibrary(page: Page): Promise<void> {
-  await page.evaluate(
-    async ({ folder, library, books }) => {
-      const root = await navigator.storage.getDirectory()
-      await root.removeEntry(folder, { recursive: true }).catch(() => undefined)
-      const dir = await root.getDirectoryHandle(folder, { create: true })
-      const write = async (
-        at: FileSystemDirectoryHandle,
-        name: string,
-        text: string,
-      ) => {
-        const out = await (
-          await at.getFileHandle(name, { create: true })
-        ).createWritable()
-        await out.write(text)
-        await out.close()
-      }
-      await write(dir, 'library.json', library)
-      const booksDir = await dir.getDirectoryHandle('books', { create: true })
-      for (const book of books) {
-        await write(
-          await booksDir.getDirectoryHandle(book.dir, { create: true }),
-          'book.json',
-          book.text,
-        )
-      }
-      Object.defineProperty(window, 'showDirectoryPicker', {
-        configurable: true,
-        writable: true,
-        value: () => Promise.resolve(dir),
-      })
-    },
-    {
-      folder: FOLDER,
-      library: readFileSync(join(FIXTURES, 'v1', 'library.json'), 'utf8'),
-      books: oldBooks(),
-    },
-  )
-}
 
 const grid = (page: Page) => page.getByRole('list', { name: 'Your books' })
 
@@ -182,12 +132,10 @@ test('an old library opens in Polka: every book listed, each the same, the next 
   page,
 }) => {
   test.setTimeout(90_000)
-  await page.goto('/')
-  await seedOldLibrary(page)
-  await page.getByRole('button', { name: 'Choose the library folder…' }).click()
-  await expect(page.getByRole('heading', { name: 'Your books' })).toBeVisible({
-    timeout: 20_000,
-  })
+  // the test library `old`: every book of the fixtures in one folder, the v1 `library.json`
+  const { manifest } = await openTestLibrary(page, 'old')
+  expect(manifest.folder).toBe(FOLDER)
+  await expect(page.getByRole('heading', { name: 'Your books' })).toBeVisible()
   await expect(grid(page)).not.toHaveAttribute('aria-busy')
   // every book of every old format is there; the v1 book has no title
   await expect(page.locator('.pk-bookgrid .pk-book-title')).toHaveCount(4)
