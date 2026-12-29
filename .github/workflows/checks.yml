@@ -17,8 +17,10 @@ permissions:
   actions: read
   pull-requests: write
 
+# The parts run side by side; the required check is `checks` (last job),
+# green only when every part passed.
 jobs:
-  checks:
+  fast:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -53,7 +55,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Fast checks
-        # Unit suite runs once below via test:coverage; skip unit here.
+        # The unit suite runs once in the unit job via test:coverage; skip unit here.
         # PR body is only read for the Owner-approved waiver token (pin / ratchet); it has no content gate.
         env:
           PR_POLICY_BRANCH: ${{ github.head_ref }}
@@ -63,8 +65,15 @@ jobs:
       - name: Integrity checks
         run: pnpm check:integrity --verbose
 
-      - name: Format check
-        run: pnpm format:check
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node and pnpm
+        uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.27
 
       - name: Unit and property tests
         id: unit
@@ -97,6 +106,29 @@ jobs:
           body-file: /tmp/coverage-pr-comment.md
           artifact-name: ci-section-coverage
 
+      - name: Upload coverage
+        if: always()
+        uses: codecov/codecov-action@v7
+        with:
+          files: coverage/lcov.info
+          flags: unit
+          disable_search: true
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: ${{ secrets.CODECOV_TOKEN != '' }}
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node and pnpm
+        uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.27
+
+      - name: Format check
+        run: pnpm format:check
+
       - name: Build
         run: pnpm build
         env:
@@ -114,15 +146,23 @@ jobs:
       - name: Dependency audit
         run: pnpm audit:ci
 
-      - name: Upload coverage
-        if: always()
-        uses: codecov/codecov-action@v7
-        with:
-          files: coverage/lcov.info
-          flags: unit
-          disable_search: true
-          token: ${{ secrets.CODECOV_TOKEN }}
-          fail_ci_if_error: ${{ secrets.CODECOV_TOKEN != '' }}
+  checks:
+    # The required check. always(): a failed, skipped or cancelled part
+    # still runs this job, and only "success" of every part passes.
+    needs: [fast, unit, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed
+        env:
+          FAST_RESULT: ${{ needs.fast.result }}
+          UNIT_RESULT: ${{ needs.unit.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          echo "fast: $FAST_RESULT, unit: $UNIT_RESULT, build: $BUILD_RESULT"
+          for result in "$FAST_RESULT" "$UNIT_RESULT" "$BUILD_RESULT"; do
+            if [ "$result" != success ]; then exit 1; fi
+          done
 
   ci-comment:
     needs: checks

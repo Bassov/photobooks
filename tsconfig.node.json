@@ -12,6 +12,8 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
+    // Types of imported .mjs helpers come from their JSDoc (no .d.mts needed).
+    "allowJs": true,
 
     "strict": true,
     "exactOptionalPropertyTypes": true,
