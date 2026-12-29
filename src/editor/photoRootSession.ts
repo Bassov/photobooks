@@ -1365,11 +1365,9 @@ export async function startFolderRescan(options: {
         return entry === undefined ? [] : [entry]
       }),
       ...lazyPaths.flatMap((path) => {
-        if (newPathSet.has(path)) {
-          return []
-        }
+        // lazy paths come from the scan: only a new path is left out here
         const entry = scannedByPath.get(path)
-        return entry === undefined ? [] : [entry]
+        return newPathSet.has(path) || entry === undefined ? [] : [entry]
       }),
     ]
     const prioritizedRefs = priorityWithChanges
@@ -1542,11 +1540,12 @@ export async function startFolderRescan(options: {
       // No directory: leave idle placeholders (no body/hash warm).
       emitProgress(null)
     })()
-    activeRun = lazy.finally(() => {
-      if (activeRun === lazy) {
+    const lazyRun: Promise<void> = lazy.finally(() => {
+      if (activeRun === lazyRun) {
         activeRun = null
       }
     })
+    activeRun = lazyRun
   })()
 
   activeRun = run
