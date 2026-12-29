@@ -157,17 +157,95 @@ async function saveAndOpenInNewTab(
   return reopened
 }
 
+/** A trace event as CDP's `Tracing.dataCollected` reports it (the fields read here). */
+interface TraceEvent {
+  name: string
+  ph: string
+  ts: number
+  dur?: number
+  args?: { type?: string }
+}
+
+/** The mark that ties the trace's clock to the window's start. */
+const WINDOW_MARK = 'pk-loaf-window'
+
+/** The V8 collections the window's GC line prints: a major (mark-compact) or a minor (scavenge) one. */
+const GC_EVENTS = new Set(['MajorGC', 'MinorGC'])
+
+/** Collections shorter than this are left out of the line (a scavenge takes a few ms on CI). */
+const GC_LOG_MIN_MS = 5
+
+/** The window's garbage collections, read from a V8 GC trace opened with it (`beginAttributedWindow`). */
+interface GcTrace {
+  end: () => Promise<TraceEvent[]>
+}
+
+/**
+ * A trace of V8's collections on `page` (perf-thumb-warm-slice-steady: the gate's one long frame is a major GC's
+ * pause inside the strip's scroll render, learnt from a local trace; CI prints the same next to the LoAF line).
+ * Only the GC and user-timing categories: no sampling, no timeline events.
+ */
+async function startGcTrace(page: Page): Promise<GcTrace> {
+  const client = await page.context().newCDPSession(page)
+  const events: TraceEvent[] = []
+  client.on('Tracing.dataCollected', ({ value }) => {
+    for (const e of value as unknown as TraceEvent[]) events.push(e)
+  })
+  await client.send('Tracing.start', {
+    transferMode: 'ReportEvents',
+    traceConfig: {
+      includedCategories: ['disabled-by-default-v8.gc', 'blink.user_timing'],
+      excludedCategories: ['*'],
+    },
+  })
+  return {
+    end: async () => {
+      const complete = new Promise<void>((resolve) => {
+        client.once('Tracing.tracingComplete', () => {
+          resolve()
+        })
+      })
+      await client.send('Tracing.end')
+      await complete
+      await client.detach()
+      return events
+    },
+  }
+}
+
 /**
  * Opens the gate's LoAF window with script attribution beside it (perf-thumb-warm-slice: the gate's long frame is
- * learnt from CI's own output). Returns the window's start on the page clock and the JS heap in use then.
+ * learnt from CI's own output), and a trace of V8's collections from the window's start. Returns the window's
+ * start on the page clock, the JS heap in use then and the trace.
  */
 async function beginAttributedWindow(
   page: Page,
-): Promise<{ start: number; heapMb: number }> {
+): Promise<{ start: number; heapMb: number; gc: GcTrace }> {
+  const gc = await startGcTrace(page)
   await page.evaluate(browserStartLoafScripts)
   await page.evaluate(browserBeginLoafScenarioWindow)
-  const start = await page.evaluate(() => performance.now())
-  return { start, heapMb: await heapMb(page) }
+  const start = await page.evaluate(
+    (mark) => performance.mark(mark).startTime,
+    WINDOW_MARK,
+  )
+  return { start, heapMb: await heapMb(page), gc }
+}
+
+/** The window's collections over `GC_LOG_MIN_MS`: start (ms from the window's start), ms, kind and V8's reason. */
+function windowGcs(events: readonly TraceEvent[]): string[] {
+  const mark = events.find((e) => e.name === WINDOW_MARK)
+  if (!mark) return ['no window mark in the trace']
+  return events
+    .filter(
+      (e) =>
+        GC_EVENTS.has(e.name) &&
+        e.ph === 'X' &&
+        (e.dur ?? 0) / 1000 > GC_LOG_MIN_MS,
+    )
+    .map(
+      (e) =>
+        `${String(Math.round((e.ts - mark.ts) / 1000))}: ${e.name} ${String(Math.round((e.dur ?? 0) / 1000))} ms (${e.args?.type ?? '?'})`,
+    )
 }
 
 /** The page's JS heap in use, MB (a drop across the window = a full GC in it). */
@@ -218,13 +296,19 @@ async function expectTrayBounded(page: Page, label: string): Promise<void> {
  * Prints each LoAF over 5 ms blocking since `beginAttributedWindow`, red or green, before the gate judges: its start
  * (ms from the window's start; below 0 = before it), blocking, the render phase (rAF, observers) and style/layout
  * times, its scripts' time (forced layout within) and its scripts; and the JS heap at the window's start and end.
+ * A line before it prints the window's V8 collections over `GC_LOG_MIN_MS` on the same clock: a long frame whose
+ * start a major GC falls into is that collection's pause, whatever script it lands in.
  */
 async function logLongFrames(
   page: Page,
   label: string,
-  opened: { start: number; heapMb: number },
+  opened: { start: number; heapMb: number; gc: GcTrace },
 ) {
   const windowStart = opened.start
+  const gcs = windowGcs(await opened.gc.end())
+  console.log(
+    `${label} gc over ${String(GC_LOG_MIN_MS)} ms: ${gcs.length === 0 ? 'none' : gcs.join('; ')}`,
+  )
   const heapEnd = await heapMb(page)
   const rows = await page.evaluate(browserTakeLoafScripts)
   const long = rows
