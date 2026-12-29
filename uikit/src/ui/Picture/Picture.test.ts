@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react"
 import { createElement as h, useLayoutEffect } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { note, retry } from "../../core/arrival"
-import { Picture, PictureHold, groundOf, type PictureProps } from "./Picture"
+import { Picture, PictureHold, groundOf, noteDecoded, type PictureProps } from "./Picture"
 
 /* `.test.ts` with `createElement`: the root vitest include takes `uikit/src/**\/*.test.ts` only. The arrival
    store lives for the page's lifetime, so each test uses its own addresses. */
@@ -216,10 +216,11 @@ describe("larger over smaller", () => {
     const before = `blob:${host()}a`
     const after = `blob:${host()}b`
     note(before, "there")
-    note(after, "there")
     const { container, rerender } = draw({ src: before, alt: "" })
     fireEvent.load(main(container))
     expect(imgs(container)).toHaveLength(1)
+    // the app decoded the new file itself (useSharpUrl) and says so before it hands the address out
+    noteDecoded(after)
     rerender(h(Picture, { src: after, alt: "" }))
     // the new element has no picture yet: the one drawn before lies under it, never the ground
     expect(imgs(container).map((i) => i.getAttribute("src"))).toEqual([before, after])
