@@ -6,15 +6,19 @@
  * The rig selects only changed specs and their changed support files, so a
  * `src/` or kit diff that breaks an untouched spec was found by CI alone.
  *
- * Signals come from hunk lines only (added, removed, context), never whole
- * files. Specs are ranked by matched signals and capped (`E2E_RELATED_MAX`,
- * default 12). The specs of the diff's `src/<a>/<b>/` areas count one more
+ * Word signals come from hunk lines only (added, removed, context), never
+ * whole files. The specs of the diff's `src/<a>/<b>/` areas count one more
  * (`area:…`), so an area's own specs rank first and a diff with no names
  * still selects them.
  *
  * Usage: `node scripts/e2e-related.mjs [--list] [--range <a>..<b>]`
  * (`--list` prints the selection without running; `--range` replays a past
- * diff and keeps specs changed in it).
+ * diff and keeps specs changed in it). The local run selects what the CI
+ * scope below selects (`localSelection`: the reach included), less the
+ * specs e2e-changed runs, the flaky ones and the Owner's CI-only ones
+ * (named), ranked (reached first, then word matches) and capped
+ * (`E2E_RELATED_MAX`, default 12); it prints what falls over the cap and
+ * why CI would run the full suite.
  *
  * CI scope (`integration` e2e on a PR): `node scripts/e2e-related.mjs
  * --scope [--base <ref> | --range <a>..<b> | --full] [--output <file>]`
@@ -699,7 +703,10 @@ function unionLookups(list) {
  * not run. `full` asks for the full suite (a run on `main`). Flaky specs
  * are left to their own lane; a file only a flaky spec reaches counts as
  * reached. A changed path that is not in `sources` (deleted, a unit test)
- * is not walked.
+ * is not walked. `related` is the selection before the full-suite
+ * decision; with `keepReach` it is built on shared ground too (the local
+ * run ranks it; CI never asks), without it a shared-ground scope has none. `depth` is, by spec, the most lookups of
+ * one changed file's reach the spec matches (a ranking input).
  * @param {{
  *   changed: string[]
  *   signals: ReturnType<typeof diffSignals>
@@ -708,6 +715,7 @@ function unionLookups(list) {
  *   sources?: Map<string, string>
  *   maxReach?: number
  *   full?: boolean
+ *   keepReach?: boolean
  * }} input
  * @returns {{
  *   full: boolean
@@ -717,6 +725,8 @@ function unionLookups(list) {
  *   idle: string[]
  *   specs: string[]
  *   selected: { path: string, ids: string[] }[]
+ *   related?: { path: string, ids: string[] }[]
+ *   depth?: Map<string, number>
  * }}
  */
 export function scopeSpecs({
@@ -727,12 +737,14 @@ export function scopeSpecs({
   sources = new Map(),
   maxReach = MAX_REACH,
   full = false,
+  keepReach = false,
 }) {
   const specs = [...e2eFiles.keys()]
     .filter((path) => path.endsWith('.spec.ts') && !flaky.has(path))
     .sort()
   const shared = changed.filter(sharedGround)
-  if (full || shared.length > 0) {
+  const early = full || shared.length > 0
+  if (early && !keepReach) {
     return {
       full: true,
       shared,
@@ -795,6 +807,8 @@ export function scopeSpecs({
   }
   /** @type {{ path: string, reached: number }[]} */
   const wide = []
+  /** @type {Map<string, number>} */
+  const depth = new Map()
   /** @type {string[]} */
   const unreached = []
   /** @type {string[]} */
@@ -811,17 +825,208 @@ export function scopeSpecs({
       if (!imported && !file.endsWith('.tsx')) idle.push(file)
       else unreached.push(file)
     }
-    for (const { path } of hit.selected) {
+    for (const { path, ids } of hit.selected) {
       reasons.set(path, [...(reasons.get(path) ?? []), `reach:${file}`])
+      depth.set(path, Math.max(depth.get(path) ?? 0, ids.length))
     }
   }
-  if (wide.length > 0 || unreached.length > 0) {
-    return { full: true, shared, wide, unreached, idle, specs, selected: [] }
-  }
-  const selected = [...reasons]
+  const found = [...reasons]
     .map(([path, ids]) => ({ path, ids }))
     .sort((a, b) => a.path.localeCompare(b.path))
-  return { full: false, shared, wide, unreached, idle, specs, selected }
+  if (early || wide.length > 0 || unreached.length > 0) {
+    return {
+      full: true,
+      shared,
+      wide,
+      unreached,
+      idle,
+      specs,
+      selected: [],
+      related: found,
+      depth,
+    }
+  }
+  return {
+    full: false,
+    shared,
+    wide,
+    unreached,
+    idle,
+    specs,
+    selected: found,
+    related: found,
+    depth,
+  }
+}
+
+/**
+ * Why a scope runs the full suite, as the CI summary names it.
+ * @param {{ shared: string[], wide: { path: string, reached: number }[], unreached: string[] }} result
+ * @returns {string[]}
+ */
+export function fullReasons({ shared, wide, unreached }) {
+  return [
+    ...(shared.length > 0 ? [`shared ground: ${shared.join(', ')}`] : []),
+    ...wide.map(
+      ({ path, reached }) =>
+        `${path} reaches ${String(reached)} files (over ${String(MAX_REACH)})`,
+    ),
+    ...(unreached.length > 0
+      ? [`no spec reaches ${unreached.join(', ')}`]
+      : []),
+  ]
+}
+
+/**
+ * Specs the Owner keeps out of every local run (Q-63/65/67/68): CI only.
+ */
+export const CI_ONLY = new Set(['e2e/polka-thumbs-fling.spec.ts'])
+
+/**
+ * Whether a reason comes from the import graph or the diff's own specs
+ * (`reach:<file>`, `changed`), not from words in the changed lines.
+ * @param {string} id
+ */
+function structural(id) {
+  return id === 'changed' || id.startsWith('reach:')
+}
+
+/**
+ * A support file more than this share of the specs import (`coverage`)
+ * says nothing about the flow a spec drives.
+ */
+const COMMON_SUPPORT = 0.25
+
+/**
+ * The support files a spec shares with the diff's own changed specs
+ * (`kin:<file>`, direct relative imports): the changed spec drives the
+ * changed flow through them (`polkaImport.ts`, `polkaPhotoPipeline.ts`), so
+ * a spec that drives it the same way is the likelier to break. Files most
+ * specs import do not count. A ranking input only: it selects no spec.
+ * @param {string[]} changed
+ * @param {Map<string, string>} e2eFiles
+ * @returns {Map<string, string[]>} kin reasons by spec path
+ */
+export function kinOf(changed, e2eFiles) {
+  const paths = new Set(e2eFiles.keys())
+  const specs = [...paths].filter((path) => path.endsWith('.spec.ts'))
+  /** @type {Map<string, string[]>} */
+  const imports = new Map()
+  /** @type {Map<string, number>} */
+  const importedBy = new Map()
+  for (const path of specs) {
+    const direct = resolveImports(path, e2eFiles.get(path) ?? '', paths)
+    imports.set(path, direct)
+    for (const file of new Set(direct)) {
+      importedBy.set(file, (importedBy.get(file) ?? 0) + 1)
+    }
+  }
+  const shared = new Set(
+    changed
+      .filter((path) => imports.has(path))
+      .flatMap((path) => imports.get(path) ?? [])
+      .filter(
+        (file) =>
+          !file.endsWith('.spec.ts') &&
+          (importedBy.get(file) ?? 0) <= specs.length * COMMON_SUPPORT,
+      ),
+  )
+  /** @type {Map<string, string[]>} */
+  const out = new Map()
+  if (shared.size === 0) return out
+  for (const [path, direct] of imports) {
+    const kin = [...new Set(direct)]
+      .filter((file) => shared.has(file))
+      .map((file) => `kin:${file}`)
+    if (kin.length > 0) out.set(path, kin)
+  }
+  return out
+}
+
+/**
+ * The local related run: the CI scope's selection (`scopeSpecs`, reach
+ * included), ranked and capped. Specs reached from a changed file (or
+ * changed in a replayed range) come first, then the word matches; within
+ * each, more word signals (common names and classes count here, though
+ * they select no spec on their own, and so does `kinOf`), then the
+ * scope's `depth` (how much of a reach the spec looks into), then more
+ * changed files reaching the spec, then the path. `skip` (flaky, the specs
+ * e2e-changed runs) and `ciOnly` specs are named, never run.
+ * @param {{
+ *   changed: string[]
+ *   signals: ReturnType<typeof diffSignals>
+ *   e2eFiles: Map<string, string>
+ *   sources?: Map<string, string>
+ *   skip?: Set<string>
+ *   ciOnly?: Set<string>
+ *   max?: number
+ * }} input
+ * @returns {{
+ *   selected: { path: string, ids: string[] }[]
+ *   dropped: { path: string, ids: string[] }[]
+ *   skipped: string[]
+ *   ciOnly: string[]
+ *   full: boolean
+ *   why: string[]
+ * }}
+ */
+export function localSelection({
+  changed,
+  signals,
+  e2eFiles,
+  sources = new Map(),
+  skip = new Set(),
+  ciOnly = CI_ONLY,
+  max = DEFAULT_MAX,
+}) {
+  const scope = scopeSpecs({
+    changed,
+    signals,
+    e2eFiles,
+    flaky: new Set(),
+    sources,
+    keepReach: true,
+  })
+  const words = selectRelated({
+    ...signals,
+    e2eFiles,
+    max: Infinity,
+    common: Infinity,
+  })
+  const wordIds = kinOf(changed, e2eFiles)
+  for (const { path, ids } of words.selected) {
+    wordIds.set(path, [...ids, ...(wordIds.get(path) ?? [])])
+  }
+  const ranked = (scope.related ?? []).map(({ path, ids }) => {
+    const all = [...new Set([...ids, ...(wordIds.get(path) ?? [])])].sort()
+    const reach = all.filter(structural).length
+    const depth = scope.depth?.get(path) ?? 0
+    return { path, ids: all, reach, depth, words: all.length - reach }
+  })
+  ranked.sort(
+    (a, b) =>
+      Number(b.reach > 0) - Number(a.reach > 0) ||
+      b.words - a.words ||
+      b.depth - a.depth ||
+      b.reach - a.reach ||
+      a.path.localeCompare(b.path),
+  )
+  const run = []
+  const skipped = []
+  const kept = []
+  for (const { path, ids } of ranked) {
+    if (skip.has(path)) skipped.push(path)
+    else if (ciOnly.has(path)) kept.push(path)
+    else run.push({ path, ids })
+  }
+  return {
+    selected: run.slice(0, max),
+    dropped: run.slice(max),
+    skipped,
+    ciOnly: kept,
+    full: scope.full,
+    why: scope.full ? fullReasons(scope) : [],
+  }
 }
 
 /**
@@ -929,16 +1134,7 @@ function scope(argv, env, io) {
     `specs=${filters.join(' ')}`,
   ]
   if (full) {
-    const why = [
-      ...(shared.length > 0 ? [`shared ground: ${shared.join(', ')}`] : []),
-      ...wide.map(
-        ({ path, reached }) =>
-          `${path} reaches ${String(reached)} files (over ${String(MAX_REACH)})`,
-      ),
-      ...(unreached.length > 0
-        ? [`no spec reaches ${unreached.join(', ')}`]
-        : []),
-    ]
+    const why = fullReasons({ shared, wide, unreached })
     write(
       `e2e-scope: full suite, ${String(total)} specs in ${String(shards)} shards (${why.length > 0 ? why.join('; ') : 'full run'})\n`,
     )
@@ -990,28 +1186,58 @@ function defaultGit(args) {
   return [result.stdout]
 }
 
+/** Over-the-cap rows printed with their reasons; the rest by count. */
+const DROPPED_ROWS = 20
+
 /**
- * @param {{ selected: { path: string, ids: string[] }[], dropped: { path: string, ids: string[] }[], skipped: string[] }} result
+ * A spec row: its word signals counted and named, then the changed files
+ * that reach it (`via reach:…`).
+ * @param {{ path: string, ids: string[] }} spec
+ */
+function selectionRow({ path, ids }) {
+  const words = ids.filter((id) => !id.startsWith('reach:'))
+  const reach = ids.filter((id) => id.startsWith('reach:'))
+  const via = reach.length > 0 ? `via ${reach.join(', ')}` : ''
+  if (words.length === 0) return `  ${path} (${via})`
+  return `  ${path} (${String(words.length)}: ${words.join(', ')})${via ? ` ${via}` : ''}`
+}
+
+/**
+ * @param {{
+ *   selected: { path: string, ids: string[] }[]
+ *   dropped: { path: string, ids: string[] }[]
+ *   skipped: string[]
+ *   ciOnly?: string[]
+ * }} result
  * @returns {string}
  */
-export function formatSelection({ selected, dropped, skipped }) {
-  const row = (/** @type {{ path: string, ids: string[] }} */ s) =>
-    `  ${s.path} (${String(s.ids.length)}: ${s.ids.join(', ')})`
+export function formatSelection({ selected, dropped, skipped, ciOnly = [] }) {
   const lines = [
     `related-e2e: selected ${String(selected.length)}`,
-    ...selected.map(row),
+    ...selected.map(selectionRow),
   ]
   if (dropped.length > 0) {
     lines.push(
       `related-e2e: dropped ${String(dropped.length)} over the cap`,
-      ...dropped.map(row),
+      ...dropped.slice(0, DROPPED_ROWS).map(selectionRow),
     )
+    if (dropped.length > DROPPED_ROWS) {
+      lines.push(
+        `  … ${String(dropped.length - DROPPED_ROWS)} more (CI runs them; E2E_RELATED_MAX raises the cap)`,
+      )
+    }
   }
   if (skipped.length > 0) {
     lines.push(
       `related-e2e: skipped ${String(skipped.length)} (flaky or changed)`,
     )
     lines.push(...skipped.map((path) => `  ${path}`))
+  }
+  if (ciOnly.length > 0) {
+    lines.push(
+      `related-e2e: CI only ${String(ciOnly.length)} (the Owner keeps them out of local runs)`,
+      ...ciOnly.map((path) => `  ${path}`),
+    )
   }
   return `${lines.join('\n')}\n`
 }
@@ -1055,9 +1281,14 @@ export function main(argv = process.argv.slice(2), env = process.env, io = {}) {
   const lines = (/** @type {string[]} */ args) =>
     out(args).split('\n').filter(Boolean)
   let diff
+  /** @type {string[]} */
+  let changed
+  /** @type {string[]} */
+  const untrackedSrc = []
   const skip = new Set(loadFlaky())
   if (range) {
     diff = out(['diff', '-U3', range, '--', ...SRC_PATHS])
+    changed = lines(['diff', '--name-only', '--no-renames', range])
   } else {
     const base = out([
       'merge-base',
@@ -1072,11 +1303,16 @@ export function main(argv = process.argv.slice(2), env = process.env, io = {}) {
       '--',
       ...SRC_PATHS,
     ])) {
+      untrackedSrc.push(path)
       const added = readFile(path)
         .split('\n')
         .map((line) => `+${line}`)
       diff += `\ndiff --git a/${path} b/${path}\n@@ new @@\n${added.join('\n')}\n`
     }
+    changed = [
+      ...lines(['diff', '--name-only', '--no-renames', base]),
+      ...untrackedSrc,
+    ]
     for (const path of lines(['diff', '--name-only', base, '--', 'e2e']))
       skip.add(path)
     for (const path of lines([
@@ -1087,6 +1323,7 @@ export function main(argv = process.argv.slice(2), env = process.env, io = {}) {
       'e2e',
     ])) {
       skip.add(path)
+      changed.push(path)
     }
   }
 
@@ -1098,9 +1335,23 @@ export function main(argv = process.argv.slice(2), env = process.env, io = {}) {
       e2eFiles.set(path, readFile(path))
     }
   }
-  const selection = selectRelated({
-    ...signals,
+  const sources = new Map()
+  for (const path of new Set([
+    ...lines(['ls-files', '--', ...SRC_PATHS]),
+    ...untrackedSrc,
+  ])) {
+    if (!isProduct(path)) continue
+    try {
+      sources.set(path, readFile(path))
+    } catch {
+      // deleted in the working tree, not yet in the index: nothing to walk
+    }
+  }
+  const selection = localSelection({
+    changed,
+    signals,
     e2eFiles,
+    sources,
     skip,
     max: parseMax(env.E2E_RELATED_MAX),
   })
@@ -1108,6 +1359,11 @@ export function main(argv = process.argv.slice(2), env = process.env, io = {}) {
   write(
     `related-e2e: ${String(signals.names.size)} name(s), ${String(signals.classes.size)} class(es), ${String(signals.areas.size)} area(s)\n`,
   )
+  if (selection.full) {
+    write(
+      `related-e2e: CI runs the full suite (${selection.why.length > 0 ? selection.why.join('; ') : 'full run'})\n`,
+    )
+  }
   write(formatSelection(selection))
   if (listOnly) return 0
   if (selection.selected.length === 0) {
