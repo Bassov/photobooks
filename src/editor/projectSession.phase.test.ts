@@ -7,7 +7,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import * as fc from 'fast-check'
+import { fc, test } from '@fast-check/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryAssetSource } from '../assets'
 import {
@@ -1284,22 +1284,21 @@ describe('projectSession invariants over random public-call sequences', () => {
   beforeEach(cleanUp)
   afterEach(cleanUp)
 
-  it('every snapshot after every call passes checkSessionInvariants', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.array(fc.constantFrom(...COMMANDS), { minLength: 1, maxLength: 10 }),
-        async (sequence) => {
-          cleanUp()
-          const w = createWorld()
-          const trail: string[] = []
-          for (const [label, run] of sequence) {
-            await run(w)
-            trail.push(`${label} | ${tuple()}`)
-            expect(checkSessionInvariants(snap()), trail.join('\n')).toEqual([])
-          }
-        },
-      ),
-      { seed: gates.pbt.seed, numRuns: Math.max(100, gates.pbt.numRuns) },
-    )
-  }, 120_000)
+  test.prop(
+    [fc.array(fc.constantFrom(...COMMANDS), { minLength: 1, maxLength: 10 })],
+    { seed: gates.pbt.seed, numRuns: Math.max(100, gates.pbt.numRuns) },
+  )(
+    'every snapshot after every call passes checkSessionInvariants',
+    async (sequence) => {
+      cleanUp()
+      const w = createWorld()
+      const trail: string[] = []
+      for (const [label, run] of sequence) {
+        await run(w)
+        trail.push(`${label} | ${tuple()}`)
+        expect(checkSessionInvariants(snap()), trail.join('\n')).toEqual([])
+      }
+    },
+    120_000,
+  )
 })

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import {
   GRID_FIELDS,
@@ -642,7 +643,7 @@ describe('grid ops keep every templated spread aligned', () => {
   )
 
   it('after any op sequence every templated spread matches its effective grid', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(fc.array(arbOp, { maxLength: 6 }), (ops) => {
         const book = ops.reduce(
           (acc, op) => applyBookOp(acc, op),

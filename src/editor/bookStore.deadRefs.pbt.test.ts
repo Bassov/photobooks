@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import {
   checkBookInvariants,
   deadAssetIds,
@@ -101,7 +102,7 @@ function run(s: Step): void {
 
 describe('placements, removals, Undo and Redo', () => {
   it('never leave a book that does not open clean', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(fc.array(step, { maxLength: 40 }), (steps) => {
         open()
         for (const s of steps) {

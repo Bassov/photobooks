@@ -1,4 +1,4 @@
-import * as fc from 'fast-check'
+import { fc, test } from '@fast-check/vitest'
 import { describe, expect, it, vi } from 'vitest'
 import {
   CREDENTIALS,
@@ -195,76 +195,72 @@ describe('publishSite: plan and order', () => {
     expect(r2.objects.has('keep/mine.txt')).toBe(true)
   })
 
-  it('any files over any manifest: bucket ends equal, 4 in flight, groups never overlap, manifest last', async () => {
-    const keyArb = fc.oneof(
-      fc.stringMatching(/^[0-9a-f]{64}$/).map((hash) => `assets/${hash}.webp`),
-      fc.stringMatching(/^[a-z]{1,6}$/).map((name) => `data/${name}.json`),
-      fc.stringMatching(/^[a-z]{1,6}$/).map((name) => `p/${name}.html`),
-    )
-    await fc.assert(
-      fc.asyncProperty(
-        fc.uniqueArray(keyArb, { maxLength: 14 }),
-        fc.uniqueArray(keyArb, { maxLength: 8 }),
-        fc.boolean(),
-        async (localKeys, remoteKeys, sameContent) => {
-          const files = await siteFiles(localKeys.map((key) => [key, key]))
-          const initial: Record<string, StoredObject> = {
-            'outside/kept.txt': { bytes: new Uint8Array(), headers: {} },
-          }
-          const remoteHashes: Record<string, string> = {}
-          for (const key of remoteKeys) {
-            initial[key] = { bytes: new Uint8Array(), headers: {} }
-            remoteHashes[key] = sameContent
-              ? await sha256Hex(new TextEncoder().encode(key))
-              : HASH
-          }
-          initial[PUBLISH_MANIFEST_KEY] = manifestObject(remoteHashes)
-          const r2 = createFakeR2(initial)
+  const keyArb = fc.oneof(
+    fc.stringMatching(/^[0-9a-f]{64}$/).map((hash) => `assets/${hash}.webp`),
+    fc.stringMatching(/^[a-z]{1,6}$/).map((name) => `data/${name}.json`),
+    fc.stringMatching(/^[a-z]{1,6}$/).map((name) => `p/${name}.html`),
+  )
+  test.prop(
+    [
+      fc.uniqueArray(keyArb, { maxLength: 14 }),
+      fc.uniqueArray(keyArb, { maxLength: 8 }),
+      fc.boolean(),
+    ],
+    { numRuns: 25 },
+  )(
+    'any files over any manifest: bucket ends equal, 4 in flight, groups never overlap, manifest last',
+    async (localKeys, remoteKeys, sameContent) => {
+      const files = await siteFiles(localKeys.map((key) => [key, key]))
+      const initial: Record<string, StoredObject> = {
+        'outside/kept.txt': { bytes: new Uint8Array(), headers: {} },
+      }
+      const remoteHashes: Record<string, string> = {}
+      for (const key of remoteKeys) {
+        initial[key] = { bytes: new Uint8Array(), headers: {} }
+        remoteHashes[key] = sameContent
+          ? await sha256Hex(new TextEncoder().encode(key))
+          : HASH
+      }
+      initial[PUBLISH_MANIFEST_KEY] = manifestObject(remoteHashes)
+      const r2 = createFakeR2(initial)
 
-          const result = await publishSite(
-            { files, credentials: CREDENTIALS, bookPath: '' },
-            deps(r2),
-          )
+      const result = await publishSite(
+        { files, credentials: CREDENTIALS, bookPath: '' },
+        deps(r2),
+      )
 
-          expect(result.ok).toBe(true)
-          expect(r2.maxInFlight).toBeLessThanOrEqual(4)
-          expect(r2.requests().at(-1)).toBe(`PUT ${PUBLISH_MANIFEST_KEY}`)
-          expect(r2.objects.has('outside/kept.txt')).toBe(true)
-          for (const event of r2.events) {
-            if (event.method === 'DELETE') {
-              expect(remoteKeys).toContain(event.key)
-            }
-          }
-          expect(storedManifest(r2)).toEqual({
-            v: 1,
-            files: Object.fromEntries(
-              files.map((file) => [file.key, file.sha256]),
-            ),
-          })
-          // Group barrier: a put of a later kind starts only after every
-          // put of an earlier kind has ended.
-          const order = ['asset', 'json', 'html']
-          const puts = r2.events.filter(
-            (event) =>
-              event.method === 'PUT' && event.key !== PUBLISH_MANIFEST_KEY,
+      expect(result.ok).toBe(true)
+      expect(r2.maxInFlight).toBeLessThanOrEqual(4)
+      expect(r2.requests().at(-1)).toBe(`PUT ${PUBLISH_MANIFEST_KEY}`)
+      expect(r2.objects.has('outside/kept.txt')).toBe(true)
+      for (const event of r2.events) {
+        if (event.method === 'DELETE') {
+          expect(remoteKeys).toContain(event.key)
+        }
+      }
+      expect(storedManifest(r2)).toEqual({
+        v: 1,
+        files: Object.fromEntries(files.map((file) => [file.key, file.sha256])),
+      })
+      // Group barrier: a put of a later kind starts only after every
+      // put of an earlier kind has ended.
+      const order = ['asset', 'json', 'html']
+      const puts = r2.events.filter(
+        (event) => event.method === 'PUT' && event.key !== PUBLISH_MANIFEST_KEY,
+      )
+      puts.forEach((event, index) => {
+        if (event.type !== 'start') return
+        const rank = order.indexOf(fileKind(event.key))
+        const pendingEarlier = puts
+          .slice(index)
+          .some(
+            (later) =>
+              later.type === 'end' && order.indexOf(fileKind(later.key)) < rank,
           )
-          puts.forEach((event, index) => {
-            if (event.type !== 'start') return
-            const rank = order.indexOf(fileKind(event.key))
-            const pendingEarlier = puts
-              .slice(index)
-              .some(
-                (later) =>
-                  later.type === 'end' &&
-                  order.indexOf(fileKind(later.key)) < rank,
-              )
-            expect(pendingEarlier).toBe(false)
-          })
-        },
-      ),
-      { numRuns: 25 },
-    )
-  })
+        expect(pendingEarlier).toBe(false)
+      })
+    },
+  )
 
   it('reports upload bytes, then finish by request', async () => {
     const r2 = createFakeR2({
@@ -390,60 +386,58 @@ describe('publishSite: P4 retry', () => {
     expect(puts).toHaveLength(4)
   })
 
-  it('with 4 or more puts left, 4 are on the wire: the first 4 go out together, each reply refills', async () => {
-    const assetPuts = (r2: ReturnType<typeof createFakeR2>, type: string) =>
-      r2.events.filter(
-        (event) =>
-          event.type === type &&
-          event.method === 'PUT' &&
-          event.key.startsWith('assets/'),
-      ).length
-    await fc.assert(
-      fc.asyncProperty(fc.integer({ min: 4, max: 9 }), async (count) => {
-        const assets = Array.from(
-          { length: count },
-          (_, i) =>
-            [
-              `assets/${String(i).repeat(64)}.webp`,
-              `photo-${String(i)}`,
-            ] as const,
-        )
-        const r2 = createFakeR2()
-        const held: (() => void)[] = []
-        const onWireAtReply: number[] = []
-        r2.setOverride(async (method, key) => {
-          if (method !== 'PUT' || !key.startsWith('assets/')) return undefined
-          onWireAtReply.push(assetPuts(r2, 'start') - assetPuts(r2, 'end'))
-          await new Promise<void>((resolve) => held.push(resolve))
-          return undefined
+  const assetPuts = (r2: ReturnType<typeof createFakeR2>, type: string) =>
+    r2.events.filter(
+      (event) =>
+        event.type === type &&
+        event.method === 'PUT' &&
+        event.key.startsWith('assets/'),
+    ).length
+  test.prop([fc.integer({ min: 4, max: 9 })], { numRuns: 6 })(
+    'with 4 or more puts left, 4 are on the wire: the first 4 go out together, each reply refills',
+    async (count) => {
+      const assets = Array.from(
+        { length: count },
+        (_, i) =>
+          [
+            `assets/${String(i).repeat(64)}.webp`,
+            `photo-${String(i)}`,
+          ] as const,
+      )
+      const r2 = createFakeR2()
+      const held: (() => void)[] = []
+      const onWireAtReply: number[] = []
+      r2.setOverride(async (method, key) => {
+        if (method !== 'PUT' || !key.startsWith('assets/')) return undefined
+        onWireAtReply.push(assetPuts(r2, 'start') - assetPuts(r2, 'end'))
+        await new Promise<void>((resolve) => held.push(resolve))
+        return undefined
+      })
+
+      const run = publishSite(
+        {
+          files: await siteFiles(assets),
+          credentials: CREDENTIALS,
+          bookPath: '',
+        },
+        deps(r2),
+      )
+      for (let left = count; left > 0; left -= 1) {
+        await vi.waitFor(() => {
+          expect(held).toHaveLength(Math.min(4, left))
+          expect(assetPuts(r2, 'end')).toBe(count - left)
         })
-
-        const run = publishSite(
-          {
-            files: await siteFiles(assets),
-            credentials: CREDENTIALS,
-            bookPath: '',
-          },
-          deps(r2),
+        expect(assetPuts(r2, 'start') - assetPuts(r2, 'end')).toBe(
+          Math.min(4, left),
         )
-        for (let left = count; left > 0; left -= 1) {
-          await vi.waitFor(() => {
-            expect(held).toHaveLength(Math.min(4, left))
-            expect(assetPuts(r2, 'end')).toBe(count - left)
-          })
-          expect(assetPuts(r2, 'start') - assetPuts(r2, 'end')).toBe(
-            Math.min(4, left),
-          )
-          held.shift()?.()
-        }
+        held.shift()?.()
+      }
 
-        expect(await run).toMatchObject({ ok: true })
-        // The first reply already finds 4 on the wire: no put waits on its own signing.
-        expect(onWireAtReply[0]).toBe(4)
-      }),
-      { numRuns: 6 },
-    )
-  })
+      expect(await run).toMatchObject({ ok: true })
+      // The first reply already finds 4 on the wire: no put waits on its own signing.
+      expect(onWireAtReply[0]).toBe(4)
+    },
+  )
 
   it('a failure answered after the other puts still stops every later put', async () => {
     const assets = Array.from(
@@ -497,63 +491,60 @@ describe('publishSite: P4 retry', () => {
     })
   })
 
-  it('in any reply order, puts start in order, 4 at a time, none after a failure', async () => {
-    const assets = Array.from(
-      { length: 7 },
-      (_, i) =>
-        [`assets/${String(i).repeat(64)}.webp`, `photo-${String(i)}`] as const,
-    )
-    const files = await siteFiles(assets)
-    await fc.assert(
-      fc.asyncProperty(
-        fc.array(fc.nat(4), { minLength: 7, maxLength: 7 }),
-        fc.nat(6),
-        async (delays, failAt) => {
-          const r2 = createFakeR2()
-          r2.setOverride(async (method, key) => {
-            const index = assets.findIndex(([asset]) => asset === key)
-            if (method !== 'PUT' || index < 0) return undefined
-            for (let tick = 0; tick < (delays[index] ?? 0); tick += 1) {
-              await new Promise((resolve) => setTimeout(resolve, 0))
-            }
-            return index === failAt ? s3Error(403, 'AccessDenied') : undefined
-          })
+  const sevenAssets = Array.from(
+    { length: 7 },
+    (_, i) =>
+      [`assets/${String(i).repeat(64)}.webp`, `photo-${String(i)}`] as const,
+  )
+  test.prop([fc.array(fc.nat(4), { minLength: 7, maxLength: 7 }), fc.nat(6)], {
+    numRuns: 40,
+  })(
+    'in any reply order, puts start in order, 4 at a time, none after a failure',
+    async (delays, failAt) => {
+      const assets = sevenAssets
+      const files = await siteFiles(assets)
+      const r2 = createFakeR2()
+      r2.setOverride(async (method, key) => {
+        const index = assets.findIndex(([asset]) => asset === key)
+        if (method !== 'PUT' || index < 0) return undefined
+        for (let tick = 0; tick < (delays[index] ?? 0); tick += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 0))
+        }
+        return index === failAt ? s3Error(403, 'AccessDenied') : undefined
+      })
 
-          const result = await publishSite(
-            { files, credentials: CREDENTIALS, bookPath: '' },
-            deps(r2),
-          )
+      const result = await publishSite(
+        { files, credentials: CREDENTIALS, bookPath: '' },
+        deps(r2),
+      )
 
-          const puts = r2.requests().filter((r) => r.startsWith('PUT assets/'))
-          const started = puts.length
-          expect(started).toBeGreaterThanOrEqual(Math.max(4, failAt + 1))
-          expect(started).toBeLessThanOrEqual(failAt + 4)
-          expect(r2.maxInFlight).toBeLessThanOrEqual(4)
-          expect(result).toMatchObject({
-            ok: false,
-            code: 'denied',
-            sent: started - 1,
-          })
-          // Signing is async, so requests reach R2 in any order; the set is a prefix.
-          expect(puts.toSorted()).toEqual(
-            assets.slice(0, started).map(([key]) => `PUT ${key}`),
-          )
-          expect(
-            Object.keys(
-              (storedManifest(r2) as { files: Record<string, string> }).files,
-            ).sort(),
-          ).toEqual(
-            assets
-              .slice(0, started)
-              .map(([key]) => key)
-              .filter((key) => key !== assets[failAt]?.[0])
-              .sort(),
-          )
-        },
-      ),
-      { numRuns: 40 },
-    )
-  })
+      const puts = r2.requests().filter((r) => r.startsWith('PUT assets/'))
+      const started = puts.length
+      expect(started).toBeGreaterThanOrEqual(Math.max(4, failAt + 1))
+      expect(started).toBeLessThanOrEqual(failAt + 4)
+      expect(r2.maxInFlight).toBeLessThanOrEqual(4)
+      expect(result).toMatchObject({
+        ok: false,
+        code: 'denied',
+        sent: started - 1,
+      })
+      // Signing is async, so requests reach R2 in any order; the set is a prefix.
+      expect(puts.toSorted()).toEqual(
+        assets.slice(0, started).map(([key]) => `PUT ${key}`),
+      )
+      expect(
+        Object.keys(
+          (storedManifest(r2) as { files: Record<string, string> }).files,
+        ).sort(),
+      ).toEqual(
+        assets
+          .slice(0, started)
+          .map(([key]) => key)
+          .filter((key) => key !== assets[failAt]?.[0])
+          .sort(),
+      )
+    },
+  )
 
   it('a put answered 404 NoSuchKey fails as other', async () => {
     const r2 = createFakeR2()

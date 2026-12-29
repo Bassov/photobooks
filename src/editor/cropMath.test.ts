@@ -1,5 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import { COVER_CROP, shownCropRect, type Frame } from '../core'
 import {
   cropWheelFactor,
@@ -248,7 +249,7 @@ describe('scaleCrop', () => {
 
   it('keeps the anchor corner on the page while the clamp is inactive', () => {
     const corners: PhotoCorner[] = ['nw', 'ne', 'sw', 'se']
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.double({ min: 0.5, max: 2, noNaN: true }),
         fc.double({ min: 1, max: 4, noNaN: true }),

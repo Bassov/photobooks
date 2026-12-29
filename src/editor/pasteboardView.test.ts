@@ -1,5 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import {
   STACK_GAP_RATIO,
   STACK_MIN_SPREAD_PX,
@@ -321,7 +322,7 @@ describe('stackHeightFitZoom', () => {
   })
 
   it('fills the port exactly or stops at the spread floor (PBT)', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.integer({ min: 1, max: 200 }),
         fc.double({ min: 10, max: 2000, noNaN: true }),

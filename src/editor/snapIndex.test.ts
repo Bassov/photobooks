@@ -1,5 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import {
   FRAME_SNAP_PULL_PX,
   buildFrameHitIndex,
@@ -539,7 +540,7 @@ describe('frame hit index', () => {
       width: fc.integer({ min: 0, max: 120 }),
       height: fc.integer({ min: 0, max: 120 }),
     })
-    fc.assert(
+    return assertProperty(
       fc.property(fc.array(box, { maxLength: 20 }), box, (rects, query) => {
         const frames = rects.map((rect, i) => ({ id: `f${String(i)}`, rect }))
         const expected = frames

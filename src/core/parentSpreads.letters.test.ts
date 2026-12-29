@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import {
   addParent,
@@ -312,7 +313,7 @@ describe('old-tree ops (property)', () => {
   )
 
   it('PBT C3: without the new fields no letter is stored and the results stay the old ones', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(arbBook, fc.array(arbOp, { maxLength: 6 }), (start, ops) => {
         let book = start
         for (const op of ops) {
@@ -354,7 +355,7 @@ describe('old-tree ops (property)', () => {
   })
 
   it('PBT: removeParent with to keeps every other letter and takes no spread to None', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(arbBook, fc.integer({ min: 0, max: 3 }), (book, n) => {
         const gone = `p${String(n)}`
         const next = removeParent(book, gone, 'default')

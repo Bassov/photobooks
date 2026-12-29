@@ -1,4 +1,5 @@
 import * as fc from 'fast-check'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import { describe, expect, it } from 'vitest'
 import {
   applyBookOp,
@@ -432,7 +433,7 @@ function withoutPhotos(book: Book): Book {
 
 describe('parentPhotosToSpreads (property)', () => {
   it('paints every spread the same before and after', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(arbBook, (book) => {
         const after = parentPhotosToSpreads(book)
         for (const item of book.spreads) {
@@ -449,7 +450,7 @@ describe('parentPhotosToSpreads (property)', () => {
   })
 
   it('leaves a book without parent photo frames unchanged', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(arbBook, (book) => {
         const bare = withoutPhotos(book)
         expect(parentPhotosToSpreads(bare)).toBe(bare)

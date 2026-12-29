@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import {
   imposition,
   type ImposedSheet,
@@ -32,7 +33,7 @@ function readFolded(saddles: ImposedSheet[]): ImposedSlot[] {
 
 describe('imposition (property)', () => {
   it('folded sheets read 1..N with minimal padding, back cover last', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.integer({ min: 1, max: 200 }),
         fc.constantFrom<ImpositionLayout>('2up', '4up'),

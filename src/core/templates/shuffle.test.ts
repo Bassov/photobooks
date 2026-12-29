@@ -1,5 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import { makeBook, makeSpread } from '../testing/fixtures'
 import type { AspectClass } from './aspect'
 import { layoutId, type Layout } from './best'
@@ -51,7 +52,7 @@ describe('nextShuffle', () => {
   })
 
   it('from the first, n calls show every layout once and return', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.uniqueArray(fc.string({ minLength: 1, maxLength: 6 }), {
           minLength: 1,

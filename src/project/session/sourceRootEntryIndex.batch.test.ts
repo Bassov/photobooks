@@ -1,4 +1,4 @@
-import * as fc from 'fast-check'
+import { fc, test } from '@fast-check/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ScannedEntry } from '../../assets'
@@ -238,89 +238,87 @@ describe('patchManifestDimensions coalescing', () => {
     })
   })
 
-  it('PBT: interleaved patch / persist keep every latest matching patch', async () => {
-    const pathCount = 5
-    const op = fc.oneof(
-      fc.record({
-        kind: fc.constant('patch' as const),
-        path: fc.nat({ max: pathCount - 1 }),
-        stale: fc.boolean(),
-        width: fc.integer({ min: 1, max: 5_000 }),
-        orientation: fc.integer({ min: 1, max: 8 }),
-        gap: fc.constantFrom('none', 'micro', 'macro'),
-      }),
-      fc.record({
-        kind: fc.constant('persist' as const),
-        gap: fc.constantFrom('none', 'micro', 'macro'),
-      }),
-    )
-    let run = 0
-    await fc.assert(
-      fc.asyncProperty(fc.array(op, { maxLength: 40 }), async (ops) => {
-        run += 1
-        const root = `root-pbt-${String(run)}`
-        const idb = countingIdb()
-        const scanned = scannedPaths(pathCount)
-        await persistScannedEntryIndex(root, scanned, { entryIndexIdb: idb })
-        const expected = new Map<string, ReturnType<typeof dimsOf>>()
-        const pending: Promise<unknown>[] = []
-        for (const next of ops) {
-          if (next.gap === 'micro') {
-            await Promise.resolve()
-          } else if (next.gap === 'macro') {
-            await new Promise<void>((resolve) => {
-              setTimeout(resolve, 0)
-            })
-          }
-          if (next.kind === 'persist') {
-            pending.push(
-              persistScannedEntryIndex(root, scanned, { entryIndexIdb: idb }),
-            )
-            continue
-          }
-          const entry = scannedAt(next.path)
-          const dims = {
-            width: next.width,
-            height: next.width + 1,
-            orientation: next.orientation,
-          }
+  const pathCount = 5
+  const op = fc.oneof(
+    fc.record({
+      kind: fc.constant('patch' as const),
+      path: fc.nat({ max: pathCount - 1 }),
+      stale: fc.boolean(),
+      width: fc.integer({ min: 1, max: 5_000 }),
+      orientation: fc.integer({ min: 1, max: 8 }),
+      gap: fc.constantFrom('none', 'micro', 'macro'),
+    }),
+    fc.record({
+      kind: fc.constant('persist' as const),
+      gap: fc.constantFrom('none', 'micro', 'macro'),
+    }),
+  )
+  let run = 0
+  test.prop([fc.array(op, { maxLength: 40 })], { numRuns: 60 })(
+    'PBT: interleaved patch / persist keep every latest matching patch',
+    async (ops) => {
+      run += 1
+      const root = `root-pbt-${String(run)}`
+      const idb = countingIdb()
+      const scanned = scannedPaths(pathCount)
+      await persistScannedEntryIndex(root, scanned, { entryIndexIdb: idb })
+      const expected = new Map<string, ReturnType<typeof dimsOf>>()
+      const pending: Promise<unknown>[] = []
+      for (const next of ops) {
+        if (next.gap === 'micro') {
+          await Promise.resolve()
+        } else if (next.gap === 'macro') {
+          await new Promise<void>((resolve) => {
+            setTimeout(resolve, 0)
+          })
+        }
+        if (next.kind === 'persist') {
           pending.push(
-            patchManifestDimensions(
-              root,
-              {
-                ...entry,
-                byteSize: next.stale ? entry.byteSize + 1 : entry.byteSize,
-                ...dims,
-              },
-              { entryIndexIdb: idb },
-            ),
+            persistScannedEntryIndex(root, scanned, { entryIndexIdb: idb }),
           )
-          if (!next.stale) {
-            expected.set(entry.relativePath, dims)
-          }
+          continue
         }
-        await flushFolderManifestPatches({ entryIndexIdb: idb })
-        await Promise.all(pending)
-        await settle()
-
-        const got = await getSourceRootEntryIndex(root, { entryIndexIdb: idb })
-        expect(got.ok).toBe(true)
-        const entries = got.ok ? got.value.entries : {}
-        for (const entry of scanned) {
-          const actual = entries[entry.relativePath]
-          expect(actual?.byteSize).toBe(entry.byteSize)
-          expect(actual?.mtimeMs).toBe(entry.mtimeMs)
-          const want = expected.get(entry.relativePath)
-          expect(dimsOf(actual)).toEqual(
-            want ?? {
-              width: undefined,
-              height: undefined,
-              orientation: undefined,
+        const entry = scannedAt(next.path)
+        const dims = {
+          width: next.width,
+          height: next.width + 1,
+          orientation: next.orientation,
+        }
+        pending.push(
+          patchManifestDimensions(
+            root,
+            {
+              ...entry,
+              byteSize: next.stale ? entry.byteSize + 1 : entry.byteSize,
+              ...dims,
             },
-          )
+            { entryIndexIdb: idb },
+          ),
+        )
+        if (!next.stale) {
+          expected.set(entry.relativePath, dims)
         }
-      }),
-      { numRuns: 60 },
-    )
-  })
+      }
+      await flushFolderManifestPatches({ entryIndexIdb: idb })
+      await Promise.all(pending)
+      await settle()
+
+      const got = await getSourceRootEntryIndex(root, { entryIndexIdb: idb })
+      expect(got.ok).toBe(true)
+      const entries = got.ok ? got.value.entries : {}
+      for (const entry of scanned) {
+        const actual = entries[entry.relativePath]
+        expect(actual?.byteSize).toBe(entry.byteSize)
+        expect(actual?.mtimeMs).toBe(entry.mtimeMs)
+        const want = expected.get(entry.relativePath)
+        expect(dimsOf(actual)).toEqual(
+          want ?? {
+            width: undefined,
+            height: undefined,
+            orientation: undefined,
+          },
+        )
+      }
+    },
+  )
 })

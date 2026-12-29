@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import { getSpreadPageCount } from './geometry/spreadSize'
 import { setPageCount } from './ops/spreads'
 import {
@@ -28,7 +29,7 @@ const runs = {
 
 describe('pagesOf (property)', () => {
   it('is the sum of every spread page count', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(fc.integer({ min: 0, max: 200 }), (spreads) => {
         let sum = 0
         for (let i = 0; i < spreads; i++) {
@@ -43,7 +44,7 @@ describe('pagesOf (property)', () => {
 
 describe('setPageCount (property)', () => {
   it('lands on an even count in 20–120, keeps the leading spreads and is idempotent', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.integer({ min: 1, max: 70 }),
         fc.double({ min: -50, max: 300, noNaN: true }),
@@ -81,7 +82,7 @@ const profilePageCount = fc
 
 describe('profile page-count range (property, D5)', () => {
   it('runs from 20 in whole spreads up to min(120, profile max), and a typed count lands on its nearest step', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         profilePageCount,
         fc.double({ min: -50, max: 400, noNaN: true }),
@@ -111,7 +112,7 @@ describe('profile page-count range (property, D5)', () => {
   })
 
   it('setPageCount clamps a custom-profile book to its range', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         profilePageCount,
         fc.integer({ min: 0, max: 300 }),

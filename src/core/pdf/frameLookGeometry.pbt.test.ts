@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fc } from '@fast-check/vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import type { ResolvedFrameStyle } from '../geometry/types'
 import {
   frameLook,
@@ -37,7 +38,7 @@ const style: fc.Arbitrary<ResolvedFrameStyle> = fc.record({
 
 describe('frameLook (PBT)', () => {
   it('insets the photo by the mat on every side, never to a negative size', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(size, style, (frame, look) => {
         const result = frameLook(frame, look)
         if (result === undefined) return
@@ -55,7 +56,7 @@ describe('frameLook (PBT)', () => {
   })
 
   it('clamps the radius to half of the shorter side, for the frame and the photo', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(size, style, (frame, look) => {
         const result = frameLook(frame, look)
         if (result === undefined) return
@@ -71,7 +72,7 @@ describe('frameLook (PBT)', () => {
   })
 
   it('keeps the stroke inside the frame box', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(size, style, (frame, look) => {
         const stroke = frameLook(frame, look)?.stroke
         if (stroke === undefined) return
@@ -96,7 +97,7 @@ describe('frameLook (PBT)', () => {
 
 describe('roundedRectPath (PBT)', () => {
   it('stays inside its rect and closes where it started', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(size, mm(400), (frame, radius) => {
         const rect = { x: 0, y: 0, ...frame }
         const radiusMm = Math.min(radius, frame.width / 2, frame.height / 2)
@@ -124,7 +125,7 @@ describe('roundedRectPath (PBT)', () => {
 
 describe('insetPhotoMatrix (PBT)', () => {
   it('scales uniformly and the scaled frame still covers the photo box', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(size, style, (frame, look) => {
         const photo = frameLook(frame, look)?.photo.rect
         if (photo === undefined) return

@@ -1,5 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../../testFixtures/assertProperty.test-helpers'
 import type { Book, Frame } from '../schema'
 import { makeBook, makeSpread } from '../testing/fixtures'
 import { applyTemplate } from './apply'
@@ -192,7 +193,7 @@ const arbSettings: fc.Arbitrary<Settings> = fc.record(
 
 describe('applyTemplate rebind (property)', () => {
   it('A → B → A keeps photo settings; geometry is the last template', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.constantFrom(...TEMPLATE_IDS),
         fc.constantFrom(...TEMPLATE_IDS),

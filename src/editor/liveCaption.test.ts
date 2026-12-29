@@ -1,5 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { assertProperty } from '../testFixtures/assertProperty.test-helpers'
 import type { Frame } from '../core'
 import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
 import {
@@ -119,7 +120,7 @@ describe('live caption helpers', () => {
   })
 
   it('PBT: a remembered selection is replaced by the token, caret after it', () => {
-    fc.assert(
+    return assertProperty(
       fc.property(
         fc.string(),
         fc.nat(),
