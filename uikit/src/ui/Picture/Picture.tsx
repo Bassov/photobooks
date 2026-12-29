@@ -70,30 +70,42 @@ const checked = new WeakMap<HTMLImageElement, string>()
 
 const join = (base: string, extra: string | undefined) => (extra ? `${base} ${extra}` : base)
 
-/* `drawn`: this place's `<img>` has a decoded picture of `src` (complete in its ref, or its `load`). `last`: the
-   picture this place drew before a swap to an address already there; it stays under until `drawn`, because the
-   browser may give the element its own copy of the decoded file a frame later (Chromium 161), and that frame would
-   show the ground. A swap to a picture still on its way keeps the fade over the narrower file (Spec 2.2). */
+/* `last`: the picture this place showed (there) before a swap to an address already there. `pending`: such a
+   picture, or a narrower file, lies under a picture there until this place's `<img>` has drawn it (complete in its
+   ref, or its `load`): the browser may give the element its own copy of an already decoded file a frame later
+   (Chromium 161), and that frame would show the ground. A swap to a picture still on its way keeps the fade over the
+   narrower file (Spec 2.2). Only a pending place sets state when it draws, so a place at rest renders once. */
 interface Shown {
   src: string
   still: boolean
   faded: boolean
-  drawn: boolean
+  pending: boolean
   last: string | undefined
 }
 
-const shownOf = (src: string, state: Arrival | undefined, before: Shown | undefined): Shown => ({
-  src,
-  still: state === "there" || !fades(),
-  faded: false,
-  drawn: false,
-  last: state === "there" && before ? (before.drawn ? before.src : before.last) : undefined,
-})
+interface Seen {
+  state: Arrival | undefined
+  underText: string
+  /** The store's state of the address shown before, while a swap renders. */
+  beforeState: string
+}
+
+function shownOf(src: string, seen: Seen, before: Shown | undefined): Shown {
+  const there = seen.state === "there"
+  const last = there && before ? (seen.beforeState === "there" ? before.src : before.last) : undefined
+  return {
+    src,
+    still: there || !fades(),
+    faded: false,
+    pending: there && (last !== undefined || seen.underText !== ""),
+    last,
+  }
+}
 
 /** What lies under the main picture: nothing once it is there, settled and drawn; else the narrower file, or the
- *  picture this place drew before (never under a failed one). */
+ *  picture this place showed before (never under a failed one). */
 const belowOf = (pic: Arrival | "wait", cur: Shown, underText: string): string | undefined =>
-  pic === "there" && (cur.still || cur.faded) && cur.drawn
+  pic === "there" && (cur.still || cur.faded) && !cur.pending
     ? undefined
     : underText || (pic === "failed" ? undefined : cur.last)
 
@@ -106,20 +118,23 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
   const rule = useContext(HoldContext)
   /* Every value of the store is read through the snapshot: the kit's React compiler memoizes a render's plain calls
      by their arguments. */
-  const snap = useSyncExternalStore(subscribe, () =>
-    [stateOf(src) ?? "", round(), under(src) ?? "", holdOf(src, rule) ?? ""].join("\n"),
+  const [shown, setShown] = useState<Shown>(() =>
+    shownOf(src, { state: stateOf(src), underText: under(src) ?? "", beforeState: "" }, undefined),
   )
-  const [stateText = "", roundText, underText = "", heldText = ""] = snap.split("\n")
+  const snap = useSyncExternalStore(subscribe, () =>
+    [stateOf(src) ?? "", round(), under(src) ?? "", holdOf(src, rule) ?? "", stateOf(shown.src) ?? ""].join("\n"),
+  )
+  const [stateText = "", roundText, underText = "", heldText = "", beforeState = ""] = snap.split("\n")
   const state = stateText === "" ? undefined : (stateText as Arrival)
   const held = heldText === "" ? undefined : (heldText as "late" | "fail")
-  const [shown, setShown] = useState<Shown>(() => shownOf(src, state, undefined))
   let cur = shown
   if (shown.src !== src) {
-    cur = shownOf(src, state, shown)
+    cur = shownOf(src, { state, underText, beforeState }, shown)
     setShown(cur)
   }
+  const pending = cur.pending
   const drew = () => {
-    setShown((s) => (s.src === src && !s.drawn ? { ...s, drawn: true } : s))
+    if (pending) setShown((s) => (s.src === src && s.pending ? { ...s, pending: false } : s))
   }
 
   useEffect(() => {
