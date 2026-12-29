@@ -16,6 +16,25 @@ import { shouldDetectOnActivation } from './relinkModel'
 
 let lastKey = ''
 let installed = false
+let keyedGallery: readonly string[] | null = null
+let keyedIds = ''
+let gallerySerial = 0
+
+/** A short key of the gallery's ids: the same while they are the same. The ids are joined only when the gallery is
+ *  another array: the detect is asked again as each photo's file attaches, and joining thousands of ids each time was
+ *  a large maker of garbage while a reopened book's thumbs land (tray-derives-changed-photos allocation sample). */
+function galleryKeyOf(gallery: readonly string[]): string {
+  if (gallery !== keyedGallery) {
+    keyedGallery = gallery
+    const ids = gallery.join('\0')
+    if (ids !== keyedIds) {
+      keyedIds = ids
+      // Stryker disable next-line AssignmentOperator: counting down gives each gallery its own key just as well
+      gallerySerial += 1
+    }
+  }
+  return `g${String(gallerySerial)}`
+}
 
 /** Pure key for deduping auto-detect across session/gallery/source changes. */
 export function relinkDetectKey(
@@ -51,7 +70,7 @@ export function syncRelinkAutoDetect(): void {
     return
   }
   const gallery = store.book.gallery
-  const galleryKey = gallery.join('\0')
+  const galleryKey = galleryKeyOf(gallery)
   let sourcedCount = 0
   for (const id of gallery) {
     if (getAssetSource(id) !== undefined) {

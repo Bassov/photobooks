@@ -5,6 +5,7 @@ import {
   getFoundRelinkIds,
   getRelinkProgress,
   getRelinkStatus,
+  getRelinkStatuses,
   markRelinkFound,
   missingCount,
   problemAssetIds,
@@ -34,6 +35,29 @@ describe('relink statusStore', () => {
     expect(problemAssetIds().sort()).toEqual(['a', 'b'])
     expect(missingCount()).toBe(1)
     expect(getRelinkStatus('a')).toBe('missing')
+  })
+
+  it('replacing with the same statuses publishes nothing; another set publishes', () => {
+    replaceRelinkStatuses(new Map([['a', 'missing']]))
+    const before = getRelinkStatuses()
+    const listener = vi.fn()
+    const off = subscribeRelink(listener)
+    replaceRelinkStatuses(new Map([['a', 'missing']]))
+    expect(listener).not.toHaveBeenCalled()
+    expect(getRelinkStatuses()).toBe(before)
+    replaceRelinkStatuses(new Map([['b', 'missing']]))
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect([...getRelinkStatuses()]).toEqual([['b', 'missing']])
+    replaceRelinkStatuses(
+      new Map([
+        ['b', 'missing'],
+        ['c', 'ok'],
+      ]),
+    )
+    replaceRelinkStatuses(new Map([['b', 'ok']]))
+    replaceRelinkStatuses(new Map())
+    expect(listener).toHaveBeenCalledTimes(4)
+    off()
   })
 
   it('marks found ids without clearing status', () => {

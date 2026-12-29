@@ -102,10 +102,21 @@ export function setRelinkProgress(next: RelinkProgress | null): void {
   progressBatcher.schedule(next)
 }
 
-/** Replace all statuses; drops keys not present in `next`. */
+function sameStatuses(next: ReadonlyMap<string, RelinkStatus>): boolean {
+  if (next.size !== statuses.size) return false
+  for (const [id, status] of next) {
+    if (statuses.get(id) !== status) return false
+  }
+  return true
+}
+
+/** Replace all statuses; drops keys not present in `next`. The same statuses publish nothing: the detect runs again
+ *  as each photo's file attaches, and a new snapshot of the same statuses made every page, cover and the tray read
+ *  them again (tray-derives-changed-photos allocation sample). */
 export function replaceRelinkStatuses(
   next: ReadonlyMap<string, RelinkStatus>,
 ): void {
+  if (sameStatuses(next)) return
   statuses.clear()
   for (const [id, status] of next) {
     statuses.set(id, status)

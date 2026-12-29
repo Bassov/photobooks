@@ -248,11 +248,6 @@
         "maxChars": 4509
       },
       {
-        "path": ".claude/agents/manual-qa.md",
-        "maxLines": 40,
-        "maxChars": 2500
-      },
-      {
         "path": ".claude/agents/code-scout.md",
         "maxLines": 30,
         "maxChars": 1200
