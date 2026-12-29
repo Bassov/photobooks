@@ -198,7 +198,7 @@ for (const { name, width, height } of [
     await editorOpen(page)
     const line = page.locator('.pk-status.pk-table-status')
     await expect(line).toHaveText(LOST_LINE)
-    // painted on top, inside the window, at the table's bottom left
+    // painted on top, inside the window: the table's status line, under the bar
     const box = await line.boundingBox()
     expect(box).not.toBeNull()
     const b = box ?? { x: 0, y: 0, width: 0, height: 0 }
