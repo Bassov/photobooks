@@ -1,6 +1,6 @@
 ## Decisions
 
-1. One spec, `e2e/polka-screen-pictures.spec.ts`, walks the screens of `polka-a11y.spec.ts` on the test library `one` (seeded generated photos), 14 pictures: Start (empty, books, books at 390 px), Plan, Arrange, Design, cover, four Settings sections, Finish, Preview closed and reading.
+1. One spec, `e2e/polka-screen-pictures.spec.ts`, walks the screens of `polka-a11y.spec.ts` on the test library `one` (seeded generated photos), 15 pictures: Start (empty, books, books at 390 px), Plan, Arrange, the Layouts sheet, Design, cover, four Settings sections, Finish, Preview closed and reading.
 2. `playwright.config.ts` `expect.toHaveScreenshot`: animations disabled, caret hidden, CSS scale (one density), `maxDiffPixels: 0`. Each picture waits for fonts, decoded images, quiet frames and a saved book; a value that differs per run (preview cache bytes) is masked.
 3. Pictures in Playwright's default `<spec>-snapshots/*-chromium-linux.png`, remade only in the PR that means the change.
 4. CI: the `e2e` shard pick adds the spec to a scoped list; a full run lists it already.

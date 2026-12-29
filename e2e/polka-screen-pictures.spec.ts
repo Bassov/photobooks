@@ -143,6 +143,19 @@ test.describe('still screens', () => {
     await picture(page, 'cover')
   })
 
+  test('the Layouts sheet beside a spread', async ({ page }) => {
+    await openBook(page)
+    await inArrange(page, 1)
+    await page
+      .getByRole('toolbar', { name: 'Spread' })
+      .getByRole('button', { name: 'All layouts' })
+      .click()
+    await expect(
+      page.getByRole('complementary', { name: 'Layouts' }),
+    ).toBeVisible()
+    await picture(page, 'layouts-sheet')
+  })
+
   test('Settings, each section', async ({ page }) => {
     await openBook(page)
     await openSettings(page)
