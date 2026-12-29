@@ -13,7 +13,7 @@ import { assetSchema } from '../core/schema'
  * (pages, local copies, masters, cover, endpapers); the list holds every
  * tray photo, those on pages too. Without the field `book.json` is complete.
  */
-export const PHOTO_LIST_VERSION = 1
+const PHOTO_LIST_VERSION = 1
 
 /** `photos.json` as the load found it: its text, not there, or a read that failed. */
 export type PhotoListText =
