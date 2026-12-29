@@ -1,6 +1,51 @@
 import { Rect, type Key } from "react-aria-components"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { DIVIDER, STRIP_GAP, StripLayout, stripBoxes, unmeasuredReach, type StripLayoutOptions } from "./stripLayout"
+import {
+  DIVIDER,
+  STRIP_GAP,
+  StripLayout,
+  sidewaysWheel,
+  stripBoxes,
+  unmeasuredReach,
+  type StripLayoutOptions,
+  type StripWheel,
+} from "./stripLayout"
+
+describe("sidewaysWheel: a plain wheel over the strip moves it sideways", () => {
+  const wheel = (over: Partial<StripWheel>): StripWheel => ({
+    deltaX: 0,
+    deltaY: 0,
+    deltaMode: 0,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    ...over,
+  })
+  const page = vi.fn(() => 500)
+
+  it("turns the up-down wheel into px sideways, in pixels, lines (16 px) and pages (the strip's width)", () => {
+    expect(sidewaysWheel(wheel({ deltaY: 100 }), page)).toBe(100)
+    expect(sidewaysWheel(wheel({ deltaY: -100, deltaX: 30 }), page)).toBe(-100)
+    expect(page).not.toHaveBeenCalled()
+    expect(sidewaysWheel(wheel({ deltaY: 3, deltaMode: 1 }), page)).toBe(48)
+    expect(sidewaysWheel(wheel({ deltaY: -1, deltaMode: 2 }), page)).toBe(-500)
+    expect(page).toHaveBeenCalledTimes(1)
+  })
+
+  it("leaves a sideways swipe (also an even one), Shift, Ctrl and ⌘ to the browser", () => {
+    expect(sidewaysWheel(wheel({ deltaX: 40, deltaY: 10 }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaX: 10, deltaY: 10 }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaX: 0, deltaY: 0 }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaY: 100, shiftKey: true }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaY: 100, ctrlKey: true }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaY: 100, metaKey: true }), page)).toBeNull()
+  })
+
+  it("takes no wheel it cannot count", () => {
+    expect(sidewaysWheel(wheel({ deltaY: Number.NaN, deltaX: 0 }), page)).toBeNull()
+    expect(sidewaysWheel(wheel({ deltaY: Infinity, deltaMode: 0 }), page)).toBeNull()
+  })
+})
 
 afterEach(() => {
   vi.restoreAllMocks()
