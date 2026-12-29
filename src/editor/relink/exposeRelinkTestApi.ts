@@ -1,4 +1,5 @@
 import { resetAssetSources } from '../../photo/assetSources'
+import { photoFolderCheckRunning } from '../photoRootSession'
 import { detectMissingAssets } from './detect'
 import { rescanRelinkFiles, resolvePendingRelink } from './rescan'
 import {
@@ -29,5 +30,6 @@ export function exposeRelinkTestApi(win: Window): void {
     replaceRelinkStatuses: replaceRelinkStatusesFrom,
     problemAssetIds,
     clearLiveAssetSources: resetAssetSources,
+    folderChecking: photoFolderCheckRunning,
   }
 }

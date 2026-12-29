@@ -1640,6 +1640,8 @@ declare global {
       ) => void
       problemAssetIds: () => string[]
       clearLiveAssetSources: () => void
+      /** The open book's folder check has not ended (no photo is called missing yet). */
+      folderChecking: () => boolean
     }
   }
 }
