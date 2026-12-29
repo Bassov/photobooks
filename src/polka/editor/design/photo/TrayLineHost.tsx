@@ -27,7 +27,7 @@ function useCounts() {
     () => getBookStoreSnapshot().book,
     () => getBookStoreSnapshot().book,
   )
-  const placed = spreadPlacedIds(book)
+  const placed = spreadPlacedIds(book.spreads)
   const n = book.gallery.filter((id) => placed.has(id)).length
   return { placed: n, all: book.gallery.length }
 }

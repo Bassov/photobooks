@@ -21,6 +21,7 @@ import { CoverFaceHost } from '../cover/CoverFaceHost'
 import { masterTag } from '../editor/masters/masterTag'
 import { TakeProvider } from '../editor/masters/TakeProvider'
 import { MastersAbove } from '../editor/slots/Masters'
+import { getCarry, subscribeCarry } from '../editor/state/carry'
 import { useMode } from '../editor/state/mode'
 import {
   focusOf,
@@ -50,6 +51,10 @@ import { CarriedSpread } from './CarriedSpread'
 import { useSpreadCarry } from './useSpreadCarry'
 
 const PARTS: PaperParts = { Box: PaperBox, Slot }
+
+/** Photos are in the hand (from the tray or a frame; P13): a spread's paper takes none, only a gap does. A boolean,
+ *  so the whole book draws again as a carry starts and ends, not as it moves from place to place. */
+const photosCarried = () => getCarry().what?.kind === 'photos'
 /** One spread's paper in its cell: drawn while its row is in the window, at the measured width. The kit's cell
  *  keeps its paper slot across its renders, so the place comes from the host's store, not from props. */
 function CellPaper({
@@ -242,6 +247,12 @@ export function PlanHost() {
   const carry = useSpreadCarry(host, lead, ids.length)
   const hand = carry.hand
   const handId = hand === null ? undefined : ids[hand.index]
+  // photos carried from the tray over the book: no paper lifts (the store's carry ends at the drop and at Esc)
+  const photos = useSyncExternalStore(
+    subscribeCarry,
+    photosCarried,
+    photosCarried,
+  )
   return (
     <div
       ref={host}
@@ -285,7 +296,7 @@ export function PlanHost() {
             if (id !== undefined) open(id)
           }}
           actions={spreadActions}
-          carrying={hand !== null && hand.back === null}
+          carrying={photos || (hand !== null && hand.back === null)}
           gap={hand?.gap ?? null}
           gapWord={null}
           {...(hand === null ? {} : { source: hand.index })}

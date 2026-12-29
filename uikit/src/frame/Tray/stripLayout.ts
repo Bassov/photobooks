@@ -159,12 +159,18 @@ export class StripLayout extends Layout {
   override getVisibleLayoutInfos(rect: Rect): LayoutInfo[] {
     // the tiles a fling comes to are drawn before it gets there (and the thumbs of those beside the view are
     // asked for first, `watchStripView`)
-    const view = this.virtualizer?.visibleRect.width ?? 0
+    const seen = this.virtualizer?.visibleRect
+    const view = seen?.width ?? 0
     // a view not measured yet (the first render, a host without layout) draws the strip's start one window wide:
     // the strip spans the window under the canvas, so its measured view and the view's width after it reach at
     // least that far, and no tile is drawn (its picture asked for) that the measured render drops
-    const from = view > 0 ? rect.x - view : 0
-    const to = view > 0 ? rect.x + rect.width + view : unmeasuredReach()
+    // the reach is taken from the view itself, not from `rect`: React Aria widens `rect` by a third of the view on
+    // the side the strip moves to, and a fling that turns moves that third to the other side, so its first frame
+    // back drew a third of a view of new tiles on top of its step (thumb-warm-slice). One view each side is more
+    // than that third already
+    const at = seen && view > 0 ? seen : rect
+    const from = view > 0 ? at.x - view : 0
+    const to = view > 0 ? at.x + at.width + view : unmeasuredReach()
     // a tile kept drawn (the focused one, React Aria's persisted keys) stays drawn wherever it is
     const kept = [...(this.virtualizer?.persistedKeys ?? [])]
       .map((key) => this.boxes.get(key))
