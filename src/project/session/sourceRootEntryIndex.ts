@@ -615,8 +615,9 @@ export async function persistScannedEntryIndex(
  * Queue display dimensions for one path when decode completes. Patches
  * coalesce per root: one read-merge-write every few seconds
  * (PATCH_FLUSH_INTERVAL_MS, then idle), at once on page hide or
- * `flushFolderManifestPatches`; reads see them at once. Resolves once the write holding this patch settles; no-op merge
- * when the path's size/mtime no longer match.
+ * `flushFolderManifestPatches`; reads see them at once.
+ * Resolves once the write holding this patch settles; no-op merge when
+ * the path's size/mtime no longer match.
  */
 export function patchManifestDimensions(
   sourceRootId: string,
