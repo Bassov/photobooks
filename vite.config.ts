@@ -3,10 +3,12 @@ import { basename, dirname } from 'node:path'
 import { codecovVitePlugin } from '@codecov/vite-plugin'
 import react from '@vitejs/plugin-react'
 import IstanbulPlugin from 'vite-plugin-istanbul'
-import { defineConfig } from 'vitest/config'
+import { fileURLToPath } from 'node:url'
+import { configDefaults, defineConfig } from 'vitest/config'
 import { loadGates } from '@albasov/ts-agent-rig/load-gates'
 import { siteViewerManifestPlugin } from './scripts/vite-site-viewer-manifest.mjs'
 import { uikitDevMiddleware } from './scripts/vite-uikit-middleware.mjs'
+import { nodeTestFiles } from './scripts/vitest-environments.mjs'
 
 const gates = loadGates()
 
@@ -49,6 +51,14 @@ export const coverageExcludeGlobs = [
 ] as const
 
 /** E2e Istanbul additionally skips workers (unit coverage still includes them). */
+const testInclude = [
+  'src/**/*.{test,spec}.{ts,tsx}',
+  'scripts/**/*.test.mjs',
+  'uikit/src/**/*.test.ts',
+] as const
+
+const nodeFiles = nodeTestFiles(dirname(fileURLToPath(import.meta.url)))
+
 const e2eIstanbulExcludeGlobs = [
   ...coverageExcludeGlobs,
   'src/**/*.worker.ts',
@@ -153,10 +163,22 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     setupFiles: ['./scripts/vitest.setup.mjs'],
-    include: [
-      'src/**/*.{test,spec}.{ts,tsx}',
-      'scripts/**/*.test.mjs',
-      'uikit/src/**/*.test.ts',
+    // Files that need no DOM skip building one (scripts/vitest-environments.mjs).
+    // `include` lives in each project only: `extends: true` concatenates arrays.
+    projects: [
+      {
+        extends: true,
+        test: { name: 'node', environment: 'node', include: nodeFiles },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'dom',
+          environment: 'happy-dom',
+          include: [...testInclude],
+          exclude: [...configDefaults.exclude, ...nodeFiles],
+        },
+      },
     ],
     allowOnly: false,
     reporters: ['default', 'junit'],
