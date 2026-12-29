@@ -26,16 +26,8 @@
     "disableBudget": 10,
     "temporaryExcludes": [
       {
-        "path": "src/editor/photoRootSession.ts",
-        "until": "photo-root-session-mutation"
-      },
-      {
         "path": "src/assets/scanWalk.ts",
-        "until": "photo-root-session-mutation"
-      },
-      {
-        "path": "src/photo/directoryHandleFromFiles.ts",
-        "until": "photo-root-session-mutation"
+        "until": "scan-walk-mutation"
       }
     ]
   },

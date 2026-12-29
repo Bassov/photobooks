@@ -20,10 +20,8 @@ const config = {
     '!src/**/*.test-helpers.ts',
     '!src/core/testing/**',
     '!src/project/fsa/bookLoad.worker.ts',
-    '!src/editor/photoRootSession.ts',
-    // Browser FSA / e2e doubles: high NoCoverage dual-paths; locked by unit + e2e.
+    // Browser FSA dual-path: high NoCoverage; locked by unit + e2e.
     '!src/assets/scanWalk.ts',
-    '!src/photo/directoryHandleFromFiles.ts',
   ],
   ignorePatterns: [
     '.local_dev',
