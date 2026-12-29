@@ -5,6 +5,7 @@ import {
   ensurePhotoFixtures,
   photoFixturePaths,
 } from './fixtures/ensurePhotoFixtures'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { makeBook, tiles } from './fixtures/polkaImport'
 
@@ -88,6 +89,7 @@ for (const [label, key, upright] of cases) {
     await makeBook(page, [
       ['photo.jpg', [...readFileSync(photoFixturePaths[key])]],
     ])
+    await fillMadeBook(page, 1)
     const tile = tiles(page)
     await expect(tile).toHaveCount(1)
     // landscape: the tile is wider than tall (its ratio from the corrected size)

@@ -4,7 +4,6 @@ import {
   getRegisteredAssetSource,
   openSessionOnlyBook,
 } from '../../editor/projectSession'
-import { placeMadeBook } from '../../editor/session/bookFromFolder'
 import {
   beginMaking,
   clearMaking,
@@ -14,6 +13,7 @@ import {
   subscribeMaking,
 } from '../../editor/session/makingStore'
 import { fileName, PHOTOS } from '../kitSample'
+import { placeMadeBook } from './placeMadeBook'
 import {
   createSampleSource,
   type SampleReadFailureCode,
@@ -76,10 +76,11 @@ function whenSkipped(): { skipped: Promise<void>; stop: () => void } {
 }
 
 /**
- * The making of the sample (Spec rd-prod-w2 §11: the sample trip takes a
- * chosen folder's path): reading is the host's thumbs landing, then the sort
- * and the fill. Its photos are in the book from the start, so `Skip` places
- * them at once and their thumbs go on landing. A sample left before its
+ * The making of the sample (Spec rd-prod-w2 §11; it demonstrates a finished
+ * book, so it is the one book the app lays out: a folder's book starts
+ * empty): reading is the host's thumbs landing, then the sort and the fill.
+ * Its photos are in the book from the start, so `Skip` places them at once
+ * and their thumbs go on landing. A sample left before its
  * reading ends places nothing; its making is forgotten unless another making
  * took its place.
  */
@@ -118,7 +119,7 @@ async function makeSampleBook(source: SampleSource): Promise<void> {
 
 /**
  * Open the kit's sample trip as a book with no library (Designer Spec
- * rd-prod-w1 §9) and make it as a chosen folder is made. The first photo's
+ * rd-prod-w1 §9) and make it: read, sorted and laid out. The first photo's
  * smallest file is read first: a host that is down, missing or slow fails here
  * and the surface stays. Nothing is saved.
  */

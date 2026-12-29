@@ -1,13 +1,15 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { editorOpen, topBar } from './fixtures/polkaSaving'
 import { standInPng } from './fixtures/samplePhotos'
 
-/* making-belongs-to-its-book: a new book left while its folder is read. The library holds `Other` (six photos,
-   one taken off its page by the user); `Trip` (60 photos) is made from a folder, its read held before its second
-   batch (`window.__pbHoldRead`). The user goes to Books and opens `Other`: no making shows there, its pages stay
-   as they are and its Undo takes the user's step back, also once the left read is let go. `Trip`, opened again
-   (at once, or after a reload), reads its folder on and lays itself out. */
+/* making-belongs-to-its-book, new-book-starts-empty: a new book left while its folder is read. The library holds
+   `Other` (six photos, filled by the tray's button, one taken off its page by the user); `Trip` (60 photos) is made
+   from a folder, its read held before its second batch (`window.__pbHoldRead`). The user goes to Books and opens
+   `Other`: no making shows there, its pages stay as they are and its Undo takes the user's step back, also once the
+   left read is let go. `Trip`, opened again (at once, or after a reload), reads its folder on and stays empty: the
+   app never lays out a folder's book. */
 
 declare global {
   interface Window {
@@ -129,8 +131,8 @@ const skip = (page: Page) =>
   topBar(page).getByRole('button', { name: 'Skip', exact: true })
 const undo = (page: Page) => topBar(page).locator('button[aria-label="Undo"]')
 
-/** The book in the editor is `title` with every photo of its folder read and laid out. */
-async function madeInFull(page: Page, title: string, n: number) {
+/** The book in the editor is `title` with every photo of its folder read; no making shows. */
+async function readInFull(page: Page, title: string, n: number) {
   await editorOpen(page)
   await expect
     .poll(
@@ -141,16 +143,17 @@ async function madeInFull(page: Page, title: string, n: number) {
       { timeout: 120_000 },
     )
     .toBe(n)
-  await expect
-    .poll(async () => (await bookRead(page)).placed.length, {
-      timeout: 30_000,
-    })
-    .toBeGreaterThan(0)
-  await expect(makingSheet(page)).toHaveCount(0, { timeout: 60_000 })
+  await expect(makingSheet(page)).toHaveCount(0)
 }
 
-/** The library `Polka` with `Other` made from its folder (all six placed), then `Trip` made from New book…, its
- *  read held before batch 1 (16 photos a batch: one batch read, the rest not). */
+/** `Trip` read on to its end and left empty: every photo in the tray, none on a page. */
+async function tripReadOnEmpty(page: Page) {
+  await readInFull(page, 'Trip', TRIP_PHOTOS)
+  expect((await bookRead(page)).placed).toEqual([])
+}
+
+/** The library `Polka` with `Other` made from its folder (all six placed by the tray's fill), then `Trip` made from
+ *  New book…, its read held before batch 1 (16 photos a batch: one batch read, the rest not). */
 async function tripHeldWithOther(page: Page) {
   await stubPicker(page, ['Polka', 'Other', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
@@ -162,7 +165,8 @@ async function tripHeldWithOther(page: Page) {
   await folder(page, 'Other', photos('o', OTHER_PHOTOS))
   await folder(page, 'Trip', photos('t', TRIP_PHOTOS))
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
-  await madeInFull(page, 'Other', OTHER_PHOTOS)
+  await readInFull(page, 'Other', OTHER_PHOTOS)
+  await fillMadeBook(page, OTHER_PHOTOS)
   expect((await bookRead(page)).placed).toHaveLength(OTHER_PHOTOS)
 
   await topBar(page).getByRole('button', { name: 'Books' }).click()
@@ -179,7 +183,9 @@ async function tripHeldWithOther(page: Page) {
   await expect
     .poll(() => page.evaluate(() => window.__pbHeldAt), { timeout: 60_000 })
     .toBe(1)
-  await expect(makingSheet(page)).toHaveCount(1)
+  // a folder's book shows no making: the editor stands on its empty pages
+  await expect(makingSheet(page)).toHaveCount(0)
+  await expect(skip(page)).toHaveCount(0)
 }
 
 /** "Books" while `Trip` is read, then `Other` opened: it shows as itself; with `takeOneOff` the user takes one
@@ -247,7 +253,7 @@ async function expectOtherAsLeft(page: Page, left: BookRead) {
     .toBe(OTHER_PHOTOS)
 }
 
-test('a making left for another book with an unplaced photo: that book stays as it is; the made book, opened again at once, finishes', async ({
+test('a new book left for another book with an unplaced photo: that book stays as it is; the new book, opened again at once, reads on and stays empty', async ({
   page,
 }) => {
   test.setTimeout(240_000)
@@ -258,10 +264,10 @@ test('a making left for another book with an unplaced photo: that book stays as 
 
   await topBar(page).getByRole('button', { name: 'Books' }).click()
   await page.getByRole('button', { name: 'Open Trip' }).click()
-  await madeInFull(page, 'Trip', TRIP_PHOTOS)
+  await tripReadOnEmpty(page)
 })
 
-test('a making left for another book with every photo placed, then a reload: the made book, opened again, finishes', async ({
+test('a new book left for another book with every photo placed, then a reload: the new book, opened again, reads on and stays empty', async ({
   page,
 }) => {
   test.setTimeout(240_000)
@@ -274,10 +280,10 @@ test('a making left for another book with every photo placed, then a reload: the
   await editorOpen(page)
   await topBar(page).getByRole('button', { name: 'Books' }).click()
   await page.getByRole('button', { name: 'Open Trip' }).click()
-  await madeInFull(page, 'Trip', TRIP_PHOTOS)
+  await tripReadOnEmpty(page)
 })
 
-test('a making left for Books only: the made book, opened again at once, finishes', async ({
+test('a new book left for Books only: the new book, opened again at once, reads on and stays empty', async ({
   page,
 }) => {
   test.setTimeout(240_000)
@@ -291,5 +297,5 @@ test('a making left for Books only: the made book, opened again at once, finishe
   })
 
   await page.getByRole('button', { name: 'Open Trip' }).click()
-  await madeInFull(page, 'Trip', TRIP_PHOTOS)
+  await tripReadOnEmpty(page)
 })

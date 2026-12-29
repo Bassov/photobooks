@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
-import { expectBookMade } from './fixtures/madeBook'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { standInPng } from './fixtures/samplePhotos'
 
@@ -142,7 +142,7 @@ test('a book made from a folder: the whole book draws A5 portrait cells, before 
     'editor',
     { timeout: 30_000 },
   )
-  await expectBookMade(page, PHOTOS)
+  await fillMadeBook(page, PHOTOS)
   await expect(page.getByText('14.8 × 21 cm')).toBeVisible()
   await expectBookShape(page)
 

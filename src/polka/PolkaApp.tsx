@@ -15,6 +15,7 @@ import { LibraryScreen } from './screens/library'
 import { UnsupportedScreen } from './screens/unsupported'
 import { WelcomeScreen } from './screens/welcome'
 import { SettingsLayer } from './settings/SettingsLayer'
+import { ShownSurface } from './start/startState'
 import { exposeSettingsTestApi } from './settings/settingsTestApi'
 
 type Surface = ReturnType<typeof getProjectSessionSnapshot>['surface']
@@ -50,7 +51,9 @@ export function PolkaApp() {
   return (
     <main className="po-root" data-surface={surface}>
       <SettingsLayer surface={surface}>
-        <Screen />
+        <ShownSurface.Provider value={surface}>
+          <Screen />
+        </ShownSurface.Provider>
       </SettingsLayer>
     </main>
   )

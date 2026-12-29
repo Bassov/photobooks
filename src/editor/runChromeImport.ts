@@ -1,5 +1,9 @@
 import type { ImportFileError } from '../photo/assetPool'
-import { importPhotoFiles, type ImportProgress } from './importPhotos'
+import {
+  importPhotoFiles,
+  type ImportProgress,
+  type ImportReadIndex,
+} from './importPhotos'
 
 export interface ChromeImportResult {
   imported: number
@@ -18,6 +22,7 @@ export async function runChromeImport(
     awaitPriorHashes?: boolean
     listAlreadyEnqueued?: boolean
     manageImportRunning?: boolean
+    readIndex?: ImportReadIndex
   },
 ): Promise<ChromeImportResult> {
   if (files.length === 0) {
@@ -70,6 +75,7 @@ export async function runChromeImport(
     ...(options.manageImportRunning !== undefined
       ? { manageImportRunning: options.manageImportRunning }
       : {}),
+    readIndex: options.readIndex,
   })
   if (raf !== 0) {
     cancelAnimationFrame(raf)

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { resting } from './fixtures/restingBoxes'
 import { standInPng } from './fixtures/samplePhotos'
@@ -133,14 +134,8 @@ async function makeBook(page: Page) {
     'editor',
     { timeout: 30_000 },
   )
-  await expect(tiles(page)).toHaveCount(8, { timeout: 30_000 })
-  await expect
-    .poll(async () => (await api(page)).importRunning, { timeout: 30_000 })
-    .toBe(false)
-  // the making's show has ended: its closing toast stands
-  await expect(toast(page)).toHaveText('8 photos from Trip', {
-    timeout: 30_000,
-  })
+  // the new book starts empty: the tray's Fill empty frames lays it out
+  await fillMadeBook(page, 8)
   await page.evaluate(() => document.fonts.ready)
 }
 

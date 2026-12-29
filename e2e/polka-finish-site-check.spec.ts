@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { standInPng } from './fixtures/samplePhotos'
 
@@ -133,6 +134,12 @@ test('M293: Choose folder… after the website was not saved: the card says wher
     )
     .toBe(true)
   await openSheet(page)
+  // the book check's end puts its rows into the PDF card and moves the website card below it ~108 px down: a press
+  // begun before that lands where the button was (CI: `Save website` lost, the card left at "Goes into Other/dist")
+  await expect(
+    sheet(page).locator('.pk-finish-check > li[data-kind="checking"]'),
+  ).toHaveCount(0)
+  await expect(sheet(page).locator('.pk-finish-check > li')).not.toHaveCount(0)
   const card = siteCard(page)
   // at rest, no folder chosen
   await expect(card).toContainText('Nothing is uploaded.')
@@ -276,6 +283,7 @@ test('M294: a book made from a folder: the check lists its low-res photos with t
   page,
 }) => {
   await makeBook(page, twelve())
+  await fillMadeBook(page, 12)
   const lowRes = tray(page).locator('.pk-tray-qlink')
   await expect(lowRes).toHaveText('2 low-res', { timeout: 30_000 })
 

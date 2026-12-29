@@ -8,6 +8,7 @@ import {
   checkPhotoList,
   hasPhotoList,
   joinPhotoList,
+  noteListLostOnLoad,
   type PhotoListText,
 } from '../photoList'
 
@@ -20,7 +21,14 @@ export interface BookLoadRequest {
 
 export type BookLoadResponse =
   /** `emptied`: dead photos the parse dropped (absent for a clean book). */
-  | { ok: true; id: string; book: Book; emptied?: number }
+  | {
+      ok: true
+      id: string
+      book: Book
+      emptied?: number
+      /** `book.json` names a list the load could not use (gone or unreadable as a list). */
+      listLost?: true
+    }
   /** `photo-list-unread`: the book needs its list and reading it failed. */
   | {
       ok: false
@@ -61,7 +69,9 @@ export function processBookLoadRequest(
       ? checkPhotoList(list.text, result.book.id)
       : undefined
   if (rows === undefined) {
-    return loaded
+    // The list is lost: the book opens from `book.json` alone and says so.
+    noteListLostOnLoad(loaded.book)
+    return { ...loaded, listLost: true }
   }
   const book = joinPhotoList(result.book, rows)
   noteEmptiedOnLoad(book, emptiedOnLoad(result.book))

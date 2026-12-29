@@ -26,14 +26,6 @@
     "disableBudget": 10,
     "temporaryExcludes": [
       {
-        "path": "src/editor/previewAspect.ts",
-        "until": "mutation-reinclude-small"
-      },
-      {
-        "path": "src/editor/upgradeSessionAssets.ts",
-        "until": "mutation-reinclude-small"
-      },
-      {
         "path": "src/editor/photoRootSession.ts",
         "until": "photo-root-session-mutation"
       },
@@ -262,11 +254,6 @@
         "path": ".claude/agents/openspec-planning-reviewer.md",
         "maxLines": 70,
         "maxChars": 4509
-      },
-      {
-        "path": ".claude/agents/manual-qa.md",
-        "maxLines": 40,
-        "maxChars": 2500
       },
       {
         "path": ".claude/agents/code-scout.md",

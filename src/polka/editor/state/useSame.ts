@@ -11,15 +11,18 @@ export function useSame<T>(value: T, same: (kept: T, next: T) => boolean): T {
   return value
 }
 
-/** Two lists of the same length whose items have the same own fields, each the same value (`Object.is`). */
+/** Two lists of the same length whose items have the same own fields, each the same value (`Object.is`). The same
+ *  list or the same item reads the same unread: a list of thousands whose entries are kept costs no key lists
+ *  (tray-derives-changed-photos). */
 export function sameItems<T extends object>(
   a: readonly T[],
   b: readonly T[],
 ): boolean {
   // the lengths match: `b[i]` is there
   return (
-    a.length === b.length &&
-    a.every((item, i) => sameFields(item, b[i] ?? item))
+    a === b ||
+    (a.length === b.length &&
+      a.every((item, i) => item === b[i] || sameFields(item, b[i] ?? item)))
   )
 }
 

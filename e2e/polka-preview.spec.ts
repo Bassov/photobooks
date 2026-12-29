@@ -5,6 +5,7 @@ import {
   ensurePhotoFixtures,
   photoFixturePaths,
 } from './fixtures/ensurePhotoFixtures'
+import { fillMadeBook } from './fixtures/madeBook'
 
 // Designer Spec rd-prod-w8 §9 P50a `polka-preview`, Musts V1–V6: the live
 // book's Preview over the new editor, opened through its test seam
@@ -515,6 +516,8 @@ test('V6 the cover wears its Front photo; no handle, guide or badge on a face', 
 }) => {
   ensurePhotoFixtures()
   await bookFromFolder(page)
+  // a folder's book starts empty: the tray's fill puts the photos on the faces the preview opens
+  await fillMadeBook(page, 3)
   const assetId = need(
     await page.evaluate(() => {
       const w = window as unknown as PreviewWindow

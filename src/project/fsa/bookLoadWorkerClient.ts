@@ -4,7 +4,7 @@ import {
   type BookLoadRequest,
   type BookLoadResponse,
 } from './bookLoad'
-import type { PhotoListText } from '../photoList'
+import { noteListLostOnLoad, type PhotoListText } from '../photoList'
 
 export interface BookLoadWorker {
   loadBookText: (
@@ -47,6 +47,9 @@ export function createBookLoadWorker(
     if (response.ok) {
       // The worker's note stays in its realm; the cloned book needs its own.
       noteEmptiedOnLoad(response.book, response.emptied ?? 0)
+      if (response.listLost === true) {
+        noteListLostOnLoad(response.book)
+      }
     }
     entry.resolve(response)
   }

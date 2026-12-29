@@ -433,6 +433,8 @@ test('HS04, HS05: refused (the kit’s block), any other failure (the product’
   await expect(fail).toBeVisible()
   await expect(fail).not.toContainText('The token cannot do what')
   expect((await fail.textContent())?.trim()).not.toBe('')
+  // a failure that says nothing about the token: it is back in its field
+  await expect(tokenField(page)).toHaveValue(TOKEN)
   await page.unroute(verify)
   // R2 off: the account's own link and Check again with the client kept
   cf.r2Off = true
@@ -461,6 +463,132 @@ test('HS04, HS05: refused (the kit’s block), any other failure (the product’
     footButtons: ['color', 'outline'],
   })
   expectParity(r2off, await measureKit(page, 'R2 is off'))
+})
+
+/** Whether any IndexedDB store of the page holds the token. */
+const idbHolds = (page: Page) =>
+  page.evaluate(async (s) => {
+    const all = await indexedDB.databases()
+    const found = await Promise.all(
+      all.map(
+        ({ name }) =>
+          new Promise<boolean>((resolve) => {
+            if (name === undefined) {
+              resolve(false)
+              return
+            }
+            const open = indexedDB.open(name)
+            open.onerror = () => {
+              resolve(false)
+            }
+            open.onsuccess = () => {
+              const db = open.result
+              const names = [...db.objectStoreNames]
+              if (names.length === 0) {
+                db.close()
+                resolve(false)
+                return
+              }
+              const tx = db.transaction(names, 'readonly')
+              const reads = names.map((n) => tx.objectStore(n).getAll())
+              tx.oncomplete = () => {
+                db.close()
+                resolve(
+                  reads.some((r) => {
+                    try {
+                      return JSON.stringify(r.result).includes(s)
+                    } catch {
+                      return false
+                    }
+                  }),
+                )
+              }
+              tx.onerror = () => {
+                db.close()
+                resolve(false)
+              }
+            }
+          }),
+      ),
+    )
+    return found.some(Boolean)
+  }, TOKEN)
+
+/** No connection: `navigator.onLine` false, and the relay (served by a route, which offline does not stop) fails. */
+const RELAY = '**/api/cf/**'
+const cut = (route: Route) => route.abort('internetdisconnected')
+async function offline(page: Page, off: boolean) {
+  await page.context().setOffline(off)
+  // only this handler: the relay's own fake stays
+  if (off) await page.route(RELAY, cut)
+  else await page.unroute(RELAY, cut)
+}
+
+test('offline: the token back in its masked field, Continue checks it again; refused or read: the field empty', async ({
+  page,
+}) => {
+  const said: string[] = []
+  page.on('console', (m) => said.push(m.text()))
+  const cf = await library(page)
+  await openHosting(page)
+  await tokenField(page).fill(TOKEN)
+  await offline(page, true)
+  await continueButton(page).click()
+  const fail = settings(page).locator('.pk-set-col .pk-fail')
+  await expect(fail).toContainText('offline')
+  // the same masked field holds the token again, focus in it as before, Continue on
+  await expect(tokenField(page)).toHaveAttribute('type', 'password')
+  await expect(tokenField(page)).toHaveValue(TOKEN)
+  await expect(tokenField(page)).toBeFocused()
+  await expect(continueButton(page)).toBeEnabled()
+  expect(await leaksOf(page)).toEqual({ ...NO_LEAK, inputs: true })
+  expect(await idbHolds(page)).toBe(false)
+  expect(said.some((m) => m.includes(TOKEN))).toBe(false)
+  // connected again: the second press checks the same token and goes on
+  await offline(page, false)
+  const verifies = cf.calls.filter((c) => c.endsWith('/verify')).length
+  await continueButton(page).click()
+  await expect(step(page, 2)).toHaveAttribute('aria-current', 'step')
+  expect(cf.calls.filter((c) => c.endsWith('/verify')).length).toBe(
+    verifies + 1,
+  )
+  expect(await leaksOf(page)).toEqual(NO_LEAK)
+  // Change: an empty field; refused: it stays empty
+  await step(page, 1).getByText('Change').click()
+  await expect(tokenField(page)).toHaveValue('')
+  const verify = '**/api/cf/user/tokens/verify'
+  await page.route(verify, (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: false,
+        errors: [{ code: 1000, message: 'Invalid API Token' }],
+        result: null,
+      }),
+    }),
+  )
+  await tokenField(page).fill(TOKEN)
+  await continueButton(page).click()
+  await expect(fail).toBeVisible()
+  await expect(fail).not.toContainText('offline')
+  await expect(tokenField(page)).toHaveValue('')
+  await expect(tokenField(page)).toBeFocused()
+  await page.unroute(verify)
+  // offline, the token back, then the panel closed and opened again: an empty field
+  await tokenField(page).fill(TOKEN)
+  await offline(page, true)
+  await continueButton(page).click()
+  await expect(fail).toContainText('offline')
+  await expect(tokenField(page)).toHaveValue(TOKEN)
+  await settings(page).locator('.pk-set-bar .pk-back').click()
+  await expect(settings(page)).toHaveCount(0)
+  await offline(page, false)
+  await openHosting(page)
+  await expect(tokenField(page)).toHaveValue('')
+  expect(await leaksOf(page)).toEqual(NO_LEAK)
+  expect(await idbHolds(page)).toBe(false)
+  expect(said.some((m) => m.includes(TOKEN))).toBe(false)
 })
 
 test('HS06, HS07: the account’s name, its two domains, the lines by bucketNameFor; a wrong first part (H10)', async ({

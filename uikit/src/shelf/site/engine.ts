@@ -157,6 +157,9 @@ export interface Cover {
   /** The front photo's crop as the Cover screen's (`CoverFaceView`'s `crop`): zoom in %, the move in fractions of its
    *  place, quarter turns; none: as placed. */
   crop?: CoverCrop
+  /** The book's Title font for the front title (Lora upright or italic, or the site sans); none: the design's own
+   *  face. */
+  titleFont?: "serif" | "serif-italic" | "sans"
 }
 export interface CoverCrop {
   zoom: number
@@ -188,6 +191,9 @@ export interface Book {
   /** How many views the book has (title, its spreads, end: `book3d.ts` `viewsOf`) while `spreads` is still empty:
    *  a book whose pages are drawn by a `face` and not opened yet. */
   views?: number
+  /** The first and the last spread are single pages (page 1 on the right, the last on the left), as a printed
+   *  product book's: the reader's labels read 1, 2–3 … and the total is 2 × (spreads − 1). Unset: two a spread. */
+  singleEnds?: boolean
   /** set by the sample library (demo/books.ts) */
   role?: "shelf" | "hero"
   folder?: string | null
@@ -1641,6 +1647,8 @@ function coverRoot(c: Cover, face: CoverFace, pw: number, ph: number, sw: number
   const root = el("div", `ps-pb-cover ps-pb-cover-${c.design} ps-pb-face-${face}`, `aspect-ratio:${face === "spine" ? sw : pw}/${ph};--spine-type:${spineType.toFixed(1)}%;--cloth:${c.color};--stamp:${c.ink};--on-photo:${c.onPhoto === "ink" ? "#121311" : "#fff"};--on-spine:${c.onSpine === "ink" ? "#121311" : "#fff"};--spine-dim:${c.onSpine === "ink" ? 1.06 : 0.8};--weave:${luminance(c.color) > 0.3 ? 0.012 : 0.035}`)
   root.dataset.design = c.design
   root.dataset.face = face
+  // the book's Title font on the front title (engine.css `[data-title-font]`); the spine keeps the design's face
+  if (face === "front" && c.titleFont) root.dataset.titleFont = c.titleFont
   return root
 }
 

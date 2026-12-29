@@ -96,6 +96,66 @@ describe("PagesGroup (rd-prod-w5 KC4): the shops, the range and fewer pages by p
     expect(pagesTaken).toHaveBeenCalledTimes(1)
   })
 
+  const field = () => screen.getByRole("textbox", { name: "Pages" }) as HTMLInputElement
+  const FOURS = { least: 20, most: 120, step: 4 }
+
+  it("shows the book's own count: 4 below the least, 30 between two steps of a shop in fours", () => {
+    render(h(PagesGroup, { value: { ...VALUE, pages: 4 }, onChange: noop, shops: [], pages: FOURS }))
+    expect(field().value).toBe("4")
+    cleanup()
+    render(h(PagesGroup, { value: { ...VALUE, pages: 30 }, onChange: noop, shops: [], pages: FOURS }))
+    expect(field().value).toBe("30")
+  })
+
+  it("`+` and `−` go to the next and previous count the range allows; `−` is off below the least", () => {
+    const onChange = vi.fn()
+    render(h(PagesGroup, { value: { ...VALUE, pages: 4 }, onChange, shops: [], pages: FOURS }))
+    expect(screen.getByRole("button", { name: /Fewer/ }).hasAttribute("disabled")).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: /More/ }))
+    expect(onChange).toHaveBeenLastCalledWith({ ...VALUE, pages: 20 })
+    cleanup()
+    render(h(PagesGroup, { value: { ...VALUE, pages: 30 }, onChange, shops: [], pages: FOURS }))
+    fireEvent.click(screen.getByRole("button", { name: /More/ }))
+    expect(onChange).toHaveBeenLastCalledWith({ ...VALUE, pages: 32 })
+    fireEvent.click(screen.getByRole("button", { name: /Fewer/ }))
+    expect(onChange).toHaveBeenLastCalledWith({ ...VALUE, pages: 28 })
+  })
+
+  it("focusing and leaving the field changes nothing (no `onChange`, the count stays)", () => {
+    const onChange = vi.fn()
+    render(h(PagesGroup, { value: { ...VALUE, pages: 30 }, onChange, shops: [], pages: FOURS, autoFocus: true }))
+    fireEvent.focus(field())
+    fireEvent.blur(field())
+    expect(onChange).not.toHaveBeenCalled()
+    expect(field().value).toBe("30")
+  })
+
+  it("a typed number is brought to the nearest count the range allows", () => {
+    const onChange = vi.fn()
+    render(h(PagesGroup, { value: { ...VALUE, pages: 40 }, onChange, shops: [], pages: FOURS }))
+    fireEvent.change(field(), { target: { value: "31" } })
+    fireEvent.blur(field())
+    expect(onChange).toHaveBeenLastCalledWith({ ...VALUE, pages: 32 })
+    fireEvent.change(field(), { target: { value: "7" } })
+    fireEvent.blur(field())
+    expect(onChange).toHaveBeenLastCalledWith({ ...VALUE, pages: 20 })
+    fireEvent.change(field(), { target: { value: "500" } })
+    fireEvent.blur(field())
+    expect(onChange).toHaveBeenLastCalledWith({ ...VALUE, pages: 120 })
+  })
+
+  it("the hint names the shop's own step: in twos, in fours, in steps of 3", () => {
+    const note = (step: number) => {
+      const root = render(h(PagesGroup, { value: VALUE, onChange: noop, shops: [PLAIN], pages: { least: 24, most: 240, step } })).container
+      const text = root.querySelector(".pk-bs-note")?.textContent
+      cleanup()
+      return text
+    }
+    expect(note(2)).toBe("24–240, in twos")
+    expect(note(4)).toBe("24–240, in fours")
+    expect(note(3)).toBe("24–240, in steps of 3")
+  })
+
   it("the stepper keeps to the given range", () => {
     render(h(PagesGroup, { value: { ...VALUE, pages: 40 }, onChange: noop, shops: [], pages: { least: 40, most: 44, step: 4 } }))
     expect(screen.getByRole("button", { name: /Fewer/ }).hasAttribute("disabled")).toBe(true)

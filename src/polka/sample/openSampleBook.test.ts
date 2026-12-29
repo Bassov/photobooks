@@ -163,7 +163,7 @@ describe('openSampleBook', () => {
       read: 91,
       ids: PHOTOS.map((p) => `sample-${p.id}`),
     })
-    const placed = spreadPlacedIds(book)
+    const placed = spreadPlacedIds(book.spreads)
     expect(placed.size).toBeGreaterThanOrEqual(80)
     expect(book.spreads.length).toBeGreaterThan(3)
   })
@@ -229,7 +229,7 @@ describe('openSampleBook', () => {
     for (const go of held.splice(0, 2)) go()
     await vi.advanceTimersByTimeAsync(0)
     expect(getMakingSnapshot()).toMatchObject({ phase: 'reading', read: 2 })
-    expect(spreadPlacedIds(getBookStoreSnapshot().book).size).toBe(0)
+    expect(spreadPlacedIds(getBookStoreSnapshot().book.spreads).size).toBe(0)
 
     skipMaking()
     await vi.advanceTimersByTimeAsync(0)
@@ -240,7 +240,7 @@ describe('openSampleBook', () => {
       skipped: true,
     })
     const { book } = getBookStoreSnapshot()
-    expect(spreadPlacedIds(book).size).toBeGreaterThanOrEqual(80)
+    expect(spreadPlacedIds(book.spreads).size).toBeGreaterThanOrEqual(80)
     expect(book.spreads.length).toBeGreaterThan(3)
     // the reading goes on after the skip: every photo still gets its thumb, the making stays done
     while (held.length > 0) {

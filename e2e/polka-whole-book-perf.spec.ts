@@ -106,6 +106,57 @@ test.describe('polka whole book: 120 pages (B6)', () => {
   })
 })
 
+test.describe('polka whole book: a return to a far spread (whole-book-keeps-its-place)', () => {
+  test('back from pages 110–111: the first frame stands at that cell, papers drawn in view and near it only', async ({
+    page,
+  }) => {
+    await open(page)
+    await spreads(page).nth(55).locator('.pk-fp-paper').click()
+    await expect(page.locator('.pk-ontable .pk-spread')).toBeVisible()
+    // each frame of the whole book's return: its scroll, the rows drawing papers out of view and in it
+    await page.evaluate(() => {
+      const seen: { top: number; outside: number; inside: number }[] = []
+      ;(window as unknown as { seenBack: typeof seen }).seenBack = seen
+      const tick = () => {
+        const el = document.querySelector('section.pk-flatplan')
+        if (el) {
+          const view = el.getBoundingClientRect()
+          const outside = new Set<number>()
+          const inside = new Set<number>()
+          for (const p of el.querySelectorAll('.pk-fp-cell .po-paper')) {
+            const r = p.closest('.pk-fp-cell')?.getBoundingClientRect()
+            if (!r) continue
+            const away = r.bottom <= view.top || r.top >= view.bottom
+            ;(away ? outside : inside).add(Math.round(r.top))
+          }
+          seen.push({
+            top: el.scrollTop,
+            outside: outside.size,
+            inside: inside.size,
+          })
+        }
+        if (seen.length < 10) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    await page.keyboard.press('Escape')
+    await expect(spreads(page).nth(55)).toBeFocused()
+    const seen = await page.waitForFunction(() => {
+      const s = (window as unknown as { seenBack?: unknown[] }).seenBack
+      return s && s.length >= 10 ? s : null
+    })
+    const frames = (await seen.jsonValue()) as {
+      top: number
+      outside: number
+      inside: number
+    }[]
+    expect(frames[0]?.top).toBeGreaterThan(0)
+    expect(new Set(frames.map((f) => f.top)).size).toBe(1)
+    expect(Math.min(...frames.map((f) => f.inside))).toBeGreaterThan(0)
+    expect(Math.max(...frames.map((f) => f.outside))).toBeLessThanOrEqual(3)
+  })
+})
+
 test.describe('polka whole book B6 frame-budget gates', () => {
   test('scrolled top to bottom in 3 s: ≤ 5 % of frames over 16.7 ms of main-thread work, none over 50 ms', async ({
     page,

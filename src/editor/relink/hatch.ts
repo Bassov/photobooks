@@ -1,5 +1,6 @@
 import {
   getRelinkStatus,
+  getRelinkStatuses,
   problemAssetIds,
   type RelinkStatus,
 } from './statusStore'
@@ -26,9 +27,19 @@ export function problemRevisionFromIds(ids: readonly string[]): string {
   return ids.join('\0')
 }
 
-/** Snapshot getter for ConnectedSpreadView useSyncExternalStore. */
+let revisionOf: ReadonlyMap<string, RelinkStatus> | null = null
+let revision = ''
+
+/** Snapshot getter for ConnectedSpreadView useSyncExternalStore: made once per published statuses snapshot. Every
+ *  relink emit (a progress step too) asks each page, cover and panel for it, and making it anew each time was the
+ *  largest maker of garbage while a reopened book's thumbs land (tray-derives-changed-photos allocation sample). */
 export function getProblemRevisionSnapshot(): string {
-  return problemRevisionFromIds(problemAssetIds())
+  const now = getRelinkStatuses()
+  if (now !== revisionOf) {
+    revisionOf = now
+    revision = problemRevisionFromIds(problemAssetIds())
+  }
+  return revision
 }
 
 /** Predicate factory so SpreadView hatch wiring stays a one-liner. */

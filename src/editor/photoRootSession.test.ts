@@ -18,7 +18,7 @@ import {
   getBookStoreSnapshot,
   resetBookStore,
 } from './bookStore'
-import { checkForNewPhotos, placeResumedMaking } from './session/bookFromFolder'
+import { checkForNewPhotos } from './session/bookFromFolder'
 import {
   allowAccessPhotoFolderLabel,
   awaitFolderRescanForTests,
@@ -46,13 +46,6 @@ import {
   withheldRelinkRootsForTests,
 } from './photoRootSession'
 import { detectMissingAssets } from './relink/detect'
-
-// the making's placing is bookFromFolder's (its own tests); here only whether the re-scan asks for it
-vi.mock('./session/bookFromFolder', async (original) => ({
-  // the real checkForNewPhotos counts over the real rescan
-  ...(await original<typeof import('./session/bookFromFolder')>()),
-  placeResumedMaking: vi.fn(() => Promise.resolve(true)),
-}))
 
 function createMemoryIdb(): SessionIdb {
   const map = new Map<string, unknown>()
@@ -1408,22 +1401,24 @@ describe('photoRootSession bind/restore', () => {
       expect((await binding()).ok && (await binding())).not.toMatchObject({
         value: { reading: expect.anything() },
       })
-      expect(placeResumedMaking).not.toHaveBeenCalled()
     })
 
-    it('a making read on places its photos before the mark goes', async () => {
+    it('a making mark of an earlier version reads on as a plain read: nothing is placed, the mark goes', async () => {
       await cutShort('making')
-      let markAtPlace: unknown = null
-      vi.mocked(placeResumedMaking).mockImplementation(async () => {
-        markAtPlace = (await binding()).ok && (await binding())
-        return true
-      })
+      const { seen, stop } = seenProgress()
 
       await restorePhotoFolderForActiveBook()
       await awaitFolderRescanForTests()
+      stop()
 
-      expect(placeResumedMaking).toHaveBeenCalledOnce()
-      expect(markAtPlace).toMatchObject({ value: { reading: 'making' } })
+      expect(seen.some((p) => p !== null)).toBe(true)
+      const { book } = getBookStoreSnapshot()
+      expect(book.gallery).toHaveLength(1)
+      expect(
+        book.spreads.flatMap((spread) =>
+          spread.frames.filter((frame) => frame.assetId !== undefined),
+        ),
+      ).toEqual([])
       expect(await binding()).toMatchObject({
         value: { sourceRootId: expect.any(String) },
       })
@@ -1432,22 +1427,8 @@ describe('photoRootSession bind/restore', () => {
       })
     })
 
-    it('a making left while its photos settle keeps its mark for the next opening', async () => {
+    it('a book opened as the making mark is read on: its read is over all the same, nothing lands in the other book', async () => {
       await cutShort('making')
-      const before = getBookStoreSnapshot().book.id
-      vi.mocked(placeResumedMaking).mockResolvedValueOnce(false)
-
-      await restorePhotoFolderForActiveBook()
-      await awaitFolderRescanForTests()
-
-      expect(placeResumedMaking).toHaveBeenCalledOnce()
-      const kept = await sourceRootHandles.getBookPhotoRoot(before)
-      expect(kept).toMatchObject({ value: { reading: 'making' } })
-    })
-
-    it('a book opened elsewhere before the making is read on keeps it unplaced and marked', async () => {
-      await cutShort('making')
-      vi.mocked(placeResumedMaking).mockClear()
       const before = getBookStoreSnapshot().book.id
       const stop = subscribeFolderRescanProgress((next) => {
         // the user opens another book as the read ends
@@ -1466,9 +1447,19 @@ describe('photoRootSession bind/restore', () => {
       await awaitFolderRescanForTests()
       stop()
 
-      expect(placeResumedMaking).not.toHaveBeenCalled()
       const kept = await sourceRootHandles.getBookPhotoRoot(before)
-      expect(kept).toMatchObject({ value: { reading: 'making' } })
+      expect(kept).toMatchObject({
+        value: { sourceRootId: expect.any(String) },
+      })
+      expect(kept).not.toMatchObject({ value: { reading: expect.anything() } })
+      const { book } = getBookStoreSnapshot()
+      expect(book.id).toBe('another-book')
+      expect(book.gallery).toEqual([])
+      expect(
+        book.spreads.flatMap((spread) =>
+          spread.frames.filter((frame) => frame.assetId !== undefined),
+        ),
+      ).toEqual([])
     })
 
     it('once access is allowed again the read goes on as the read', async () => {

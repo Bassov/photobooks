@@ -16,8 +16,20 @@ import {
 } from '../../editor/bookStore'
 import { resetThumbCache, setThumbUrl } from '../../editor/thumbCache'
 import { clearToasts } from '../editor/state/toasts'
+import {
+  end as endCarry,
+  over as overCarry,
+  start as startCarry,
+} from '../editor/state/carry'
 import { resetMode, setMode } from '../editor/state/mode'
-import { getView, resetView } from '../editor/state/view'
+import {
+  back,
+  getView,
+  open,
+  openCover,
+  openEndpaper,
+  resetView,
+} from '../editor/state/view'
 import { PlanHost } from './PlanHost'
 
 /** The sharp tier (M321) a test hands out by hand: none until `setSharp`, as before it is encoded and decoded. */
@@ -223,6 +235,42 @@ describe('PlanHost', () => {
     expect(tint).toContain('#123456')
   })
 
+  it('back from a spread, the cover or an endpaper: that cell has the focus as the book mounts; anew, none', () => {
+    seed()
+    const cases: [() => void, (c: HTMLElement) => HTMLElement][] = [
+      [
+        () => {
+          open('c')
+        },
+        (c) => cellAt(c, 4),
+      ],
+      [openCover, (c) => cellAt(c, 0)],
+      [
+        () => {
+          openEndpaper('back')
+        },
+        (c) => endAt(c, 'back'),
+      ],
+      [
+        () => {
+          openEndpaper('front')
+        },
+        (c) => endAt(c, 'front'),
+      ],
+    ]
+    for (const [go, cell] of cases) {
+      go()
+      back()
+      const { container, unmount } = render(<PlanHost />)
+      expect(document.activeElement).toBe(cell(container))
+      expect(cell(container).tabIndex).toBe(0)
+      unmount()
+    }
+    resetView()
+    render(<PlanHost />)
+    expect(document.activeElement).toBe(document.body)
+  })
+
   it('a click on a spread opens it, on the cover the Cover', () => {
     seed()
     const { container } = render(<PlanHost />)
@@ -363,6 +411,39 @@ describe('PlanHost', () => {
       resetMode()
     })
     expect(container.querySelector('[data-carries]')).not.toBeNull()
+  })
+
+  it('photos carried from the tray mark the grid as carrying (no paper lifts), one or several; the carry ended, it is off', () => {
+    seed()
+    const { container } = render(<PlanHost />)
+    const grid = container.querySelector('.pk-fp-grid')
+    expect(grid?.hasAttribute('data-carrying')).toBe(false)
+    act(() => {
+      startCarry({ kind: 'photos', assetIds: ['p1'] })
+    })
+    expect(grid?.hasAttribute('data-carrying')).toBe(true)
+    act(() => {
+      endCarry()
+      startCarry({ kind: 'photos', assetIds: ['p1', 'p2', 'p3'] })
+    })
+    expect(grid?.hasAttribute('data-carrying')).toBe(true)
+    // moving over places changes nothing
+    act(() => {
+      overCarry({ kind: 'spread', spreadId: 'b' })
+    })
+    expect(grid?.hasAttribute('data-carrying')).toBe(true)
+    act(() => {
+      endCarry()
+    })
+    expect(grid?.hasAttribute('data-carrying')).toBe(false)
+    // a spread carried through the store is the host's own hand's to mark, not the store's
+    act(() => {
+      startCarry({ kind: 'spread', spreadId: 'b' })
+    })
+    expect(grid?.hasAttribute('data-carrying')).toBe(false)
+    act(() => {
+      endCarry()
+    })
   })
 
   it('stands in the kit frame as no box of its own; Shuffle is off; the endpapers show they open', () => {

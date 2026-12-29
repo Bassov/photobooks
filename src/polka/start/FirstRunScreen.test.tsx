@@ -24,7 +24,7 @@ const sample = vi.hoisted(() => ({
 vi.mock('../sample/openSampleBook', () => sample)
 
 const { FirstRunScreen } = await import('./FirstRunScreen')
-const { firstRunStep, forgetFirstRunStepForTests } =
+const { firstRunStep, focusIsFree, forgetFirstRunStepForTests, ShownSurface } =
   await import('./startState')
 
 afterEach(() => {
@@ -90,7 +90,7 @@ describe('FirstRunScreen', () => {
     render(<FirstRunScreen />)
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'Give it a folder of photos and get back a book, already laid out.',
+      'Give it a folder of photos and make a book of them.',
     )
     expect(
       screen
@@ -271,6 +271,91 @@ describe('FirstRunScreen', () => {
 
     expect(yellow()?.textContent).toBe('Try again')
     expect(document.activeElement).toBe(document.body)
+  })
+
+  it('a screen whose surface is leaving takes no focus; the next one does (T-80)', () => {
+    const welcome = render(
+      <ShownSurface.Provider value="welcome">
+        <FirstRunScreen />
+      </ShownSurface.Provider>,
+    )
+    press('Choose the library folder…')
+    // the session is on `library`; `welcome` still stands and draws A02
+    act(() => {
+      session.patch({ surface: 'library', libraryLabel: 'Polka' })
+    })
+    expect(yellow()?.textContent).toBe('Choose a photo folder…')
+    expect(document.activeElement).toBe(document.body)
+    welcome.unmount()
+
+    render(
+      <ShownSurface.Provider value="library">
+        <FirstRunScreen />
+      </ShownSurface.Provider>,
+    )
+    expect(yellow()?.textContent).toBe('Choose a photo folder…')
+    expect(document.activeElement).toBe(yellow())
+  })
+
+  it('the focus waits until the next yellow button can be pressed', () => {
+    render(<FirstRunScreen />)
+    act(() => {
+      session.patch({ surface: 'library', actionBusy: true })
+    })
+    expect(yellow()).toHaveProperty('disabled', true)
+    expect(document.activeElement).toBe(document.body)
+
+    act(() => {
+      session.patch({ actionBusy: false })
+    })
+    expect(document.activeElement).toBe(yellow())
+  })
+
+  it('a press whose dialog closed gives the focus back to the button once on again', () => {
+    render(<FirstRunScreen />)
+    press('Choose the library folder…')
+    act(() => {
+      session.patch({ actionBusy: true })
+    })
+    yellow()?.blur()
+    act(() => {
+      session.patch({ actionBusy: false })
+    })
+
+    expect(yellow()?.textContent).toBe('Choose the library folder…')
+    expect(document.activeElement).toBe(yellow())
+  })
+
+  it('a focus the person moved meanwhile is left alone, and not taken later', () => {
+    render(<FirstRunScreen />)
+    act(() => {
+      session.patch({ surface: 'library', actionBusy: true })
+    })
+    const sampleLink = screen.getByRole('link', { name: 'Try the sample trip' })
+    sampleLink.focus()
+    act(() => {
+      session.patch({ actionBusy: false })
+    })
+    expect(document.activeElement).toBe(sampleLink)
+
+    sampleLink.blur()
+    act(() => {
+      session.patch({ libraryLabel: 'Other' })
+    })
+    expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe('focusIsFree', () => {
+  it('the page and a button that went off are free; another element is not', () => {
+    const button = document.createElement('button')
+    document.body.append(button)
+    expect(focusIsFree(null)).toBe(true)
+    expect(focusIsFree(document.body)).toBe(true)
+    expect(focusIsFree(button)).toBe(false)
+    button.disabled = true
+    expect(focusIsFree(button)).toBe(true)
+    button.remove()
   })
 })
 

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { fillMadeBook } from './fixtures/madeBook'
 import { pixelsAt } from './fixtures/paintProbe'
 import { adoptIntoOpfsLibrary } from './fixtures/polkaHost'
 import {
@@ -121,7 +122,8 @@ const bookRead = (page: Page): Promise<BookRead> =>
 const tray = (page: Page) => page.locator('.pk-frame-tray > .pk-tray')
 const strip = (page: Page) => tray(page).locator('.pk-tray-strip')
 
-/** The book made from the folder `Trip` in the library `Polka` (`n` photos); the making over. */
+/** The book made from the folder `Trip` in the library `Polka` (`n` photos); the making over, then filled with the
+ *  tray's button (a folder's book starts empty). */
 async function makeBook(page: Page, n: number) {
   await stubPicker(page, ['Polka', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
@@ -133,6 +135,7 @@ async function makeBook(page: Page, n: number) {
   await folder(page, 'Trip', photos(n))
   await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
   await settled(page, n)
+  await fillMadeBook(page, n)
 }
 
 /** The editor with its tray, `n` photos read, no read running and the making's show over. */

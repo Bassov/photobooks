@@ -116,6 +116,112 @@ describe('SetupHost', () => {
     expect(tokenField().readOnly).toBe(true)
   })
 
+  /** The machine's check: it ends in `end` (a patch of the state), resolved by the test. */
+  function checkEnds(end: Partial<SetupState>) {
+    let finish: () => void = () => undefined
+    machine.start.mockImplementationOnce(() => {
+      set({ checking: true })
+      return new Promise<void>((resolve) => {
+        finish = () => {
+          set({ checking: false, ...end })
+          resolve()
+        }
+      })
+    })
+    return async () => {
+      await act(async () => {
+        finish()
+        await Promise.resolve()
+      })
+    }
+  }
+  const OFFLINE: Partial<SetupState> = {
+    stop: { kind: 'failed', code: 'offline', message: 'You’re offline.' },
+  }
+  const press = () => {
+    fireEvent.change(tokenField(), { target: { value: TOKEN } })
+    fireEvent.click(button('Continue'))
+  }
+
+  it('offline: the token back in the same field once the check ends, Continue on, a second press checks it again', async () => {
+    draw()
+    const end = checkEnds(OFFLINE)
+    press()
+    const field = tokenField()
+    expect(field.value).toBe('')
+    expect(field.readOnly).toBe(true)
+    await end()
+    expect(tokenField()).toBe(field)
+    expect(field.value).toBe(TOKEN)
+    expect(field.getAttribute('value')).toBeNull()
+    expect(document.activeElement).toBe(field)
+    fireEvent.click(button('Continue'))
+    expect(machine.start).toHaveBeenLastCalledWith(TOKEN)
+    expect(machine.start).toHaveBeenCalledTimes(2)
+    expect(field.value).toBe('')
+  })
+
+  it('refused or read: the field stays empty', async () => {
+    draw()
+    let end = checkEnds({
+      stop: { kind: 'refused', code: 'token-rejected', message: 'Refused.' },
+    })
+    press()
+    await end()
+    expect(tokenField().value).toBe('')
+    expect(button('Continue')).toHaveProperty('disabled', true)
+    end = checkEnds({ stop: { kind: 'r2-off' } })
+    press()
+    await end()
+    expect(
+      screen.queryByLabelText('Setup token', { selector: 'input' }),
+    ).toBeNull()
+    act(() => {
+      set({ ...STEP_ONE, stop: undefined })
+    })
+    end = checkEnds(STEP_TWO)
+    press()
+    await end()
+    expect(
+      screen.queryByLabelText('Setup token', { selector: 'input' }),
+    ).toBeNull()
+    act(() => {
+      set(STEP_ONE)
+    })
+    expect(tokenField().value).toBe('')
+  })
+
+  it('a press the machine turns away (no check ran) after an offline stop: the field stays empty', async () => {
+    draw(OFFLINE)
+    press()
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(machine.start).toHaveBeenCalledExactlyOnceWith(TOKEN)
+    expect(tokenField().value).toBe('')
+  })
+
+  it('offline, but something new typed meanwhile: their text stays', async () => {
+    draw()
+    const end = checkEnds(OFFLINE)
+    press()
+    tokenField().value = 'mine'
+    await end()
+    expect(tokenField().value).toBe('mine')
+  })
+
+  it('offline, but the panel closed meanwhile: opened again, the field is empty', async () => {
+    const drawn = draw()
+    const end = checkEnds(OFFLINE)
+    press()
+    const gone = tokenField()
+    drawn.unmount()
+    await end()
+    expect(gone.value).toBe('')
+    render(<SetupHost swap={swap} />)
+    expect(tokenField().value).toBe('')
+  })
+
   it('builds its ids on the id base it is given (Hosting’s, for the focus after Forget key)', () => {
     state = { ...STEP_ONE }
     render(<SetupHost swap={swap} idBase="hosting" />)

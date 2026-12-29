@@ -206,19 +206,16 @@ test('a broken JPEG stays a file not added after reloads; its neighbours decode'
     ['DSCF0002.JPG', photo],
     ['broken.jpg', BROKEN_JPEG],
   ])
-  // Start's making places every photo it reads, and a photo placed before its first decode stays in its frame
-  // (`discardFailedImport`, #1083, "bad data never unplaces"): the broken file keeps its tile, undecoded, beside
-  // the two decoded ones (the old filmstrip placed nothing, so it dropped the tile; PR body `Gaps`)
-  const { names } = await bookOf(page)
-  const broken = Object.keys(names).find((id) => names[id] === 'broken.jpg')
+  // A folder's book starts empty (new-book-starts-empty): the broken file is on no page, so its failed decode
+  // drops its tile (`discardFailedImport`); the two decoded ones stay in the tray, nothing is placed
   const check = async () => {
     await expect
       .poll(() => decodedTiles(page), { timeout: 30_000 })
       .toEqual({
-        names: ['DSCF0001.JPG', 'DSCF0002.JPG', 'broken.jpg'],
-        gray: 1,
+        names: ['DSCF0001.JPG', 'DSCF0002.JPG'],
+        gray: 0,
       })
-    expect(await placedIds(page)).toContain(broken)
+    expect(await placedIds(page)).toEqual([])
     await expect
       .poll(() => notAdded(page), { timeout: 30_000 })
       .toEqual(['broken.jpg'])
