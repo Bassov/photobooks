@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ScannedEntry } from '../../assets'
 import type { SessionIdb } from './idb'
 import {
+  flushFolderManifestPatches,
   getSourceRootEntryIndex,
+  parseFolderManifest,
+  PATCH_FLUSH_INTERVAL_MS,
   patchManifestDimensions,
   persistScannedEntryIndex,
   type FolderManifestEntry,
@@ -81,6 +84,7 @@ async function settle(): Promise<void> {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -93,7 +97,7 @@ describe('patchManifestDimensions coalescing', () => {
     })
     const writesBefore = idb.writes()
 
-    const results = await Promise.all(
+    const patched = Promise.all(
       scanned.map((entry, i) =>
         patchManifestDimensions(
           'root-burst',
@@ -102,6 +106,8 @@ describe('patchManifestDimensions coalescing', () => {
         ),
       ),
     )
+    await flushFolderManifestPatches({ entryIndexIdb: idb })
+    const results = await patched
     await settle()
 
     expect(results.every((result) => result.ok)).toBe(true)
@@ -126,7 +132,7 @@ describe('patchManifestDimensions coalescing', () => {
       .toBeLessThanOrEqual(Math.ceil(200 / 64) + 2)
   })
 
-  it('flushes every 64 patches while earlier patches wait for idle', async () => {
+  it('writes after the interval and then idle, however many patches wait', async () => {
     const idle: (() => void)[] = []
     const timeouts: (number | undefined)[] = []
     vi.stubGlobal(
@@ -138,60 +144,61 @@ describe('patchManifestDimensions coalescing', () => {
       },
     )
     vi.stubGlobal('cancelIdleCallback', () => undefined)
+    vi.useFakeTimers()
     const idb = countingIdb()
     const scanned = scannedPaths(70)
-    await persistScannedEntryIndex('root-cap', scanned, { entryIndexIdb: idb })
+    const seeded = persistScannedEntryIndex('root-cap', scanned, {
+      entryIndexIdb: idb,
+    })
+    await vi.runAllTimersAsync()
+    await seeded
     const writesBefore = idb.writes()
 
-    for (const [i, entry] of scanned.slice(0, 63).entries()) {
+    // 65 pending: past the old 64-patch cap, still nothing before the timer.
+    for (const [i, entry] of scanned.slice(0, 65).entries()) {
       void patchManifestDimensions(
         'root-cap',
         { ...entry, width: 10 + i, height: 10, orientation: 1 },
         { entryIndexIdb: idb },
       )
     }
-    await settle()
-    // 63 pending: below the cap, so nothing is written until idle.
+    await vi.advanceTimersByTimeAsync(PATCH_FLUSH_INTERVAL_MS - 1)
     expect(idb.writes() - writesBefore).toBe(0)
+    expect(idle).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(1)
     expect(idle).toHaveLength(1)
-
-    const capped = patchManifestDimensions(
-      'root-cap',
-      { ...scannedAt(63), width: 99, height: 99, orientation: 1 },
-      { entryIndexIdb: idb },
-    )
-    await expect(capped).resolves.toEqual({ ok: true, value: undefined })
+    expect(idb.writes() - writesBefore).toBe(0)
+    idle[0]?.()
+    await vi.advanceTimersByTimeAsync(10)
     expect(idb.writes() - writesBefore).toBe(1)
 
     const late = patchManifestDimensions(
       'root-cap',
-      { ...scannedAt(64), width: 7, height: 8, orientation: 6 },
+      { ...scannedAt(65), width: 7, height: 8, orientation: 6 },
       { entryIndexIdb: idb },
     )
-    await settle()
+    await vi.advanceTimersByTimeAsync(PATCH_FLUSH_INTERVAL_MS)
     expect(idb.writes() - writesBefore).toBe(1)
     expect(idle).toHaveLength(2)
     // `late` only resolves once this idle callback runs the flush.
     idle[1]?.()
+    await vi.advanceTimersByTimeAsync(10)
     await expect(late).resolves.toEqual({ ok: true, value: undefined })
     expect(idb.writes() - writesBefore).toBe(2)
     expect(timeouts).toEqual([500, 500])
 
-    const got = await getSourceRootEntryIndex('root-cap', {
-      entryIndexIdb: idb,
-    })
-    const entries = got.ok ? got.value.entries : {}
-    expect(dimsOf(entries['p-0.jpg'])).toEqual({
+    const entries = parseFolderManifest(idb.store.get('root-cap'))?.entries
+    expect(dimsOf(entries?.['p-0.jpg'])).toEqual({
       width: 10,
       height: 10,
       orientation: 1,
     })
-    expect(dimsOf(entries['p-63.jpg'])).toEqual({
-      width: 99,
-      height: 99,
+    expect(dimsOf(entries?.['p-64.jpg'])).toEqual({
+      width: 74,
+      height: 10,
       orientation: 1,
     })
-    expect(dimsOf(entries['p-64.jpg'])).toEqual({
+    expect(dimsOf(entries?.['p-65.jpg'])).toEqual({
       width: 7,
       height: 8,
       orientation: 6,
@@ -292,6 +299,7 @@ describe('patchManifestDimensions coalescing', () => {
             expected.set(entry.relativePath, dims)
           }
         }
+        await flushFolderManifestPatches({ entryIndexIdb: idb })
         await Promise.all(pending)
         await settle()
 
