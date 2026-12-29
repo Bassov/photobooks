@@ -173,8 +173,8 @@ export function trayPhotoKeeper(): (
   // kept entries are patched in place: an unchanged photo costs no allocation (the gate's GC frame was this garbage)
   const kept = new Map<string, Kept>()
   let keptSource: TraySource | null = null
-  // Stryker disable next-line ArrayDeclaration: no entry is ever the same object as a stand-in's, so the first call makes its list either way
-  let list: readonly TrayPhoto[] = []
+  // no list given before: the first call makes its own
+  let list: readonly TrayPhoto[] = Array.of<TrayPhoto>()
   return (book, placed, source) => {
     const sameSource = source === keptSource
     keptSource = source
