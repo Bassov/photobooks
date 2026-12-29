@@ -535,9 +535,9 @@ async function flushPendingSaveBeforeRelease(): Promise<StorageResult<void>> {
     }
     // The write landed, but a newer change came in while it ran (a photo's
     // size and orientation read from its file after the import): that one is
-    // written too, not taken for a failed save.
+    // written too, not taken for a failed save. (A clean book has no newer
+    // change: an edit sets `dirty`.)
     if (
-      !dirty ||
       autosave.getSavePhase() === 'error' ||
       editGeneration === generationAtStart
     ) {

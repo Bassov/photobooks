@@ -62,13 +62,27 @@ describe('projectSession: a change that lands while the leave writes', () => {
     const { storage, spreadId } = await openEditedBook()
     const bookId = getProjectSessionSnapshot().bookId
     assert(bookId !== null, 'expected an open book')
-    const save = changeDuringNextSave(storage, () => {
-      dispatchBookOp({ type: 'applyTemplate', spreadId, templateId: '4-grid' })
-    })
+    // what the save indicator reads while each write runs
+    const shown: string[] = []
+    const write = storage.saveBook.bind(storage)
+    const save = vi
+      .spyOn(storage, 'saveBook')
+      .mockImplementation(async (book) => {
+        shown.push(getProjectSessionSnapshot().savePhase)
+        if (shown.length === 1) {
+          dispatchBookOp({
+            type: 'applyTemplate',
+            spreadId,
+            templateId: '4-grid',
+          })
+        }
+        return write(book)
+      })
 
     await leaveEditorForLibrary()
 
     expect(save).toHaveBeenCalledTimes(2)
+    expect(shown).toEqual(['saving', 'saving'])
     expect(getProjectSessionSnapshot().bookId).toBeNull()
     expect(getProjectSessionSnapshot().savePhase).not.toBe('error')
     expect(getEditorStatus()).not.toMatch(/Could not save/)
@@ -111,6 +125,25 @@ describe('projectSession: a change that lands while the leave writes', () => {
 
     await leaveEditorForLibrary()
 
+    expect(getProjectSessionSnapshot().bookId).toBe(bookId)
+    expect(getProjectSessionSnapshot().savePhase).toBe('error')
+  })
+
+  it('a write that fails while a newer change comes in is not written over', async () => {
+    const { storage, spreadId } = await openEditedBook()
+    const bookId = getProjectSessionSnapshot().bookId
+    const save = vi.spyOn(storage, 'saveBook').mockImplementationOnce(() => {
+      dispatchBookOp({
+        type: 'applyTemplate',
+        spreadId,
+        templateId: '4-grid',
+      })
+      return Promise.resolve({ ok: false, code: 'corrupted' })
+    })
+
+    await leaveEditorForLibrary()
+
+    expect(save).toHaveBeenCalledTimes(1)
     expect(getProjectSessionSnapshot().bookId).toBe(bookId)
     expect(getProjectSessionSnapshot().savePhase).toBe('error')
     expect(getEditorStatus()).toBe(
