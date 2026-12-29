@@ -27,6 +27,7 @@ import { Icon } from "../../ui/Icon/Icon"
 import "../../ui/Link/Link.css"
 import { Menu, MenuItem, MenuTrigger } from "../../ui/Menu/Menu"
 import { TrayFolder } from "./TrayFolder"
+import { sidewaysWheel } from "./stripLayout"
 import { NumRange } from "../../ui/NumRange/NumRange"
 import type { TilePictures } from "../../ui/PhotoTile/PhotoTile"
 import { ProgressRow } from "../../ui/ProgressRow/ProgressRow"
@@ -239,6 +240,7 @@ export function Tray({
     `${sort} ${String(unplacedOnly)} ${String(lowResOnly)} ${String(tileH)} ${String(run?.done)}`,
   )
   const tip = useTileTip(root, [...strip.unplaced, ...strip.placed], stripOn, tipOf, tipped)
+  useWheelSideways(root, stripOn)
   const style = tileH === null ? undefined : ({ "--pk-tile-h": `${String(tileH)}px` } as CSSProperties)
   const setList = (files: readonly LeftOutFile[]) => {
     onLeftOut?.(files)
@@ -523,6 +525,26 @@ function useFade(root: React.RefObject<HTMLDivElement | null>, contentKey: strin
     }
   }, [root, contentKey])
   return fade
+}
+
+/** A plain wheel over the strip moves it sideways (`sidewaysWheel`), the page and the table's zoom stay, at either
+ *  end too. One listener on the strip: no layout read, no state, the scroll alone (the strip draws its rows on its
+ *  own scroll). */
+function useWheelSideways(root: React.RefObject<HTMLDivElement | null>, mounted: boolean) {
+  useEffect(() => {
+    const el = root.current?.querySelector<HTMLElement>(".pk-tray-strip")
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      const dx = sidewaysWheel(e, () => el.clientWidth)
+      if (dx === null) return
+      e.preventDefault()
+      if (dx !== 0) el.scrollBy({ left: dx, behavior: "instant" })
+    }
+    el.addEventListener("wheel", onWheel, { passive: false })
+    return () => {
+      el.removeEventListener("wheel", onWheel)
+    }
+  }, [root, mounted])
 }
 
 /** The tile's tooltip, the file name (or `tipOf`'s words): 300 ms after the pointer comes onto a tile, gone when
