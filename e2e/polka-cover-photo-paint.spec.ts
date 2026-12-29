@@ -211,16 +211,25 @@ async function expectPaint(box: Locator, id: string) {
 /** The Designer's bound for M321: the sharp picture replaces the thumb within a few seconds of the drop. */
 const SHARP_MS = 8000
 
-interface WatchWindow {
-  __imgWatch?: { frames: { src: string; opacity: string; pic: string }[] }
+interface WatchFrame {
+  src: string
+  opacity: string
+  pic: string
+  /** The `img` has a decoded picture to draw (`naturalWidth > 0`); a new element given an address another place
+   *  already loaded may be noted `there` a frame before its own picture is in. */
+  drawn: boolean
 }
 
-/** From now on, every frame notes the first `img` under `selector`: its address, opacity and `data-pic` (an absent
- *  `img` is noted with an empty address). */
+interface WatchWindow {
+  __imgWatch?: { frames: WatchFrame[] }
+}
+
+/** From now on, every frame notes the first `img` under `selector`: its address, opacity, `data-pic` and whether
+ *  it has a picture to draw (an absent `img` is noted with an empty address). */
 async function watchImg(page: Page, selector: string) {
   await page.evaluate((sel) => {
     const watch = {
-      frames: [] as { src: string; opacity: string; pic: string }[],
+      frames: [] as WatchFrame[],
     }
     ;(window as WatchWindow).__imgWatch = watch
     const tick = () => {
@@ -229,6 +238,7 @@ async function watchImg(page: Page, selector: string) {
         src: img?.currentSrc ?? '',
         opacity: img ? getComputedStyle(img).opacity : '',
         pic: img?.getAttribute('data-pic') ?? '',
+        drawn: (img?.naturalWidth ?? 0) > 0,
       })
       requestAnimationFrame(tick)
     }
@@ -256,8 +266,8 @@ async function holdSharp(page: Page, id: string): Promise<() => void> {
 
 /**
  * M321: within `SHARP_MS` the `img` in `box` is drawn from a file at least as wide as its box in device pixels, and
- * from the first frame it showed a picture until then it never stepped back (no frame without the `img`, below
- * opacity 1 or not `there`), so the thumb was swapped in place.
+ * from the first frame it drew a picture until then it never stepped back (no frame without the `img` or its
+ * decoded picture, below opacity 1 or not `there`), so the thumb was swapped in place.
  */
 async function expectSharpNoBlink(
   page: Page,
@@ -297,13 +307,18 @@ async function expectSharpNoBlink(
   const frames = await page.evaluate(
     () => (window as WatchWindow).__imgWatch?.frames ?? [],
   )
-  const first = frames.findIndex((f) => f.pic === 'there' && f.opacity === '1')
+  // the first frame that draws a picture: noted there, at opacity 1, decoded
+  const first = frames.findIndex(
+    (f) => f.drawn && f.pic === 'there' && f.opacity === '1',
+  )
   expect(first).toBeGreaterThanOrEqual(0)
   const after = frames.slice(first)
   // the picture changed address on the way (the thumb, then the sharp one)
   expect(new Set(after.map((f) => f.src)).size).toBeGreaterThan(1)
   expect(
-    after.filter((f) => f.src === '' || f.pic !== 'there' || f.opacity !== '1'),
+    after.filter(
+      (f) => f.src === '' || !f.drawn || f.pic !== 'there' || f.opacity !== '1',
+    ),
   ).toEqual([])
 }
 
