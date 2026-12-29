@@ -36,11 +36,20 @@ test('"?" on the focused title opens Shortcuts; Esc brings focus back', async ({
   page,
 }) => {
   await openEditor(page)
-  await title(page).focus()
+  // the user tabs to the title (a real key path, not a script's focus)
+  await expect(async () => {
+    await page.keyboard.press('Tab')
+    await expect(title(page)).toBeFocused({ timeout: 100 })
+  }).toPass({ timeout: 15_000, intervals: [0] })
   await page.keyboard.press('?')
   await expect(sheet(page)).toBeVisible()
   await expect(field(page)).toHaveCount(0)
   await page.keyboard.press('Escape')
+  await expect(sheet(page)).toHaveCount(0)
+  await expect(title(page)).toBeFocused()
+  // the sheet's × brings focus back to the title too
+  await page.keyboard.press('?')
+  await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
   await expect(sheet(page)).toHaveCount(0)
   await expect(title(page)).toBeFocused()
 })
