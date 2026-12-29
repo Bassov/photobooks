@@ -65,6 +65,7 @@ vi.mock('./jpegHeadPass', () => ({
 }))
 
 import * as folderManifestWrite from './folderManifestWrite'
+import * as entryIndex from '../project/session/sourceRootEntryIndex'
 import { importPhotoFiles } from './importPhotos'
 import { awaitPendingHashes } from './pendingHashes'
 import { beginMaking, clearMaking, finishMaking } from './session/makingStore'
@@ -114,7 +115,7 @@ describe('importPhotoFiles', () => {
     expect(getBookStoreSnapshot().importRunning).toBe(false)
   })
 
-  it('sniffs extension-less octet-stream HEIC into the gallery batch', async () => {
+  it('sniffs extension-less octet-stream HEIC into the gallery, named at import as a HEIC Chrome cannot open', async () => {
     vi.stubGlobal(
       'requestAnimationFrame',
       (cb: FrameRequestCallback): number => {
@@ -136,14 +137,12 @@ describe('importPhotoFiles', () => {
     })
     const { isKnownHeicFile } = await import('../photo/heic')
     const result = await importPhotoFiles([nameless])
-    expect(result.errors).toEqual([])
-    expect(runImportBatch).toHaveBeenCalled()
-    const batchFiles = (
-      runImportBatch.mock.calls[0] as [{ file: File }[], unknown] | undefined
-    )?.[0]
-    expect(batchFiles?.some((entry) => entry.file.name === 'IMG_0042')).toBe(
-      true,
-    )
+    // its head is the HEIC box it was sniffed by: named, never decoded, never a photo (thumbs-for-drawn-tiles)
+    expect(result.errors).toEqual([
+      expect.objectContaining({ name: 'IMG_0042', reason: 'heic' }),
+    ])
+    expect(runImportBatch).not.toHaveBeenCalled()
+    expect(getGalleryIdsSnapshot()).toHaveLength(0)
     expect(isKnownHeicFile(nameless)).toBe(true)
   })
 
@@ -584,6 +583,28 @@ describe('importPhotoFiles', () => {
     expect(mark).toHaveBeenCalledTimes(1)
   })
 
+  it('a HEIC Chrome cannot open is remembered in the folder manifest, written at once (a reload in the middle of a read)', async () => {
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        cb(0)
+        return 1
+      },
+    )
+    const mark = vi.spyOn(folderManifestWrite, 'tryMarkManifestDecodeFailed')
+    const flush = vi.spyOn(entryIndex, 'flushFolderManifestPatches')
+    runImportBatch.mockResolvedValue({ results: [], errors: [] })
+    await importPhotoFiles([
+      new File([new Uint8Array([1])], 'a.jpg', { type: 'image/jpeg' }),
+    ])
+    expect(flush).not.toHaveBeenCalled()
+    await importPhotoFiles([
+      new File([heicBox()], 'phone.heic', { type: 'image/heic' }),
+    ])
+    expect(mark).toHaveBeenCalledTimes(1)
+    expect(flush).toHaveBeenCalledTimes(1)
+  })
+
   it('onError removes a pending decode failure from the gallery', async () => {
     const callbacks: FrameRequestCallback[] = []
     vi.stubGlobal(
@@ -900,6 +921,125 @@ describe('importPhotoFiles', () => {
     )
   })
 
+  it('names a HEIC Chrome cannot open at import, keeps it out of the gallery and queues no decode for it (thumbs-for-drawn-tiles)', async () => {
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        cb(0)
+        return 1
+      },
+    )
+    runImportBatch.mockResolvedValue({ results: [], errors: [] })
+    const boxed = new File([heicBox()], 'zz-phone.heic', { type: 'image/heic' })
+    // named `.heic`, no HEIC box: left to its decode as before
+    const renamed = new File([new Uint8Array([0xff, 0xd8])], 'renamed.heic', {
+      type: 'image/heic',
+    })
+    const jpeg = new File([new Uint8Array([1])], 'a.jpg', {
+      type: 'image/jpeg',
+    })
+    const onDecodeError = vi.fn()
+    const onProgress = vi.fn()
+    const result = await importPhotoFiles([jpeg, boxed, renamed], {
+      onDecodeError,
+      onProgress,
+    })
+    // the named HEIC is no photo of the tray; the JPEG and the renamed file are
+    const names = getGalleryIdsSnapshot().map(
+      (id) => getBookStoreSnapshot().sessionMeta.get(id)?.name,
+    )
+    expect(names).toEqual(['a.jpg', 'renamed.heic'])
+    const queued = (runImportBatch.mock.calls[0]?.[0] as { file: File }[]).map(
+      ({ file }) => file.name,
+    )
+    expect(queued).toEqual(['a.jpg', 'renamed.heic'])
+    expect(onDecodeError).toHaveBeenCalledTimes(1)
+    expect(onDecodeError).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'zz-phone.heic', reason: 'heic' }),
+    )
+    expect(result.errors).toEqual([onDecodeError.mock.calls[0]?.[0]])
+    // the batch's progress counts the named HEIC as done
+    const report = need(
+      runImportBatch.mock.calls[0]?.[1] as {
+        onProgress: (state: {
+          total: number
+          completed: number
+          errors: ImportFileError[]
+          running: boolean
+        }) => void
+      },
+    )
+    report.onProgress({ total: 2, completed: 2, errors: [], running: false })
+    expect(onProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        total: 3,
+        completed: 3,
+        errors: result.errors,
+      }),
+    )
+  })
+
+  it('all files damaged: every HEIC is named, none is a photo, no decode is queued and the progress ends', async () => {
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        cb(0)
+        return 1
+      },
+    )
+    const onDecodeError = vi.fn()
+    const onProgress = vi.fn()
+    const files = ['a.heic', 'b.heic'].map(
+      (name) => new File([heicBox()], name, { type: 'image/heic' }),
+    )
+    const result = await importPhotoFiles(files, { onDecodeError, onProgress })
+    expect(runImportBatch).not.toHaveBeenCalled()
+    expect(result.errors.map((error) => error.name)).toEqual([
+      'a.heic',
+      'b.heic',
+    ])
+    expect(onDecodeError).toHaveBeenCalledTimes(2)
+    // none of them is offered as a photo
+    expect(getGalleryIdsSnapshot()).toEqual([])
+    expect(getBookStoreSnapshot().sessionMeta.size).toBe(0)
+    expect(onProgress).toHaveBeenLastCalledWith({
+      total: 2,
+      completed: 2,
+      errors: result.errors,
+      running: false,
+    })
+  })
+
+  it('left during the HEIC head check: nothing is named or decoded for the book left', async () => {
+    resetBookStore({
+      book: makeBook({ id: 'book-a' }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    let readHead: (() => void) | undefined
+    const heic = new File([heicBox()], 'phone.heic', { type: 'image/heic' })
+    const held = new Blob([heicBox()])
+    held.arrayBuffer = () =>
+      new Promise<ArrayBuffer>((resolve) => {
+        readHead = () => {
+          resolve(heicBox().buffer)
+        }
+      })
+    heic.slice = () => held
+    const onDecodeError = vi.fn()
+    const done = importPhotoFiles([heic], { onDecodeError })
+    await vi.waitFor(() => {
+      expect(readHead).toBeDefined()
+    })
+    openBookB()
+    need(readHead)()
+    const result = await done
+    expect(result).toEqual({ imported: 0, errors: [], skipped: 0 })
+    expect(onDecodeError).not.toHaveBeenCalled()
+    expect(runImportBatch).not.toHaveBeenCalled()
+  })
+
   it('marks signature-sniffed HEIC files for lazy decode', async () => {
     vi.stubGlobal(
       'requestAnimationFrame',
@@ -993,6 +1133,18 @@ function holdImportBatch(): Promise<HeldBatch> {
         }),
     )
   })
+}
+
+/** A 20-byte `ftyp heic` box: a HEIC by its head, which no decoder in Chrome opens. */
+function heicBox(): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(20)
+  bytes.set([0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63])
+  return bytes
+}
+
+function need<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('missing')
+  return value
 }
 
 /** Book B opens; it holds the photo id `sharedId` for a file of its own when given. */

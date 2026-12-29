@@ -30,6 +30,7 @@ import {
   subscribeAssetRemovals,
 } from './bookStore'
 import { getSelectedAssetId, setSelectedAssetId } from './gallerySelection'
+import { unopenableHeic } from './heicHeadCheck'
 import {
   buildReuseIndex,
   IMPORT_BODY_READ_CAP,
@@ -41,6 +42,7 @@ import {
   tryMarkManifestDecodeFailed,
   tryPatchManifestFromAsset,
 } from './folderManifestWrite'
+import { flushFolderManifestPatches } from '../project/session/sourceRootEntryIndex'
 import { isLibraryBacked } from './projectSession'
 import { seedWorkingPreview } from '../photo/tierCache'
 import {
@@ -562,23 +564,39 @@ async function importPhotoFilesInner(
       }
     }
 
+    // a HEIC Chrome cannot open is named now, wherever its tile would stand, and leaves the gallery as a failed
+    // decode does: it is never offered as a photo (only a drawn tile asks for its photo's decode: thumbs-for-drawn-tiles)
+    const unopenable = await unopenableHeic(immediate)
+    if (assetScope() !== scope) {
+      return { imported: 0, errors: earlyErrors, skipped: skippedCount }
+    }
+    const named = [...earlyErrors, ...unopenable.values()]
+    for (const [assetId, error] of unopenable) {
+      options.onDecodeError?.(error)
+      discardFailedImport(assetId)
+    }
+    // the folder remembers them now, not on the read's next idle (none may come before a reload in the middle of
+    // a read): the reload keeps them out of the tray and names them again
+    if (unopenable.size > 0) void flushFolderManifestPatches()
+    const decoded = immediate.filter(({ assetId }) => !unopenable.has(assetId))
+
     const report = (state: ImportBatchState): void => {
       options.onProgress?.({
         ...state,
         total: progressTotal,
-        completed: state.completed + rejected.length,
-        errors: [...earlyErrors, ...state.errors],
+        completed: state.completed + rejected.length + unopenable.size,
+        errors: [...named, ...state.errors],
       })
     }
 
-    if (immediate.length === 0) {
+    if (decoded.length === 0) {
       options.onProgress?.({
         total: progressTotal,
         completed: progressTotal,
-        errors: earlyErrors,
+        errors: named,
         running: false,
       })
-      return { imported: 0, errors: earlyErrors, skipped: skippedCount }
+      return { imported: 0, errors: named, skipped: skippedCount }
     }
 
     // Load jpegHeadPass (exifr) only when the batch has JPEGs — PNG/WebP
@@ -596,7 +614,7 @@ async function importPhotoFilesInner(
     // memory roots only). Deferred JPEG/HEIC seed when they later decode
     // into now.
     const immediateOutcome = await runImportBatch(
-      immediate.map((entry) => ({
+      decoded.map((entry) => ({
         assetId: entry.assetId,
         file: entry.file,
       })),
@@ -605,7 +623,7 @@ async function importPhotoFilesInner(
 
     return {
       imported: immediateOutcome.results.length,
-      errors: [...earlyErrors, ...immediateOutcome.errors],
+      errors: [...named, ...immediateOutcome.errors],
       skipped: skippedCount,
     }
   } finally {

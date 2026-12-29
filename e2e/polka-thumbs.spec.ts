@@ -79,11 +79,12 @@ async function book(
   bodies: readonly Buffer[],
   list: readonly Entry[],
   query = '',
+  photos = list.length,
 ) {
   await stageBook(page, bodies, list, query)
   await chooseFolder(page)
-  await settledWith(page, list.length, 240_000)
-  await folderWritten(page, list.length)
+  await settledWith(page, photos, 240_000)
+  await folderWritten(page, photos)
 }
 
 /** Every gallery thumb in the cache, none on its way. */
@@ -255,7 +256,7 @@ test.beforeAll(() => {
   ensurePhotoFixtures({ includeLargeJpeg: false })
 })
 
-test('a folder at rest: every JPEG gets a stored thumb without the strip scrolling; the HEIC keeps its unpainted tile and is named not added (thumb-background-warm)', async ({
+test('a folder at rest: every JPEG gets a stored thumb without the strip scrolling; the HEIC is named not added and has no tile (thumb-background-warm, thumbs-for-drawn-tiles)', async ({
   page,
 }) => {
   test.setTimeout(300_000)
@@ -266,6 +267,8 @@ test('a folder at rest: every JPEG gets a stored thumb without the strip scrolli
     page,
     [readFileSync(photoFixturePaths.sampleOrient1Landscape), minimalHeic()],
     [...list, heic],
+    '',
+    COUNT,
   )
   // most tiles stand out of the strip's view, and it never scrolls
   expect((await inView(page)).length).toBeLessThan(COUNT / 2)
@@ -273,17 +276,17 @@ test('a folder at rest: every JPEG gets a stored thumb without the strip scrolli
     .poll(() => derivedThumbCount(page), { timeout: 120_000 })
     .toBe(COUNT)
   expect(await page.locator(STRIP).evaluate((el) => el.scrollLeft)).toBe(0)
-  // the strip draws the tiles near its view (perf-thumb-warm-slice): read by the HEIC's tile
-  const { names } = await bookOf(page)
-  const heicId = Object.keys(names).find((id) => names[id] === heic.name)
-  await drawnTile(page.locator(STRIP), heicId ?? '')
-  // every JPEG tile paints; the HEIC (no decoder) is a tile without a picture, and, as every unreadable file
-  // since #1456, it is named once under "not added" with its HEIC reason (polka-tray T2)
+  // the HEIC (no decoder) is named at import by its head and is no photo of the book (thumbs-for-drawn-tiles);
+  // the strip's end, drawn (perf-thumb-warm-slice): every tile there is a JPEG with its picture
+  const { gallery, names } = await bookOf(page)
+  expect(gallery).toHaveLength(COUNT)
+  expect(gallery.map((id) => names[id])).not.toContain(heic.name)
+  await drawnTile(page.locator(STRIP), gallery.at(-1) ?? '')
   await expect
     .poll(async () =>
       (await trayTiles(page)).filter((t) => !t.painted).map((t) => t.name),
     )
-    .toEqual([heic.name])
+    .toEqual([])
   const link = leftOutLink(page)
   await expect(link).toHaveCount(1)
   await expect(link).toHaveAccessibleName('1 not added')
