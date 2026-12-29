@@ -570,7 +570,8 @@ export function subscribeBookStore(listener: Listener): () => void {
 /**
  * Subscribe to every publish, the portions of a running read included: the
  * tray shows photos as they are read, while {@link subscribeBookStore}'s
- * subscribers hear of them at most once a second during a read.
+ * subscribers hear of them at most every {@link POOL_CATCH_UP_MS} during a
+ * read.
  */
 export function subscribeBookPool(listener: Listener): () => void {
   poolListeners.add(listener)
