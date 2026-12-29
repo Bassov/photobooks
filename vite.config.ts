@@ -1,7 +1,6 @@
 import { createRequire } from 'node:module'
 import { basename, dirname } from 'node:path'
 import { codecovVitePlugin } from '@codecov/vite-plugin'
-import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import IstanbulPlugin from 'vite-plugin-istanbul'
 import { defineConfig } from 'vitest/config'
@@ -65,7 +64,6 @@ export default defineConfig({
     react({
       compiler: true,
     }),
-    tailwindcss(),
     uikitDevMiddleware(),
     // Export site copies the `site` entry's files listed here into dist/viewer/.
     siteViewerManifestPlugin('site'),
