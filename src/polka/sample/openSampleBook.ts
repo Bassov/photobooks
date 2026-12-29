@@ -78,8 +78,9 @@ function whenSkipped(): { skipped: Promise<void>; stop: () => void } {
 /**
  * The making of the sample (Spec rd-prod-w2 §11; it demonstrates a finished
  * book, so it is the one book the app lays out: a folder's book starts
- * empty): reading is the host's thumbs landing, then the sort and the fill. Its photos are in the book from the start, so `Skip` places
- * them at once and their thumbs go on landing. A sample left before its
+ * empty): reading is the host's thumbs landing, then the sort and the fill.
+ * Its photos are in the book from the start, so `Skip` places them at once
+ * and their thumbs go on landing. A sample left before its
  * reading ends places nothing; its making is forgotten unless another making
  * took its place.
  */
