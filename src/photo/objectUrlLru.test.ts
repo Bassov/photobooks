@@ -8,15 +8,15 @@ import { ByteLru, ObjectUrlLru } from './objectUrlLru'
 describe('ByteLru', () => {
   const make = (budget: number, keep?: (key: string) => boolean) => {
     const released: string[] = []
-    const lru = new ByteLru<string>(
-      () => budget,
-      (value) => {
+    const lru = new ByteLru<string>(() => budget, {
+      onRelease: (value) => {
         released.push(value)
       },
-      keep,
-    )
+      ...(keep === undefined ? {} : { keep }),
+    })
     return { lru, released }
   }
+  const keys = (lru: ByteLru<string>) => [...lru.entries()].map(([key]) => key)
 
   it('counts bytes, not pieces: the oldest leave while past the budget', () => {
     const { lru, released } = make(10)
@@ -26,13 +26,28 @@ describe('ByteLru', () => {
     lru.set('c', 'C', 4)
     expect(released).toEqual(['A'])
     expect(lru.bytes).toBe(8)
-    // a read promotes: `b` is the oldest now
-    expect(lru.get('c')).toBe('C')
+    // a read promotes: `c` is the oldest now, and stays readable
+    expect(lru.get('b')).toBe('B')
+    expect(keys(lru)).toEqual(['c', 'b'])
+    expect(lru.get('nothing')).toBeUndefined()
     lru.set('d', 'D', 1)
     expect(lru.bytes).toBe(9)
     lru.set('e', 'E', 4)
-    expect(released).toEqual(['A', 'B'])
-    expect([...lru.entries()].map(([key]) => key)).toEqual(['c', 'd', 'e'])
+    expect(released).toEqual(['A', 'C'])
+    expect(keys(lru)).toEqual(['b', 'd', 'e'])
+    expect(lru.bytes).toBe(9)
+  })
+
+  it('a value set again goes to the newest place; with no release given, a value just leaves', () => {
+    const lru = new ByteLru<string>(() => 4)
+    lru.set('a', 'A', 2)
+    lru.set('b', 'B', 2)
+    lru.set('a', 'A2', 2)
+    expect(keys(lru)).toEqual(['b', 'a'])
+    lru.set('c', 'C', 2)
+    expect(keys(lru)).toEqual(['a', 'c'])
+    lru.clear()
+    expect(lru.bytes).toBe(0)
   })
 
   it('spares a kept key and the newest one past the budget', () => {

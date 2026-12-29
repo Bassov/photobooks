@@ -115,12 +115,20 @@ class BoundedLru<V> {
 export class ByteLru<V> {
   private readonly values = new Map<string, { value: V; bytes: number }>()
   private total = 0
+  /** The key set last: it stays past the budget. */
+  private latest: string | undefined
 
   constructor(
     private readonly budget: () => number,
-    private readonly onRelease: (value: V) => void,
-    private readonly keep: (key: string) => boolean = () => false,
+    private readonly options: {
+      onRelease?: (value: V) => void
+      keep?: (key: string) => boolean
+    } = {},
   ) {}
+
+  private release(value: V): void {
+    this.options.onRelease?.(value)
+  }
 
   get bytes(): number {
     return this.total
@@ -146,11 +154,12 @@ export class ByteLru<V> {
       this.values.delete(key)
       this.total -= prior.bytes
       if (prior.value !== value) {
-        this.onRelease(prior.value)
+        this.release(prior.value)
       }
     }
     this.values.set(key, { value, bytes })
     this.total += bytes
+    this.latest = key
     this.trim()
   }
 
@@ -163,25 +172,21 @@ export class ByteLru<V> {
 
   /** Oldest first, while past the budget; a kept key and the newest one stay. */
   trim(): void {
-    if (this.total <= this.budget()) {
-      return
-    }
-    const newest = [...this.values.keys()].at(-1)
     for (const [key, got] of this.values) {
       if (this.total <= this.budget()) {
         return
       }
-      if (key !== newest && !this.keep(key)) {
+      if (key !== this.latest && this.options.keep?.(key) !== true) {
         this.values.delete(key)
         this.total -= got.bytes
-        this.onRelease(got.value)
+        this.release(got.value)
       }
     }
   }
 
   clear(): void {
     for (const got of this.values.values()) {
-      this.onRelease(got.value)
+      this.release(got.value)
     }
     this.values.clear()
     this.total = 0

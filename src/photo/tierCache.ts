@@ -13,8 +13,8 @@ import { WORKING_PREVIEW_EDGE } from './imageTiers'
 import { revokeObjectUrlWhenUnused } from '../lib/objectUrlRevoke'
 import { ByteLru } from './objectUrlLru'
 
-/** The largest supported window, in device px: 2560 × 1300 css px at density 1.5. */
-export const LARGEST_SCREEN_DEVICE_PX = 2560 * 1.5 * (1300 * 1.5)
+/** The largest supported window: 2560 × 1300 css px at density 1.5. */
+export const LARGEST_WINDOW = { width: 2560, height: 1300, dpr: 1.5 }
 
 /**
  * Encoded bytes of the sharp pictures one screen of device px needs, at most: a picture asks for the ladder step
@@ -22,32 +22,36 @@ export const LARGEST_SCREEN_DEVICE_PX = 2560 * 1.5 * (1300 * 1.5)
  */
 const TIER_BYTES_PER_SCREEN_PX = 2
 
+/** The bytes the sharp pictures of `screens` screens of `window` take, at most. */
+export function screenTierBytes(
+  window: { width: number; height: number; dpr: number },
+  screens: number,
+): number {
+  const devicePx = window.width * window.dpr * (window.height * window.dpr)
+  return screens * devicePx * TIER_BYTES_PER_SCREEN_PX
+}
+
 /**
  * The sharp pictures kept, in encoded bytes: one screen of the largest window twice (≈ 30 MB). Past it the
  * least recently used one leaves, never one a mounted reader holds (what is in view stays for what is not).
  */
-export const TIER_CACHE_BYTES =
-  2 * LARGEST_SCREEN_DEVICE_PX * TIER_BYTES_PER_SCREEN_PX
+export const TIER_CACHE_BYTES = screenTierBytes(LARGEST_WINDOW, 2)
 
 let byteBudget = TIER_CACHE_BYTES
 
 const listeners = new Map<string, Set<() => void>>()
 
-/** A tier a mounted reader listens for (the open book's, under its scope): never thrown out for one nobody does. */
+/** A tier a mounted reader listens for (the open book's, under its scope): never thrown out for one nobody does.
+ *  The key is the scope's prefix and the listener's key (`tierCacheKey`, `listenerKey`). */
 function heldKey(key: string): boolean {
-  const at = key.lastIndexOf(':')
   const prefix = scopedAssetKey('')
-  if (at < 0 || !key.startsWith(prefix)) {
-    return false
-  }
-  return listeners.has(`${key.slice(prefix.length, at)}${key.slice(at)}`)
+  return key.startsWith(prefix) && listeners.has(key.slice(prefix.length))
 }
 
-const lru = new ByteLru<string>(
-  () => byteBudget,
-  revokeObjectUrlWhenUnused,
-  heldKey,
-)
+const lru = new ByteLru<string>(() => byteBudget, {
+  onRelease: revokeObjectUrlWhenUnused,
+  keep: heldKey,
+})
 
 interface Inflight {
   controller: AbortController
@@ -70,10 +74,9 @@ let flushScheduled = false
  * Last encoded tier bytes per cache key for put-after-hash, bounded like the
  * URL cache: an evicted tier is re-produced by its next `requestTier`.
  */
+// Buffers hold no external resource; dropping the reference frees them.
 const lastTier = new ByteLru<{ buffer: ArrayBuffer; mimeType: string }>(
   () => byteBudget,
-  // Buffers hold no external resource; dropping the reference frees them.
-  () => undefined,
 )
 
 function keepLastTier(
@@ -131,30 +134,17 @@ export function subscribeTier(
     if (set.size === 0) {
       listeners.delete(key)
       cancelTier(assetId, tier)
-      scheduleTrim()
+      // let go: past the budget the cache trims after the current task (a reader mounted in the same commit keeps it)
+      queueMicrotask(() => {
+        lru.trim()
+      })
     }
   }
 }
 
-let trimScheduled = false
-
-/** Let go: past the budget the cache trims after the current task (a reader mounted in the same commit keeps it). */
-function scheduleTrim(): void {
-  if (trimScheduled) {
-    return
-  }
-  trimScheduled = true
-  queueMicrotask(() => {
-    trimScheduled = false
-    lru.trim()
-  })
-}
-
-/** Test seam: shrink the byte budget (undefined restores the default). */
+/** Test seam: the byte budget from the next store on (undefined restores the default). */
 export function setTierCacheByteBudgetForTests(bytes?: number): void {
   byteBudget = bytes ?? TIER_CACHE_BYTES
-  lru.trim()
-  lastTier.trim()
 }
 
 /** Test seam: bytes of the published pictures and of the kept encodes. */

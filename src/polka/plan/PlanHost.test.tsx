@@ -362,25 +362,43 @@ describe('PlanHost', () => {
     stubLayout()
     seed()
     const { book } = getBookStoreSnapshot()
-    resetBookStore({
-      book: {
-        ...book,
-        spreads: book.spreads.map((s) =>
-          makeSpread({
-            id: s.id,
-            frames: [makeFrame({ assetId: `${s.id}1` })],
-          }),
-        ),
-      },
-      sessionMeta: new Map(),
-      importRunning: false,
-      importExpectedCount: 0,
-    })
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']
+    const withPhotos = (photoOf: (id: string) => string) => {
+      resetBookStore({
+        book: {
+          ...book,
+          spreads: ids.map((id) =>
+            makeSpread({
+              id,
+              frames: [makeFrame({ assetId: photoOf(id) })],
+            }),
+          ),
+        },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+    withPhotos((id) => `${id}1`)
     const ensure = vi.spyOn(thumbs, 'ensureThumb')
     const { container } = render(<PlanHost />)
-    // spread `c` (row 4) is not drawn, yet its thumb is asked for
-    expect(drawnPapers(container)[4]).toBe(false)
-    expect(ensure.mock.calls.map(([id]) => id)).toContain('c1')
+    const asked = () => new Set(ensure.mock.calls.map(([id]) => id))
+    // cells 0–3 are drawn (cover, front endpaper, spreads a, b): the cells to 8 are warmed, spreads a–f
+    expect(drawnPapers(container).slice(0, 6)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+    ])
+    expect(asked()).toEqual(new Set(['a1', 'b1', 'c1', 'd1', 'e1', 'f1']))
+    // the book changes under spread f, drawn nowhere: its new photo is warmed
+    ensure.mockClear()
+    act(() => {
+      withPhotos((id) => (id === 'f' ? 'f2' : `${id}1`))
+    })
+    expect(asked().has('f2')).toBe(true)
   })
 
   it('carries a spread by its label row in Arrange: its paper in the hand, its place faint; Esc sends it back; not in Design', () => {

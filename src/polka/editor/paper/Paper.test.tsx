@@ -8,6 +8,7 @@ import {
   patchRelinkStatus,
   resetRelinkStore,
 } from '../../../editor/relink/statusStore'
+import * as thumbs from '../../../editor/thumbCache'
 import { resetThumbCache, setThumbUrl } from '../../../editor/thumbCache'
 import * as assetPool from '../../../photo/assetPool'
 import {
@@ -176,10 +177,17 @@ describe('Paper', () => {
     const visible = vi.spyOn(assetPool, 'setSpreadVisibleAssetIds')
     const release = vi.fn()
     const hold = vi.spyOn(holds, 'holdDisplayTiers').mockReturnValue(release)
+    const ensure = vi.spyOn(thumbs, 'ensureThumb')
     const { rerender, unmount } = render(
       <Paper spreadId="pair" width={840} parts={PARTS} />,
     )
     expect(visible).toHaveBeenLastCalledWith('pair', ['here', 'gone', 'late'])
+    // each photo's thumb is asked for: the cell's picture (book-pictures-stay)
+    expect(ensure.mock.calls.map(([id]) => id)).toEqual([
+      'here',
+      'gone',
+      'late',
+    ])
     expect(hold).toHaveBeenCalledTimes(1)
     expect(hold.mock.calls[0]?.[0]).toBe('pair')
     // 100 mm frames at 1.5 px per mm: 150 px, the 320 px thumb covers each (book-pictures-stay)

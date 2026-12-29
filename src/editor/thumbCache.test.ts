@@ -759,11 +759,11 @@ describe('thumbCache', () => {
 
   describe('the open book’s photos (book-pictures-stay)', () => {
     const RELEASE = 1000
-    /** The open book places `placed` on its one spread. */
-    const place = (...placed: string[]) => {
+    /** The open book (`book`, else `id`) places `placed` on its one spread. */
+    const placeIn = (id: string, ...placed: string[]) => {
       resetBookStore({
         book: makeBook({
-          id: 'book',
+          id,
           spreads: [
             makeSpread({
               id: 's1',
@@ -778,6 +778,24 @@ describe('thumbCache', () => {
         importExpectedCount: 0,
       })
     }
+    const place = (...placed: string[]) => {
+      placeIn('book', ...placed)
+    }
+
+    it('a left book’s thumb is not held under an equal photo id the open book places', () => {
+      mockObjectUrls('scope')
+      place('p1')
+      setThumbUrl('p1', bytes(1, 1), 'image/jpeg')
+      placeIn('other', 'p1')
+      setThumbCacheByteBudgetForTests(4)
+      setThumbUrl('p1', bytes(2, 2), 'image/jpeg')
+      setThumbUrl('t1', bytes(3, 3), 'image/jpeg')
+      // the left book's p1 went first; the open book's p1 and the newest tray thumb stay
+      expect(hasThumbData('p1')).toBe(true)
+      expect(hasThumbData('t1')).toBe(true)
+      place('p1')
+      expect(hasThumbData('p1')).toBe(false)
+    })
 
     it('past the budget the tray’s thumbs go first, the book’s stay with none mounted', () => {
       mockObjectUrls('book')

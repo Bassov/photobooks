@@ -78,14 +78,13 @@ const liveUrls = new Map<string, ThumbEntry>()
 /** Entries holding a URL that may be unwatched now: the next sweep frees each that nothing holds. */
 const releaseCandidates = new Map<string, ThumbEntry>()
 let releaseTimer: ReturnType<typeof setTimeout> | undefined
-/** The book changed: the next sweep looks again at every made URL (a photo taken off the book lets its URL go). */
-let relistAllUrls = false
 
 /** The photos the open book places, read once per book snapshot. */
 let bookPhotos: { book: Book; ids: ReadonlySet<string> } | undefined
 
 function bookPhotoIds(): ReadonlySet<string> {
   const { book } = getBookStoreSnapshot()
+  // Stryker disable next-line ConditionalExpression: a memo; reading the set again gives the same set
   if (bookPhotos?.book !== book) {
     bookPhotos = { book, ids: new Set(placementCountByAsset(book).keys()) }
   }
@@ -195,18 +194,13 @@ subscribeAssetRemovals((assetIds) => {
  */
 bindAssetScope(() => getBookStoreSnapshot().book.id)
 subscribeBookStore(noteAssetScope)
-/** A photo taken off the book: the next sweep lets its URL go if nothing else holds it. */
+/** The book changed (a photo taken off it): every made URL goes on the next sweep's list, which lets go of each
+ *  that nothing holds now. */
 subscribeBookStore(() => {
-  if (
-    bookPhotos === undefined ||
-    bookPhotos.book === getBookStoreSnapshot().book
-  ) {
-    return
+  for (const [key, entry] of liveUrls) {
+    releaseCandidates.set(key, entry)
   }
-  relistAllUrls = true
-  if (releaseTimer === undefined && liveUrls.size > 0) {
-    releaseTimer = setTimeout(sweepUrls, URL_RELEASE_MS)
-  }
+  scheduleUrlRelease()
 })
 
 /**
@@ -304,12 +298,6 @@ function scheduleUrlRelease(): void {
 function sweepUrls(): void {
   releaseTimer = undefined
   const scope = assetScope()
-  if (relistAllUrls) {
-    relistAllUrls = false
-    for (const [key, entry] of liveUrls) {
-      releaseCandidates.set(key, entry)
-    }
-  }
   for (const [key, entry] of releaseCandidates) {
     if (
       (entry.scope === scope && assetListeners.has(entry.assetId)) ||
@@ -330,9 +318,6 @@ function sweepUrls(): void {
  * none mounted and holds none.
  */
 function evictOverBudget(): void {
-  if (totalBytes <= byteBudget) {
-    return
-  }
   const scope = assetScope()
   const mounted = (entry: ThumbEntry): boolean =>
     entry.scope === scope && assetListeners.has(entry.assetId)

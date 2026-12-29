@@ -10,8 +10,9 @@ import {
 } from './assetSources'
 import { mockWorkerSuccess } from './photo.test-helpers'
 import {
-  LARGEST_SCREEN_DEVICE_PX,
+  LARGEST_WINDOW,
   TIER_CACHE_BYTES,
+  screenTierBytes,
   cancelTier,
   getTierCacheBytesForTests,
   setTierCacheByteBudgetForTests,
@@ -51,9 +52,13 @@ describe('tierCache', () => {
   })
 
   it('keeps one screen of the largest window twice, in bytes', () => {
-    expect(LARGEST_SCREEN_DEVICE_PX).toBe(3840 * 1950)
-    expect(TIER_CACHE_BYTES).toBe(4 * LARGEST_SCREEN_DEVICE_PX)
+    expect(LARGEST_WINDOW).toEqual({ width: 2560, height: 1300, dpr: 1.5 })
+    // 3840 × 1950 device px, 2 bytes each, twice
+    expect(TIER_CACHE_BYTES).toBe(2 * 3840 * 1950 * 2)
     expect(TIER_CACHE_BYTES).toBe(29_952_000)
+    expect(screenTierBytes({ width: 100, height: 50, dpr: 2 }, 3)).toBe(
+      3 * 200 * 100 * 2,
+    )
   })
 
   it('publishes one object url per frame and revokes the oldest past the byte budget', async () => {
@@ -164,12 +169,73 @@ describe('tierCache', () => {
     expect(getTierUrl('free-0', 1280)).toBeUndefined()
     expect(getTierUrl('free-3', 1280)).toBe('blob:held-5')
     expect(getTierCacheBytesForTests().urls).toBe(2)
+    // let go under a smaller budget: the cache trims after the task, with nothing new stored
+    setTierCacheByteBudgetForTests(1)
     release()
-    retainAssetSource('next', jpeg('next.jpg'))
-    requestTier('next', 1280)
-    await settle()
+    expect(getTierUrl('held', 1280)).toBe('blob:held-1')
+    await Promise.resolve()
     expect(getTierUrl('held', 1280)).toBeUndefined()
-    expect(getTierCacheBytesForTests().urls).toBe(2)
+    expect(getTierCacheBytesForTests().urls).toBe(1)
+  })
+
+  it('a tier of a book left is not held by a reader of an equal photo id in the open one', async () => {
+    setTierCacheByteBudgetForTests(2)
+    const callbacks: FrameRequestCallback[] = []
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        callbacks.push(cb)
+        return callbacks.length
+      },
+    )
+    let created = 0
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      created += 1
+      return `blob:scope-${String(created)}`
+    })
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    mockWorkerSuccess({
+      ok: true,
+      name: 'a.jpg',
+      mimeType: 'image/jpeg',
+      byteLength: 1,
+      width: 2,
+      height: 2,
+      correctedWidth: 2,
+      correctedHeight: 2,
+      orientation: 1,
+      previewBuffer: new Uint8Array([1]).buffer,
+      previewMimeType: 'image/jpeg',
+    })
+    const settle = async () => {
+      for (let step = 0; step < 12; step += 1) {
+        await Promise.resolve()
+        for (const callback of callbacks.splice(0)) {
+          callback(0)
+        }
+      }
+    }
+    let scope = 'book-a'
+    bindAssetScope(() => scope)
+    noteAssetScope()
+    const release = subscribeTier('x', 1280, () => undefined)
+    retainAssetSource('x', jpeg('x.jpg'))
+    requestTier('x', 1280)
+    await settle()
+    expect(getTierUrl('x', 1280)).toBe('blob:scope-1')
+    scope = 'book-b'
+    noteAssetScope()
+    await settle()
+    for (const id of ['y', 'z']) {
+      retainAssetSource(id, jpeg(`${id}.jpg`))
+      requestTier(id, 1280)
+      await settle()
+    }
+    // book a's `x` went for book b's free ones, though a reader of `x` listens
+    scope = 'book-a'
+    noteAssetScope()
+    expect(getTierUrl('x', 1280)).toBeUndefined()
+    release()
   })
 
   it('does not enqueue a second job for the same asset and tier', async () => {
