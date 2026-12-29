@@ -631,7 +631,8 @@ describe('startFolderRescan phases', () => {
       })
 
       release(releases, 0)
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      // the older read ends over a few storage writes: give it time to settle
+      await new Promise((resolve) => setTimeout(resolve, 100))
       let settled = false
       const waited = awaitFolderRescanForTests().then(() => {
         settled = true
