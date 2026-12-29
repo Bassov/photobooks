@@ -1,4 +1,5 @@
 import type { AssetSessionMeta } from '../../../editor/bookStore'
+// scratch: tray-only change for the perf scope check (reverted)
 
 type SessionMeta = ReadonlyMap<string, AssetSessionMeta>
 
