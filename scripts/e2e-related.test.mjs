@@ -11,10 +11,13 @@ import {
   extractSrcIds,
   extractSrcNames,
   formatSelection,
+  fullReasons,
   hunkLinesByFile,
   importersOf,
   indexSpecs,
   isProduct,
+  kinOf,
+  localSelection,
   main,
   MAX_REACH,
   MAX_SHARDS,
@@ -336,6 +339,43 @@ describe('formatSelection', () => {
       'related-e2e: selected 0\n',
     )
   })
+
+  it('names the reach after the words, lists CI-only specs, and counts the dropped past 20', () => {
+    const dropped = Array.from({ length: 22 }, (_, i) => ({
+      path: `e2e/d${String(i).padStart(2, '0')}.spec.ts`,
+      ids: ['reach:src/a/key.ts'],
+    }))
+    const text = formatSelection({
+      selected: [
+        { path: 'e2e/a.spec.ts', ids: ['x', 'reach:src/a/key.ts'] },
+        {
+          path: 'e2e/b.spec.ts',
+          ids: ['reach:src/a/key.ts', 'reach:src/b.ts'],
+        },
+      ],
+      dropped,
+      skipped: [],
+      ciOnly: ['e2e/polka-thumbs-fling.spec.ts'],
+    })
+
+    expect(text).toContain(
+      [
+        'related-e2e: selected 2',
+        '  e2e/a.spec.ts (1: x) via reach:src/a/key.ts',
+        '  e2e/b.spec.ts (via reach:src/a/key.ts, reach:src/b.ts)',
+        'related-e2e: dropped 22 over the cap',
+        '  e2e/d00.spec.ts (via reach:src/a/key.ts)',
+      ].join('\n'),
+    )
+    expect(text).toContain('  e2e/d19.spec.ts (via reach:src/a/key.ts)\n')
+    expect(text).not.toContain('e2e/d20.spec.ts')
+    expect(text).toContain(
+      '  … 2 more (CI runs them; E2E_RELATED_MAX raises the cap)\n',
+    )
+    expect(text).toMatch(
+      /related-e2e: CI only 1 \(the Owner keeps them out of local runs\)\n {2}e2e\/polka-thumbs-fling\.spec\.ts\n$/,
+    )
+  })
 })
 
 describe('main', () => {
@@ -477,6 +517,27 @@ describe('main', () => {
     expect(text).toContain('related-e2e: dropped 2 over the cap')
     expect(text).toContain(
       'related-e2e: skipped 1 (flaky or changed)\n  e2e/flaky.spec.ts',
+    )
+  })
+
+  it('walks the changed and untracked files like the CI scope and says when CI runs the full suite', () => {
+    const { io, gitCalls, out } = harness()
+
+    expect(main(['--list'], {}, io)).toBe(0)
+
+    expect(gitCalls).toContainEqual([
+      'diff',
+      '--name-only',
+      '--no-renames',
+      'base-sha',
+    ])
+    // No spec looks up what the untracked New.tsx renders: CI would run
+    // the full suite; the local run still runs its ranked selection.
+    expect(out.join('')).toContain(
+      'related-e2e: CI runs the full suite (no spec reaches src/editor/New.tsx)\n',
+    )
+    expect(out.join('')).toContain(
+      'related-e2e: selected 1\n  e2e/panel.spec.ts (1: panel-new)\n',
     )
   })
 
@@ -821,25 +882,41 @@ describe('selectRelated by names, classes and areas', () => {
 })
 
 describe('main --range replays', () => {
+  const ROOT = join(import.meta.dirname, '..')
+
   /**
-   * `main --list --range` over a diff excerpt, against the repo's own e2e files.
+   * `main --list --range` over a diff excerpt, against the repo's own
+   * sources and e2e files. `changed` is the range's file list (default:
+   * the files of the diff); `specs` adds e2e files the range added (by
+   * path, their text).
    * @param {string} diff
+   * @param {{ changed?: string[], specs?: Record<string, string> }} [extra]
    */
-  function replay(diff) {
+  function replay(diff, extra = {}) {
+    const added = extra.specs ?? {}
+    const changed =
+      extra.changed ??
+      [...diff.matchAll(/^diff --git a\/\S+ b\/(\S+)$/gm)].map((m) => m[1])
     const out = []
     const code = main(
       ['--list', '--range', 'base..head'],
       {},
       {
         git: (args) => {
+          if (args[1] === '--name-only') return [changed.join('\n')]
           if (args[0] === 'diff') return [diff]
           const result = spawnSync('git', args, {
-            cwd: join(import.meta.dirname, '..'),
+            cwd: ROOT,
             encoding: 'utf8',
             maxBuffer: 64 * 1024 * 1024,
           })
+          if (args.join(' ') === 'ls-files -- e2e') {
+            return [`${result.stdout}${Object.keys(added).join('\n')}\n`]
+          }
           return [result.stdout]
         },
+        readFile: (path) =>
+          added[path] ?? readFileSync(join(ROOT, path), 'utf8'),
         loadFlaky: () => [],
         write: (text) => out.push(text),
       },
@@ -847,6 +924,110 @@ describe('main --range replays', () => {
     expect(code).toBe(0)
     return out.join('')
   }
+
+  /**
+   * The spec paths of one `related-e2e:` list (`selected`, `CI only`, …).
+   * @param {string} text
+   * @param {string} heading
+   */
+  function listed(text, heading) {
+    const lines = text.split('\n')
+    const at = lines.findIndex((line) =>
+      line.startsWith(`related-e2e: ${heading} `),
+    )
+    if (at === -1) return []
+    const rows = []
+    for (const line of lines.slice(at + 1)) {
+      if (!line.startsWith('  e2e/')) break
+      rows.push(line.trim().split(' ')[0])
+    }
+    return rows
+  }
+
+  it('#1532 (site-page-numbers): polka-site-reader.spec.ts, which CI failed and the old run left out', () => {
+    // The push CI failed (75b3587): no e2e spec of its own changed yet; the
+    // old local run selected 0 (no test id, name or class it could match).
+    const text = replay('', {
+      changed: [
+        'e2e/site-page-numbers.spec.ts',
+        'src/shelf/model/bookOf.test.ts',
+        'src/shelf/model/bookOf.ts',
+        'src/shelf/model/kitShape.ts',
+        'uikit/src/shelf/site/book3d.pages.test.ts',
+        'uikit/src/shelf/site/book3d.ts',
+        'uikit/src/shelf/site/engine.ts',
+        'uikit/src/shelf/site/reader.ts',
+      ],
+    })
+
+    const selected = listed(text, 'selected')
+    expect(selected.length).toBeLessThanOrEqual(12)
+    expect(selected).toContain('e2e/polka-site-reader.spec.ts')
+    expect(text).toMatch(
+      /\n {2}e2e\/polka-site-reader\.spec\.ts \(via [^)]*reach:uikit\/src\/shelf\/site\/reader\.ts/,
+    )
+    expect(selected).not.toContain('e2e/polka-thumbs-fling.spec.ts')
+    expect(listed(text, 'CI only')).toEqual(['e2e/polka-thumbs-fling.spec.ts'])
+  })
+
+  it('#1541 (editor-opens-at-first-photo): polka-tray-file-names and polka-import-errors, which CI failed', () => {
+    // The push CI failed (24078a36a855): the old local run selected 3
+    // start specs. Its new spec drives the import through the same support
+    // files as the two that broke (`kin:`); it is not on main, so its
+    // imports stand in for it.
+    const text = replay('', {
+      changed: [
+        'e2e/kit-start-looking-line.spec.ts',
+        'e2e/polka-first-photo-open.spec.ts',
+        'openspec/specs/session-state/spec.md',
+        'src/assets/fsa/fsaAssetSource.ts',
+        'src/assets/importablePhoto.ts',
+        'src/assets/index.ts',
+        'src/assets/scan.worker.test.ts',
+        'src/assets/scan.worker.ts',
+        'src/assets/scanClient.ts',
+        'src/assets/scanPortions.test.ts',
+        'src/assets/scanWalk.ts',
+        'src/editor/session/bookFromFolder.test.ts',
+        'src/editor/session/bookFromFolder.ts',
+        'src/polka/kitStart.test.ts',
+        'src/polka/kitStart.ts',
+        'src/polka/start/BooksScreen.test.tsx',
+        'src/polka/start/BooksScreen.tsx',
+        'src/polka/start/FirstRunScreen.test.tsx',
+        'src/polka/start/FirstRunScreen.tsx',
+        'src/polka/start/useMakeBook.test.ts',
+        'src/polka/start/useMakeBook.ts',
+        'uikit/src/frame/TrayReading/readingCount.test.ts',
+        'uikit/src/frame/TrayReading/readingCount.ts',
+        'uikit/src/start/LookingLine/LookingLine.tsx',
+        'uikit/src/start/demo/FirstRunDemo.tsx',
+        'uikit/src/start/demo/state.ts',
+        'uikit/src/start/scenarios/open-save-project/08-looking-for-photos.tsx',
+      ],
+      specs: {
+        'e2e/polka-first-photo-open.spec.ts': [
+          "import type { Page } from '@playwright/test'",
+          "import { expect, test } from './fixtures/coverage'",
+          "import { bookOf, startBook, tray } from './fixtures/polkaImport'",
+          "import { smoothJpeg } from './fixtures/polkaPhotoPipeline'",
+        ].join('\n'),
+        'e2e/kit-start-looking-line.spec.ts':
+          "import { expect, test } from './fixtures/coverage'",
+      },
+    })
+
+    const selected = listed(text, 'selected')
+    expect(selected.length).toBeLessThanOrEqual(12)
+    expect(selected).toContain('e2e/polka-tray-file-names.spec.ts')
+    expect(selected).toContain('e2e/polka-import-errors.spec.ts')
+    expect(text).toMatch(
+      /\n {2}e2e\/polka-import-errors\.spec\.ts \(\d+: [^)]*kin:e2e\/fixtures\/polkaImport\.ts[^)]*\) via [^\n]*reach:src\/editor\/session\/bookFromFolder\.ts/,
+    )
+    expect(selected).not.toContain('e2e/polka-thumbs-fling.spec.ts')
+    expect(listed(text, 'CI only')).toEqual(['e2e/polka-thumbs-fling.spec.ts'])
+    expect(text).toMatch(/related-e2e: dropped \d+ over the cap\n/)
+  })
 
   it('#1247 (polka-finish-pdf): the Finish sheet specs it broke in CI', () => {
     const text = replay(
@@ -1516,6 +1697,170 @@ describe('scopeSpecs reach', () => {
     const result = scope(['src/a/gone.ts', 'src/a/key.test.ts'], SPECS)
 
     expect(result).toMatchObject({ full: false, unreached: [], selected: [] })
+  })
+})
+
+describe('localSelection', () => {
+  const sources = new Map([
+    ['src/a/key.ts', 'export const isKey = () => true'],
+    [
+      'src/a/Panel.tsx',
+      'import { isKey } from \'./key\'\nreturn <div className="pk-panel pk-row" />',
+    ],
+  ])
+  // Paths sort against the rank: the order below is not the path order.
+  const e2eFiles = new Map([
+    ['e2e/x-panel.spec.ts', "page.locator('.pk-panel')"],
+    ['e2e/y-deep.spec.ts', "page.locator('.pk-panel .pk-row')"],
+    [
+      'e2e/z-word.spec.ts',
+      "page.locator('.pk-panel')\ngetByTestId('panel-new')",
+    ],
+    ['e2e/a-word-only.spec.ts', "getByTestId('panel-new')"],
+    ['e2e/polka-thumbs-fling.spec.ts', "page.locator('.pk-panel')"],
+    ['e2e/flaky.spec.ts', "page.locator('.pk-panel')"],
+    ['e2e/other.spec.ts', "getByTestId('other')"],
+  ])
+  const signals = diffSignals(hunkLinesByFile(PANEL_DIFF))
+
+  it('ranks reached specs before word matches: more words, then deeper, then path; names what it leaves out', () => {
+    const result = localSelection({
+      changed: ['src/a/key.ts'],
+      signals,
+      e2eFiles,
+      sources,
+      skip: new Set(['e2e/flaky.spec.ts']),
+    })
+
+    expect(result.selected).toEqual([
+      { path: 'e2e/z-word.spec.ts', ids: ['panel-new', 'reach:src/a/key.ts'] },
+      { path: 'e2e/y-deep.spec.ts', ids: ['reach:src/a/key.ts'] },
+      { path: 'e2e/x-panel.spec.ts', ids: ['reach:src/a/key.ts'] },
+      { path: 'e2e/a-word-only.spec.ts', ids: ['panel-new'] },
+    ])
+    expect(result.dropped).toEqual([])
+    expect(result.skipped).toEqual(['e2e/flaky.spec.ts'])
+    expect(result.ciOnly).toEqual(['e2e/polka-thumbs-fling.spec.ts'])
+    expect(result.full).toBe(false)
+    expect(result.why).toEqual([])
+  })
+
+  it('one cap for reached and word specs: the rest is dropped in rank order', () => {
+    const result = localSelection({
+      changed: ['src/a/key.ts'],
+      signals,
+      e2eFiles,
+      sources,
+      max: 1,
+    })
+
+    expect(result.selected.map((s) => s.path)).toEqual(['e2e/z-word.spec.ts'])
+    expect(result.dropped.map((s) => s.path)).toEqual([
+      'e2e/y-deep.spec.ts',
+      'e2e/flaky.spec.ts',
+      'e2e/x-panel.spec.ts',
+      'e2e/a-word-only.spec.ts',
+    ])
+  })
+
+  it('on shared ground still ranks the reach and says why CI runs the full suite', () => {
+    const result = localSelection({
+      changed: ['src/a/key.ts', 'playwright.config.ts'],
+      signals: diffSignals(new Map()),
+      e2eFiles,
+      sources,
+      ciOnly: new Set(),
+    })
+
+    expect(result.full).toBe(true)
+    expect(result.why).toEqual(['shared ground: playwright.config.ts'])
+    expect(result.selected.map((s) => s.path)).toEqual([
+      'e2e/y-deep.spec.ts',
+      'e2e/flaky.spec.ts',
+      'e2e/polka-thumbs-fling.spec.ts',
+      'e2e/x-panel.spec.ts',
+      'e2e/z-word.spec.ts',
+    ])
+  })
+
+  it("ranks a spec higher for each support file it shares with the diff's changed specs", () => {
+    const files = new Map([
+      ['e2e/new.spec.ts', "import { a } from './fixtures/flow'"],
+      [
+        'e2e/kin.spec.ts',
+        "import { a } from './fixtures/flow'\npage.locator('.pk-panel')",
+      ],
+      ['e2e/panel.spec.ts', "page.locator('.pk-panel')"],
+      ['e2e/fixtures/flow.ts', ''],
+      ...['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(
+        (name) => /** @type {[string, string]} */ ([`e2e/${name}.spec.ts`, '']),
+      ),
+    ])
+
+    const result = localSelection({
+      changed: ['src/a/key.ts', 'e2e/new.spec.ts'],
+      signals: diffSignals(new Map()),
+      e2eFiles: files,
+      sources,
+      skip: new Set(['e2e/new.spec.ts']),
+    })
+
+    expect(result.selected).toEqual([
+      {
+        path: 'e2e/kin.spec.ts',
+        ids: ['kin:e2e/fixtures/flow.ts', 'reach:src/a/key.ts'],
+      },
+      { path: 'e2e/panel.spec.ts', ids: ['reach:src/a/key.ts'] },
+    ])
+    expect(result.skipped).toEqual(['e2e/new.spec.ts'])
+  })
+})
+
+describe('kinOf', () => {
+  it('names the support files a spec shares with a changed spec, not ones most specs import', () => {
+    const files = new Map([
+      [
+        'e2e/new.spec.ts',
+        "import { t } from './fixtures/coverage'\nimport { a } from './fixtures/flow'",
+      ],
+      [
+        'e2e/kin.spec.ts',
+        "import { t } from './fixtures/coverage'\nimport { a } from './fixtures/flow'",
+      ],
+      ['e2e/far.spec.ts', "import { t } from './fixtures/coverage'"],
+      ['e2e/x.spec.ts', "import { t } from './fixtures/coverage'"],
+      ['e2e/fixtures/coverage.ts', ''],
+      ['e2e/fixtures/flow.ts', ''],
+      ...['p1', 'p2', 'p3', 'p4', 'p5'].map(
+        (name) => /** @type {[string, string]} */ ([`e2e/${name}.spec.ts`, '']),
+      ),
+    ])
+
+    // coverage: 4 of 9 specs import it (over a quarter); flow: 2 of 9.
+    const kin = kinOf(['e2e/new.spec.ts', 'src/a/key.ts'], files)
+
+    expect([...kin]).toEqual([
+      ['e2e/new.spec.ts', ['kin:e2e/fixtures/flow.ts']],
+      ['e2e/kin.spec.ts', ['kin:e2e/fixtures/flow.ts']],
+    ])
+    expect(kinOf(['src/a/key.ts'], files).size).toBe(0)
+  })
+})
+
+describe('fullReasons', () => {
+  it('names shared ground, wide files and unreached files as the CI summary does', () => {
+    expect(
+      fullReasons({
+        shared: ['package.json'],
+        wide: [{ path: 'src/photo/assetPool.ts', reached: 230 }],
+        unreached: ['src/a/x.ts', 'src/a/y.ts'],
+      }),
+    ).toEqual([
+      'shared ground: package.json',
+      'src/photo/assetPool.ts reaches 230 files (over 200)',
+      'no spec reaches src/a/x.ts, src/a/y.ts',
+    ])
+    expect(fullReasons({ shared: [], wide: [], unreached: [] })).toEqual([])
   })
 })
 
