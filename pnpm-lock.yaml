@@ -36,8 +36,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@albasov/ts-agent-rig':
-        specifier: github:Bassov/ts-agent-rig#v0.2.27
-        version: https://codeload.github.com/Bassov/ts-agent-rig/tar.gz/cf39734bda984008f31aef989d9744cec008ebad
+        specifier: github:Bassov/ts-agent-rig#v0.2.30
+        version: https://codeload.github.com/Bassov/ts-agent-rig/tar.gz/44f3ee5b1be894f0ac5fe8ce190da545c2e84c02
       '@codecov/vite-plugin':
         specifier: 2.0.1
         version: 2.0.1(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -207,9 +207,9 @@ packages:
   '@actions/io@3.0.2':
     resolution: {integrity: sha512-nRBchcMM+QK1pdjO7/idu86rbJI5YHUKCvKs0KxnSYbVe3F51UfGxuZX4Qy/fWlp6l7gWFwIkrOzN+oUK03kfw==}
 
-  '@albasov/ts-agent-rig@https://codeload.github.com/Bassov/ts-agent-rig/tar.gz/cf39734bda984008f31aef989d9744cec008ebad':
-    resolution: {tarball: https://codeload.github.com/Bassov/ts-agent-rig/tar.gz/cf39734bda984008f31aef989d9744cec008ebad}
-    version: 0.2.27
+  '@albasov/ts-agent-rig@https://codeload.github.com/Bassov/ts-agent-rig/tar.gz/44f3ee5b1be894f0ac5fe8ce190da545c2e84c02':
+    resolution: {tarball: https://codeload.github.com/Bassov/ts-agent-rig/tar.gz/44f3ee5b1be894f0ac5fe8ce190da545c2e84c02}
+    version: 0.2.30
     engines: {node: ^22.0.0}
     hasBin: true
 
@@ -4861,7 +4861,7 @@ snapshots:
 
   '@actions/io@3.0.2': {}
 
-  '@albasov/ts-agent-rig@https://codeload.github.com/Bassov/ts-agent-rig/tar.gz/cf39734bda984008f31aef989d9744cec008ebad':
+  '@albasov/ts-agent-rig@https://codeload.github.com/Bassov/ts-agent-rig/tar.gz/44f3ee5b1be894f0ac5fe8ce190da545c2e84c02':
     dependencies:
       typescript: 5.9.3
       yaml: 2.9.1

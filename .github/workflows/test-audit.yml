@@ -26,12 +26,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Pinned to the rig PR head (v0.2.30) until the package pin moves; the
+      # Pinned to the rig release tag (same as the package pin); the
       # script uses Node built-ins only, so nothing is installed.
       - uses: actions/checkout@v7
         with:
           repository: Bassov/ts-agent-rig
-          ref: 29972eff7f881f7fd47d675840459c64ff03fdd5
+          ref: v0.2.30
           path: .rig
 
       - name: Monthly test finding
