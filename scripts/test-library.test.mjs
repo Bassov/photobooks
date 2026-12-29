@@ -8,9 +8,15 @@ import jpeg from 'jpeg-js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { parseBook } from '../src/core/parse.ts'
+import { isImportablePhotoPath } from '../src/assets/importablePhoto.ts'
 import {
   BANK_SIZE,
+  BIG_FOLDER,
+  bigFolderDirs,
+  bigFolderEntries,
+  buildBigFolder,
   buildLibrary,
+  heicStub,
   exifDate,
   GENERATOR_VERSION,
   heicOf,
@@ -302,5 +308,88 @@ describe('buildLibrary', () => {
       /unknown library/,
     )
     expect(fs.readdirSync(cache)).toEqual([])
+  })
+})
+
+describe('the big folder', () => {
+  // stand-in bodies of the kinds `buildBigFolder` makes (its 4000 × 3000 pictures cost seconds)
+  const bodies = [
+    ...Array.from({ length: BANK_SIZE }, () => ({ kind: 'small' })),
+    { kind: 'large' },
+    { kind: 'large' },
+    { kind: 'heic' },
+    { kind: 'raw' },
+    { kind: 'xmp' },
+    { kind: 'video' },
+    { kind: 'system' },
+    { kind: 'system' },
+  ]
+  const entries = bigFolderEntries(bodies)
+  const kindOf = (e) => bodies[e.body].kind
+  const count = (kind) => entries.filter((e) => kindOf(e) === kind).length
+
+  it('holds 12,300 files in 30 nested folders, each path once', () => {
+    expect(entries).toHaveLength(BIG_FOLDER.files)
+    expect(new Set(entries.map((e) => e.path)).size).toBe(BIG_FOLDER.files)
+    const dirs = new Set(entries.map((e) => path.posix.dirname(e.path)))
+    expect([...dirs].sort()).toEqual([...bigFolderDirs()].sort())
+    expect(dirs.size).toBe(BIG_FOLDER.folders)
+    expect([...dirs].filter((d) => d.includes('/'))).toHaveLength(25)
+  })
+
+  it('reads as 8,333 photos (200 large in one folder), 20 HEIC and 3,947 files the app does not read', () => {
+    expect(entries.filter((e) => isImportablePhotoPath(e.path))).toHaveLength(
+      BIG_FOLDER.photos,
+    )
+    expect(count('large')).toBe(BIG_FOLDER.large)
+    expect(
+      new Set(
+        entries
+          .filter((e) => kindOf(e) === 'large')
+          .map((e) => path.posix.dirname(e.path)),
+      ).size,
+    ).toBe(1)
+    expect(count('heic')).toBe(BIG_FOLDER.heic)
+    expect(
+      entries
+        .filter((e) => kindOf(e) === 'heic')
+        .every((e) => e.path.endsWith('.HEIC')),
+    ).toBe(true)
+    expect(count('raw') + count('xmp') + count('video') + count('system')).toBe(
+      3_947,
+    )
+  })
+
+  it('is made once into the cache, its bodies on disk, and read back from there', () => {
+    const made = buildBigFolder({ cacheDir: cache })
+    const again = buildBigFolder({ cacheDir: cache })
+
+    expect([made.fresh, again.fresh]).toEqual([true, false])
+    expect(again.manifest).toEqual(made.manifest)
+    expect(made.manifest.entries).toHaveLength(BIG_FOLDER.files)
+    expect(
+      made.manifest.bodies.map(
+        (file) => fs.statSync(path.join(made.dir, file)).size,
+      ),
+    ).toEqual(made.manifest.sizes)
+    const large = made.manifest.bodies.findIndex((f) => f.includes('large'))
+    const { width, height } = jpeg.decode(
+      fs.readFileSync(path.join(made.dir, made.manifest.bodies[large])),
+      { maxMemoryUsageInMB: 1024 },
+    )
+    expect([width, height]).toEqual([4000, 3000])
+
+    // a body gone from the cache: the folder is made again
+    fs.rmSync(path.join(made.dir, made.manifest.bodies[0]))
+    const remade = buildBigFolder({ cacheDir: cache })
+    expect(remade.fresh).toBe(true)
+    expect(remade.manifest).toEqual(made.manifest)
+  }, 180_000)
+
+  it('makes each HEIC a 32-byte ftyp heic box', () => {
+    const stub = heicStub()
+
+    expect(stub).toHaveLength(32)
+    expect(stub.subarray(4, 12).toString('ascii')).toBe('ftypheic')
   })
 })
