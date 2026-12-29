@@ -32,6 +32,20 @@ export interface PagesGroupProps {
 export const shopIn = (shops: readonly Shop[], id: string): Shop | undefined =>
   shops.find((s) => s.id === id) ?? shops.find((s) => !s.own)
 
+/** The shop's step as the product writes it (`src/core/print/finishCheck.ts`): `in twos`, `in fours`, `in steps of 3`. */
+export const stepWords = (step: number) => {
+  if (step === 2) return "in twos"
+  if (step === 4) return "in fours"
+  return `in steps of ${String(step)}`
+}
+
+/** A typed count brought to the nearest the range allows: held inside it, on a step from its least (a tie goes up). */
+export function nearestPages(n: number, { least, most, step }: PagesRange): number {
+  const held = Math.min(most, Math.max(least, n))
+  const onStep = least + Math.round((held - least) / step) * step
+  return onStep > most ? onStep - step : onStep
+}
+
 /** Book settings' Pages group (Designer spec rd-cover 4.7, Studio `36` figure 3): the stepper from 20 to 120 in twos
  *  whatever the shop, its plus off at 120 and its minus at 20 (the sign at ink 22 %), the shop's range beside it;
  *  `Endpapers`. What more or fewer pages and the switch do to the book is the stage's (`SettingsDemo`). The shops,
@@ -47,9 +61,14 @@ export function PagesGroup({ value: v, onChange, shops, pages = PAGES, pagesTake
           minValue={pages.least}
           maxValue={pages.most}
           step={pages.step}
+          // the book's own count, also below the least or between two steps: the field does not snap what it shows
+          // nor what it commits on blur (focus and blur change nothing); + and − still go to the next allowed count
+          commitBehavior="validate"
           value={v.pages}
-          onChange={(next) => {
-            if (Number.isNaN(next)) return
+          onChange={(typed) => {
+            if (Number.isNaN(typed)) return
+            const next = nearestPages(typed, pages)
+            if (next === v.pages) return
             onChange({ ...v, pages: next })
             if (next < v.pages) pagesTaken?.(v.pages, next)
           }}
@@ -57,7 +76,7 @@ export function PagesGroup({ value: v, onChange, shops, pages = PAGES, pagesTake
         {/* `20–120` with the wide digit dash (mock-ups `12`, `12b`, `36`; M230) */}
         {shop ? (
           <span className="pk-bs-note">
-            <NumRange>{`${String(shop.pages.least)}–${String(shop.pages.most)}, in twos`}</NumRange>
+            <NumRange>{`${String(shop.pages.least)}–${String(shop.pages.most)}, ${stepWords(pages.step)}`}</NumRange>
           </span>
         ) : null}
       </Row>
