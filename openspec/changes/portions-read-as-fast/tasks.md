@@ -6,4 +6,4 @@
 
 ## Manual test scenarios
 
-1. A new book from a folder of 1,000 photos: the editor at once, the tray count rises to 1,000, a reload in the middle reads on (stage 9 walk; steps, what was seen and screenshot names below).
+1. A new book from a folder of 1,000 photos (dev server, Playwright `.cache/agent/browser-check.mjs`): Choose a photo folder → the editor in 429 ms; the tray line read 0 of 1, 32 of 200, 96 of 200, 160 of 200, 216 of 400, 296 of 400 (only rising, screenshot `check-reading.png`); a reload at 2.5 s (376 of 400) → the book reopened and read on to 1,000 rows, "Photos 0 of 1000 placed", no page error (`check-after-reload.png`).
