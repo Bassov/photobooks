@@ -6,7 +6,11 @@ import {
   missingAssetChecker,
   problemRevisionFromIds,
 } from './hatch'
-import { replaceRelinkStatuses, resetRelinkStore } from './statusStore'
+import {
+  patchRelinkStatus,
+  replaceRelinkStatuses,
+  resetRelinkStore,
+} from './statusStore'
 
 describe('hatch', () => {
   afterEach(() => {
@@ -40,6 +44,17 @@ describe('hatch', () => {
       ]),
     )
     expect(getProblemRevisionSnapshot()).toBe('a\0c')
+  })
+
+  it('getProblemRevisionSnapshot follows each published status, made once per publish', () => {
+    replaceRelinkStatuses(new Map([['a', 'missing']]))
+    expect(getProblemRevisionSnapshot()).toBe('a')
+    patchRelinkStatus('b', 'modified')
+    expect(getProblemRevisionSnapshot()).toBe('a\0b')
+    patchRelinkStatus('a', 'ok')
+    expect(getProblemRevisionSnapshot()).toBe('b')
+    resetRelinkStore()
+    expect(getProblemRevisionSnapshot()).toBe('')
   })
 
   it('missingAssetChecker uses store status + revision', () => {

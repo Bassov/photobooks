@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { sameItems, useSame } from './useSame'
 
 describe('sameItems', () => {
@@ -14,6 +14,18 @@ describe('sameItems', () => {
     expect(sameItems([{ a: 1, b: 2 }], [{ a: 1 }])).toBe(false)
     expect(sameItems([{ a: 1 }], [{ a: 1 }, { a: 1 }])).toBe(false)
     expect(sameItems([{ a: 1 }, { a: 1 }], [{ a: 1 }])).toBe(false)
+  })
+
+  it('the same list or the same items read the same without reading their fields', () => {
+    const items = Array.from({ length: 100 }, (_, i) => ({ i }))
+    const keys = vi.spyOn(Object, 'keys')
+    try {
+      expect(sameItems(items, items)).toBe(true)
+      expect(sameItems(items, [...items])).toBe(true)
+      expect(keys).not.toHaveBeenCalled()
+    } finally {
+      keys.mockRestore()
+    }
   })
 
   it('fields are compared by identity, NaN equal to itself', () => {

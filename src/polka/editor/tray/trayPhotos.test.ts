@@ -5,10 +5,12 @@ import { TRAY_SORTS } from '../../kitFrame'
 import {
   fillOff,
   fillOrder,
+  firstFillPhoto,
   nextSpreadFrame,
   photoRatio,
   spreadPlacedIds,
   trayFileName,
+  trayPhotoKeeper,
   trayPhotos,
   traySortIn,
   type TraySource,
@@ -123,6 +125,135 @@ describe('trayPhotos', () => {
       ['c.jpg', 'Red airplane wingtip'],
       ['a.jpg', 'a.jpg'],
     ])
+  })
+})
+
+/** A book of `count` photos `p0`…, each with its own asset record; `p1` placed. */
+const bigBook = (count: number) => {
+  const gallery = Array.from({ length: count }, (_, i) => `p${String(i)}`)
+  return makeBook({
+    assets: Object.fromEntries(
+      gallery.map((id) => [id, { widthPx: 300, heightPx: 200 }]),
+    ),
+    gallery,
+    spreads: [
+      makeSpread({
+        id: 's1',
+        frames: [makeFrame({ id: 'f1', assetId: 'p1' })],
+      }),
+    ],
+  })
+}
+
+/** `source()` that counts the photos it is asked to name (one per photo derived). */
+const counted = () => {
+  const asked: string[] = []
+  return {
+    asked,
+    source: source({
+      name: (id) => {
+        asked.push(id)
+        return `${id}.jpg`
+      },
+    }),
+  }
+}
+
+describe('trayPhotoKeeper', () => {
+  it('a record patched among 8,000 photos: that entry alone is derived, every other is the same object', () => {
+    const keep = trayPhotoKeeper()
+    const b = bigBook(8000)
+    const { asked, source: s } = counted()
+    const before = keep(b, spreadPlacedIds(b), s)
+    asked.length = 0
+    const patched = {
+      ...b,
+      assets: { ...b.assets, p4321: { widthPx: 200, heightPx: 300 } },
+    }
+    const after = keep(patched, spreadPlacedIds(patched), s)
+    expect(asked).toEqual(['p4321'])
+    expect(after).not.toBe(before)
+    const fresh = after.filter((p, i) => p !== before[i]).map((p) => p.id)
+    expect(fresh).toEqual(['p4321'])
+    expect(after[4321]?.ratio).toBeCloseTo(2 / 3)
+    // the same as the whole list made again
+    expect(after).toEqual(trayPhotos(patched, spreadPlacedIds(patched), s))
+  })
+
+  it('nothing changed: the same list, no photo read', () => {
+    const keep = trayPhotoKeeper()
+    const b = bigBook(50)
+    const { asked, source: s } = counted()
+    const before = keep(b, spreadPlacedIds(b), s)
+    asked.length = 0
+    expect(keep(b, spreadPlacedIds(b), s)).toBe(before)
+    expect(asked).toEqual([])
+  })
+
+  it('photos read in: the kept entries stay, the new ones are added', () => {
+    const keep = trayPhotoKeeper()
+    const all = bigBook(10)
+    const part = { ...all, gallery: all.gallery.slice(0, 6) }
+    const { asked, source: s } = counted()
+    const before = keep(part, spreadPlacedIds(part), s)
+    asked.length = 0
+    const after = keep(all, spreadPlacedIds(all), s)
+    expect(asked).toEqual(['p6', 'p7', 'p8', 'p9'])
+    expect(after.slice(0, 6)).toEqual(before)
+    expect(after.slice(0, 6).every((p, i) => p === before[i])).toBe(true)
+    expect(after.map((p) => p.id)).toEqual(all.gallery)
+  })
+
+  it('a photo placed or removed in the middle: its mark and the order follow, the rest kept', () => {
+    const keep = trayPhotoKeeper()
+    const b = bigBook(5)
+    const s = source()
+    const before = keep(b, spreadPlacedIds(b), s)
+    const placedToo = keep(b, new Set(['p1', 'p3']), s)
+    expect(placedToo.map((p) => p.placed)).toEqual([
+      false,
+      true,
+      false,
+      true,
+      false,
+    ])
+    expect(
+      placedToo.filter((p, i) => p !== before[i]).map((p) => p.id),
+    ).toEqual(['p3'])
+    const removed = { ...b, gallery: ['p0', 'p1', 'p3', 'p4'] }
+    const after = keep(removed, new Set(['p1', 'p3']), s)
+    expect(after.map((p) => p.id)).toEqual(['p0', 'p1', 'p3', 'p4'])
+    expect(after[2]).toBe(placedToo[3])
+    // the removed photo is forgotten: back in, it is made again
+    const back = keep(b, new Set(['p1', 'p3']), s)
+    expect(back[2]).not.toBe(placedToo[2])
+    expect(back[2]).toEqual(placedToo[2])
+  })
+
+  it('another source reads every photo again and keeps those that read the same', () => {
+    const keep = trayPhotoKeeper()
+    const b = bigBook(4)
+    const before = keep(b, new Set(), source())
+    expect(keep(b, new Set(), source())).toBe(before)
+    const after = keep(b, new Set(), source({ lowRes: (id) => id === 'p2' }))
+    expect(after.filter((p, i) => p !== before[i]).map((p) => p.id)).toEqual([
+      'p2',
+    ])
+    expect(after[2]?.lowRes).toBe(true)
+  })
+})
+
+describe('firstFillPhoto', () => {
+  it('the first of the fill order in added order, null when none', () => {
+    const b = book()
+    const placed = spreadPlacedIds(b)
+    expect(firstFillPhoto(b, placed, source())).toBe(
+      fillOrder(b, placed, 'added', source())[0],
+    )
+    expect(
+      firstFillPhoto(b, placed, source({ missing: (id) => id === 'b' })),
+    ).toBe('c')
+    expect(firstFillPhoto(b, new Set(['a', 'b', 'c']), source())).toBeNull()
   })
 })
 

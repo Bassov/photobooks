@@ -57,10 +57,11 @@ import { tileTip } from './tileTip'
 import {
   fillOff,
   fillOrder,
+  firstFillPhoto,
   nextSpreadFrame,
   spreadPlacedIds,
   trayFileName,
-  trayPhotos,
+  trayPhotoKeeper,
   traySortIn,
   type TraySource,
 } from './trayPhotos'
@@ -238,21 +239,30 @@ export function TrayHost() {
       hasPhotos ? trayThumbLanes(trayParts(marker.current).tray) : undefined,
     [hasPhotos, marker],
   )
-  const placed = useMemo(() => spreadPlacedIds(book), [book])
-  // a book edit that leaves every tile as it was (a page-number switch, a grid number) keeps the list: the kit's
-  // tray and its grid of tiles are not drawn again for it
+  // the placed marks read the spreads alone: a portion of photos read in keeps them
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const placed = useMemo(() => spreadPlacedIds(book), [book.spreads])
+  // only the photos that changed are made again, the others keep their entries; a book edit that leaves every tile
+  // as it was (a page-number switch, a grid number) keeps the list: the kit's tray and its grid of tiles are not
+  // drawn again for it (tray-derives-changed-photos)
+  const [keepPhotos] = useState(trayPhotoKeeper)
   const photos = useSame(
-    useMemo(() => trayPhotos(book, placed, source), [book, placed, source]),
+    useMemo(
+      () => keepPhotos(book, placed, source),
+      [keepPhotos, book, placed, source],
+    ),
     sameItems,
   )
+  // the fill check reads the first photo a fill would place; the whole order is worked out on the press (`fill`)
+  const first = firstFillPhoto(book, placed, source)
   const off = useMemo(
     () =>
       fillOff(
         book,
-        fillOrder(book, placed, 'added', source),
+        first === null ? [] : [first],
         pageCountRange(bookPrintProfile(book)).max,
       ),
-    [book, placed, source],
+    [book, first],
   )
   // the folder button's name: a book with no folder and no title reads as the bar does, never an empty button
   const name = folder ?? displayBookTitle(book.title)
