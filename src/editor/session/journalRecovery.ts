@@ -81,7 +81,8 @@ function askAbout(host: JournalRecoveryHost, record: JournalRecord): void {
     return
   }
   askJournalQuestion({
-    title: displayBookTitle(joined.title),
+    // The book as it is open (the disk's): the question is about it.
+    title: displayBookTitle(disk.title),
     keep: async () => {
       let created: StorageResult<Book>
       try {

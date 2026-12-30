@@ -100,7 +100,7 @@ describe('recoverJournal', () => {
     expect(host.apply).not.toHaveBeenCalled()
     expect([...map.keys()]).toEqual([foundKey(KEY)])
     const asked = getJournalQuestion()
-    expect(asked?.title).toBe('Edited')
+    expect(asked?.title).toBe('Disk')
     await asked?.keep()
     expect(host.keepCopy).toHaveBeenCalledOnce()
     expect(map.size).toBe(0)

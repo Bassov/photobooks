@@ -316,6 +316,8 @@ async function movedOnAfterKill(page: Page, context: BrowserContext) {
     name: 'Newer edits found in this browser',
   })
   await expect(dialog).toBeVisible({ timeout: 20_000 })
+  // the question names the book as it is open (the disk's)
+  await expect(dialog).toContainText('“Changed elsewhere” was changed')
   // the disk won: the open book is the one changed elsewhere, its file untouched
   expect((await bookState(next)).title).toBe('Changed elsewhere')
   expect(await titlesOnDisk(next)).toEqual(['Changed elsewhere'])
