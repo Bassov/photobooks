@@ -69,9 +69,11 @@ export interface JournalKeys {
   loose: string
 }
 
+/** `hold`: told each folder name the page uses, inside the naming lock (`holdFolderInUse` in the browser). */
 export function createJournalFolders(
   store: () => JournalStore | null,
   newId: () => string,
+  hold?: (id: string) => void,
 ): JournalFolders {
   const named = new WeakMap<
     object,
@@ -88,10 +90,12 @@ export function createJournalFolders(
         ready: Promise.resolve(null),
       }
       if (db !== null) {
-        entry.ready = journalFolderId(db, handle, newId).then((id) => {
-          entry.id = id
-          return id
-        })
+        entry.ready = journalFolderId(db, handle, newId, undefined, hold).then(
+          (id) => {
+            entry.id = id
+            return id
+          },
+        )
       }
       named.set(storage, entry)
     },
@@ -118,15 +122,66 @@ export type FoldersLock = <T>(run: () => Promise<T>) => Promise<T>
 
 const pageChains = new WeakMap<object, Promise<unknown>>()
 
+/** The browser's Web Locks; `null` in some hosts (happy-dom), absent in others. */
+function webLocks(): LockManager | null | undefined {
+  return (globalThis as { navigator?: { locks?: LockManager | null } })
+    .navigator?.locks
+}
+
+/** The shared Web Lock a page holds on each folder name it uses, for as long as it lives. */
+export const FOLDER_IN_USE_LOCK = 'photobooks:journal-folder:'
+
+const heldHere = new Set<string>()
+
+/**
+ * The page holds the folder name `id` in use (a shared Web Lock, released
+ * when the page goes): a book removed in another tab never drops it. The
+ * request is made at once, so a prune that runs after the naming lock sees
+ * it held or pending. Without Web Locks: nothing.
+ */
+export function holdFolderInUse(id: string): void {
+  const locks = webLocks()
+  if (locks == null || heldHere.has(id)) {
+    return
+  }
+  heldHere.add(id)
+  locks
+    .request(
+      FOLDER_IN_USE_LOCK + id,
+      { mode: 'shared' },
+      () => new Promise<never>(() => undefined),
+    )
+    .catch(() => {
+      heldHere.delete(id)
+    })
+}
+
+/** The folder names some page of this browser holds in use; null: not known (nothing may be dropped). */
+export async function foldersInUse(): Promise<ReadonlySet<string> | null> {
+  const locks = webLocks()
+  if (locks == null) {
+    return new Set()
+  }
+  try {
+    const { held = [], pending = [] } = await locks.query()
+    const ids = [...held, ...pending].flatMap(({ name }) =>
+      name?.startsWith(FOLDER_IN_USE_LOCK) === true
+        ? [name.slice(FOLDER_IN_USE_LOCK.length)]
+        : [],
+    )
+    return new Set(ids)
+  } catch {
+    return null
+  }
+}
+
 /**
  * The Web Lock `FOLDERS_LOCK` across the tabs of this browser; without Web
  * Locks, one call after the other on `store` within the page.
  */
 function foldersLock(store: object): FoldersLock {
   return (run) => {
-    // `null` in some hosts (happy-dom), absent in others.
-    const locks = (globalThis as { navigator?: { locks?: LockManager | null } })
-      .navigator?.locks
+    const locks = webLocks()
     if (locks != null) {
       return locks.request(FOLDERS_LOCK, run)
     }
@@ -140,17 +195,23 @@ function foldersLock(store: object): FoldersLock {
 }
 
 /**
- * The names of folders no record uses (`used`: the folder ids that some record still has) go. A name another tab
- * holds with no record yet goes too: its records then come back as another folder's, asked about, never lost.
+ * The names of folders no record uses (`used`: the folder ids that some record still has) go, but never one a
+ * page holds in use (`inUse`: `foldersInUse`; null: none goes), so a tab open on a folder with no record yet keeps
+ * its name.
  */
 export async function dropUnusedFolders(
   store: JournalStore,
   used: ReadonlySet<string>,
   lock: FoldersLock = foldersLock(store),
+  inUse: () => Promise<ReadonlySet<string> | null> = foldersInUse,
 ): Promise<void> {
   await lock(async () => {
+    const held = await inUse()
+    if (held === null) {
+      return
+    }
     const known = entries(await store.get(FOLDERS_KEY))
-    const kept = known.filter(({ id }) => used.has(id))
+    const kept = known.filter(({ id }) => used.has(id) || held.has(id))
     if (kept.length < known.length) {
       await store.put(FOLDERS_KEY, kept)
     }
@@ -162,24 +223,28 @@ export async function dropUnusedFolders(
  * takes; null when the database fails (the journal then keeps no record of
  * the folder's books in it). The read, the compare and the put of a new
  * name run inside one lock: two tabs that name a new folder at once get one
- * name, never one each with the last put winning.
+ * name, never one each with the last put winning. `hold` is told the name
+ * inside that lock (before a prune of another tab can run).
  */
 export async function journalFolderId(
   store: JournalStore,
   handle: unknown,
   newId: () => string,
   lock: FoldersLock = foldersLock(store),
+  hold?: (id: string) => void,
 ): Promise<string | null> {
   try {
     return await lock(async () => {
       const known = entries(await store.get(FOLDERS_KEY))
       for (const entry of known) {
         if (await sameFolder(entry.handle, handle)) {
+          hold?.(entry.id)
           return entry.id
         }
       }
       const id = newId()
       await store.put(FOLDERS_KEY, [...known, { id, handle }])
+      hold?.(id)
       return id
     })
   } catch {

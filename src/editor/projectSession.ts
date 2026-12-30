@@ -62,6 +62,7 @@ import {
 import {
   createJournalFolders,
   dropUnusedFolders,
+  holdFolderInUse,
   type JournalFolders,
   type JournalKeys,
 } from './session/journalFolder'
@@ -240,6 +241,8 @@ const createSessionJournalFolders = (): JournalFolders =>
   createJournalFolders(
     () => journalStore,
     () => crypto.randomUUID(),
+    // Held while the page lives: a book removed in another tab never drops the name of a folder open here.
+    holdFolderInUse,
   )
 let journalFolders = createSessionJournalFolders()
 /** A library storage made from `handle`: the journal names its folder. */

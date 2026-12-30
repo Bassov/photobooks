@@ -4,11 +4,13 @@ import {
   foundKey,
   followsFrom,
   journalRecord,
+  ofNewerSchema,
   ofOtherVersion,
   recordedBook,
   sameContent,
   usedPart,
   usedText,
+  withFileFacts,
   type EditJournal,
   type FoundRecord,
   type JournalRecord,
@@ -127,12 +129,16 @@ function readFound(found: FoundRecord, disk: Book): Book | 'other' | 'damaged' {
   if (found.record === null) {
     return ofOtherVersion(found.raw) ? 'other' : 'damaged'
   }
-  return recordedBook(found.record, disk) ?? 'other'
+  // A book text a newer build wrote waits for that build; a broken one is a damaged record (Discard drops it).
+  return (
+    recordedBook(found.record, disk) ??
+    (ofNewerSchema(found.record) ? 'other' : 'damaged')
+  )
 }
 
 /** What the records of a just-opened book come to: applied, dropped, or asked about. */
 async function decide(c: Check, taken: ReadRecords, openedUsed: string) {
-  const newest = await setAsideOthers(c, taken)
+  const newest = await setAsideOthers(c, taken, openedUsed)
   const mode = newest && (await decideLive(c, newest, openedUsed))
   if (mode === undefined || !c.here()) {
     c.kept.local = true
@@ -169,24 +175,40 @@ async function setAsideForeign(c: Check, raw: unknown, local: boolean) {
 
 /**
  * Every record but the newest goes under `found:`: unreadable values, a held
- * leave's (unless it differs from the database's only by tray photos), the
- * unknown-folder one. The newest: the database's, or a leave's written after
- * it (`local`); undefined once the book was left.
+ * leave's (unless it differs from the database's or the disk's only by tray
+ * photos), the unknown-folder one. The newest: the database's, or a leave's
+ * written after it (`local`; `heldSame`: a held one that is the disk's but for
+ * tray photos); undefined once the book was left.
  */
-async function setAsideOthers(c: Check, taken: ReadRecords) {
+async function setAsideOthers(
+  c: Check,
+  taken: ReadRecords,
+  openedUsed: string,
+) {
   const { live, left, loose } = taken
   const local =
     left !== null && (live === null || (!taken.leftHeld && left.at > live.at))
+  const diskOnly = heldDiskOnly(taken, openedUsed)
   const held = taken.leftHeld && !local ? left : null
-  const same =
-    held !== null && usedText(held.book) === usedText(live?.book ?? '')
+  const same = held !== null && (diskOnly || usedSame(held, live))
   const done =
     (await setAsideForeign(c, taken.foreign, false)) &&
     (await setAsideForeign(c, taken.foreignLeft, true)) &&
     (await setAsideLeft(c, held, c.key, same)) &&
     (await setAsideLeft(c, loose, c.host.looseKey, false))
-  return done ? { live: local ? left : live, local } : undefined
+  return done
+    ? { live: local ? left : live, local, heldSame: local && diskOnly }
+    : undefined
 }
+
+/** A held leave record written by a page that had made no edit: the disk's book with the tray it read. */
+function heldDiskOnly({ left, leftHeld }: ReadRecords, openedUsed: string) {
+  return leftHeld && left !== null && usedText(left.book) === openedUsed
+}
+
+/** Two records that differ only by tray photos (and file facts). */
+const usedSame = (a: JournalRecord, b: JournalRecord | null): boolean =>
+  usedText(a.book) === usedText(b?.book ?? '')
 
 /** A `localStorage` record goes under `found:` (`same`: the database's already); false: the book was left. */
 async function setAsideLeft(
@@ -209,7 +231,11 @@ async function setAsideLeft(
 /** The newest record of the book: applied (`kept`), dropped, or set aside for the question. */
 async function decideLive(
   c: Check,
-  { live, local }: { live: JournalRecord | null; local: boolean },
+  {
+    live,
+    local,
+    heldSame,
+  }: { live: JournalRecord | null; local: boolean; heldSame: boolean },
   openedUsed: string,
 ): Promise<ReleaseMode> {
   if (live === null) {
@@ -219,7 +245,8 @@ async function decideLive(
   const joined = recordedBook(live, current)
   const drop = () =>
     c.host.journal.dropLive(c.key, c.kept.local, c.kept.database)
-  if (joined !== null && sameContent(joined, current)) {
+  if (heldSame || (joined !== null && sameContent(joined, current))) {
+    // The file's own content (a held leave record of the disk's book but for tray photos): nothing to keep.
     await drop()
   } else if (
     joined !== null &&
@@ -228,9 +255,12 @@ async function decideLive(
     // edit; an edit made while the records were read goes to the question.
     usedPart(current) === openedUsed
   ) {
-    c.host.apply(joined)
+    // What the folder read knows of each photo now stays (a size measured during the check).
+    c.host.apply(withFileFacts(joined, current))
     return 'kept'
   } else if (await setAsk(c, live)) {
+    // A book text this build cannot read is told of once, when it is set aside (later opens ask about it).
+    c.kept.other ||= joined === null
     // The disk wins (or a newer book schema: `found:` is read at every
     // open, so the build that reads it asks): the record waits there.
     if (c.here()) {

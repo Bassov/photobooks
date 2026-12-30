@@ -135,6 +135,42 @@ export function recordedBook(record: JournalRecord, disk: Book): Book | null {
   return joinPhotoList(parsed.book, rows)
 }
 
+/**
+ * Whether the record's book text cannot be read here because a newer build
+ * wrote it (a newer book schema); else, when `recordedBook` is null, the text
+ * is broken (a damaged record).
+ */
+export function ofNewerSchema(record: JournalRecord): boolean {
+  try {
+    const parsed = parseBook(JSON.parse(record.book))
+    return !parsed.ok && parsed.code === 'newer-schema'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * `book` with what the folder read knows of each of its photos now (`current`'s file facts win): an applied
+ * record never brings back a size, pixels or date read before.
+ */
+export function withFileFacts(book: Book, current: Book): Book {
+  let assets: Book['assets'] | null = null
+  for (const [id, asset] of Object.entries(book.assets)) {
+    const now = Object.hasOwn(current.assets, id) ? current.assets[id] : null
+    if (now == null) {
+      continue
+    }
+    const facts = Object.fromEntries(
+      Object.entries(now).filter(
+        ([k, v]) => FILE_FACTS.has(k) && v !== undefined,
+      ),
+    )
+    assets ??= { ...book.assets }
+    assets[id] = { ...asset, ...facts }
+  }
+  return assets === null ? book : { ...book, assets }
+}
+
 /** Whether a record follows from exactly the disk state `state`. */
 export function followsFrom(
   record: JournalRecord,
@@ -151,8 +187,9 @@ export function sameContent(a: Book, b: Book): boolean {
 
 /**
  * The part of a small `book.json` a person edits: without the tray's length
- * and what a folder read learns of a file (its size, pixels, hash), so a
- * read that adds photos or measures placed ones leaves it as is.
+ * and what a folder read learns of a file (its size, pixels, hash, date,
+ * orientation and the rest of its head), so a read that adds photos or
+ * measures placed ones leaves it as is.
  */
 export function usedText(text: string): string {
   const facts = (k: string, v: unknown) => (FILE_FACTS.has(k) ? undefined : v)
@@ -167,8 +204,11 @@ export function usedText(text: string): string {
 
 export const usedPart = (book: Book): string => usedText(smallBookText(book))
 
+/** What only a read of the file writes into an asset (`jpegHeadPass`: `extractAssetMetadata`); no edit sets them. */
 const FILE_FACTS = new Set(
-  'byteSize mtimeMs contentHash widthPx heightPx'.split(' '),
+  'byteSize mtimeMs contentHash widthPx heightPx orientation capturedAt colorSpace iccProfileName mime meta'.split(
+    ' ',
+  ),
 )
 
 /**
@@ -339,6 +379,15 @@ const answerOf = (key: string, { at }: JournalRecord) => `${key}#${String(at)}`
 function answeredOf(raw: unknown): Set<string> {
   const list: unknown[] = Array.isArray(raw) ? raw : []
   return new Set(list.filter((v): v is string => typeof v === 'string'))
+}
+
+/** Two stored values that hold the same (structured clones of JSON-like records). */
+function sameValue(a: unknown, b: unknown): boolean {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b)
+  } catch {
+    return false
+  }
 }
 
 /** A stored value of a book: its key in the database or (`local`) in `localStorage`, and the book key it is of. */
@@ -522,6 +571,9 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
   ): Promise<FoundRecord[]> {
     const found: FoundRecord[] = []
     const own = stored.filter((s) => !s.local && s.of === key)
+    const listed = new Map(
+      own.filter((s) => s.key.startsWith('found:')).map((s) => [s.key, s.raw]),
+    )
     for (const s of own.sort((a, b) => atOf(b.key) - atOf(a.key))) {
       const record = parseRecord(s.raw, bookId)
       if (s.key.startsWith('found:')) {
@@ -529,6 +581,16 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
         continue
       }
       const to = foundKey(key, atOf(s.key))
+      if (listed.has(to)) {
+        // A move cut between its put and its delete: the copy is asked about, never this one too. The same
+        // value goes from here (its copy committed); another one waits until that copy is answered.
+        if (wait && sameValue(listed.get(to), s.raw)) {
+          await attempt(async () => {
+            await storeOrThrow().del(s.key)
+          })
+        }
+        continue
+      }
       const moved = wait && (await move(s.key, to, s.raw))
       // One it still cannot read is not told of again at this open.
       if (record !== null) {

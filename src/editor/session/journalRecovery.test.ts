@@ -647,8 +647,16 @@ describe('recoverJournal', () => {
     expect(titleOf(w.map.get(KEY))).toBe('Crash')
   })
 
+  /** A record of `title` whose book a newer build wrote (a newer book schema): this build cannot read it. */
+  const ofNewerBook = (title: string, at: number) => {
+    const readable = edited('disk-0', title, at)
+    const book = JSON.parse(readable.book) as { schemaVersion: number }
+    const schemaVersion = book.schemaVersion + 1
+    return { ...readable, book: JSON.stringify({ ...book, schemaVersion }) }
+  }
+
   it('a set-aside record this build cannot read stays where it is; the person is told once', async () => {
-    for (const unread of [{ version: 2 }, { ...edited('disk-0'), book: '{' }]) {
+    for (const unread of [{ version: 2 }, ofNewerBook('Edited', 1)]) {
       const { map, host, said } = world()
       map.set(FOUND(), unread)
       await recoverJournal(host)
@@ -661,7 +669,7 @@ describe('recoverJournal', () => {
 
   it('a set-aside record this build cannot read is passed over: the next one is asked about', async () => {
     const { map, host, said } = world()
-    map.set(FOUND(9), { ...edited('disk-0', 'Newer', 9), book: '{' })
+    map.set(FOUND(9), ofNewerBook('Newer', 9))
     map.set(FOUND(2), edited('disk-0', 'Older', 2))
     await recoverJournal(host)
     expect(said).toEqual([OTHER_VERSION_KEPT])
