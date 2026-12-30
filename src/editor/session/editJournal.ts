@@ -260,8 +260,12 @@ export interface EditJournal {
   ) => Promise<TakenRecords>
   /** Set a record aside for the question; true once committed (else its source must stay). */
   park: (key: string, record: JournalRecord) => Promise<boolean>
-  /** The book's record goes from the database and `localStorage` (`keepLocal`: not from there). */
-  dropLive: (key: string, keepLocal?: boolean) => Promise<void>
+  /** The book's record goes from the database and `localStorage` (`keepLocal` / `keepDatabase`: not from there). */
+  dropLive: (
+    key: string,
+    keepLocal?: boolean,
+    keepDatabase?: boolean,
+  ) => Promise<void>
   /** A record set aside goes (`foundKey`). */
   dropFound: (found: string) => Promise<void>
   /** A record asked about at the open of `key` is answered: it goes, or (another folder's) is not asked about here again. */
@@ -676,9 +680,9 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
         await storeOrThrow().put(foundKey(key, record.at), record)
       })
     },
-    dropLive(key, keepLocal = false) {
+    dropLive(key, keepLocal = false, keepDatabase = false) {
       return enqueue(async () => {
-        if (inDatabase(key)) {
+        if (!keepDatabase && inDatabase(key)) {
           await deps.store()?.del(key)
         }
         if (!keepLocal) {

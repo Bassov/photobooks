@@ -210,6 +210,39 @@ describe('the edit journal keeps one kind of set-aside record', () => {
     expect(local.getItem(LEFT(KEY))).toBe(other)
   })
 
+  it('a database value of another version that cannot be moved stays when the leave record that holds the disk’s content goes', async () => {
+    const { db, local, doc, host } = world()
+    const other = { version: 2, bookId: 'b1', book: '{}', at: 9 }
+    db.s.failing = (key) => key.startsWith('found:') && key !== foundKey(KEY, 5)
+    db.map.set(KEY, other)
+    local.setItem(
+      LEFT(KEY),
+      JSON.stringify(journalRecord(doc.book, 'disk-1', null, 5)),
+    )
+    await recoverJournal(host)
+    expect(host.apply).not.toHaveBeenCalled()
+    expect(db.map.get(KEY)).toEqual(other)
+  })
+
+  it('two values of another version set aside in one millisecond both stay under found:', async () => {
+    const { db, local, host } = world()
+    const inDatabase = { version: 2, bookId: 'b1', book: '{}', at: 8 }
+    const leftHere = { version: 2, bookId: 'b1', book: '{}', at: 9 }
+    db.map.set(KEY, inDatabase)
+    local.setItem(LEFT(KEY), JSON.stringify(leftHere))
+    const now = vi.spyOn(Date, 'now').mockReturnValue(7)
+    try {
+      await recoverJournal(host)
+    } finally {
+      now.mockRestore()
+    }
+    const found = [...db.map].filter(([k]) => k.startsWith('found:'))
+    expect(found.map(([, v]) => v)).toEqual(
+      expect.arrayContaining([inDatabase, leftHere]),
+    )
+    expect(found).toHaveLength(2)
+  })
+
   it('a disk that moved on, a database too full to set the edits aside: one status line says they are kept in this browser', async () => {
     const { db, host, said } = world()
     db.s.failing = (key) => key.startsWith('found:')

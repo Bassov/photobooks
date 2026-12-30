@@ -153,7 +153,10 @@ async function decide(c: Check, taken: ReadRecords, openedUsed: string) {
 
 /** A value this build cannot read goes under `found:` from where it is; false: the book was left. */
 async function setAsideForeign(c: Check, raw: unknown, local: boolean) {
-  const at = Date.now()
+  let at = Date.now()
+  while (c.ask.some((f) => f.key === foundKey(c.key, at))) {
+    at += 1
+  }
   if (raw === undefined) {
     return true
   } else if (await c.host.journal.setAside(c.key, raw, at, local)) {
@@ -214,7 +217,8 @@ async function decideLive(
   }
   const current = c.host.book()
   const joined = recordedBook(live, current)
-  const drop = () => c.host.journal.dropLive(c.key, c.kept.local)
+  const drop = () =>
+    c.host.journal.dropLive(c.key, c.kept.local, c.kept.database)
   if (joined !== null && sameContent(joined, current)) {
     await drop()
   } else if (
