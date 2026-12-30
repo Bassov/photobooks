@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryDerivedCache, setDerivedCacheForTests } from '../assets'
-import { resetAssetPool, runImportBatch } from './assetPool'
+import {
+  getPendingRetryAssetIdsForTests,
+  getQueuedDecodeAssetIds,
+  processAsset,
+  resetAssetPool,
+  runImportBatch,
+  setVisibleAssetIds,
+} from './assetPool'
 import {
   bindAssetScope,
   noteAssetScope,
@@ -517,6 +524,54 @@ describe('tierCache', () => {
     await Promise.resolve()
     expect(cover).toBe(true)
     expect(getTierUrl('a', 320)).toBeUndefined()
+  })
+
+  it('a tier job dropped as its photo leaves view is not run again when it comes back (book-pictures-stay)', async () => {
+    // two cores: one decode worker, so the tier job waits behind the photo it decodes; nothing is answered
+    Object.defineProperty(navigator, 'hardwareConcurrency', {
+      configurable: true,
+      value: 2,
+    })
+    const posted: { name: string; maxEdge?: number }[] = []
+    class HeldWorker {
+      addEventListener(): void {
+        // never answers: the jobs stay where they are
+      }
+      removeEventListener(): void {
+        // nothing was listened to
+      }
+      postMessage(data: { file: File; maxEdge?: number }): void {
+        posted.push({ name: data.file.name, maxEdge: data.maxEdge })
+      }
+      terminate(): void {
+        // nothing runs
+      }
+    }
+    vi.stubGlobal('Worker', HeldWorker)
+    try {
+      setVisibleAssetIds(['busy', 'sharp'])
+      retainAssetSource('sharp', jpeg('sharp.jpg'))
+      void processAsset({
+        assetId: 'busy',
+        file: jpeg('busy.jpg'),
+        priority: 'visible',
+      }).catch(() => undefined)
+      requestTier('sharp', WORKING_PREVIEW_EDGE)
+      await vi.waitFor(() => {
+        expect(getQueuedDecodeAssetIds()).toContain('sharp')
+      })
+      // the cell scrolls away: its queued job is dropped, and the tier's readers own any next ask
+      setVisibleAssetIds(['busy'])
+      expect(getQueuedDecodeAssetIds()).not.toContain('sharp')
+      expect(getPendingRetryAssetIdsForTests()).toEqual([])
+      // back in view with no reader asking: no 1280 encode runs for nobody
+      setVisibleAssetIds(['busy', 'sharp'])
+      await Promise.resolve()
+      expect(getQueuedDecodeAssetIds()).not.toContain('sharp')
+      expect(posted.map((p) => p.name)).toEqual(['busy.jpg'])
+    } finally {
+      Reflect.deleteProperty(navigator, 'hardwareConcurrency')
+    }
   })
 
   it('reset notifies subscribers and aborts an in-flight tier', () => {

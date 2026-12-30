@@ -246,6 +246,10 @@ export function requestTier(
           signal: controller.signal,
           cover,
           dualTiers,
+          // the tier's readers own its retry (they ask again while they hold it): a job aborted as its photo left
+          // view is not parked in the pool and run again when the photo comes back (book-pictures-stay), an encode
+          // whose result no one would get, for a cell its thumb may cover by then
+          noPoolRetry: true,
         })
         if (inflight.get(key)?.controller !== controller) {
           return
