@@ -238,7 +238,7 @@ Making a book from a chosen or dropped folder SHALL make and open the book as so
 
 ### Requirement: Edit journal
 
-Each edit of a library book held by this tab SHALL be written, without the edit waiting, into an IndexedDB record of its own database (`photobooks-journal`), one per library and book: the small `book.json` of the newest edit and the disk state (hash of the `book.json` text read or written) it follows from. A finished save that covers it SHALL remove it; a save with newer edits after it SHALL give it the new disk state. On open the disk SHALL be read first; a record that follows from exactly that state, with no edit since the open, SHALL be applied (joined with the disk's tray) and saved; any other record MUST NOT overwrite the disk: the person SHALL be asked in the kit's dialog whether to keep the edits as a copy of the book (a new book) or discard them. Duplicate and a shelf rename SHALL use the record as the leave copy was used. A failing, full or blocked database MUST NOT stop editing, the save to disk, or a delete, rename or duplicate. A full-book leave copy an older build left SHALL be taken once. Deleting a book SHALL delete its record.
+Each edit of a library book held by this tab SHALL be written, without the edit waiting, into an IndexedDB record of its own database (`photobooks-journal`), one per library folder and book: the small `book.json` of the newest edit and the disk state (hash of the `book.json` text read or written) it follows from. Each library folder SHALL have a journal name of its own (an id kept next to the folder's handle, matched with `isSameEntry`), so a copy of a library folder never takes, drops or answers for another folder's records. A finished save that covers it SHALL remove it, also after a failed write; a save with newer edits after it SHALL give it the new disk state; a failed write SHALL be tried again by itself. On open the disk SHALL be read first and the record's read SHALL be awaited however long it takes (no record is written meanwhile); a read that fails MUST NOT put over or delete the record. A record that follows from exactly that state, with nothing of the book edited since the open (photos a folder read adds to the tray are no edit), SHALL be applied (joined with the tray as it is) and saved; any other record MUST NOT overwrite the disk: it SHALL be set aside under a key of its own (none overwrites another) and the person SHALL be asked in the kit's dialog whether to keep the edits as a copy of the book (a new book) or discard them; only a press on Discard drops them, closing the dialog (Esc) asks again at the next open, and the first focus is on Keep as a copy. A `localStorage` record of a page leave written before the database answered MUST NOT shadow the database's record. A record this build cannot read (another version's) SHALL be kept under a key nothing overwrites and the person told. Duplicate and a shelf rename SHALL use the record as the leave copy was used. A failing, full or blocked database MUST NOT stop editing, the save to disk, or a delete, rename or duplicate. A full-book leave copy an older build left SHALL be taken once. Deleting a book SHALL delete its records.
 
 #### Scenario: A killed page keeps its edit
 
@@ -249,3 +249,13 @@ Each edit of a library book held by this tab SHALL be written, without the edit 
 
 - **WHEN** the book's `book.json` was written elsewhere (another computer, a cloud copy, another tab or browser) after this browser's record
 - **THEN** the book opens as on disk, nothing is written over it, and the question offers Keep as a copy and Discard
+
+#### Scenario: A slow journal read is no missing record
+
+- **WHEN** the journal's database answers the open's read only after a busy second, or a folder read adds photos meanwhile
+- **THEN** the record is still applied, and no question is asked
+
+#### Scenario: A copied library folder
+
+- **WHEN** a book with an unsaved record in one library folder is opened or removed in a copy of that folder
+- **THEN** the copy neither applies nor deletes that record, and the first folder still recovers it

@@ -8,6 +8,8 @@ export interface JournalQuestion {
   title: string
   keep: () => Promise<void>
   discard: () => Promise<void>
+  /** Closed without an answer (Esc): the edits stay, asked about at the next open. */
+  dismiss: () => void
 }
 
 let asked: JournalQuestion | null = null

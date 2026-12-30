@@ -54,11 +54,16 @@ import {
   writeLeaveCopy,
 } from './session/leaveCopy'
 import {
+  bounded,
   createEditJournal,
-  journalKey,
   type EditJournal,
   type JournalStore,
 } from './session/editJournal'
+import {
+  createJournalFolders,
+  type JournalFolders,
+  type JournalKeys,
+} from './session/journalFolder'
 import {
   journaledBook,
   recoverJournal,
@@ -224,6 +229,19 @@ function createSessionJournal(): EditJournal {
   })
 }
 let journal = createSessionJournal()
+/** The journal's name of each library folder opened (`journalFolder.ts`). */
+const createSessionJournalFolders = (): JournalFolders =>
+  createJournalFolders(
+    () => journalStore,
+    () => crypto.randomUUID(),
+  )
+let journalFolders = createSessionJournalFolders()
+/** A library storage made from `handle`: the journal names its folder. */
+function storageOfFolder(handle: SessionDirectoryHandle): LibraryStorage {
+  const made = createStorageFromHandle(handle)
+  journalFolders.register(made, handle)
+  return made
+}
 
 let dirty = false
 let editGeneration = 0
@@ -375,9 +393,15 @@ const doc: LibraryActivationHost['doc'] = {
   activated: () => {
     // The journal opens first (synchronously): an older build's leave copy
     // taken next is an edit of this book, and its record follows this open.
-    void recoverOpenedBookJournal()
+    const checked = recoverOpenedBookJournal()
     recoverLeaveCopy()
-    return restorePhotoFolderForActiveBook()
+    // The folder read starts once the journal's check has decided (one
+    // database read), so its photos do not land meanwhile; a database slower
+    // than OP_WAIT_MS never holds it longer (the check decides by content).
+    return bounded(
+      checked.catch(() => undefined),
+      undefined,
+    ).then(() => restorePhotoFolderForActiveBook())
   },
 }
 
@@ -403,7 +427,7 @@ const bookLockHost: BookLockControllerHost = {
   setEditorStatus: (message) => {
     setEditorStatus(message)
   },
-  createStorageFromHandle: (handle) => createStorageFromHandle(handle),
+  createStorageFromHandle: (handle) => storageOfFolder(handle),
   rememberLibraryHandle: (id, handle, label) =>
     rememberLibraryHandle(id, handle, label),
   peekLibraryHandle: (id) => session.peekLibraryHandle(id),
@@ -444,7 +468,7 @@ const bookLockHost: BookLockControllerHost = {
 
 const libraryActivationHost: LibraryActivationHost = {
   pickDirectory: () => pickDirectory(),
-  createStorageFromHandle: (handle) => createStorageFromHandle(handle),
+  createStorageFromHandle: (handle) => storageOfFolder(handle),
   resolveLibraryIdForHandle: (handle) => resolveLibraryIdForHandle(handle),
   getActiveIds: () => session.getActiveIds(),
   rememberLibraryHandle: (id, handle, label) =>
@@ -858,6 +882,7 @@ export function resetProjectSessionForTests(): void {
   leaveCopyGeneration = 0
   journalStore = null
   journal = createSessionJournal()
+  journalFolders = createSessionJournalFolders()
   clearJournalQuestion()
   ignoreBookStoreDirty = false
   saveEpoch = 0
@@ -948,6 +973,7 @@ function bindLibrary(
   nextStorage: LibraryStorage,
   mode: 'adopt' | 'open' | 'browse' = 'adopt',
 ): Promise<StorageResult<void>> {
+  journalFolders.register(nextStorage, handle)
   return libraryActivation.bindLibrary(nextLibraryId, handle, nextStorage, mode)
 }
 
@@ -984,7 +1010,7 @@ export async function leaveEditorForLibrary(): Promise<void> {
     if (current().storage === null && keepLibraryId !== null) {
       const recalled = await session.recallLibraryHandle(keepLibraryId)
       if (recalled.ok) {
-        sessionStore.setStorage(createStorageFromHandle(recalled.value))
+        sessionStore.setStorage(storageOfFolder(recalled.value))
         sessionStore.apply(libraryKept(keepLibraryId))
         sessionStore.apply(
           libraryLabelRead(await session.getLibraryLabel(keepLibraryId)),
@@ -1361,9 +1387,22 @@ export function saveBeforePageLeave(): boolean {
   return !kept || phase === 'error'
 }
 
-/** The journal key of `bookId` in the bound library. */
-function libraryJournalKey(bookId: string): string {
-  return journalKey(current().libraryId ?? DEFAULT_LIBRARY_ID, bookId)
+/** The journal keys of `bookId` in the bound library's folder. */
+function libraryJournalKeys(
+  bookId: string,
+  storage: LibraryStorage | null = current().storage,
+  libraryId: string = current().libraryId ?? DEFAULT_LIBRARY_ID,
+): JournalKeys {
+  return journalFolders.keys(storage, libraryId, bookId)
+}
+
+/**
+ * The key of a closed book for the shelf's delete, rename and duplicate: a
+ * folder the database has not named within a second gets the unknown-folder
+ * key (no database record of it is touched).
+ */
+function shelfJournalKey(keys: JournalKeys): Promise<string> {
+  return bounded(keys.ready, keys.loose)
 }
 
 /**
@@ -1372,15 +1411,23 @@ function libraryJournalKey(bookId: string): string {
  * the file this adapter last wrote for it.
  */
 function journalEdited(storage: LibraryStorage, bookId: string): void {
-  const key = libraryJournalKey(bookId)
-  if (journal.openedKey() !== key) {
-    journal.open(
-      key,
+  const keys = libraryJournalKeys(bookId, storage)
+  const opened = journal.openedKey()
+  if (opened !== keys.now && opened !== keys.loose) {
+    const token = journal.open(
+      keys.now,
       bookId,
       storage.bookDiskState(bookId) ?? null,
       editGeneration - 1,
     )
-    journal.release(false)
+    if (keys.now === keys.loose) {
+      // The folder is not named yet: its records go in once it is.
+      void keys.ready.then((key) => {
+        journal.rekey(token, key)
+        journal.edited()
+      })
+    }
+    journal.release(token, 'none')
   }
   journal.edited()
 }
@@ -1394,29 +1441,34 @@ function recoverOpenedBookJournal(): Promise<void> {
   // `activated` comes with a book of a library: the guard only narrows.
   return bookId === null || storage === null
     ? Promise.resolve()
-    : recoverJournalOf(bookId, storage, libraryJournalKey(bookId))
+    : recoverJournalOf(bookId, storage, libraryJournalKeys(bookId, storage))
 }
 
 function recoverJournalOf(
   bookId: string,
   storage: LibraryStorage,
-  key: string,
+  keys: JournalKeys,
 ): Promise<void> {
   return recoverJournal({
     journal,
-    key,
+    key: keys.now,
+    keyReady: keys.ready,
+    looseKey: keys.loose,
     diskState: storage.bookDiskState(bookId),
     generation: () => editGeneration,
     book: () => getBookStoreSnapshot().book,
     stillOpen: () =>
       current().bookId === bookId && getBookStoreSnapshot().book.id === bookId,
     apply: (book) => {
+      // A folder read under way goes on: its state and the photos it read stay.
+      const { sessionMeta, importRunning, importExpectedCount } =
+        getBookStoreSnapshot()
       withoutDirtyTracking(() => {
         resetOpenBookState({
           book,
-          sessionMeta: new Map(),
-          importRunning: false,
-          importExpectedCount: 0,
+          sessionMeta,
+          importRunning,
+          importExpectedCount,
         })
       })
       markDirtyFromUserEdit()
@@ -1937,11 +1989,12 @@ export async function deleteBookInLibrary(
     return failure
   }
   const deleted = await storage.deleteBook(targetBookId)
-  const key = libraryJournalKey(targetBookId)
+  const keys = libraryJournalKeys(targetBookId, storage)
+  const key = await shelfJournalKey(keys)
   if (!deleted.ok) {
     if (deleted.code === 'not-found') {
       // Gone already (removed outside the app): its records go with it.
-      await journal.forget(key)
+      await journal.forget(key, keys.loose)
     }
     setStatus({ kind: 'error', code: deleted.code, action: 'remove book' })
     setHomeError(humanMessageForCode(deleted.code, 'Could not remove book.'))
@@ -1949,7 +2002,7 @@ export async function deleteBookInLibrary(
   }
   // After the folder is gone, through the journal's own queue: a write of
   // the book still under way cannot bring its record back.
-  await journal.forget(key)
+  await journal.forget(key, keys.loose)
   if (current().bookId === targetBookId) {
     sessionStore.apply(bookClosed())
     persistIds()
@@ -1985,15 +2038,18 @@ function journalRetitle(
   book: Book,
   title: string,
 ): () => Promise<void> {
-  const key = journalKey(
-    libraryId ?? current().libraryId ?? DEFAULT_LIBRARY_ID,
-    book.id,
+  const key = shelfJournalKey(
+    libraryJournalKeys(
+      book.id,
+      storage,
+      libraryId ?? current().libraryId ?? DEFAULT_LIBRARY_ID,
+    ),
   )
   const before = storage.bookDiskState(book.id)
-  return () =>
+  return async () =>
     retitleJournal(
       journal,
-      key,
+      await key,
       book,
       title,
       before,
@@ -2012,7 +2068,13 @@ async function withLeaveCopy(
   const copy =
     leaveCopyStore === null ? null : readLeaveCopy(leaveCopyStore, book.id)
   return (
-    copy ?? journaledBook(journal, libraryJournalKey(book.id), book, diskState)
+    copy ??
+    journaledBook(
+      journal,
+      await shelfJournalKey(libraryJournalKeys(book.id)),
+      book,
+      diskState,
+    )
   )
 }
 
@@ -2052,7 +2114,7 @@ export async function renameBookInLibrary(
       setHomeError(humanMessageForCode(recalled.code, 'Could not rename book.'))
       return { ok: false, code: recalled.code }
     }
-    targetStorage = createStorageFromHandle(recalled.value)
+    targetStorage = storageOfFolder(recalled.value)
   }
 
   // Same book lock as open: load+save without it races another tab's autosave.

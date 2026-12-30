@@ -26,6 +26,11 @@ export interface DialogContentProps {
   confirm: string
   cancel?: string
   onConfirm?: () => void
+  /** A press on the Cancel button (then the dialog closes). Esc closes without it: a dialog whose Cancel
+   *  drops something tells the two apart. */
+  onCancel?: () => void
+  /** The first focus goes to the main button, not Cancel: for a dialog whose Cancel drops something. */
+  focusConfirm?: boolean
 }
 
 /** Which edges of the middle part have content beyond them, and whether it scrolls at all. */
@@ -63,21 +68,22 @@ function Layout({
   cancel = "Cancel",
   onCancel,
   onConfirm,
+  focusConfirm = false,
   floating,
   titleId,
-}: DialogContentProps & { onCancel?: () => void; floating: boolean; titleId?: string }) {
+}: DialogContentProps & { floating: boolean; titleId?: string }) {
   const middle = useRef<HTMLDivElement>(null)
   const edges = useEdges(middle)
-  // Focus to the first field, else to Cancel (spec 3). A child's effect runs before React Aria's
-  // dialog effect, so the dialog finds the focus inside and leaves it there.
+  // Focus to the first field, else to Cancel (spec 3), or to the main button when asked. A child's
+  // effect runs before React Aria's dialog effect, so the dialog finds the focus inside and leaves it there.
   useEffect(() => {
     if (!floating) return
     const box = middle.current?.parentElement
     const first =
       middle.current?.querySelector<HTMLElement>("input, textarea, select, [contenteditable='true']") ??
-      box?.querySelector<HTMLElement>("[data-cancel]")
+      box?.querySelector<HTMLElement>(focusConfirm ? "[data-confirm]" : "[data-cancel]")
     first?.focus()
-  }, [floating])
+  }, [floating, focusConfirm])
   return (
     <>
       {floating ? (
@@ -105,7 +111,11 @@ function Layout({
         <Button {...(onCancel !== undefined && { onPress: onCancel })} data-cancel="">
           {cancel}
         </Button>
-        <Button form={tone === "loss" ? "loss" : "main"} {...(onConfirm !== undefined && { onPress: onConfirm })}>
+        <Button
+          form={tone === "loss" ? "loss" : "main"}
+          {...(onConfirm !== undefined && { onPress: onConfirm })}
+          data-confirm=""
+        >
           {confirm}
         </Button>
       </div>
@@ -117,7 +127,7 @@ function Layout({
  *  inside React Aria's `DialogTrigger`: Tab is trapped, Esc and Cancel close, focus returns to the
  *  opener. Never taller than the window less 16 px above and below: the middle part scrolls, the
  *  title and the buttons stay. */
-export function Dialog({ tone = "plain", onConfirm, ...props }: DialogContentProps) {
+export function Dialog({ tone = "plain", onConfirm, onCancel, ...props }: DialogContentProps) {
   return (
     <AriaModalOverlay className="pk-scrim" isDismissable={false}>
       <AriaModal className="pk-modal">
@@ -127,7 +137,10 @@ export function Dialog({ tone = "plain", onConfirm, ...props }: DialogContentPro
               {...props}
               tone={tone}
               floating
-              onCancel={close}
+              onCancel={() => {
+                onCancel?.()
+                close()
+              }}
               onConfirm={() => {
                 onConfirm?.()
                 close()

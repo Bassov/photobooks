@@ -4,21 +4,25 @@ import type { JournalQuestion } from '../../../editor/session/journalQuestion'
 
 const nothing = () => undefined
 
-/** The dialog's open state for the journal's question: open while asked; closing answers it once, Keep when
- *  `markKeep` ran first, else Discard. */
+type Answer = 'keep' | 'discard'
+
+/** The dialog's open state for the journal's question: open while asked; closing answers it once: Keep or Discard
+ *  when the button marked it first, else (Esc) only closes it and the edits stay for the next open. */
 export function useQuestionState(asked: JournalQuestion | null): {
   state: OverlayTriggerState
-  markKeep: () => void
+  mark: (answer: Answer) => void
 } {
-  const keep = useRef(false)
+  const answer = useRef<Answer | null>(null)
   const answered = useRef<JournalQuestion | null>(null)
   const state = useMemo<OverlayTriggerState>(() => {
     const close = () => {
       if (asked === null || answered.current === asked) return
       answered.current = asked
-      const kept = keep.current
-      keep.current = false
-      void (kept ? asked.keep() : asked.discard())
+      const given = answer.current
+      answer.current = null
+      if (given === 'keep') void asked.keep()
+      else if (given === 'discard') void asked.discard()
+      else asked.dismiss()
     }
     return {
       isOpen: asked !== null,
@@ -32,8 +36,8 @@ export function useQuestionState(asked: JournalQuestion | null): {
       setPoint: nothing,
     }
   }, [asked])
-  const markKeep = () => {
-    keep.current = true
+  const mark = (given: Answer) => {
+    answer.current = given
   }
-  return { state, markKeep }
+  return { state, mark }
 }

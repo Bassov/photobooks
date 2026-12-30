@@ -138,11 +138,14 @@ const journalRecords = (page: Page) =>
           const values = store.getAll()
           values.onsuccess = () => {
             db.close()
+            // Records only (the journal's folder names live in the same store).
             resolve(
-              (values.result as { book?: string }[]).map((v, i) => ({
-                key: keys.result[i] as string,
-                book: v.book ?? '',
-              })),
+              (values.result as { book?: string }[])
+                .map((v, i) => ({
+                  key: keys.result[i] as string,
+                  book: v.book ?? '',
+                }))
+                .filter((r) => r.key !== 'folders'),
             )
           }
         }
@@ -207,9 +210,18 @@ async function killAndReopen(
   page: Page,
   context: BrowserContext,
   bookId: string,
+  pids?: readonly number[],
 ): Promise<Page> {
   // SIGKILL of the renderer process (CDP `Page.crash` leaves this context unable to open a page)
   const crashed = page.waitForEvent('crash')
+  for (const id of pids ?? (await rendererPids(context)))
+    process.kill(id, 'SIGKILL')
+  await crashed
+  return reopen(context, bookId)
+}
+
+/** The renderer processes of the browser (looked up before an edit, so the kill follows it at once). */
+async function rendererPids(context: BrowserContext): Promise<number[]> {
   const browser = context.browser()
   if (browser === null) throw new Error('no browser')
   const cdp = await browser.newBrowserCDPSession()
@@ -219,10 +231,18 @@ async function killAndReopen(
   await cdp.detach()
   const renderers = processInfo.filter((p) => p.type === 'renderer')
   expect(renderers.length).toBeGreaterThan(0)
-  for (const { id } of renderers) process.kill(id, 'SIGKILL')
-  await crashed
+  return renderers.map((p) => p.id)
+}
+
+/** A new page of the same browser profile opens the app, and the book `bookId` is opened from the shelf. */
+async function reopen(
+  context: BrowserContext,
+  bookId: string,
+  setUp?: (page: Page) => Promise<void>,
+): Promise<Page> {
   const next = await context.newPage()
   await prepare(next, [])
+  await setUp?.(next)
   // a new tab opens on the library's shelf (the open book is the tab's), and the book is opened from it
   await next.goto('/')
   await expect(next.locator('main.po-root')).toHaveAttribute(
@@ -285,6 +305,88 @@ test('the process killed right after an edit in the middle of a read of 1,000 ph
   await expect.poll(() => journalRecords(next)).toEqual([])
 })
 
+for (const after of [0, 50]) {
+  test(`the process killed ${String(after)} ms after an edit, with no wait for the journal: the edit is there after reopening`, async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(150_000)
+    await bookFromFolder(page, 6)
+    const { id } = await bookState(page)
+    await page.evaluate(() => {
+      window.__pbHoldDisk = true
+    })
+    // the processes looked up first: the kill follows the edit at once
+    const pids = await rendererPids(context)
+    await dispatch(page, {
+      type: 'setTitle',
+      title: `Killed after ${String(after)} ms`,
+    })
+    // the wait in this process, not the page's: no round trip for 0 ms
+    await new Promise((resolve) => {
+      setTimeout(resolve, after)
+    })
+    const next = await killAndReopen(page, context, id, pids)
+    await expect
+      .poll(async () => (await bookState(next)).title, { timeout: 20_000 })
+      .toBe(`Killed after ${String(after)} ms`)
+    await expect
+      .poll(() => titlesOnDisk(next), { timeout: 10_000 })
+      .toEqual([`Killed after ${String(after)} ms`])
+  })
+}
+
+test('another tab whose journal could not be read saved the book meanwhile: the disk copy wins, the edit is asked about', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(150_000)
+  await bookFromFolder(page, 6)
+  const { id } = await bookState(page)
+  await page.evaluate(() => {
+    window.__pbHoldDisk = true
+  })
+  await dispatch(page, { type: 'setTitle', title: 'Edited here' })
+  await journaled(page, 'Edited here')
+  // the first tab dies; a second tab, its journal database refused, opens the book and saves an edit of its own
+  const other = await killAndReopen(page, context, id).then(async (tab) => {
+    await tab.close()
+    return reopen(context, id, async (p) => {
+      await p.addInitScript(() => {
+        const open: IDBFactory['open'] = Reflect.get(
+          IDBFactory.prototype,
+          'open',
+        )
+        IDBFactory.prototype.open = function (
+          this: IDBFactory,
+          name: string,
+          version?: number,
+        ) {
+          if (name === 'photobooks-journal')
+            throw new DOMException('refused', 'UnknownError')
+          return open.call(this, name, version)
+        }
+      })
+    })
+  })
+  await expect(
+    other.getByRole('dialog', { name: 'Newer edits found in this browser' }),
+  ).toHaveCount(0)
+  await dispatch(other, { type: 'setTitle', title: 'Saved by the other tab' })
+  await expect
+    .poll(() => titlesOnDisk(other), { timeout: 10_000 })
+    .toEqual(['Saved by the other tab'])
+  await other.close()
+  // a third tab with the journal: the disk moved on, so the record is asked about, the file untouched
+  const third = await reopen(context, id)
+  const dialog = third.getByRole('dialog', {
+    name: 'Newer edits found in this browser',
+  })
+  await expect(dialog).toBeVisible({ timeout: 20_000 })
+  expect((await bookState(third)).title).toBe('Saved by the other tab')
+  expect(await titlesOnDisk(third)).toEqual(['Saved by the other tab'])
+})
+
 /** A book of 6 photos with the disk held after an edit `Edited here`; then another writer (another computer, the
  *  cloud's copy) changes its `book.json` to `Changed elsewhere`, and the process dies. */
 async function movedOnAfterKill(page: Page, context: BrowserContext) {
@@ -340,6 +442,27 @@ test('a book changed on disk meanwhile: Keep as a copy makes a second book with 
   expect(titles.some((t) => t.startsWith('Edited here'))).toBe(true)
   expect((await bookState(next)).title).toBe('Changed elsewhere')
   await expect.poll(() => journalRecords(next)).toEqual([])
+})
+
+test('a book changed on disk meanwhile: the focus is on Keep; Esc only closes, the edit is asked about at the next open', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(150_000)
+  const { next, dialog } = await movedOnAfterKill(page, context)
+  await expect(
+    dialog.getByRole('button', { name: 'Keep as a copy' }),
+  ).toBeFocused()
+  await next.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect.poll(async () => (await journalRecords(next)).length).toBe(1)
+  const { id } = await bookState(next)
+  await next.close()
+  const again = await reopen(context, id)
+  await expect(
+    again.getByRole('dialog', { name: 'Newer edits found in this browser' }),
+  ).toBeVisible({ timeout: 20_000 })
+  expect(await titlesOnDisk(again)).toEqual(['Changed elsewhere'])
 })
 
 test('a book changed on disk meanwhile: Discard drops the edit, the disk copy untouched', async ({

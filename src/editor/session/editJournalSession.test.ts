@@ -28,7 +28,8 @@ import {
   saveBeforePageLeave,
   tryActivateLibraryBookForTests,
 } from '../projectSession'
-import { foundKey, type JournalRecord, type JournalStore } from './editJournal'
+import { type JournalRecord, type JournalStore } from './editJournal'
+import { FOLDERS_KEY } from './journalFolder'
 import { getJournalQuestion } from './journalQuestion'
 
 /* The edit journal through the session: an edit is in the journal at once; a page that dies before the disk
@@ -44,19 +45,46 @@ function memoryJournal() {
       : mode === 'blocked'
         ? new Promise<void>(() => undefined)
         : Promise.resolve()
+  // The folder names (`journalFolder.ts`) apart from the records: `map` holds records only.
+  let folders: unknown
+  /** Each read of a record waits for this first (a slow or failing database). */
+  const reads = { gate: (): Promise<void> => Promise.resolve() }
   const store: JournalStore = {
-    get: (key) => Promise.resolve(structuredClone(map.get(key))),
+    get: async (key) => {
+      if (key !== FOLDERS_KEY) {
+        await reads.gate()
+      }
+      return structuredClone(key === FOLDERS_KEY ? folders : map.get(key))
+    },
     put: async (key, record) => {
       await gate()
-      map.set(key, structuredClone(record))
+      if (key === FOLDERS_KEY) {
+        folders = structuredClone(record)
+        return
+      }
+      map.set(key, structuredClone(record) as JournalRecord)
     },
     del: async (key) => {
       await gate()
       map.delete(key)
     },
+    keys: () => Promise.resolve([...map.keys()]),
   }
+  /** The journal key of `bookId` in the folder named `name` (the first folder by default). */
+  const key = (bookId: string, name = 'Lib'): string => {
+    const named = (folders as { id: string; handle: { name?: string } }[]).find(
+      (f) => f.handle.name === name,
+    )
+    assert(named !== undefined, `expected the folder ${name} named`)
+    return `${named.id}/${bookId}`
+  }
+  const hasFound = (bookId: string, name?: string): boolean =>
+    [...map.keys()].some((k) => k.startsWith(`found:${key(bookId, name)}:`))
   return {
     map,
+    reads,
+    key,
+    hasFound,
     store,
     set: (next: typeof mode) => {
       mode = next
@@ -94,7 +122,11 @@ interface World {
 }
 
 /** One life of the page: the same disk, journal and `localStorage`, a fresh session. */
-async function live(world: World, debounceMs: number): Promise<void> {
+async function live(
+  world: World,
+  debounceMs: number,
+  folder = 'Lib',
+): Promise<void> {
   configureProjectSession({
     session: world.session,
     createStorage: () => world.storage,
@@ -107,7 +139,7 @@ async function live(world: World, debounceMs: number): Promise<void> {
     storage: world.storage,
     session: world.session,
     libraryId: LIBRARY_ID,
-    handle: { name: 'Lib' },
+    handle: { name: folder },
     mode: 'browse',
   })
   assert(attached.ok, 'expected attach')
@@ -135,9 +167,6 @@ async function onDisk(world: World, id: string): Promise<Book> {
   return loaded.value
 }
 
-/** The journal key: the library's id (not the default one, so every key names it), then the book's. */
-const KEY = (id: string) => `${LIBRARY_ID}/${id}`
-
 /** A library with one book, opened, edited to `2-up` and killed before its disk save. */
 async function editedThenKilled(
   book?: Book,
@@ -154,7 +183,7 @@ async function editedThenKilled(
   await openBook(seed.id)
   edit('2-up')
   await vi.waitFor(() => {
-    expect(world.journal.map.has(KEY(seed.id))).toBe(true)
+    expect(world.journal.map.has(world.journal.key(seed.id))).toBe(true)
   })
   expect((await onDisk(world, seed.id)).title).not.toBe('Edited 2-up')
   kill()
@@ -245,7 +274,9 @@ describe('edit journal in the session', () => {
     })
     edit('3-up')
     await vi.waitFor(() => {
-      expect(world.journal.map.get(KEY(id))?.book).toContain('Edited 3-up')
+      expect(world.journal.map.get(world.journal.key(id))?.book).toContain(
+        'Edited 3-up',
+      )
     })
     kill()
     await reopenedQuietly(world, id)
@@ -276,8 +307,10 @@ describe('edit journal in the session', () => {
     release()
     await vi.waitFor(async () => {
       expect((await onDisk(world, id)).title).toBe('Edited 2-up')
-      expect(world.journal.map.get(KEY(id))?.book).toContain('Edited 3-up')
-      expect(world.journal.map.get(KEY(id))?.base).toBe(
+      expect(world.journal.map.get(world.journal.key(id))?.book).toContain(
+        'Edited 3-up',
+      )
+      expect(world.journal.map.get(world.journal.key(id))?.base).toBe(
         world.storage.bookDiskState(id),
       )
     })
@@ -293,9 +326,11 @@ describe('edit journal in the session', () => {
     const { id } = created.value
     edit('3-up')
     await vi.waitFor(() => {
-      expect(world.journal.map.get(KEY(id))?.book).toContain('Edited 3-up')
+      expect(world.journal.map.get(world.journal.key(id))?.book).toContain(
+        'Edited 3-up',
+      )
     })
-    expect(world.journal.map.get(KEY(id))?.base).toBe(
+    expect(world.journal.map.get(world.journal.key(id))?.base).toBe(
       world.storage.bookDiskState(id),
     )
     kill()
@@ -305,7 +340,9 @@ describe('edit journal in the session', () => {
   // 20,000 photos on the recovery path itself: journalRecovery.test.ts (this one stays fast under Stryker).
   it('a big book recovers its last edit with its full tray', async () => {
     const { world, id } = await editedThenKilled(bigTrayBook(2_000, 120))
-    expect(world.journal.map.get(KEY(id))?.book.length).toBeLessThan(100_000)
+    expect(
+      world.journal.map.get(world.journal.key(id))?.book.length,
+    ).toBeLessThan(100_000)
     await live(world, 60_000)
     await openBook(id)
     await vi.waitFor(() => {
@@ -341,9 +378,9 @@ describe('edit journal in the session', () => {
     edit('2-up')
     enqueueGalleryAssets(portion(100))
     await vi.waitFor(() => {
-      expect(world.journal.map.get(KEY(seed.id))?.book ?? '').toContain(
-        'Edited 2-up',
-      )
+      expect(
+        world.journal.map.get(world.journal.key(seed.id))?.book ?? '',
+      ).toContain('Edited 2-up')
     })
     kill()
     await live(world, 60_000)
@@ -411,8 +448,8 @@ describe('edit journal in the session', () => {
         })
         expect(getBookStoreSnapshot().book.title).toBe('Moved on')
         expect(JSON.stringify(await onDisk(world, id))).toBe(before)
-        expect(world.journal.map.has(KEY(id))).toBe(false)
-        expect(world.journal.map.has(foundKey(KEY(id)))).toBe(true)
+        expect(world.journal.map.has(world.journal.key(id))).toBe(false)
+        expect(world.journal.hasFound(id)).toBe(true)
         expect(getProjectSessionSnapshot().dirty).toBe(false)
       })
     }
@@ -465,7 +502,7 @@ describe('edit journal in the session', () => {
       world.storage.setLockedElsewhere(true)
       await getJournalQuestion()?.keep()
       world.storage.setLockedElsewhere(false)
-      expect(world.journal.map.has(foundKey(KEY(id)))).toBe(true)
+      expect(world.journal.hasFound(id)).toBe(true)
       expect(getProjectSessionSnapshot().recentsRevision).toBe(revision)
     })
 
@@ -559,13 +596,122 @@ describe('edit journal in the session', () => {
 
     const renamed = await renameBookInLibrary(id, 'Shelf title')
     assert(renamed.ok, 'expected the rename')
-    expect(world.journal.map.get(KEY(id))?.book).toContain('Shelf title')
+    expect(world.journal.map.get(world.journal.key(id))?.book).toContain(
+      'Shelf title',
+    )
     await openBook(id)
     // The record follows the renamed file and holds nothing more (its only edit was the name): it goes, no question.
     await vi.waitFor(() => {
       expect(world.journal.map.size).toBe(0)
     })
     expect(getBookStoreSnapshot().book.title).toBe('Shelf title')
+    expect(getJournalQuestion()).toBeNull()
+  })
+
+  it('a journal read slower than a second (a busy page at the open) still recovers the edit, no question', async () => {
+    const { world, id } = await editedThenKilled()
+    world.journal.reads.gate = () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 1_200)
+      })
+    await live(world, 10)
+    await openBook(id)
+    await vi.waitFor(
+      () => {
+        expect(getBookStoreSnapshot().book.title).toBe('Edited 2-up')
+      },
+      { timeout: 4_000 },
+    )
+    expect(getJournalQuestion()).toBeNull()
+  })
+
+  it('a journal read that fails: the record is never put over or deleted; the next open asks about it', async () => {
+    const { world, id } = await editedThenKilled()
+    const before = world.journal.map.get(world.journal.key(id))
+    world.journal.reads.gate = () => Promise.reject(new Error('gone'))
+    await live(world, 10)
+    await openBook(id)
+    edit('After')
+    await vi.waitFor(async () => {
+      expect((await onDisk(world, id)).title).toBe('Edited After')
+    })
+    await vi.waitFor(() => {
+      expect(getProjectSessionSnapshot().savePhase).toBe('idle')
+    })
+    expect(world.journal.map.get(world.journal.key(id))).toEqual(before)
+    expect(getJournalQuestion()).toBeNull()
+    kill()
+    world.journal.reads.gate = () => Promise.resolve()
+    await live(world, 10)
+    await openBook(id)
+    await vi.waitFor(() => {
+      expect(getJournalQuestion()).not.toBeNull()
+    })
+    // The disk (this browser's later save) won; the earlier edit waits for the answer.
+    expect(getBookStoreSnapshot().book.title).toBe('Edited After')
+    expect(world.journal.hasFound(id)).toBe(true)
+  })
+
+  it('photos a folder read adds while the journal is read are no edit: the record is applied, no question', async () => {
+    const { world, id } = await editedThenKilled()
+    world.journal.reads.gate = async () => {
+      world.journal.reads.gate = () => Promise.resolve()
+      const before = getBookStoreSnapshot().book.gallery.length
+      enqueueGalleryAssets(
+        Array.from({ length: 5 }, (_, i) => ({
+          assetId: `late-${String(i)}`,
+          asset: {
+            sourceRootId: 'root',
+            relativePath: `late-${String(i)}.jpg`,
+            byteSize: 1,
+            mtimeMs: 1,
+          },
+        })),
+      )
+      await vi.waitFor(() => {
+        expect(getBookStoreSnapshot().book.gallery.length).toBe(before + 5)
+      })
+    }
+    await live(world, 60_000)
+    await openBook(id)
+    await vi.waitFor(() => {
+      expect(getBookStoreSnapshot().book.title).toBe('Edited 2-up')
+    })
+    expect(getJournalQuestion()).toBeNull()
+    expect(getBookStoreSnapshot().book.gallery).toContain('late-4')
+  })
+
+  it('a copy of the library folder never takes, drops or answers for the first folder’s record', async () => {
+    const { world, id } = await editedThenKilled()
+    const first = world.journal.key(id)
+    const copy: World = { ...world, storage: createMemoryLibraryStorage() }
+    assert(
+      (await copy.storage.createBook(await onDisk(world, id))).ok,
+      'expected the copy',
+    )
+    await live(copy, 10, 'Copy')
+    await openBook(id)
+    // The check has decided once the copy is named and a turn has passed.
+    await vi.waitFor(() => {
+      expect(world.journal.key(id, 'Copy')).not.toBe(first)
+    })
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20)
+    })
+    // Opened as the copy's file: nothing applied, nothing asked.
+    expect(getBookStoreSnapshot().book.title).not.toBe('Edited 2-up')
+    expect(getJournalQuestion()).toBeNull()
+    expect(world.journal.key(id, 'Copy')).not.toBe(first)
+    // Removing the book in the copy leaves the first folder's record.
+    assert((await deleteBookInLibrary(id)).ok, 'expected the delete')
+    expect(world.journal.map.has(first)).toBe(true)
+    kill()
+    // The first folder still recovers it.
+    await live(world, 10)
+    await openBook(id)
+    await vi.waitFor(() => {
+      expect(getBookStoreSnapshot().book.title).toBe('Edited 2-up')
+    })
     expect(getJournalQuestion()).toBeNull()
   })
 })

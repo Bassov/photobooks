@@ -26,10 +26,13 @@ function ask() {
     clearJournalQuestion()
     return Promise.resolve()
   })
-  act(() => {
-    askJournalQuestion({ title: 'Lake', keep, discard })
+  const dismiss = vi.fn(() => {
+    clearJournalQuestion()
   })
-  return { keep, discard }
+  act(() => {
+    askJournalQuestion({ title: 'Lake', keep, discard, dismiss })
+  })
+  return { keep, discard, dismiss }
 }
 
 describe('JournalQuestion', () => {
@@ -56,22 +59,27 @@ describe('JournalQuestion', () => {
     expect(discard).not.toHaveBeenCalled()
   })
 
-  it('Discard and Esc discard', () => {
+  it('only a press on Discard discards; Esc only closes (the edits stay); the first focus is on Keep as a copy', () => {
     render(<JournalQuestion />)
     const first = ask()
+    expect(document.activeElement?.textContent).toBe('Keep as a copy')
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
     expect(first.discard).toHaveBeenCalledTimes(1)
     expect(first.keep).not.toHaveBeenCalled()
+    expect(first.dismiss).not.toHaveBeenCalled()
 
     const second = ask()
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-    expect(second.discard).toHaveBeenCalledTimes(1)
+    expect(second.dismiss).toHaveBeenCalledTimes(1)
+    expect(second.discard).not.toHaveBeenCalled()
+    expect(second.keep).not.toHaveBeenCalled()
   })
 
-  it('the open state: setOpen(true) answers nothing, setOpen(false) discards once; nothing asked, nothing answered', () => {
+  it('the open state: setOpen(true) answers nothing, setOpen(false) only closes, once; a marked answer is given once', () => {
     const keep = vi.fn(() => Promise.resolve())
     const discard = vi.fn(() => Promise.resolve())
-    const asked = { title: 'Lake', keep, discard }
+    const dismiss = vi.fn()
+    const asked = { title: 'Lake', keep, discard, dismiss }
     const { result, rerender } = renderHook(
       ({ q }: { q: typeof asked | null }) => useQuestionState(q),
       { initialProps: { q: null as typeof asked | null } },
@@ -82,10 +90,21 @@ describe('JournalQuestion', () => {
     expect(result.current.state.isOpen).toBe(true)
     result.current.state.setOpen(true)
     expect(discard).not.toHaveBeenCalled()
+    expect(dismiss).not.toHaveBeenCalled()
     result.current.state.setOpen(false)
     result.current.state.toggle()
-    expect(discard).toHaveBeenCalledTimes(1)
+    expect(dismiss).toHaveBeenCalledTimes(1)
+    expect(discard).not.toHaveBeenCalled()
     expect(keep).not.toHaveBeenCalled()
+
+    // A new question, answered by a marked Discard: once.
+    const next = { ...asked }
+    rerender({ q: next })
+    result.current.mark('discard')
+    result.current.state.close()
+    result.current.state.close()
+    expect(discard).toHaveBeenCalledTimes(1)
+    expect(dismiss).toHaveBeenCalledTimes(1)
   })
 
   it('a question still shown while its answer runs is answered once', () => {
@@ -93,7 +112,7 @@ describe('JournalQuestion', () => {
     const keep = vi.fn(() => Promise.resolve())
     const discard = vi.fn(() => Promise.resolve())
     act(() => {
-      askJournalQuestion({ title: 'Lake', keep, discard })
+      askJournalQuestion({ title: 'Lake', keep, discard, dismiss: vi.fn() })
     })
     fireEvent.click(screen.getByRole('button', { name: 'Keep as a copy' }))
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))

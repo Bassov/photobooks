@@ -4,6 +4,7 @@ import type { Book } from '../../core'
 import { makeBook } from '../../core/testing/fixtures'
 import { bigTrayBook } from '../../project/photoList.test-helpers'
 import {
+  asideKey,
   createEditJournal,
   foundKey,
   journalRecord,
@@ -19,6 +20,7 @@ import {
 } from './journalQuestion'
 import {
   journaledBook,
+  OTHER_VERSION_KEPT,
   recoverJournal,
   retitleJournal,
   type JournalRecoveryHost,
@@ -27,11 +29,34 @@ import {
 /* The open check's branches one by one (the session-level cases are in editJournalSession.test.ts). */
 
 const KEY = 'lib/b1'
+const LOOSE = '?shelf/b1'
+const FOUND = (at = 1) => foundKey(KEY, at)
+
+function memoryLocal(): Storage {
+  const map = new Map<string, string>()
+  return {
+    get length() {
+      return map.size
+    },
+    clear: () => {
+      map.clear()
+    },
+    getItem: (key) => map.get(key) ?? null,
+    key: (i) => [...map.keys()][i] ?? null,
+    removeItem: (key) => {
+      map.delete(key)
+    },
+    setItem: (key, value) => {
+      map.set(key, value)
+    },
+  }
+}
 
 function world() {
   const map = new Map<string, unknown>()
+  const reads = { get: (key: string) => Promise.resolve(map.get(key)) }
   const store: JournalStore = {
-    get: (key) => Promise.resolve(map.get(key)),
+    get: (key) => reads.get(key),
     put: (key, record) => {
       map.set(key, record)
       return Promise.resolve()
@@ -40,20 +65,25 @@ function world() {
       map.delete(key)
       return Promise.resolve()
     },
+    keys: () => Promise.resolve([...map.keys()]),
   }
-  const disk = makeBook({ id: 'b1', title: 'Disk' })
+  const local = memoryLocal()
+  const doc = { book: makeBook({ id: 'b1', title: 'Disk' }), generation: 0 }
+  const disk = doc.book
   const journal = createEditJournal({
     store: () => store,
-    fallback: () => null,
-    current: () => ({ book: disk, generation: 0 }),
+    fallback: () => local,
+    current: () => doc,
   })
   const said: string[] = []
   const host: JournalRecoveryHost = {
     journal,
     key: KEY,
+    keyReady: Promise.resolve(KEY),
+    looseKey: LOOSE,
     diskState: 'disk-1',
-    generation: () => 0,
-    book: () => disk,
+    generation: () => doc.generation,
+    book: () => doc.book,
     stillOpen: () => true,
     apply: vi.fn(),
     keepCopy: vi.fn((book: Book) =>
@@ -64,18 +94,23 @@ function world() {
     ),
     say: (text) => said.push(text),
   }
-  return { map, disk, journal, host, said }
+  return { map, reads, local, doc, disk, journal, host, said }
 }
 
-const edited = (base: string | null, title = 'Edited'): JournalRecord =>
-  journalRecord(makeBook({ id: 'b1', title }), base, null, 1)
+const edited = (base: string | null, title = 'Edited', at = 1): JournalRecord =>
+  journalRecord(makeBook({ id: 'b1', title }), base, null, at)
 
 const titleOf = (raw: unknown) =>
   (JSON.parse((raw as JournalRecord).book) as { title?: string }).title
 
+const leave = (local: Storage, key: string, record: unknown) => {
+  local.setItem(`photobooks:journal:${key}`, JSON.stringify(record))
+}
+
 describe('recoverJournal', () => {
   afterEach(() => {
     clearJournalQuestion()
+    vi.useRealTimers()
   })
 
   it('a book closed while its records are read: nothing applied, nothing asked', async () => {
@@ -87,21 +122,12 @@ describe('recoverJournal', () => {
     expect(map.has(KEY)).toBe(true)
   })
 
-  it('a waiting record that no longer parses as the book goes without a question', async () => {
-    const { map, host } = world()
-    map.set(foundKey(KEY), { ...edited('disk-0'), book: '{' })
-    await recoverJournal(host)
-    await host.journal.idle()
-    expect(getJournalQuestion()).toBeNull()
-    expect(map.size).toBe(0)
-  })
-
   it('Keep as a copy: a copy is written, the record goes, the person is told its title', async () => {
     const { map, host, said } = world()
     map.set(KEY, edited('disk-0'))
     await recoverJournal(host)
     expect(host.apply).not.toHaveBeenCalled()
-    expect([...map.keys()]).toEqual([foundKey(KEY)])
+    expect([...map.keys()]).toEqual([FOUND()])
     const asked = getJournalQuestion()
     expect(asked?.title).toBe('Disk')
     await asked?.keep()
@@ -123,7 +149,7 @@ describe('recoverJournal', () => {
       expect(said).toEqual([
         'Could not keep the copy. The edits stay in this browser.',
       ])
-      expect([...map.keys()]).toEqual([foundKey(KEY)])
+      expect([...map.keys()]).toEqual([FOUND()])
       expect(getJournalQuestion()).toBeNull()
     }
   })
@@ -136,6 +162,18 @@ describe('recoverJournal', () => {
     expect(map.size).toBe(0)
     expect(host.keepCopy).not.toHaveBeenCalled()
     expect(getJournalQuestion()).toBeNull()
+  })
+
+  it('closed without an answer (Esc): the record stays and is asked about at the next open', async () => {
+    const { map, host } = world()
+    map.set(KEY, edited('disk-0'))
+    await recoverJournal(host)
+    getJournalQuestion()?.dismiss()
+    expect(getJournalQuestion()).toBeNull()
+    await host.journal.idle()
+    expect([...map.keys()]).toEqual([FOUND()])
+    await recoverJournal(host)
+    expect(getJournalQuestion()?.title).toBe('Disk')
   })
 
   it('no record: nothing applied, asked or dropped', async () => {
@@ -155,52 +193,89 @@ describe('recoverJournal', () => {
     expect(host.apply).toHaveBeenCalledOnce()
     expect(vi.mocked(host.apply).mock.calls[0]?.[0].title).toBe('Edited')
     expect(getJournalQuestion()).toBeNull()
-    expect(map.has(foundKey(KEY))).toBe(false)
+    expect(map.has(FOUND())).toBe(false)
   })
 
-  it('a record with the content of the file, or one that does not parse, goes; nothing applied or asked', async () => {
-    for (const record of [
-      (disk: Book) => journalRecord(disk, 'disk-1', null, 1),
-      () => ({ ...edited('disk-1'), book: '{' }),
-    ]) {
-      const { map, host, disk } = world()
-      // The disk book as a load gives it (parsed), so the same content reads the same.
-      const loaded = recordedBook(journalRecord(disk, null, null, 0), disk)
-      assert(loaded !== null)
-      map.set(KEY, record(loaded))
-      await recoverJournal({ ...host, book: () => loaded })
-      await host.journal.idle()
-      expect(host.apply).not.toHaveBeenCalled()
-      expect(getJournalQuestion()).toBeNull()
-      expect(map.size).toBe(0)
-    }
+  it('a record with the content of the file goes; nothing applied or asked', async () => {
+    const { map, host, disk } = world()
+    // The disk book as a load gives it (parsed), so the same content reads the same.
+    const loaded = recordedBook(journalRecord(disk, null, null, 0), disk)
+    assert(loaded !== null)
+    map.set(KEY, journalRecord(loaded, 'disk-1', null, 1))
+    await recoverJournal({ ...host, book: () => loaded })
+    await host.journal.idle()
+    expect(host.apply).not.toHaveBeenCalled()
+    expect(getJournalQuestion()).toBeNull()
+    expect(map.size).toBe(0)
   })
 
   it('an edit made while the records were read wins: the record is asked about, not applied', async () => {
-    const { map, host } = world()
+    const { map, doc, host } = world()
     map.set(KEY, edited('disk-1'))
-    let generation = 0
-    const store = host.journal
-    const take = store.take.bind(store)
-    vi.spyOn(store, 'take').mockImplementation(async (...args) => {
+    const take = host.journal.take.bind(host.journal)
+    vi.spyOn(host.journal, 'take').mockImplementation(async (...args) => {
       const taken = await take(...args)
-      generation = 1
+      doc.book = { ...doc.book, title: 'Typed meanwhile' }
+      doc.generation = 1
       return taken
     })
-    await recoverJournal({ ...host, generation: () => generation })
+    await recoverJournal(host)
     expect(host.apply).not.toHaveBeenCalled()
-    expect(getJournalQuestion()?.title).toBe('Disk')
-    expect([...map.keys()]).toEqual([foundKey(KEY)])
+    expect(getJournalQuestion()?.title).toBe('Typed meanwhile')
+    await host.journal.idle()
+    // The record waits for the answer; the edit made meanwhile is the book's record now.
+    expect(titleOf(map.get(FOUND()))).toBe('Edited')
+    expect(titleOf(map.get(KEY))).toBe('Typed meanwhile')
+  })
+
+  it('photos a folder read added while the records were read are no edit: the record is applied onto the tray as it is now', async () => {
+    const { map, doc, host } = world()
+    map.set(KEY, edited('disk-1'))
+    const take = host.journal.take.bind(host.journal)
+    vi.spyOn(host.journal, 'take').mockImplementation(async (...args) => {
+      const taken = await take(...args)
+      // A portion of the read lands: two more photos in the tray, a new generation.
+      const grown = bigTrayBook(2, 0)
+      doc.book = {
+        ...doc.book,
+        gallery: [...doc.book.gallery, ...grown.gallery],
+        assets: { ...doc.book.assets, ...grown.assets },
+      }
+      doc.generation = 1
+      return taken
+    })
+    await recoverJournal(host)
+    expect(getJournalQuestion()).toBeNull()
+    expect(host.apply).toHaveBeenCalledOnce()
+    const applied = vi.mocked(host.apply).mock.calls[0]?.[0]
+    expect(applied?.title).toBe('Edited')
+    expect(applied?.gallery).toEqual(doc.book.gallery)
   })
 
   it('a record set aside earlier is asked about again; nothing else is dropped', async () => {
     const { map, host } = world()
-    map.set(foundKey(KEY), edited('disk-0'))
+    map.set(FOUND(), edited('disk-0'))
     const dropLive = vi.spyOn(host.journal, 'dropLive')
     await recoverJournal(host)
     expect(dropLive).not.toHaveBeenCalled()
     expect(host.apply).not.toHaveBeenCalled()
     expect(getJournalQuestion()?.title).toBe('Disk')
+  })
+
+  it('a second moved-on record never overwrites the first: both are kept and asked about, newest first', async () => {
+    const { map, host } = world()
+    map.set(FOUND(1), edited('disk-0', 'First', 1))
+    map.set(KEY, edited('disk-0', 'Second', 2))
+    await recoverJournal(host)
+    expect([...map.keys()].sort()).toEqual([FOUND(1), FOUND(2)])
+    await getJournalQuestion()?.keep()
+    expect(vi.mocked(host.keepCopy).mock.calls[0]?.[0].title).toBe('Second')
+    expect([...map.keys()]).toEqual([FOUND(1)])
+    // The next one is asked about at once.
+    await getJournalQuestion()?.discard()
+    expect(map.size).toBe(0)
+    expect(getJournalQuestion()).toBeNull()
+    expect(host.keepCopy).toHaveBeenCalledOnce()
   })
 
   it('a book closed before the question: the record is set aside, nothing asked', async () => {
@@ -209,10 +284,185 @@ describe('recoverJournal', () => {
     const stillOpen = vi
       .fn<() => boolean>()
       .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
       .mockReturnValue(false)
     await recoverJournal({ ...host, stillOpen })
     expect(getJournalQuestion()).toBeNull()
-    expect([...map.keys()]).toEqual([foundKey(KEY)])
+    expect([...map.keys()]).toEqual([FOUND()])
+  })
+
+  it('a book left between two answers: the next record is not asked about', async () => {
+    const { map, host } = world()
+    map.set(FOUND(1), edited('disk-0', 'First', 1))
+    map.set(FOUND(2), edited('disk-0', 'Second', 2))
+    const open = { now: true }
+    await recoverJournal({ ...host, stillOpen: () => open.now })
+    open.now = false
+    await getJournalQuestion()?.discard()
+    expect(getJournalQuestion()).toBeNull()
+    expect([...map.keys()]).toEqual([FOUND(1)])
+  })
+
+  it('a database read that fails: nothing applied, asked, put over or deleted, also after later edits and saves', async () => {
+    const { map, reads, doc, host } = world()
+    const old = edited('disk-1')
+    map.set(KEY, old)
+    reads.get = () => Promise.reject(new Error('gone'))
+    await recoverJournal(host)
+    expect(host.apply).not.toHaveBeenCalled()
+    expect(getJournalQuestion()).toBeNull()
+    doc.book = { ...doc.book, title: 'Later' }
+    doc.generation = 1
+    host.journal.edited()
+    await host.journal.idle()
+    host.journal.saved('b1', 1, 'disk-2')
+    await host.journal.idle()
+    expect([...map.entries()]).toEqual([[KEY, old]])
+  })
+
+  it('a database slower than a second (a busy page) is still read: the record is applied, never taken for none', async () => {
+    vi.useFakeTimers()
+    const { map, reads, doc, host } = world()
+    map.set(KEY, edited('disk-1'))
+    let answer: () => void = () => undefined
+    reads.get = (key) =>
+      new Promise((resolve) => {
+        answer = () => {
+          resolve(map.get(key))
+        }
+      })
+    const done = recoverJournal(host)
+    // An edit while the check waits writes nothing over the record.
+    doc.generation = 1
+    host.journal.edited()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(titleOf(map.get(KEY))).toBe('Edited')
+    answer()
+    reads.get = (key) => Promise.resolve(map.get(key))
+    await done
+    expect(host.apply).toHaveBeenCalledOnce()
+  })
+
+  it('a leave while the check was held never shadows the database record: that one is applied, the leave’s asked about', async () => {
+    const { map, local, host } = world()
+    map.set(KEY, edited('disk-1', 'In the database', 1))
+    leave(local, KEY, { ...edited('disk-1', 'At the leave', 5), held: true })
+    await recoverJournal(host)
+    expect(vi.mocked(host.apply).mock.calls[0]?.[0].title).toBe(
+      'In the database',
+    )
+    expect(map.has(FOUND(5))).toBe(true)
+    expect(local.length).toBe(0)
+    expect(getJournalQuestion()).not.toBeNull()
+  })
+
+  it('a held leave record with no database record is the book’s record; a newer plain one wins, an older loses', async () => {
+    for (const [stored, left, wins] of [
+      [null, { ...edited('disk-1', 'Left', 5), held: true }, 'Left'],
+      [edited('disk-1', 'Stored', 1), edited('disk-1', 'Left', 5), 'Left'],
+      [edited('disk-1', 'Stored', 9), edited('disk-1', 'Left', 5), 'Stored'],
+    ] as const) {
+      const { map, local, host } = world()
+      if (stored !== null) map.set(KEY, stored)
+      leave(local, KEY, left)
+      await recoverJournal(host)
+      expect(vi.mocked(host.apply).mock.calls[0]?.[0].title).toBe(wins)
+      expect(getJournalQuestion()).toBeNull()
+      clearJournalQuestion()
+    }
+  })
+
+  it('a record of a page that could not name its folder is never applied: it is asked about', async () => {
+    const { map, local, host } = world()
+    leave(local, LOOSE, edited('disk-1', 'Loose', 3))
+    await recoverJournal(host)
+    expect(host.apply).not.toHaveBeenCalled()
+    expect(map.has(FOUND(3))).toBe(true)
+    expect(local.length).toBe(0)
+    expect(getJournalQuestion()).not.toBeNull()
+  })
+
+  it('a folder not named yet: the check waits for its key; a database that failed reads the leave record only', async () => {
+    const { map, local, host } = world()
+    map.set(KEY, edited('disk-1', 'Database'))
+    let name: (key: string) => void = () => undefined
+    const keyReady = new Promise<string>((resolve) => {
+      name = resolve
+    })
+    const done = recoverJournal({ ...host, key: LOOSE, keyReady })
+    expect(host.journal.openedKey()).toBe(LOOSE)
+    name(KEY)
+    await done
+    expect(host.journal.openedKey()).toBe(KEY)
+    expect(vi.mocked(host.apply).mock.calls[0]?.[0].title).toBe('Database')
+
+    const other = world()
+    other.map.set(KEY, edited('disk-1', 'Database'))
+    leave(other.local, LOOSE, edited('disk-1', 'Leave'))
+    await recoverJournal({
+      ...other.host,
+      key: LOOSE,
+      keyReady: Promise.resolve(LOOSE),
+    })
+    expect(vi.mocked(other.host.apply).mock.calls[0]?.[0].title).toBe('Leave')
+    expect(local.length).toBe(0)
+  })
+
+  it('the check of a book left already never releases the book open now', async () => {
+    const { map, reads, doc, host } = world()
+    let answer: () => void = () => undefined
+    reads.get = (key) =>
+      new Promise((resolve) => {
+        answer = () => {
+          resolve(map.get(key))
+        }
+      })
+    const first = recoverJournal(host)
+    await Promise.resolve()
+    // The next book opens (its own check holds the journal).
+    host.journal.open('lib/b2', 'b1', 'disk-1', 0)
+    answer()
+    await first
+    doc.generation = 1
+    host.journal.edited()
+    await host.journal.idle()
+    expect(map.size).toBe(0)
+    expect(host.apply).not.toHaveBeenCalled()
+  })
+
+  it('a value of another version under the book’s key is kept aside and the person told; the key is free for edits', async () => {
+    const { map, host, said } = world()
+    map.set(KEY, { version: 2, bookId: 'b1', book: '{}', at: 4 })
+    await recoverJournal(host)
+    await host.journal.idle()
+    expect(map.has(KEY)).toBe(false)
+    expect([...map.keys()].some((k) => k.startsWith(`aside:${KEY}:`))).toBe(
+      true,
+    )
+    expect(said).toEqual([OTHER_VERSION_KEPT])
+    expect(host.apply).not.toHaveBeenCalled()
+  })
+
+  it('a record whose book this build cannot read (a newer schema) is kept aside, never dropped', async () => {
+    const { map, host, said } = world()
+    const record = { ...edited('disk-1'), book: '{' }
+    map.set(KEY, record)
+    await recoverJournal(host)
+    await host.journal.idle()
+    expect([...map.entries()]).toEqual([[asideKey(KEY, 1), record]])
+    expect(said).toEqual([OTHER_VERSION_KEPT])
+  })
+
+  it('a set-aside record this build cannot read stays where it is; the person is told once', async () => {
+    for (const unread of [{ version: 2 }, { ...edited('disk-0'), book: '{' }]) {
+      const { map, host, said } = world()
+      map.set(FOUND(), unread)
+      await recoverJournal(host)
+      await host.journal.idle()
+      expect([...map.entries()]).toEqual([[FOUND(), unread]])
+      expect(said).toEqual([OTHER_VERSION_KEPT])
+      expect(getJournalQuestion()).toBeNull()
+    }
   })
 
   it('a book of 20,000 photos recovers its last edit with its full tray', async () => {
@@ -247,6 +497,7 @@ describe('the question store', () => {
       title: 'Lake',
       keep: () => Promise.resolve(),
       discard: () => Promise.resolve(),
+      dismiss: () => undefined,
     }
     askJournalQuestion(question)
     expect(getJournalQuestion()).toBe(question)
@@ -262,7 +513,7 @@ describe('the question store', () => {
 
 describe('a closed book on the shelf', () => {
   it('Duplicate takes the record only when it follows from the file', async () => {
-    const { map, disk, journal } = world()
+    const { map, local, disk, journal } = world()
     expect(await journaledBook(journal, KEY, disk, 'disk-1')).toBe(disk)
     map.set(KEY, edited('disk-0'))
     expect(await journaledBook(journal, KEY, disk, 'disk-1')).toBe(disk)
@@ -271,6 +522,37 @@ describe('a closed book on the shelf', () => {
     )
     map.set(KEY, { ...edited('disk-0'), book: '{' })
     expect(await journaledBook(journal, KEY, disk, 'disk-0')).toBe(disk)
+    // A newer leave record wins; an older one does not.
+    map.set(KEY, edited('disk-0', 'Stored', 5))
+    leave(local, KEY, edited('disk-0', 'Left', 9))
+    expect((await journaledBook(journal, KEY, disk, 'disk-0')).title).toBe(
+      'Left',
+    )
+    leave(local, KEY, edited('disk-0', 'Left', 2))
+    expect((await journaledBook(journal, KEY, disk, 'disk-0')).title).toBe(
+      'Stored',
+    )
+    map.delete(KEY)
+    expect((await journaledBook(journal, KEY, disk, 'disk-0')).title).toBe(
+      'Left',
+    )
+  })
+
+  it('a database that does not answer: Duplicate takes the file, a rename leaves the record', async () => {
+    vi.useFakeTimers()
+    try {
+      const { map, reads, disk, journal } = world()
+      map.set(KEY, edited('disk-0'))
+      reads.get = () => new Promise(() => undefined)
+      const duplicate = journaledBook(journal, KEY, disk, 'disk-0')
+      const rename = retitleJournal(journal, KEY, disk, 'New', 'disk-0', 'd2')
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(await duplicate).toBe(disk)
+      await rename
+      expect(titleOf(map.get(KEY))).toBe('Edited')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a rename gives a record that follows from the file the new title and the renamed file as its base', async () => {
