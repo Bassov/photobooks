@@ -210,17 +210,16 @@ describe('the edit journal keeps one kind of set-aside record', () => {
     expect(local.getItem(LEFT(KEY))).toBe(other)
   })
 
-  it('a database value of another version that cannot be moved stays when the leave record that holds the disk’s content goes', async () => {
-    const { db, local, doc, host } = world()
+  it('a database value of another version that cannot be moved stays when a newer leave record is set aside', async () => {
+    const { db, local, host } = world()
     const other = { version: 2, bookId: 'b1', book: '{}', at: 9 }
     db.s.failing = (key) => key.startsWith('found:') && key !== foundKey(KEY, 5)
     db.map.set(KEY, other)
-    local.setItem(
-      LEFT(KEY),
-      JSON.stringify(journalRecord(doc.book, 'disk-1', null, 5)),
-    )
+    local.setItem(LEFT(KEY), JSON.stringify(edited('disk-0', 'Left', 5)))
     await recoverJournal(host)
+    // The disk moved on: the leave record goes under found:, the unmoved value stays.
     expect(host.apply).not.toHaveBeenCalled()
+    expect(db.map.get(foundKey(KEY, 5))).toBeDefined()
     expect(db.map.get(KEY)).toEqual(other)
   })
 
