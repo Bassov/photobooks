@@ -319,6 +319,8 @@ describe('recoverJournal', () => {
     doc.generation = 1
     host.journal.edited()
     await host.journal.idle()
+    // The leave still keeps the edit in `localStorage` (held: it never shadows the record it could not read).
+    expect(host.journal.keepAtLeave()).toBe(true)
     host.journal.saved('b1', 1, 'disk-2')
     await host.journal.idle()
     expect([...map.entries()]).toEqual([[KEY, old]])
@@ -541,6 +543,25 @@ describe('recoverJournal', () => {
       await w.host.journal.idle()
     }
 
+    it('a held leave record set aside goes from localStorage at once, also when the book’s own record cannot be written', async () => {
+      const w = world()
+      w.map.set(KEY, edited('disk-1', 'In the database', 1))
+      leave(w.local, KEY, {
+        ...edited('disk-1', 'At the leave', 5),
+        held: true,
+      })
+      vi.mocked(w.host.apply).mockImplementation((book) => {
+        w.doc.book = book
+        w.doc.generation = 1
+      })
+      w.writes.put = (key) =>
+        key === KEY ? Promise.reject(new Error('full')) : Promise.resolve()
+      await recoverJournal(w.host)
+      await w.host.journal.idle()
+      expect(w.map.has(FOUND(5))).toBe(true)
+      expect(w.local.length).toBe(0)
+    })
+
     for (const [how, fail] of Object.entries(failures)) {
       describe(`a put that ${how}`, () => {
         it('moved on: the database record stays, later edits and saves never put over or delete it', async () => {
@@ -552,6 +573,10 @@ describe('recoverJournal', () => {
           expect(getJournalQuestion()).toBeNull()
           await editAndSave(w)
           expect(w.map.get(KEY)).toEqual(old)
+          // The record was the database's: the leave's `localStorage` key is free for a later edit.
+          w.doc.generation = 2
+          expect(w.host.journal.keepAtLeave()).toBe(true)
+          w.local.clear()
           await nextOpenAsksOnce(w)
           expect(w.map.has(KEY)).toBe(false)
         })
