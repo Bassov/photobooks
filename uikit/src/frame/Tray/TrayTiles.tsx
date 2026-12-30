@@ -1,4 +1,15 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react"
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react"
 import { Collection, GridListSection, Virtualizer, type Key, type Selection } from "react-aria-components"
 import { PhotoTile, PhotoTiles, type TilePictures } from "../../ui/PhotoTile/PhotoTile"
 import { StripLayout, type StripLayoutOptions } from "./stripLayout"
@@ -110,6 +121,86 @@ function placesOf(n: number): readonly Place[] {
   return PLACES.slice(0, n)
 }
 
+/** What the strip's parts draw: its photos, its places and every value a row reads besides its photo. */
+interface StripParts {
+  unplaced: readonly TrayPhoto[]
+  placed: readonly TrayPhoto[]
+  placeItems: readonly Place[]
+  pictures: TilePictures | undefined
+  reading: boolean
+  /** `reading` for the rows' pop-in, a transition behind it. */
+  arriving: boolean
+  initial: ReadonlySet<string>
+  placing: TrayTilesProps["placing"]
+  sources: readonly string[] | undefined
+  leaving: readonly string[] | undefined
+  forcedHover: string | null
+}
+
+const StripPartsContext = createContext<StripParts | null>(null)
+
+/** The strip's parts and their rows, from the strip's context: a portion of a read changes the context alone, so it
+ *  draws these and React Aria's collection, and the grid, its layout and its drawn rows once, for the new collection
+ *  (not first for the old one with the new props, and again for the new one: the drawn rows each count every key
+ *  of the collection for their `aria-rowindex`). */
+function StripSections() {
+  const parts = useContext(StripPartsContext)
+  if (parts === null) return null
+  const { unplaced, placed, placeItems, pictures, reading, arriving, initial, placing, sources, leaving, forcedHover } =
+    parts
+  const gone = (id: string) => leaving?.includes(id) ?? false
+  return [unplaced, placed]
+    .filter((part) => part.length > 0 || (part === unplaced && placeItems.length > 0))
+    .map((part, i) => (
+      <GridListSection
+        key={part === placed ? "placed" : "unplaced"}
+        id={part === placed ? "placed" : "unplaced"}
+        aria-label={reading ? "Read" : part === placed ? "Placed" : "Unplaced"}
+        className="pk-tray-sec"
+        // the part after the first opens with the divider
+        data-after={i > 0 ? "" : undefined}
+      >
+        {/* a row is cached per photo: a portion of new photos draws only the new rows; every value a row reads
+            besides its photo is a dependency, or the cached rows go stale */}
+        <Collection items={part} dependencies={[arriving, initial, placing, sources, leaving, forcedHover, pictures]}>
+          {(p) => (
+            <PhotoTile
+              id={p.id}
+              src={p.src}
+              pictures={pictures}
+              ratio={p.ratio}
+              alt={p.alt}
+              {...(p.tone === undefined ? {} : { tone: p.tone })}
+              status={p.missing ? "missing" : placing && !placing.unplacedIn && !p.placed ? "arriving" : "ready"}
+              // a missing tile keeps its place among the placed: no tick, full opacity (Studio `31` row 6)
+              placed={p.placed && !p.missing}
+              data-photo={p.id}
+              {...classOf(
+                arriving && !initial.has(p.id)
+                  ? "pk-tray-arrive"
+                  : sources?.includes(p.id)
+                    ? "pk-tray-source"
+                    : gone(p.id)
+                      ? "pk-tray-leave"
+                      : placing?.landed.includes(p.id)
+                        ? "pk-tray-landed"
+                        : undefined,
+              )}
+              {...(forcedHover === p.id ? { "data-force": "hover" } : {})}
+            />
+          )}
+        </Collection>
+        {part === unplaced ? (
+          // each place is disabled on its own row: a `disabledKeys` list, new with each portion, made the
+          // collection's selection anew
+          <Collection items={placeItems}>
+            {(p) => <PhotoTile id={p.id} ratio={PLACE_RATIO} alt="Still to come" status="arriving" isDisabled />}
+          </Collection>
+        ) : null}
+      </GridListSection>
+    ))
+}
+
 /** The tray's strip: its photos as tiles in the unplaced and placed parts (spec 4.2). Virtualized: React Aria's
  *  collection holds every photo (the keys, a Shift run, Home and End, the count assistive tech reads,
  *  `aria-rowcount`), while only the tiles in the view and near it are drawn (`StripLayout`): a strip of a thousand
@@ -130,7 +221,25 @@ export const TrayTiles = memo(function TrayTiles({
   forcedHover,
 }: TrayTilesProps) {
   const placeItems = useMemo(() => placesOf(places), [places])
-  const gone = (id: string) => leaving?.includes(id) ?? false
+  // a read's end takes the pop-in off every tile it read, thousands of rows made again: drawn as a transition, in
+  // slices, never in one task with the run's end
+  const arriving = useDeferredValue(reading)
+  const parts = useMemo<StripParts>(
+    () => ({
+      unplaced,
+      placed,
+      placeItems,
+      pictures,
+      reading,
+      arriving,
+      initial,
+      placing,
+      sources,
+      leaving,
+      forcedHover,
+    }),
+    [unplaced, placed, placeItems, pictures, reading, arriving, initial, placing, sources, leaving, forcedHover],
+  )
   const strip = useRef<HTMLDivElement>(null)
   const tileH = useTileHeight(strip)
   // one function for good, reading the strip's current photos: a portion changes the collection, which lays the
@@ -149,85 +258,43 @@ export const TrayTiles = memo(function TrayTiles({
     () => ({ tileH, ratioOf, leaving: leavingKeys }),
     [tileH, ratioOf, leavingKeys],
   )
-  return (
-    <Virtualizer layout={StripLayout} layoutOptions={layoutOptions}>
-    <PhotoTiles
-      ref={strip}
-      aria-label="Photo strip"
-      className="pk-tray-strip"
-      // the tiles after a leaving one slide into its place as it narrows (Tray.css)
-      data-leaving={leavingKeys.size > 0 ? "" : undefined}
-      // choosing is a selection that never stands: it is taken as the press starts, before the strip scrolls
-      // a tile half in view into view (an action, taken on release, would be lost to that scroll). Toggle while
-      // choosing: a replace selection follows the keyboard focus, so Tab or an arrow would place the tile it
-      // lands on; a toggle is taken only by a press (a pointer as it starts, Enter or Space)
-      selectionMode={onChoose ? "single" : "multiple"}
-      selectionBehavior={onChoose ? "toggle" : "replace"}
-      selectedKeys={onChoose ? NONE : selected}
-      onSelectionChange={(keys) => {
-        if (!onChoose) {
-          onPicked(keys)
-          return
-        }
-        const key = keys === "all" ? undefined : keys.values().next().value
-        if (key !== undefined) onChoose(String(key))
-      }}
-    >
-      {[unplaced, placed]
-        .filter((part) => part.length > 0 || (part === unplaced && places > 0))
-        .map((part, i) => (
-          <GridListSection
-            key={part === placed ? "placed" : "unplaced"}
-            id={part === placed ? "placed" : "unplaced"}
-            aria-label={reading ? "Read" : part === placed ? "Placed" : "Unplaced"}
-            className="pk-tray-sec"
-            // the part after the first opens with the divider
-            data-after={i > 0 ? "" : undefined}
-          >
-            {/* a row is cached per photo: a portion of new photos draws only the new rows; every value a row reads
-                besides its photo is a dependency, or the cached rows go stale */}
-            <Collection
-              items={part}
-              dependencies={[reading, initial, placing, sources, leaving, forcedHover, pictures]}
-            >
-              {(p) => (
-              <PhotoTile
-                id={p.id}
-                src={p.src}
-                pictures={pictures}
-                ratio={p.ratio}
-                alt={p.alt}
-                {...(p.tone === undefined ? {} : { tone: p.tone })}
-                status={p.missing ? "missing" : placing && !placing.unplacedIn && !p.placed ? "arriving" : "ready"}
-                // a missing tile keeps its place among the placed: no tick, full opacity (Studio `31` row 6)
-                placed={p.placed && !p.missing}
-                data-photo={p.id}
-                {...classOf(
-                  reading && !initial.has(p.id)
-                    ? "pk-tray-arrive"
-                    : sources?.includes(p.id)
-                      ? "pk-tray-source"
-                      : gone(p.id)
-                        ? "pk-tray-leave"
-                        : placing?.landed.includes(p.id)
-                          ? "pk-tray-landed"
-                          : undefined,
-                )}
-                {...(forcedHover === p.id ? { "data-force": "hover" } : {})}
-              />
-              )}
-            </Collection>
-            {part === unplaced ? (
-              // each place is disabled on its own row: a `disabledKeys` list, new with each portion, made the
-              // collection's selection anew
-              <Collection items={placeItems}>
-                {(p) => <PhotoTile id={p.id} ratio={PLACE_RATIO} alt="Still to come" status="arriving" isDisabled />}
-              </Collection>
-            ) : null}
-          </GridListSection>
-        ))}
-    </PhotoTiles>
-    </Virtualizer>
+  const onSelectionChange = useCallback(
+    (keys: Selection) => {
+      if (!onChoose) {
+        onPicked(keys)
+        return
+      }
+      const key = keys === "all" ? undefined : keys.values().next().value
+      if (key !== undefined) onChoose(String(key))
+    },
+    [onChoose, onPicked],
   )
+  const isLeaving = leavingKeys.size > 0
+  // the grid stays the same element while only its parts change (`StripSections`, from the context)
+  const grid = useMemo(
+    () => (
+      <Virtualizer layout={StripLayout} layoutOptions={layoutOptions}>
+        <PhotoTiles
+          ref={strip}
+          aria-label="Photo strip"
+          className="pk-tray-strip"
+          // the tiles after a leaving one slide into its place as it narrows (Tray.css)
+          data-leaving={isLeaving ? "" : undefined}
+          // choosing is a selection that never stands: it is taken as the press starts, before the strip scrolls
+          // a tile half in view into view (an action, taken on release, would be lost to that scroll). Toggle while
+          // choosing: a replace selection follows the keyboard focus, so Tab or an arrow would place the tile it
+          // lands on; a toggle is taken only by a press (a pointer as it starts, Enter or Space)
+          selectionMode={onChoose ? "single" : "multiple"}
+          selectionBehavior={onChoose ? "toggle" : "replace"}
+          selectedKeys={onChoose ? NONE : selected}
+          onSelectionChange={onSelectionChange}
+        >
+          <StripSections />
+        </PhotoTiles>
+      </Virtualizer>
+    ),
+    [layoutOptions, isLeaving, onChoose, selected, onSelectionChange],
+  )
+  return <StripPartsContext.Provider value={parts}>{grid}</StripPartsContext.Provider>
 }, sameTiles)
 
