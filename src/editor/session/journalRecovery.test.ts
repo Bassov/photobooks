@@ -55,11 +55,15 @@ function memoryLocal(): Storage {
 function world() {
   const map = new Map<string, unknown>()
   const reads = { get: (key: string) => Promise.resolve(map.get(key)) }
+  /** Each put waits for this first (a full or slow database). */
+  const writes: { put: (key: string) => Promise<void> } = {
+    put: () => Promise.resolve(),
+  }
   const store: JournalStore = {
     get: (key) => reads.get(key),
-    put: (key, record) => {
+    put: async (key, record) => {
+      await writes.put(key)
       map.set(key, record)
-      return Promise.resolve()
     },
     del: (key) => {
       map.delete(key)
@@ -94,7 +98,7 @@ function world() {
     ),
     say: (text) => said.push(text),
   }
-  return { map, reads, local, doc, disk, journal, host, said }
+  return { map, reads, writes, local, doc, disk, journal, host, said }
 }
 
 const edited = (base: string | null, title = 'Edited', at = 1): JournalRecord =>
@@ -489,6 +493,140 @@ describe('recoverJournal', () => {
     expect(host.apply).not.toHaveBeenCalled()
     expect(getJournalQuestion()).toBeNull()
     expect(map.has(KEY)).toBe(true)
+  })
+
+  describe('a record goes from where it was only once its found: or aside: write has committed', () => {
+    type World = ReturnType<typeof world>
+    const LEFT = `photobooks:journal:${KEY}`
+    const setsAside = (key: string) =>
+      key.startsWith('found:') || key.startsWith('aside:')
+    const failures = {
+      'throws (a full database)': () =>
+        Promise.reject(new DOMException('full', 'QuotaExceededError')),
+      'is slower than a second': () =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 1_200)
+        }),
+    }
+
+    /** The open check with every found:/aside: put failing as `fail` says; the check gives a slow one up after a second. */
+    async function recoverWith(w: World, fail: () => Promise<void>) {
+      vi.useFakeTimers()
+      w.writes.put = (key) => (setsAside(key) ? fail() : Promise.resolve())
+      const done = recoverJournal(w.host)
+      await vi.advanceTimersByTimeAsync(1_100)
+      await done
+    }
+
+    /** An edit and its save in the open that could not set the record aside. */
+    async function editAndSave(w: World) {
+      w.doc.book = { ...w.doc.book, title: 'Later' }
+      w.doc.generation = 1
+      w.host.journal.edited()
+      await vi.advanceTimersByTimeAsync(10)
+      w.host.journal.saved('b1', 1, 'disk-2')
+      await vi.advanceTimersByTimeAsync(10)
+    }
+
+    /** The next open, with a database that works (a slow put has committed by then): it asks once. */
+    async function nextOpenAsksOnce(w: World) {
+      await vi.advanceTimersByTimeAsync(200)
+      vi.useRealTimers()
+      w.writes.put = () => Promise.resolve()
+      await recoverJournal(w.host)
+      const asked = getJournalQuestion()
+      expect(asked).not.toBeNull()
+      await asked?.discard()
+      expect(getJournalQuestion()).toBeNull()
+      await w.host.journal.idle()
+    }
+
+    for (const [how, fail] of Object.entries(failures)) {
+      describe(`a put that ${how}`, () => {
+        it('moved on: the database record stays, later edits and saves never put over or delete it', async () => {
+          const w = world()
+          const old = edited('disk-0')
+          w.map.set(KEY, old)
+          await recoverWith(w, fail)
+          expect(w.map.get(KEY)).toEqual(old)
+          expect(getJournalQuestion()).toBeNull()
+          await editAndSave(w)
+          expect(w.map.get(KEY)).toEqual(old)
+          await nextOpenAsksOnce(w)
+          expect(w.map.has(KEY)).toBe(false)
+        })
+
+        it('moved on, the newer record a leave’s: its localStorage record stays, never cleared or written over', async () => {
+          const w = world()
+          const stored = edited('disk-0', 'Stored', 1)
+          w.map.set(KEY, stored)
+          leave(w.local, KEY, edited('disk-0', 'Left', 5))
+          const before = w.local.getItem(LEFT)
+          await recoverWith(w, fail)
+          expect(w.local.getItem(LEFT)).toBe(before)
+          await editAndSave(w)
+          w.doc.generation = 2
+          expect(w.host.journal.keepAtLeave()).toBe(false)
+          expect(w.local.getItem(LEFT)).toBe(before)
+          expect(w.map.get(KEY)).toEqual(stored)
+          await nextOpenAsksOnce(w)
+          expect(w.local.getItem(LEFT)).toBeNull()
+        })
+
+        it('a held leave record: its localStorage copy stays (the database’s record is applied); the next open asks', async () => {
+          const w = world()
+          w.map.set(KEY, edited('disk-1', 'In the database', 1))
+          leave(w.local, KEY, {
+            ...edited('disk-1', 'At the leave', 5),
+            held: true,
+          })
+          const before = w.local.getItem(LEFT)
+          // As the editor applies it: an unsaved edit.
+          vi.mocked(w.host.apply).mockImplementation((book) => {
+            w.doc.book = book
+            w.doc.generation = 1
+          })
+          await recoverWith(w, fail)
+          expect(w.doc.book.title).toBe('In the database')
+          expect(getJournalQuestion()).toBeNull()
+          await vi.advanceTimersByTimeAsync(10)
+          expect(w.local.getItem(LEFT)).toBe(before)
+          // A later edit the database has not confirmed: the leave never writes it over the held record.
+          w.doc.generation = 2
+          expect(w.host.journal.keepAtLeave()).toBe(false)
+          expect(w.local.getItem(LEFT)).toBe(before)
+          await nextOpenAsksOnce(w)
+          expect(w.local.getItem(LEFT)).toBeNull()
+        })
+
+        it('a record of a page that could not name its folder stays under its key; the next open asks', async () => {
+          const w = world()
+          leave(w.local, LOOSE, edited('disk-1', 'Loose', 3))
+          const before = w.local.getItem(`photobooks:journal:${LOOSE}`)
+          await recoverWith(w, fail)
+          expect(getJournalQuestion()).toBeNull()
+          await editAndSave(w)
+          expect(w.local.getItem(`photobooks:journal:${LOOSE}`)).toBe(before)
+          await nextOpenAsksOnce(w)
+          expect(w.local.length).toBe(0)
+        })
+
+        it('a value this build cannot read stays under the book’s key, never written over by later edits', async () => {
+          for (const value of [
+            { version: 2, bookId: 'b1', book: '{}', at: 4 },
+            { ...edited('disk-1'), book: '{' },
+          ]) {
+            const w = world()
+            w.map.set(KEY, value)
+            await recoverWith(w, fail)
+            expect(w.said).toEqual([OTHER_VERSION_KEPT])
+            await editAndSave(w)
+            expect(w.map.get(KEY)).toEqual(value)
+            vi.useRealTimers()
+          }
+        })
+      })
+    }
   })
 
   it('a book of 20,000 photos recovers its last edit with its full tray', async () => {

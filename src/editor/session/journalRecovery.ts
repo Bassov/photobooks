@@ -63,6 +63,7 @@ export async function recoverJournal(host: JournalRecoveryHost): Promise<void> {
     host.generation(),
   )
   let mode: ReleaseMode = 'none'
+  let keepLocal = false
   try {
     const key = await host.keyReady
     if (!journal.isOpen(token) || !host.stillOpen()) {
@@ -77,10 +78,22 @@ export async function recoverJournal(host: JournalRecoveryHost): Promise<void> {
       return
     }
     // A database that did not answer: every record stays as it is, none is written over.
-    mode = taken.read ? await decide(host, key, taken, openedUsed) : 'blind'
+    if (taken.read) {
+      const decided = await decide(host, key, taken, openedUsed)
+      mode = decided.mode
+      keepLocal = decided.keepLocal
+    } else {
+      mode = 'blind'
+    }
   } finally {
-    journal.release(token, mode)
+    journal.release(token, mode, keepLocal)
   }
+}
+
+/** How the check ended; `keepLocal`: the `localStorage` record under the key could not be set aside. */
+interface Decided {
+  mode: ReleaseMode
+  keepLocal: boolean
 }
 
 type ReadRecords = Extract<TakenRecords, { read: true }>
@@ -91,25 +104,41 @@ async function decide(
   key: string,
   taken: ReadRecords,
   openedUsed: string,
-): Promise<ReleaseMode> {
+): Promise<Decided> {
   const { journal } = host
   const ask: FoundRecord[] = taken.found.filter((f) => f.record !== null)
   const seen = { other: taken.found.length > ask.length }
-  const setAsk = async (record: JournalRecord) => {
-    await journal.park(key, record)
-    ask.unshift({ key: foundKey(key, record.at), record })
+  // A record whose `found:` or `aside:` write did not commit keeps its
+  // source: the database's (this open goes blind) or the leave's (this open
+  // never clears or writes over it); the next open asks again.
+  const kept = { database: false, local: false }
+  const setAsk = async (record: JournalRecord): Promise<boolean> => {
+    if (!(await journal.park(key, record))) {
+      return false
+    }
+    const found = foundKey(key, record.at)
+    if (!ask.some((f) => f.key === found)) {
+      ask.unshift({ key: found, record })
+    }
+    return true
   }
   if (taken.foreign !== undefined) {
-    await journal.setAside(key, taken.foreign, Date.now())
+    kept.database = !(await journal.setAside(key, taken.foreign, Date.now()))
     seen.other = true
   }
-  const live = await newestOnOpen(host, key, taken, setAsk)
+  const { live, local } = await newestOnOpen(host, key, taken, setAsk, kept)
   let mode: ReleaseMode = 'none'
   if (live !== null) {
     const current = host.book()
     const joined = recordedBook(live, current)
+    const keepSource = () => {
+      kept.database = true
+      kept.local ||= local
+    }
     if (joined === null) {
-      await journal.setAside(key, live, live.at)
+      if (!(await journal.setAside(key, live, live.at))) {
+        keepSource()
+      }
       seen.other = true
     } else if (sameContent(joined, current)) {
       await journal.dropLive(key)
@@ -123,8 +152,11 @@ async function decide(
       mode = 'kept'
     } else {
       // The disk wins: nothing is written over it; the record waits for the answer.
-      await setAsk(live)
-      await journal.dropLive(key)
+      if (await setAsk(live)) {
+        await journal.dropLive(key)
+      } else {
+        keepSource()
+      }
     }
   }
   if (seen.other) {
@@ -133,7 +165,7 @@ async function decide(
   if (host.stillOpen()) {
     askNext(host, ask)
   }
-  return mode
+  return { mode: kept.database ? 'blind' : mode, keepLocal: kept.local }
 }
 
 /**
@@ -146,25 +178,30 @@ async function newestOnOpen(
   host: JournalRecoveryHost,
   key: string,
   taken: ReadRecords,
-  setAsk: (record: JournalRecord) => Promise<void>,
-): Promise<JournalRecord | null> {
+  setAsk: (record: JournalRecord) => Promise<boolean>,
+  kept: { local: boolean },
+): Promise<{ live: JournalRecord | null; local: boolean }> {
   let live = taken.live
+  let local = false
   const { left, loose } = taken
   if (left !== null) {
-    if (live === null) {
+    if (live === null || (!taken.leftHeld && left.at > live.at)) {
       live = left
+      local = true
     } else if (taken.leftHeld) {
-      await setAsk(left)
-      host.journal.clearLocal(key)
-    } else if (left.at > live.at) {
-      live = left
+      // Its `localStorage` copy goes only once the database holds it.
+      if (await setAsk(left)) {
+        host.journal.clearLocal(key)
+      } else {
+        kept.local = true
+      }
     }
   }
-  if (loose !== null) {
-    await setAsk(loose)
+  if (loose !== null && (await setAsk(loose))) {
+    // The unknown-folder key is never this open's: a record not set aside just stays.
     host.journal.clearLocal(host.looseKey)
   }
-  return live
+  return { live, local }
 }
 
 /** The newest record set aside is asked about; once answered, the next one. */

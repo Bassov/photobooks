@@ -231,9 +231,11 @@ export interface EditJournal {
   /**
    * The open's check is done. `kept`: a record taken stays (it is replaced
    * next); `blind`: the database's record was not read, so this open never
-   * writes or deletes it.
+   * writes or deletes it. `keepLocal`: the `localStorage` record under the
+   * open's key could not be set aside, so this open never clears it or
+   * writes over it.
    */
-  release: (open: JournalOpen, mode: ReleaseMode) => void
+  release: (open: JournalOpen, mode: ReleaseMode, keepLocal?: boolean) => void
   edited: () => void
   /** The key of the book the journal follows now; null: none yet. */
   openedKey: () => string | null
@@ -255,14 +257,21 @@ export interface EditJournal {
     bookId: string,
     options: { wait: boolean; loose?: string },
   ) => Promise<TakenRecords>
-  /** Set a record aside for the question, under a key of its own. */
-  park: (key: string, record: JournalRecord) => Promise<void>
+  /**
+   * Set a record aside for the question, under a key of its own; true once
+   * that write has committed (false: failed or not ended in time, so the
+   * record's source must stay).
+   */
+  park: (key: string, record: JournalRecord) => Promise<boolean>
   /** The book's record goes from the database and `localStorage`. */
   dropLive: (key: string) => Promise<void>
   /** A record set aside goes (`foundKey`). */
   dropFound: (found: string) => Promise<void>
-  /** A value this build cannot read moves to a key nothing overwrites; the book's key is free again. */
-  setAside: (key: string, value: unknown, at: number) => Promise<void>
+  /**
+   * A value this build cannot read moves to a key nothing overwrites; the
+   * book's key is free again. True once both writes have committed.
+   */
+  setAside: (key: string, value: unknown, at: number) => Promise<boolean>
   /** A `localStorage` record goes (one taken under another key). */
   clearLocal: (key: string) => void
   /** Replace a closed book's record (a rename on the shelf). */
@@ -310,6 +319,8 @@ interface OpenBook extends JournalOpen {
   held: boolean
   /** The database's record was not read: this open never writes or deletes it. */
   blind: boolean
+  /** The `localStorage` record under the key was not set aside: this open leaves it as it is. */
+  keepLocal: boolean
   closed: boolean
 }
 
@@ -328,13 +339,37 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
   // Each queued step waits at most OP_WAIT_MS: a database that never answers
   // never holds a delete, a rename or a duplicate (IndexedDB still runs the
   // writes on one store in the order they were made).
-  function enqueue(op: () => Promise<void>): Promise<void> {
+  function attempt(op: () => Promise<void>): Promise<boolean> {
     const next = chain
-      .then(() => bounded(op(), undefined))
-      .then(() => undefined)
-      .catch(() => undefined)
-    chain = next
+      .then(() =>
+        bounded(
+          op().then(() => true),
+          false,
+        ),
+      )
+      .catch(() => false)
+    chain = next.then(() => undefined)
     return next
+  }
+
+  function enqueue(op: () => Promise<void>): Promise<void> {
+    return attempt(op).then(() => undefined)
+  }
+
+  /** The database, or a throw: a record set aside without one is not set aside. */
+  function storeOrThrow(): JournalStore {
+    const store = deps.store()
+    if (store === null) {
+      throw new Error('no journal database')
+    }
+    return store
+  }
+
+  /** The open's own `localStorage` record goes, unless it could not be set aside. */
+  function clearOwnLeave(s: OpenBook): void {
+    if (!s.keepLocal) {
+      clearFallback(s.key)
+    }
   }
 
   function clearFallback(key: string): void {
@@ -378,7 +413,7 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
     if (generation <= s.savedGen) {
       // The disk has every edit: a leave's `localStorage` record goes (with
       // or without a database that works).
-      clearFallback(s.key)
+      clearOwnLeave(s)
     }
     const store = s.blind || !inDatabase(s.key) ? null : deps.store()
     if (store === null) {
@@ -406,7 +441,7 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
         return
       }
       if (open === s) {
-        clearFallback(s.key)
+        clearOwnLeave(s)
       }
     } catch {
       // Full, blocked or gone: editing and the disk go on; it is tried again in a while.
@@ -499,6 +534,7 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
         recordPending: null,
         held: true,
         blind: false,
+        keepLocal: false,
         closed: false,
       }
       open = next
@@ -510,7 +546,7 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
       }
     },
     isOpen: (token) => open === token,
-    release(token, mode) {
+    release(token, mode, keepLocal = false) {
       const s = open
       if (s !== token) {
         // The check of a book left already: the book open now has its own.
@@ -518,6 +554,7 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
       }
       s.held = false
       s.blind = mode === 'blind'
+      s.keepLocal = keepLocal
       if (mode === 'kept') {
         s.recordGen = -1
       }
@@ -571,7 +608,13 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
       const s = open
       const store = deps.fallback()
       const { book } = deps.current()
-      if (s === null || store === null || book.id !== s.bookId) {
+      if (
+        s === null ||
+        store === null ||
+        book.id !== s.bookId ||
+        // The record there could not be set aside: it is never written over.
+        s.keepLocal
+      ) {
         return false
       }
       const record = journalRecord(book, s.base, s.pending, now())
@@ -609,8 +652,8 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
       }
     },
     park(key, record) {
-      return enqueue(async () => {
-        await deps.store()?.put(foundKey(key, record.at), record)
+      return attempt(async () => {
+        await storeOrThrow().put(foundKey(key, record.at), record)
       })
     },
     dropLive(key) {
@@ -627,12 +670,10 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
       })
     },
     setAside(key, value, at) {
-      return enqueue(async () => {
-        const store = deps.store()
-        if (store !== null) {
-          await store.put(asideKey(key, at), value)
-          await store.del(key)
-        }
+      return attempt(async () => {
+        const store = storeOrThrow()
+        await store.put(asideKey(key, at), value)
+        await store.del(key)
       })
     },
     clearLocal: clearFallback,

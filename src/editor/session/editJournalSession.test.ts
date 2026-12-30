@@ -52,6 +52,8 @@ function memoryJournal() {
     gate: (): Promise<void> => Promise.resolve(),
     /** Each read of the folder names waits for this first (a folder not named yet). */
     folders: (): Promise<void> => Promise.resolve(),
+    /** Each put of a record set aside (`found:`) waits for this first (a database that fills up). */
+    found: (): Promise<void> => Promise.resolve(),
   }
   const store: JournalStore = {
     get: async (key) => {
@@ -60,6 +62,9 @@ function memoryJournal() {
     },
     put: async (key, record) => {
       await gate()
+      if (key.startsWith('found:')) {
+        await reads.found()
+      }
       if (key === FOLDERS_KEY) {
         folders = structuredClone(record)
         return
@@ -480,6 +485,35 @@ describe('edit journal in the session', () => {
         expect(getProjectSessionSnapshot().dirty).toBe(false)
       })
     }
+
+    it('a database too full to set the record aside: the record stays, editing and the disk go on; the next open asks', async () => {
+      const { world, id } = await editedThenKilled()
+      const record = world.journal.map.get(world.journal.key(id))
+      await cases[0]?.[1](world, id)
+      world.journal.reads.found = () =>
+        Promise.reject(new DOMException('full', 'QuotaExceededError'))
+      await live(world, 10)
+      await openBook(id)
+      edit('After')
+      await vi.waitFor(async () => {
+        expect((await onDisk(world, id)).title).toBe('Edited After')
+      })
+      await vi.waitFor(() => {
+        expect(getProjectSessionSnapshot().savePhase).toBe('idle')
+      })
+      expect(world.journal.map.get(world.journal.key(id))).toEqual(record)
+      expect(world.journal.hasFound(id)).toBe(false)
+      expect(getJournalQuestion()).toBeNull()
+      kill()
+      world.journal.reads.found = () => Promise.resolve()
+      await live(world, 10)
+      await openBook(id)
+      await vi.waitFor(() => {
+        expect(getJournalQuestion()).not.toBeNull()
+      })
+      expect(getBookStoreSnapshot().book.title).toBe('Edited After')
+      expect(world.journal.hasFound(id)).toBe(true)
+    })
 
     it('Keep as a copy writes a new book with the edits and leaves the disk book alone', async () => {
       const { world, id } = await editedThenKilled()
