@@ -398,15 +398,45 @@ describe('useTrayRun while a read counts (tray-host-renders-per-batch)', () => {
     expect(renders.n).toBe(before + 1)
   })
 
-  it('a new total, another kind of run or an end is told at once', () => {
+  it('a total that rises as the walk finds more goes at the beat, as a count does', () => {
+    const { result, renders } = watch()
+    act(() => {
+      setImportProgress(read(3))
+    })
+    const before = renders.n
+    act(() => {
+      setImportProgress(read(3, 120))
+    })
+    act(() => {
+      setImportProgress(read(4, 180))
+    })
+    expect(result.current.run).toMatchObject({ done: 3, all: 100 })
+    expect(renders.n).toBe(before)
+    act(() => {
+      vi.advanceTimersByTime(CALM_MS)
+    })
+    expect(result.current.run).toMatchObject({ done: 4, all: 180 })
+    expect(renders.n).toBe(before + 1)
+  })
+
+  it('a run that starts over (its total or its count falls), another kind of run or an end is told at once', () => {
     const { result } = watch()
     act(() => {
       setFolderRescanProgressForTests(check(3))
     })
     act(() => {
+      setFolderRescanProgressForTests(check(3, 60))
+    })
+    expect(result.current.run).toMatchObject({ kind: 'check', all: 60 })
+    act(() => {
+      setFolderRescanProgressForTests(check(1, 60))
+      // a count reaches the hook within a frame (`perFrameTicks`); a fall is drawn then, not at the beat
+      vi.advanceTimersByTime(16)
+    })
+    expect(result.current.run).toMatchObject({ kind: 'check', done: 1 })
+    act(() => {
       setFolderRescanProgressForTests(check(3, 120))
     })
-    expect(result.current.run).toMatchObject({ kind: 'check', all: 120 })
     act(() => {
       setFolderRescanProgressForTests({ ...check(4, 120), read: true })
     })

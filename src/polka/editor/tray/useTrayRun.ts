@@ -139,10 +139,13 @@ const subscribeCheckTicks = perFrameTicks(
   trayCheckOf,
 )
 
-/** A run that starts, ends or changes its kind or total: drawn at once (the tray's head changes, and the strip's
- *  width with it). A count alone goes at the next beat (`useCalm`). */
+/** A run that starts, ends or changes its kind, or a run of the same kind that starts over (its total or count
+ *  falls): drawn at once (the tray's head changes, and the strip's width with it). A count, and a total that rises
+ *  as a folder's walk finds more photos to read, go at the next beat (`useCalm`): the walk of a big folder raises
+ *  the total hundreds of times, and each urgent rise drew the whole strip in one task (read-leaves-the-editor-free). */
 function started(was: TrayRun | null, now: TrayRun | null): boolean {
-  return !onlyCounted(was, now)
+  if (was === null || now === null) return true
+  return was.kind !== now.kind || now.all < was.all || now.done < was.done
 }
 function readMoved(
   was: ImportProgress | null,
