@@ -1,5 +1,6 @@
 import {
   type RefObject,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -7,15 +8,16 @@ import {
   useSyncExternalStore,
 } from 'react'
 import {
+  getAssetCacheKey,
   getBookStoreSnapshot,
   subscribeBookStore,
 } from '../../editor/bookStore'
 import { getProblemRevisionSnapshot } from '../../editor/relink/hatch'
 import { subscribeRelink } from '../../editor/relink/statusStore'
-import { getThumbUrl, subscribeThumb } from '../../editor/thumbCache'
+import { getThumbUrl, subscribeThumb, warmThumb } from '../../editor/thumbCache'
 import { useCachedCoverUrl } from '../../editor/useCachedCoverUrl'
 import { tryCacheKeyFromAsset } from '../../assets/cacheKey'
-import type { Book } from '../../core'
+import { type Book, spreadFrames } from '../../core'
 import { Paper, type PaperParts } from '../editor/paper/Paper'
 import { CoverFaceHost } from '../cover/CoverFaceHost'
 import { masterTag } from '../editor/masters/masterTag'
@@ -44,7 +46,7 @@ import {
   shapeOf,
 } from './paperPlace'
 import { createKitCells } from './planCells'
-import { planWindow } from './planWindow'
+import { planWindow, warmRange } from './planWindow'
 import { thumbBlownUp } from './thumbBlownUp'
 import { spreadActions } from './spreadActions'
 import { CarriedSpread } from './CarriedSpread'
@@ -204,6 +206,33 @@ function useMeasure(
   }, [host, store, pairAspect, count])
 }
 
+/** The thumbs of the cells a window above and below the drawn ones are read (or made) ahead (`warmRange`): a cell
+ *  comes into view with its pictures hot, and the book's thumbs stay (`thumbCache`), so going back over pages seen
+ *  a moment ago draws them in the first frame. Runs as the drawn window moves, never per frame. */
+function useWarmAhead(
+  store: PlaceStore,
+  spreads: Book['spreads'],
+  lead: number,
+  count: number,
+) {
+  useEffect(() => {
+    const warm = () => {
+      const { start, end } = warmRange(store.get(), count)
+      for (let at = start; at < end; at += 1) {
+        const spread = spreads[at - lead]
+        if (spread === undefined) continue
+        for (const frame of spreadFrames(spread)) {
+          if (frame.assetId !== undefined) {
+            warmThumb(frame.assetId, getAssetCacheKey(frame.assetId))
+          }
+        }
+      }
+    }
+    warm()
+    return store.subscribe(warm)
+  }, [store, spreads, lead, count])
+}
+
 /**
  * The whole book in the new editor (Spec rd-prod-w2 §7 P11b): the kit's
  * `Plan` over the book's cells, each spread's `Paper` (thumb form) in its
@@ -241,6 +270,7 @@ export function PlanHost() {
     cells.findIndex((c) => c.kind === 'spread'),
   )
   useMeasure(host, store, (2 * widthMm) / heightMm, cells.length)
+  useWarmAhead(store, book.spreads, lead, cells.length)
   const cloth = book.cover.style.backFill
   const mode = useMode()
   // a spread carried by its label row, in Arrange (P11c)

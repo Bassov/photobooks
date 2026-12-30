@@ -1,6 +1,6 @@
 import { revokeObjectUrlWhenUnused } from '../lib/objectUrlRevoke'
 
-export interface BoundedLruOptions<V> {
+interface BoundedLruOptions<V> {
   capacity: number
   /** Called for a value that leaves: eviction, replacement, delete, clear. */
   onRelease: (value: V) => void
@@ -10,7 +10,7 @@ export interface BoundedLruOptions<V> {
  * Bounded least-recently-used map. `get` and re-`set` promote a key;
  * past capacity the oldest key leaves and its value is released.
  */
-export class BoundedLru<V> {
+class BoundedLru<V> {
   private readonly capacity: number
   private readonly onRelease: (value: V) => void
   private readonly order: string[] = []
@@ -104,6 +104,92 @@ export class BoundedLru<V> {
       }
       this.values.delete(oldest)
     }
+  }
+}
+
+/**
+ * Least recently used first, bounded in bytes. `keep` spares a key past the budget (it stays over it until let go);
+ * the newest key stays too (one value over the budget alone is not thrown out as it lands). `onRelease` frees a
+ * value that leaves: eviction, replacement, clear.
+ */
+export class ByteLru<V> {
+  private readonly values = new Map<string, { value: V; bytes: number }>()
+  private total = 0
+  /** The key set last: it stays past the budget. */
+  private latest: string | undefined
+
+  constructor(
+    private readonly budget: () => number,
+    private readonly options: {
+      onRelease?: (value: V) => void
+      keep?: (key: string) => boolean
+    } = {},
+  ) {}
+
+  private release(value: V): void {
+    this.options.onRelease?.(value)
+  }
+
+  get bytes(): number {
+    return this.total
+  }
+
+  has(key: string): boolean {
+    return this.values.has(key)
+  }
+
+  get(key: string): V | undefined {
+    const got = this.values.get(key)
+    if (got === undefined) {
+      return undefined
+    }
+    this.values.delete(key)
+    this.values.set(key, got)
+    return got.value
+  }
+
+  set(key: string, value: V, bytes: number): void {
+    const prior = this.values.get(key)
+    if (prior !== undefined) {
+      this.values.delete(key)
+      this.total -= prior.bytes
+      if (prior.value !== value) {
+        this.release(prior.value)
+      }
+    }
+    this.values.set(key, { value, bytes })
+    this.total += bytes
+    this.latest = key
+    this.trim()
+  }
+
+  /** Entries without promoting them. */
+  *entries(): IterableIterator<[string, V]> {
+    for (const [key, got] of this.values) {
+      yield [key, got.value]
+    }
+  }
+
+  /** Oldest first, while past the budget; a kept key and the newest one stay. */
+  trim(): void {
+    for (const [key, got] of this.values) {
+      if (this.total <= this.budget()) {
+        return
+      }
+      if (key !== this.latest && this.options.keep?.(key) !== true) {
+        this.values.delete(key)
+        this.total -= got.bytes
+        this.release(got.value)
+      }
+    }
+  }
+
+  clear(): void {
+    for (const got of this.values.values()) {
+      this.release(got.value)
+    }
+    this.values.clear()
+    this.total = 0
   }
 }
 

@@ -5,7 +5,7 @@ import {
   isDecodeScrollQuiet,
   resetDecodeScrollQuietForTests,
 } from '../photo/decodeScrollQuiet'
-import { makeBook } from '../core/testing/fixtures'
+import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
 import { DEFERRED_REVOKE_RECHECK_MS } from '../lib/objectUrlRevoke'
 import {
   getAssetAspectSnapshot,
@@ -25,7 +25,9 @@ import {
   hasThumbData,
   holdThumbBulkHydrateForTests,
   hydrateGalleryThumbs,
+  isThumbAbsent,
   noteFilmstripScroll,
+  noteThumbStored,
   putCachedThumbForHash,
   releaseThumbBulkHydrateForTests,
   resetThumbCache,
@@ -34,10 +36,14 @@ import {
   setThumbViewportProvider,
   subscribeThumb,
   subscribeThumbPublishes,
+  warmThumb,
 } from './thumbCache'
+import * as missDecode from './thumbMissDecode'
 
 const SAMPLE_HASH =
   '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+const OTHER_HASH =
+  'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
 
 /** Minimal JPEG with SOF0 width=200 height=100. */
 function jpegLandscape200x100(): ArrayBuffer {
@@ -656,6 +662,164 @@ describe('thumbCache', () => {
     expect(getThumbUrl('a1')).toBe('blob:hot-1')
   })
 
+  it('warmThumb reads a stored thumb; a miss is not made from the file', async () => {
+    mockObjectUrls('warm')
+    const make = vi
+      .spyOn(missDecode, 'decodeThumbOnCacheMiss')
+      .mockResolvedValue({ buffer: bytes(7), mimeType: 'image/jpeg' })
+    const cache = createMemoryDerivedCache()
+    setDerivedCacheForTests(cache)
+    const get = vi.spyOn(cache, 'get')
+    await cache.put(SAMPLE_HASH, 'thumb', {
+      bytes: bytes(3, 4, 5),
+      mimeType: 'image/png',
+    })
+    warmThumb('stored', SAMPLE_HASH)
+    warmThumb('unstored', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(get).toHaveBeenCalledTimes(2)
+      expect(getThumbUrl('stored')).toBe('blob:warm-1')
+    })
+    await vi.waitFor(() => {
+      expect(getThumbCacheStatsForTests().pending).toBe(0)
+    })
+    expect(make).not.toHaveBeenCalled()
+    expect(getThumbUrl('unstored')).toBeUndefined()
+    // a later warm of a hot thumb reads nothing again
+    warmThumb('stored', SAMPLE_HASH)
+    await Promise.resolve()
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+
+  it('a thumb is absent only when none is in memory and none is stored; a watcher hears the miss', async () => {
+    mockObjectUrls('absent')
+    vi.spyOn(missDecode, 'decodeThumbOnCacheMiss').mockResolvedValue(null)
+    const cache = createMemoryDerivedCache()
+    setDerivedCacheForTests(cache)
+    const get = vi.spyOn(cache, 'get')
+    await cache.put(SAMPLE_HASH, 'thumb', {
+      bytes: bytes(3, 4, 5),
+      mimeType: 'image/png',
+    })
+    // no cache key yet: nothing stored to wait on
+    expect(isThumbAbsent('unstored')).toBe(true)
+    expect(isThumbAbsent('unstored', '')).toBe(true)
+    // stored, or not read yet: known, not absent
+    expect(isThumbAbsent('stored', SAMPLE_HASH)).toBe(false)
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(false)
+    const heard = vi.fn()
+    const unsubscribe = subscribeThumb('unstored', heard)
+    warmThumb('unstored', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(true)
+      expect(heard).toHaveBeenCalled()
+    })
+    // another key is not missed; a warm reads the missed key again and it stays absent while none is stored
+    expect(isThumbAbsent('unstored', SAMPLE_HASH)).toBe(false)
+    warmThumb('unstored', OTHER_HASH)
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(true)
+    await vi.waitFor(() => {
+      expect(get).toHaveBeenCalledTimes(2)
+      expect(getThumbCacheStatsForTests().pending).toBe(0)
+    })
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(true)
+    // a thumb made and put under the key ends the miss, also once memory lets it go
+    setThumbUrl('unstored', bytes(1), 'image/jpeg', OTHER_HASH)
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(false)
+    unsubscribe()
+    await awaitPendingHashes()
+    setThumbCacheByteBudgetForTests(0)
+    setThumbUrl('filler', bytes(1, 2), 'image/jpeg')
+    expect(hasThumbData('unstored')).toBe(false)
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(false)
+    setThumbCacheByteBudgetForTests()
+    // a reset forgets the misses
+    const third = 'c'.repeat(64)
+    warmThumb('other', third)
+    await vi.waitFor(() => {
+      expect(isThumbAbsent('other', third)).toBe(true)
+    })
+    resetThumbCache()
+    expect(isThumbAbsent('other', third)).toBe(false)
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(false)
+  })
+
+  it('a read that finds nothing while its thumb is made meanwhile marks no miss', async () => {
+    mockObjectUrls('race')
+    const cache = createMemoryDerivedCache()
+    setDerivedCacheForTests(cache)
+    let answer: (() => void) | undefined
+    const realGet = cache.get.bind(cache)
+    vi.spyOn(cache, 'get').mockImplementation(
+      (...args: Parameters<typeof cache.get>) =>
+        new Promise((resolve) => {
+          answer = () => {
+            resolve(realGet(...args))
+          }
+        }),
+    )
+    warmThumb('a1', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(answer).toBeDefined()
+    })
+    // the tray makes it while the read waits; the read then finds nothing stored yet
+    setThumbUrl('a1', bytes(1), 'image/jpeg')
+    answer?.()
+    await vi.waitFor(() => {
+      expect(getThumbCacheStatsForTests().pending).toBe(0)
+    })
+    // memory lets it go: no stale miss says none is stored
+    setThumbCacheByteBudgetForTests(0)
+    setThumbUrl('filler', bytes(1, 2), 'image/jpeg')
+    setThumbCacheByteBudgetForTests()
+    expect(hasThumbData('a1')).toBe(false)
+    expect(isThumbAbsent('a1', OTHER_HASH)).toBe(false)
+  })
+
+  it('a thumb another writer stores after a missed read ends the miss; a watcher hears it', async () => {
+    mockObjectUrls('stored-by-tier')
+    vi.spyOn(missDecode, 'decodeThumbOnCacheMiss').mockResolvedValue(null)
+    setDerivedCacheForTests(createMemoryDerivedCache())
+    warmThumb('dual', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(isThumbAbsent('dual', OTHER_HASH)).toBe(true)
+    })
+    const heard = vi.fn()
+    const unsubscribe = subscribeThumb('dual', heard)
+    // another key is not this miss: it stays
+    noteThumbStored('dual', SAMPLE_HASH)
+    noteThumbStored('dual', '')
+    expect(isThumbAbsent('dual', OTHER_HASH)).toBe(true)
+    // the dual-tier encode stores the thumb under the missed key (tierCache tells it as the write starts)
+    noteThumbStored('dual', OTHER_HASH)
+    expect(isThumbAbsent('dual', OTHER_HASH)).toBe(false)
+    await vi.waitFor(() => {
+      expect(heard).toHaveBeenCalled()
+    })
+    unsubscribe()
+    // a later read that finds nothing under the key while its write runs marks no miss
+    warmThumb('dual', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(getThumbCacheStatsForTests().pending).toBe(0)
+    })
+    expect(isThumbAbsent('dual', OTHER_HASH)).toBe(false)
+    expect(hasThumbData('dual')).toBe(false)
+  })
+
+  it('a tile that asks while a warm read waits makes its miss after all', async () => {
+    mockObjectUrls('asked')
+    const make = vi
+      .spyOn(missDecode, 'decodeThumbOnCacheMiss')
+      .mockResolvedValue({ buffer: bytes(7), mimeType: 'image/jpeg' })
+    setDerivedCacheForTests(createMemoryDerivedCache())
+    warmThumb('a1', OTHER_HASH)
+    ensureThumb('a1', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(getThumbUrl('a1')).toBe('blob:asked-1')
+    })
+    expect(make).toHaveBeenCalledTimes(1)
+  })
+
   it('evicts least-recently-mounted thumbs past the byte budget and revokes them', () => {
     const revoke = mockObjectUrls('lru')
     setThumbCacheByteBudgetForTests(4)
@@ -755,6 +919,124 @@ describe('thumbCache', () => {
     } finally {
       img.remove()
     }
+  })
+
+  describe('the open book’s photos (book-pictures-stay)', () => {
+    const RELEASE = 1000
+    /** The open book (`book`, else `id`) places `placed` on its one spread. */
+    const placeIn = (id: string, ...placed: string[]) => {
+      resetBookStore({
+        book: makeBook({
+          id,
+          spreads: [
+            makeSpread({
+              id: 's1',
+              frames: placed.map((assetId, i) =>
+                makeFrame({ id: `f${String(i)}`, assetId }),
+              ),
+            }),
+          ],
+        }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+    const place = (...placed: string[]) => {
+      placeIn('book', ...placed)
+    }
+
+    it('a left book’s thumb is not held under an equal photo id the open book places', () => {
+      mockObjectUrls('scope')
+      place('p1')
+      setThumbUrl('p1', bytes(1, 1), 'image/jpeg')
+      placeIn('other', 'p1')
+      setThumbCacheByteBudgetForTests(4)
+      setThumbUrl('p1', bytes(2, 2), 'image/jpeg')
+      setThumbUrl('t1', bytes(3, 3), 'image/jpeg')
+      // the left book's p1 went first; the open book's p1 and the newest tray thumb stay
+      expect(hasThumbData('p1')).toBe(true)
+      expect(hasThumbData('t1')).toBe(true)
+      place('p1')
+      expect(hasThumbData('p1')).toBe(false)
+    })
+
+    it('past the budget the tray’s thumbs go first, the book’s stay with none mounted', () => {
+      mockObjectUrls('book')
+      place('p1', 'p2')
+      setThumbCacheByteBudgetForTests(4)
+      setThumbUrl('p1', bytes(1, 1), 'image/jpeg')
+      setThumbUrl('t1', bytes(2, 2), 'image/jpeg')
+      setThumbUrl('p2', bytes(3, 3), 'image/jpeg')
+      // the oldest is the book's p1: the tray's t1 went instead
+      expect(hasThumbData('p1')).toBe(true)
+      expect(hasThumbData('t1')).toBe(false)
+      expect(hasThumbData('p2')).toBe(true)
+      // the book fills the budget: a tray thumb with no tile drawn goes at once; a drawn one stays, and only then
+      // does the book's oldest go
+      setThumbUrl('t2', bytes(4, 4), 'image/jpeg')
+      expect(hasThumbData('t2')).toBe(false)
+      expect(getThumbCacheStatsForTests().bytes).toBe(4)
+      listen('t3')
+      setThumbUrl('t3', bytes(5, 5), 'image/jpeg')
+      expect(hasThumbData('t3')).toBe(true)
+      expect(hasThumbData('p1')).toBe(false)
+      expect(hasThumbData('p2')).toBe(true)
+    })
+
+    it('the book’s own photos alone past the budget: the oldest of them goes', () => {
+      mockObjectUrls('over')
+      place('p1', 'p2', 'p3')
+      setThumbCacheByteBudgetForTests(4)
+      setThumbUrl('p1', bytes(1, 1), 'image/jpeg')
+      setThumbUrl('p2', bytes(2, 2), 'image/jpeg')
+      setThumbUrl('p3', bytes(3, 3), 'image/jpeg')
+      expect(hasThumbData('p1')).toBe(false)
+      expect(hasThumbData('p3')).toBe(true)
+      expect(getThumbCacheStatsForTests().bytes).toBe(4)
+    })
+
+    it('a book photo’s URL stays made with no cell drawn; taken off the book, the sweep lets it go', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const revoke = mockObjectUrls('stay')
+      place('p1')
+      setThumbUrl('p1', bytes(1), 'image/jpeg')
+      setThumbUrl('t1', bytes(2), 'image/jpeg')
+      const offBook = subscribeThumb('p1', () => undefined)
+      const offTray = subscribeThumb('t1', () => undefined)
+      expect(getThumbUrl('p1')).toBe('blob:stay-1')
+      expect(getThumbUrl('t1')).toBe('blob:stay-2')
+      offBook()
+      offTray()
+      vi.advanceTimersByTime(RELEASE * 3)
+      // the cell drawn again gets the same URL: the picture the browser decoded
+      expect(getThumbUrl('p1')).toBe('blob:stay-1')
+      expect(revoke).toHaveBeenCalledWith('blob:stay-2')
+      expect(revoke).not.toHaveBeenCalledWith('blob:stay-1')
+      expect(vi.getTimerCount()).toBe(0)
+      // an edit that keeps every photo lets nothing go
+      place('p1', 'p2')
+      vi.advanceTimersByTime(RELEASE * 3)
+      expect(revoke).not.toHaveBeenCalledWith('blob:stay-1')
+      place('p2')
+      vi.advanceTimersByTime(RELEASE * 3)
+      expect(revoke).toHaveBeenCalledWith('blob:stay-1')
+      expect(getThumbCacheStatsForTests().urls).toBe(0)
+    })
+
+    it('another book opened with the same photos: the left book’s URLs go on the sweep', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const revoke = mockObjectUrls('left')
+      place('p1')
+      setThumbUrl('p1', bytes(1), 'image/jpeg')
+      expect(getThumbUrl('p1')).toBe('blob:left-1')
+      subscribeThumb('p1', () => undefined)()
+      vi.advanceTimersByTime(RELEASE * 3)
+      expect(revoke).not.toHaveBeenCalled()
+      placeIn('other', 'p1')
+      vi.advanceTimersByTime(RELEASE * 3)
+      expect(revoke).toHaveBeenCalledWith('blob:left-1')
+    })
   })
 
   it('keeps mounted thumbs past the byte budget', () => {
