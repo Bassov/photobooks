@@ -93,6 +93,43 @@ function openDb(): Promise<IDBDatabase> {
 }
 
 /**
+ * The edit journal's own database: a version bump of the session database
+ * would lock an older build (after a rollback) out of its library handles,
+ * and a journal that fails must never touch them.
+ */
+const JOURNAL_DB_NAME = 'photobooks-journal'
+const JOURNAL_DB_VERSION = 1
+export const EDIT_JOURNAL_STORE = 'edits'
+
+function openJournalDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(JOURNAL_DB_NAME, JOURNAL_DB_VERSION)
+    request.onerror = () => {
+      reject(request.error ?? new Error('indexedDB open failed'))
+    }
+    // Blocked (another tab holds an older version open): the journal gives
+    // up on this write instead of waiting; an open that ends later closes.
+    let blocked = false
+    request.onblocked = () => {
+      blocked = true
+      reject(new Error('indexedDB open blocked'))
+    }
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(EDIT_JOURNAL_STORE)) {
+        request.result.createObjectStore(EDIT_JOURNAL_STORE)
+      }
+    }
+    request.onsuccess = () => {
+      if (blocked) {
+        request.result.close()
+        return
+      }
+      resolve(request.result)
+    }
+  })
+}
+
+/**
  * Adopt the most recent legacy `__recents` entry as the single library handle,
  * drop other handle keys and `__recents`, and store the label.
  */
@@ -166,10 +203,14 @@ export async function migrateLegacyRecents(idb: SessionIdb): Promise<void> {
   await idb.runReadwrite(mutations)
 }
 
-function createStoreIdb(storeName: string): SessionIdb {
+function createStoreIdb(
+  storeName: string,
+  open: () => Promise<IDBDatabase> = openDb,
+  writeOptions?: IDBTransactionOptions,
+): SessionIdb {
   return {
     async get(key) {
-      const db = await openDb()
+      const db = await open()
       try {
         const tx = db.transaction(storeName, 'readonly')
         const store = tx.objectStore(storeName)
@@ -191,7 +232,7 @@ function createStoreIdb(storeName: string): SessionIdb {
       await this.runReadwrite([{ op: 'del', key }])
     },
     async keys() {
-      const db = await openDb()
+      const db = await open()
       try {
         const tx = db.transaction(storeName, 'readonly')
         const store = tx.objectStore(storeName)
@@ -202,9 +243,9 @@ function createStoreIdb(storeName: string): SessionIdb {
       }
     },
     async runReadwrite(mutations) {
-      const db = await openDb()
+      const db = await open()
       try {
-        const tx = db.transaction(storeName, 'readwrite')
+        const tx = db.transaction(storeName, 'readwrite', writeOptions)
         const store = tx.objectStore(storeName)
         for (const mutation of mutations) {
           if (mutation.op === 'set') {
@@ -239,6 +280,17 @@ export function createBookPhotoRootIdb(): SessionIdb {
 /** Photo source-root entry index (`source-root-entry-index`). */
 export function createSourceRootEntryIndexIdb(): SessionIdb {
   return createStoreIdb(SOURCE_ROOT_ENTRY_INDEX_STORE)
+}
+
+/**
+ * Edit journal records per library and book (`photobooks-journal` /
+ * `edits`); a write is durable on disk when it resolves (`strict`), so a
+ * crash of the browser or the computer keeps it too.
+ */
+export function createEditJournalIdb(): SessionIdb {
+  return createStoreIdb(EDIT_JOURNAL_STORE, openJournalDb, {
+    durability: 'strict',
+  })
 }
 
 /** Export site folder handle per library id (`site-export-folders`). */

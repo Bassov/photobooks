@@ -1,0 +1,280 @@
+import assert from 'node:assert/strict'
+import { describe, expect, it } from 'vitest'
+import type { Book } from '../../core'
+import { makeBook } from '../../core/testing/fixtures'
+import { smallBookJson } from '../../project/photoList'
+import { bigTrayBook } from '../../project/photoList.test-helpers'
+import {
+  createEditJournal,
+  followsFrom,
+  foundKey,
+  journalRecord,
+  parseRecord,
+  recordedBook,
+  sameContent,
+  type JournalRecord,
+  type JournalStore,
+} from './editJournal'
+
+const KEY = 'lib/b1'
+
+/** A journal database in memory; `gate` holds every write until it is let go. */
+function memoryStore() {
+  const map = new Map<string, JournalRecord>()
+  const writes: string[] = []
+  let fail = false
+  let hold: Promise<void> | null = null
+  const store: JournalStore = {
+    get: (key) => Promise.resolve(map.get(key)),
+    put: async (key, record) => {
+      writes.push(`put ${key}`)
+      await hold
+      if (fail) throw new Error('QuotaExceededError')
+      map.set(key, structuredClone(record))
+    },
+    del: async (key) => {
+      writes.push(`del ${key}`)
+      await hold
+      if (fail) throw new Error('gone')
+      map.delete(key)
+    },
+  }
+  return {
+    map,
+    writes,
+    store,
+    failing: (on: boolean) => {
+      fail = on
+    },
+    holdWrites: () => {
+      let release: () => void = () => undefined
+      hold = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return () => {
+        hold = null
+        release()
+      }
+    },
+  }
+}
+
+function memoryLocal(): Storage {
+  const map = new Map<string, string>()
+  return {
+    get length() {
+      return map.size
+    },
+    clear: () => {
+      map.clear()
+    },
+    getItem: (key) => map.get(key) ?? null,
+    key: (i) => [...map.keys()][i] ?? null,
+    removeItem: (key) => {
+      map.delete(key)
+    },
+    setItem: (key, value) => {
+      map.set(key, value)
+    },
+  }
+}
+
+function setup(options: { store?: boolean } = {}) {
+  const db = memoryStore()
+  const local = memoryLocal()
+  const doc = { book: makeBook({ id: 'b1', title: 'Lake' }), generation: 0 }
+  const journal = createEditJournal({
+    store: () => (options.store === false ? null : db.store),
+    fallback: () => local,
+    current: () => doc,
+  })
+  const edit = (patch: Partial<Book>) => {
+    doc.book = { ...doc.book, ...patch }
+    doc.generation += 1
+    journal.edited()
+  }
+  journal.open(KEY, 'b1', 'disk-0', 0)
+  journal.release(false)
+  return { db, local, doc, journal, edit }
+}
+
+const titleIn = (record: JournalRecord | undefined) =>
+  (JSON.parse(record?.book ?? '{}') as { title?: string }).title
+
+describe('edit journal', () => {
+  it('writes each edit at once, coalesces edits during a write, and removes the record when a save covers it', async () => {
+    const { db, journal, edit } = setup()
+    const release = db.holdWrites()
+    edit({ title: 'One' })
+    await Promise.resolve()
+    // The first write is under way: the next two make one write after it.
+    edit({ title: 'Two' })
+    edit({ title: 'Three' })
+    release()
+    await journal.idle()
+    await journal.idle()
+    expect(db.writes).toEqual([`put ${KEY}`, `put ${KEY}`])
+    expect(titleIn(db.map.get(KEY))).toBe('Three')
+    expect(db.map.get(KEY)?.base).toBe('disk-0')
+    expect(journal.confirmed()).toBe(true)
+
+    journal.saved('b1', 3, 'disk-1')
+    await journal.idle()
+    expect(db.map.has(KEY)).toBe(false)
+  })
+
+  it('a save that ends with newer edits gives the record the new disk state; the state about to be written is named first', async () => {
+    const { db, journal, edit } = setup()
+    edit({ title: 'One' })
+    await journal.idle()
+    await journal.willWrite('b1', 'disk-1')
+    expect(db.map.get(KEY)).toMatchObject({ base: 'disk-0', pending: 'disk-1' })
+    edit({ title: 'Two' })
+    journal.saved('b1', 1, 'disk-1')
+    await journal.idle()
+    await journal.idle()
+    expect(db.map.get(KEY)).toMatchObject({ base: 'disk-1', pending: null })
+    expect(titleIn(db.map.get(KEY))).toBe('Two')
+  })
+
+  it('a record follows from its base or from the state its save was writing, nothing else', () => {
+    const record = journalRecord(makeBook({ id: 'b1' }), 'a', 'b', 1)
+    expect(followsFrom(record, 'a')).toBe(true)
+    expect(followsFrom(record, 'b')).toBe(true)
+    expect(followsFrom(record, 'c')).toBe(false)
+    expect(followsFrom(record, undefined)).toBe(false)
+    expect(followsFrom({ ...record, pending: null }, 'b')).toBe(false)
+  })
+
+  it('a delete goes after a write under way, and no later edit writes the record again', async () => {
+    const { db, journal, edit } = setup()
+    const release = db.holdWrites()
+    edit({ title: 'One' })
+    const forgot = journal.forget(KEY)
+    edit({ title: 'Two' })
+    release()
+    await forgot
+    await journal.idle()
+    expect(db.map.has(KEY)).toBe(false)
+    expect(db.map.has(foundKey(KEY))).toBe(false)
+    expect(db.writes.at(-1)).toBe(`del ${foundKey(KEY)}`)
+  })
+
+  it('database full or gone: the edit is not confirmed, the leave keeps it in localStorage, and take finds it', async () => {
+    const { db, local, journal, edit } = setup()
+    db.failing(true)
+    edit({ title: 'Kept' })
+    await journal.idle()
+    expect(journal.confirmed()).toBe(false)
+    expect(journal.keepAtLeave()).toBe(true)
+    db.failing(false)
+    const taken = await journal.take(KEY, 'b1')
+    expect(titleIn(taken.live ?? undefined)).toBe('Kept')
+    expect(local.length).toBe(1)
+  })
+
+  it('without any database the leave still keeps the record, and the disk having it clears it', async () => {
+    const { local, journal, edit } = setup({ store: false })
+    edit({ title: 'Kept' })
+    expect(journal.keepAtLeave()).toBe(true)
+    expect(local.length).toBe(1)
+    journal.saved('b1', 1, 'disk-1')
+    await journal.idle()
+    expect(local.length).toBe(0)
+  })
+
+  it('a database that never answers holds a save at most half a second', async () => {
+    const { db, journal, edit } = setup()
+    db.holdWrites()
+    edit({ title: 'One' })
+    const started = Date.now()
+    await journal.willWrite('b1', 'disk-1')
+    expect(Date.now() - started).toBeLessThan(2000)
+  })
+
+  it('a confirmed edit writes nothing to localStorage at a leave', async () => {
+    const { local, journal, edit } = setup()
+    edit({ title: 'One' })
+    await journal.idle()
+    expect(journal.keepAtLeave()).toBe(true)
+    expect(local.length).toBe(0)
+  })
+
+  it('a book not followed yet is not confirmed', () => {
+    const journal = createEditJournal({
+      store: () => null,
+      fallback: () => null,
+      current: () => ({ book: makeBook({ id: 'b1' }), generation: 1 }),
+    })
+    expect(journal.confirmed()).toBe(false)
+    expect(journal.keepAtLeave()).toBe(false)
+  })
+
+  it('writes nothing while the open check holds it', async () => {
+    const db = memoryStore()
+    const doc = { book: makeBook({ id: 'b1' }), generation: 0 }
+    const journal = createEditJournal({
+      store: () => db.store,
+      fallback: () => null,
+      current: () => doc,
+    })
+    journal.open(KEY, 'b1', 'disk-0', 0)
+    doc.generation = 1
+    journal.edited()
+    await journal.idle()
+    expect(db.writes).toEqual([])
+    journal.release(false)
+    await journal.idle()
+    expect(db.writes).toEqual([`put ${KEY}`])
+  })
+})
+
+describe('journal records', () => {
+  it('drop a value of another shape or book', () => {
+    const record = journalRecord(makeBook({ id: 'b1' }), null, null, 1)
+    expect(parseRecord(record, 'b1')).toEqual(record)
+    expect(parseRecord(record, 'b2')).toBeNull()
+    expect(parseRecord({ ...record, version: 2 }, 'b1')).toBeNull()
+    expect(parseRecord('{', 'b1')).toBeNull()
+    expect(
+      recordedBook({ ...record, book: '{' }, makeBook({ id: 'b1' })),
+    ).toBeNull()
+  })
+
+  it('a book of 20,000 photos: the record holds the photos it uses, the join gives back the whole tray', () => {
+    const big = bigTrayBook(20_000, 120)
+    const edited = { ...big, title: 'Edited' }
+    const record = journalRecord(edited, 'disk-0', null, 1)
+    expect(record.book.length).toBeLessThan(100_000)
+    const back = recordedBook(record, big)
+    assert(back !== null, 'expected the book')
+    expect(back.title).toBe('Edited')
+    expect(back.gallery).toEqual(big.gallery)
+    expect(Object.keys(back.assets)).toHaveLength(20_000)
+    expect(sameContent(back, big)).toBe(false)
+    expect(sameContent(back, back)).toBe(true)
+  })
+
+  it('the record is the small book.json the disk save writes, text for text', () => {
+    for (const book of [
+      bigTrayBook(300, 20),
+      makeBook({ id: 'b1', title: 'Lake' }),
+    ]) {
+      expect(journalRecord(book, null, null, 1).book).toBe(
+        JSON.stringify(smallBookJson(book)),
+      )
+    }
+  })
+
+  it('an edit costs the main thread less than 5 ms for the journal at 8,333 photos', () => {
+    const big = bigTrayBook(8333, 120)
+    journalRecord(big, 'disk-0', null, 0)
+    const runs = Array.from({ length: 9 }, (_, i) => {
+      const book = { ...big, title: `Edit ${String(i)}` }
+      const started = performance.now()
+      journalRecord(book, 'disk-0', null, i)
+      return performance.now() - started
+    }).sort((a, b) => a - b)
+    expect(runs[4]).toBeLessThan(5)
+  })
+})

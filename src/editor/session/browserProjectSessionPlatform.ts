@@ -6,6 +6,8 @@ import {
   type SessionDirectoryHandle,
   type SessionState,
 } from '../../project'
+import { createEditJournalIdb } from '../../project/session/idb'
+import { journalStoreFromIdb, type JournalStore } from './editJournal'
 
 export interface ProjectSessionTimers {
   setTimeout: typeof globalThis.setTimeout
@@ -118,6 +120,7 @@ export function createBrowserProjectSessionDeps(): {
   timers: ProjectSessionTimers
   storageKey?: Storage
   leaveCopyStorage?: Storage
+  editJournal?: JournalStore
 } {
   const deps: {
     session: SessionState
@@ -127,6 +130,7 @@ export function createBrowserProjectSessionDeps(): {
     timers: ProjectSessionTimers
     storageKey?: Storage
     leaveCopyStorage?: Storage
+    editJournal?: JournalStore
   } = {
     session: createDefaultSession(),
     createStorage: defaultStorageFromHandle,
@@ -142,6 +146,11 @@ export function createBrowserProjectSessionDeps(): {
     Storage | undefined
   if (leaveCopies !== undefined) {
     deps.leaveCopyStorage = leaveCopies
+  }
+  const databases = Reflect.get(globalThis, 'indexedDB') as
+    IDBFactory | undefined
+  if (databases !== undefined) {
+    deps.editJournal = journalStoreFromIdb(createEditJournalIdb())
   }
   return deps
 }

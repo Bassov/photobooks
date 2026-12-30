@@ -53,6 +53,18 @@ import {
   readLeaveCopy,
   writeLeaveCopy,
 } from './session/leaveCopy'
+import {
+  createEditJournal,
+  journalKey,
+  type EditJournal,
+  type JournalStore,
+} from './session/editJournal'
+import {
+  journaledBook,
+  recoverJournal,
+  retitleJournal,
+} from './session/journalRecovery'
+import { clearJournalQuestion } from './session/journalQuestion'
 import { clearThumbsAndDerivedCacheForTests } from './clearThumbsForTests'
 import { getBackgroundWarmStatsForTests } from './thumbBackgroundWarm'
 import {
@@ -179,6 +191,8 @@ export interface ProjectSessionDeps {
   storageKey?: Storage
   /** Leave copies of unsaved edits (`localStorage`). */
   leaveCopyStorage?: Storage
+  /** The edit journal's records (IndexedDB `photobooks-journal`); null: none. */
+  editJournal?: JournalStore | null
   nowId?: () => string
   autosaveDebounceMs?: number
 }
@@ -197,6 +211,19 @@ let nowId: () => string = () => crypto.randomUUID()
 let leaveCopyStore: Storage | null = null
 /** Edit generation the newest leave copy holds; a save from it on clears it. */
 let leaveCopyGeneration = 0
+/** Where edit journal records go; none until configured. */
+let journalStore: JournalStore | null = null
+function createSessionJournal(): EditJournal {
+  return createEditJournal({
+    store: () => journalStore,
+    fallback: () => leaveCopyStore,
+    current: () => ({
+      book: getBookStoreSnapshot().book,
+      generation: editGeneration,
+    }),
+  })
+}
+let journal = createSessionJournal()
 
 let dirty = false
 let editGeneration = 0
@@ -346,6 +373,9 @@ const doc: LibraryActivationHost['doc'] = {
     clearRegisteredAssetSources()
   },
   activated: () => {
+    // The journal opens first (synchronously): an older build's leave copy
+    // taken next is an edit of this book, and its record follows this open.
+    void recoverOpenedBookJournal()
     recoverLeaveCopy()
     return restorePhotoFolderForActiveBook()
   },
@@ -596,6 +626,7 @@ function markDirtyFromUserEdit(): void {
   }
   dirty = true
   editGeneration += 1
+  journalEdited()
   autosave.markPendingFromError()
   if (autosave.getSavePhase() !== 'saving') {
     armAutosaveDebounce()
@@ -790,6 +821,9 @@ export function configureProjectSession(deps: ProjectSessionDeps): void {
   if (deps.leaveCopyStorage) {
     leaveCopyStore = deps.leaveCopyStorage
   }
+  if (deps.editJournal !== undefined) {
+    journalStore = deps.editJournal
+  }
   if (deps.nowId) {
     nowId = deps.nowId
   }
@@ -822,6 +856,9 @@ export function resetProjectSessionForTests(): void {
   bookWrites = null
   leaveCopyStore = null
   leaveCopyGeneration = 0
+  journalStore = null
+  journal = createSessionJournal()
+  clearJournalQuestion()
   ignoreBookStoreDirty = false
   saveEpoch = 0
   bookLocks = createBookLockController(bookLockHost)
@@ -1149,9 +1186,29 @@ async function saveBookOrFailure(
   book: Book,
 ): Promise<StorageResult<Book>> {
   try {
-    return await activeStorage.saveBook(book)
+    // The journal names the state about to be written before a file opens:
+    // a crash after the write still finds its record following the disk.
+    return await activeStorage.saveBook(book, {
+      beforeWrite: (state) => journal.willWrite(book.id, state),
+    })
   } catch {
     return { ok: false, code: 'corrupted' }
+  }
+}
+
+/** A finished save: the journal's record follows the file now, or goes. */
+function noteSavedInJournal(
+  activeStorage: LibraryStorage,
+  bookId: string,
+  generation: number,
+  result: StorageResult<Book>,
+): void {
+  if (result.ok) {
+    journal.saved(
+      bookId,
+      generation,
+      activeStorage.bookDiskState?.(bookId) ?? null,
+    )
   }
 }
 
@@ -1207,7 +1264,10 @@ async function persistBookSnapshot(
   if (bookSnapshot.id !== current().bookId) {
     return
   }
+  // The edits this snapshot holds (newer than `generationAtStart` if any came since).
+  const snapshotGeneration = editGeneration
   const result = await saveBookOrFailure(activeStorage, bookSnapshot)
+  noteSavedInJournal(activeStorage, bookSnapshot.id, snapshotGeneration, result)
   if (epochAtStart !== saveEpoch) {
     return
   }
@@ -1277,10 +1337,11 @@ export function saveBookNow(): void {
 let leaveSaveGeneration = -1
 
 /**
- * The page is being hidden or closed with edits not on disk: keep a leave
- * copy (synchronous, it outlives the page) and start the save now (no
- * debounce, no background queue). True when the edits could still be lost,
- * so closing should ask first.
+ * The page is being hidden or closed with edits not on disk: they are in the
+ * edit journal already; when the database has not confirmed the newest one,
+ * its record goes synchronously to `localStorage` (it outlives the page).
+ * The save starts now (no debounce, no background queue). True when the
+ * edits could still be lost, so closing should ask first.
  */
 export function saveBeforePageLeave(): boolean {
   const phase = autosave.getSavePhase()
@@ -1292,12 +1353,7 @@ export function saveBeforePageLeave(): boolean {
     return false
   }
   settleAssetPatches()
-  const kept =
-    leaveCopyStore !== null &&
-    writeLeaveCopy(leaveCopyStore, getBookStoreSnapshot().book)
-  if (kept) {
-    leaveCopyGeneration = editGeneration
-  }
+  const kept = journal.keepAtLeave()
   if (phase !== 'error' && leaveSaveGeneration !== editGeneration) {
     leaveSaveGeneration = editGeneration
     void flushPendingSaveBeforeRelease()
@@ -1305,9 +1361,85 @@ export function saveBeforePageLeave(): boolean {
   return !kept || phase === 'error'
 }
 
+/** The open book's journal key, null without a library book. */
+function openJournalKey(): string | null {
+  const { bookId, libraryId } = current()
+  return bookId === null
+    ? null
+    : journalKey(libraryId ?? DEFAULT_LIBRARY_ID, bookId)
+}
+
 /**
- * A just-opened book left with unsaved edits last time: take its leave copy
- * and save it (the copy goes once that save lands).
+ * An edit goes to the journal. A book that came into the editor without an
+ * open check (just created, or adopted from the session) is followed from
+ * the file this adapter last wrote for it.
+ */
+function journalEdited(): void {
+  const { bookId, storage } = current()
+  const key = openJournalKey()
+  if (bookId !== null && key !== null && journal.openedKey() !== key) {
+    journal.open(
+      key,
+      bookId,
+      storage?.bookDiskState?.(bookId) ?? null,
+      editGeneration - 1,
+    )
+    journal.release(false)
+  }
+  journal.edited()
+}
+
+/** A just-opened book: the journal's record of it (`recoverJournal`). */
+function recoverOpenedBookJournal(): Promise<void> {
+  const { bookId, storage } = current()
+  const key = openJournalKey()
+  if (bookId === null || storage === null || key === null) {
+    return Promise.resolve()
+  }
+  return recoverJournal({
+    journal,
+    key,
+    diskState: storage.bookDiskState?.(bookId),
+    generation: () => editGeneration,
+    book: () => getBookStoreSnapshot().book,
+    stillOpen: () =>
+      current().bookId === bookId && getBookStoreSnapshot().book.id === bookId,
+    apply: (book) => {
+      withoutDirtyTracking(() => {
+        resetOpenBookState({
+          book,
+          sessionMeta: new Map(),
+          importRunning: false,
+          importExpectedCount: 0,
+        })
+      })
+      markDirtyFromUserEdit()
+    },
+    keepCopy: async (book) => {
+      const listed = await listLibraryBooks()
+      const created = await liveStorage().createBook({
+        ...structuredClone(book),
+        id: nowId(),
+        title: freeCopyTitle(
+          displayBookTitle(book.title),
+          new Set(listed.ok ? listed.value.map((b) => b.title.trim()) : []),
+        ),
+      })
+      if (created.ok) {
+        sessionStore.apply({ recentsRevision: current().recentsRevision + 1 })
+        emit()
+      }
+      return created
+    },
+    say: (text) => {
+      setEditorStatus(text)
+    },
+  })
+}
+
+/**
+ * A just-opened book left with unsaved edits by an older build: take its
+ * leave copy and save it (the copy goes once that save lands).
  */
 function recoverLeaveCopy(): void {
   const { bookId } = current()
@@ -1758,8 +1890,11 @@ export async function duplicateBookInLibrary(
     setHomeError(humanMessageForCode(loaded.code, 'Could not duplicate book.'))
     return { ok: false, code: loaded.code }
   }
-  // Duplicate takes the edits a closed tab left in the copy, too.
-  const source = withLeaveCopy(loaded.value)
+  // Duplicate takes the edits a closed tab left in the journal, too.
+  const source = await withLeaveCopy(
+    loaded.value,
+    current().storage?.bookDiskState?.(targetBookId),
+  )
   const listed = await listLibraryBooks()
   const copyTitle = freeCopyTitle(
     displayBookTitle(source.title),
@@ -1799,6 +1934,11 @@ export async function deleteBookInLibrary(
     setHomeError(humanMessageForCode(deleted.code, 'Could not remove book.'))
     return deleted
   }
+  // After the folder is gone, through the journal's own queue: a write of
+  // the book still under way cannot bring its record back.
+  await journal.forget(
+    journalKey(current().libraryId ?? DEFAULT_LIBRARY_ID, targetBookId),
+  )
   if (current().bookId === targetBookId) {
     sessionStore.apply(bookClosed())
     persistIds()
@@ -1823,11 +1963,51 @@ function renameLeaveCopy(bookId: string, title: string): void {
   }
 }
 
-/** The newest content of a closed book: its leave copy, else its file. */
-function withLeaveCopy(book: Book): Book {
+/**
+ * A shelf rename of the closed `book` (as just loaded): call the result once
+ * the file has its new title (or already had it); the book's journal record
+ * takes the title and follows the renamed file.
+ */
+function journalRetitle(
+  storage: LibraryStorage,
+  libraryId: string | undefined,
+  book: Book,
+  title: string,
+): () => Promise<void> {
+  const key = journalKey(
+    libraryId ?? current().libraryId ?? DEFAULT_LIBRARY_ID,
+    book.id,
+  )
+  const before = storage.bookDiskState?.(book.id)
+  return () =>
+    retitleJournal(
+      journal,
+      key,
+      book,
+      title,
+      before,
+      storage.bookDiskState?.(book.id),
+    )
+}
+
+/**
+ * The newest content of a closed book: an older build's leave copy, else
+ * its journal record when that follows from the file, else its file.
+ */
+async function withLeaveCopy(
+  book: Book,
+  diskState: string | undefined,
+): Promise<Book> {
+  const copy =
+    leaveCopyStore === null ? null : readLeaveCopy(leaveCopyStore, book.id)
   return (
-    (leaveCopyStore === null ? null : readLeaveCopy(leaveCopyStore, book.id)) ??
-    book
+    copy ??
+    journaledBook(
+      journal,
+      journalKey(current().libraryId ?? DEFAULT_LIBRARY_ID, book.id),
+      book,
+      diskState,
+    )
   )
 }
 
@@ -1888,8 +2068,15 @@ export async function renameBookInLibrary(
       setHomeError(humanMessageForCode(loaded.code, 'Could not rename book.'))
       return { ok: false, code: loaded.code }
     }
+    const retitle = journalRetitle(
+      targetStorage,
+      recentLibraryId,
+      loaded.value,
+      normalized,
+    )
     if ((loaded.value.title ?? '') === normalized) {
       renameLeaveCopy(targetBookId, normalized)
+      await retitle()
       return { ok: true, value: undefined }
     }
     const next = { ...loaded.value, title: normalized }
@@ -1900,6 +2087,7 @@ export async function renameBookInLibrary(
       return { ok: false, code: saved.code }
     }
     renameLeaveCopy(targetBookId, normalized)
+    await retitle()
     setEditorStatus('Book renamed')
     return { ok: true, value: undefined }
   } finally {

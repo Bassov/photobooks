@@ -1685,8 +1685,20 @@ describe('projectSession', () => {
         window.localStorage.clear()
       })
 
-      const copyOf = (id: string) =>
-        window.localStorage.getItem(`photobooks:leave-copy:${id}`)
+      // Without a journal database the leave keeps the journal's record in
+      // `localStorage`: the small book of the newest edit, as text.
+      const copyOf = (id: string): string | null => {
+        const store = window.localStorage
+        const key = Array.from({ length: store.length }, (_, i) =>
+          store.key(i),
+        ).find(
+          (k) => k?.startsWith('photobooks:journal:') && k.endsWith(`/${id}`),
+        )
+        const text = key === undefined ? null : store.getItem(key ?? '')
+        return text === null
+          ? null
+          : (JSON.parse(text) as { book: string }).book
+      }
 
       it('keeps a copy until the save lands; a clean book writes none', async () => {
         configureProjectSession({ leaveCopyStorage: window.localStorage })
@@ -3229,9 +3241,9 @@ describe('projectSession public paths', () => {
     expect(save).toHaveBeenCalledTimes(1)
   })
 
-  it('a leave copy in the middle of an import holds the asset patches still waiting for a frame', async () => {
+  it('a leave in the middle of an import settles the asset patches still waiting for a frame', async () => {
     const copies = memoryStorage()
-    const { bookId } = await bindLibrary()
+    await bindLibrary()
     configureProjectSession({ leaveCopyStorage: copies })
     enqueueGalleryAssets([
       {
@@ -3253,10 +3265,9 @@ describe('projectSession public paths', () => {
     patchAssetRecord('mid', { contentHash: hash })
 
     saveBeforePageLeave()
-    const copy = JSON.parse(
-      String(copies.getItem(`photobooks:leave-copy:${bookId}`)),
-    ) as { assets: Record<string, { contentHash?: string }> }
-    expect(copy.assets.mid?.contentHash).toBe(hash)
+    // The journal's record holds only the photos the book uses; the save
+    // that leave starts takes the whole tray with the settled patch.
+    expect(getBookStoreSnapshot().book.assets.mid?.contentHash).toBe(hash)
     setImportRunning(false)
     vi.unstubAllGlobals()
   })

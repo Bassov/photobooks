@@ -16,6 +16,7 @@ import './editor.css'
 import { Bar } from './frame/Bar'
 import { TableArea } from './frame/TableArea'
 import { Toasts } from './frame/Toasts'
+import { JournalQuestion } from './journal/JournalQuestion'
 import { reviewSlot } from './missing/reviewSlot'
 import { TrayLine } from './design/slots/TrayLine'
 import { BookSettings } from './slots/BookSettings'
@@ -119,6 +120,7 @@ export function EditorScreen() {
   const over = (
     <>
       <Making />
+      <JournalQuestion />
       {reviewSlot()}
       {settingsOpen ? (
         <BookSettings

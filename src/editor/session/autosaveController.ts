@@ -7,7 +7,16 @@ export interface AutosaveControllerDeps {
   debounceMs: number
   isGestureActive: () => boolean
   awaitPendingHashes: () => Promise<void>
+  /**
+   * The longest a pending save is put off by changes that keep coming (the
+   * portions of a folder read): from its first pending moment, never later.
+   */
+  maxWaitMs?: number
+  now?: () => number
 }
+
+/** An edit during a folder read reaches the disk within a few seconds. */
+export const DEFAULT_AUTOSAVE_MAX_WAIT_MS = 3000
 
 export interface AutosaveController {
   getSavePhase: () => SavePhase
@@ -52,6 +61,10 @@ export function createAutosaveController(
   let debounceMs = deps.debounceMs
   let savePhase: SavePhase = 'idle'
   let timer: ReturnType<typeof setTimeout> | null = null
+  const maxWaitMs = deps.maxWaitMs ?? DEFAULT_AUTOSAVE_MAX_WAIT_MS
+  const now = deps.now ?? (() => Date.now())
+  /** When the pending save was first armed; null while not pending. */
+  let pendingSince: number | null = null
 
   function cancel(): void {
     if (timer !== null) {
@@ -68,16 +81,33 @@ export function createAutosaveController(
     if (!canArm || savePhase === 'error' || savePhase === 'saving') {
       return false
     }
+    if (savePhase !== 'pending' || pendingSince === null) {
+      pendingSince = now()
+    }
     savePhase = 'pending'
     cancel()
+    const delay = Math.max(
+      0,
+      Math.min(debounceMs, pendingSince + maxWaitMs - now()),
+    )
     timer = timers.setTimeout(() => {
       timer = null
       if (savePhase !== 'pending' || !isDirty() || deps.isGestureActive()) {
         return
       }
       onFire()
-    }, debounceMs)
+    }, delay)
     return true
+  }
+
+  /** Leave `pending`: the next arm starts a new wait. */
+  function setPhase(next: SavePhase): void {
+    if (next !== 'pending') {
+      pendingSince = null
+    } else if (savePhase !== 'pending') {
+      pendingSince = now()
+    }
+    savePhase = next
   }
 
   return {
@@ -102,7 +132,7 @@ export function createAutosaveController(
     },
     markPendingFromError(): void {
       if (savePhase === 'error') {
-        savePhase = 'pending'
+        setPhase('pending')
       }
     },
     beginSaving(): boolean {
@@ -110,28 +140,28 @@ export function createAutosaveController(
         return false
       }
       cancel()
-      savePhase = 'saving'
+      setPhase('saving')
       return true
     },
     ensureSaving(): void {
       cancel()
-      savePhase = 'saving'
+      setPhase('saving')
     },
     completeSavingIfSaving(stillDirty: boolean): void {
       if (savePhase !== 'saving') {
         return
       }
-      savePhase = stillDirty ? 'pending' : 'idle'
+      setPhase(stillDirty ? 'pending' : 'idle')
     },
     settleAfterPersist(stillDirty: boolean): void {
-      savePhase = stillDirty ? 'pending' : 'idle'
+      setPhase(stillDirty ? 'pending' : 'idle')
     },
     failSaving(): void {
-      savePhase = 'error'
+      setPhase('error')
     },
     reset(): void {
       cancel()
-      savePhase = 'idle'
+      setPhase('idle')
     },
     waitForPendingHashes(): Promise<void> {
       return deps.awaitPendingHashes()

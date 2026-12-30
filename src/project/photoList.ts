@@ -1,9 +1,11 @@
 import {
+  dropDeadAssetRefs,
   removedPhotoMatcher,
   serializeBook,
   type Asset,
   type Book,
 } from '../core'
+import { withOwnAssetsOnly } from '../core/ownAssets'
 import { assetSchema } from '../core/schema'
 
 /**
@@ -76,6 +78,36 @@ export function smallBookJson(
     assets,
     photoList: { count: book.gallery.length },
   }
+}
+
+/**
+ * `JSON.stringify(smallBookJson(book))` without its copies: the text is all
+ * the edit journal keeps, so nothing needs a clone (the edit's budget).
+ */
+export function smallBookText(book: Book): string {
+  const used = withOwnAssetsOnly(
+    dropDeadAssetRefs({ ...book, gallery: [] }).book,
+  )
+  const removed = removedPhotoTest(book)
+  const assets: Record<string, Asset> = { ...used.assets }
+  const gallery: string[] = []
+  for (const id of book.gallery) {
+    if (Object.hasOwn(used.assets, id)) {
+      gallery.push(id)
+      continue
+    }
+    const asset = Object.hasOwn(book.assets, id) ? book.assets[id] : undefined
+    if (asset !== undefined && removed(asset)) {
+      gallery.push(id)
+      assets[id] = asset
+    }
+  }
+  return JSON.stringify({
+    ...used,
+    gallery,
+    assets,
+    photoList: { count: book.gallery.length },
+  })
 }
 
 const listLostAtLoad = new WeakSet<Book>()
