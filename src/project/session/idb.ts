@@ -99,7 +99,7 @@ function openDb(): Promise<IDBDatabase> {
  */
 const JOURNAL_DB_NAME = 'photobooks-journal'
 const JOURNAL_DB_VERSION = 1
-export const EDIT_JOURNAL_STORE = 'edits'
+const EDIT_JOURNAL_STORE = 'edits'
 
 function openJournalDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

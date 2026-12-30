@@ -145,7 +145,7 @@ export function sameContent(a: Book, b: Book): boolean {
 }
 
 /** What the database and `localStorage` hold for a book. */
-export interface TakenRecords {
+interface TakenRecords {
   /** The newest record of the book's edits (database or `localStorage`). */
   live: JournalRecord | null
   /** A record set aside after a disk that moved on, not answered yet. */
@@ -175,7 +175,7 @@ export interface EditJournal {
   /** The key of the book the journal follows now; null: none yet. */
   openedKey: () => string | null
   /** A save is about to write `state`: the record names it first. */
-  willWrite: (bookId: string, state: string) => Promise<void>
+  willWrite: (bookId: string, state: string) => Promise<void> | undefined
   /** A save of `generation` ended with the disk at `state`. */
   saved: (bookId: string, generation: number, state: string | null) => void
   /** Whether the database holds the open book's current edit (or nothing is unsaved). */
@@ -341,20 +341,26 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
     edited() {
       void schedule()
     },
-    async willWrite(bookId, state) {
+    willWrite(bookId, state) {
       const s = open
       if (s?.bookId !== bookId) {
-        return
+        return undefined
       }
       s.pending = state
+      if (deps.store() === null || s.held || now() < retryAt) {
+        // No database, a recovery not decided yet (its record is the one on
+        // disk) or a database that just failed: the save goes on at once.
+        return undefined
+      }
       let timer: ReturnType<typeof setTimeout> | undefined
-      await Promise.race([
+      return Promise.race([
         schedule(),
         new Promise<void>((resolve) => {
           timer = setTimeout(resolve, WILL_WRITE_WAIT_MS)
         }),
-      ])
-      clearTimeout(timer)
+      ]).finally(() => {
+        clearTimeout(timer)
+      })
     },
     saved(bookId, generation, state) {
       const s = open

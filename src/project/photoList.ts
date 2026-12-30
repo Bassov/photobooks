@@ -88,12 +88,18 @@ export function smallBookText(book: Book): string {
   const used = withOwnAssetsOnly(
     dropDeadAssetRefs({ ...book, gallery: [] }).book,
   )
-  const removed = removedPhotoTest(book)
+  // No removed rows (the usual book): no tray photo is kept for one.
+  const removed =
+    (book.removedPhotos ?? []).length > 0 ? removedPhotoTest(book) : null
   const assets: Record<string, Asset> = { ...used.assets }
+  const usedIds = new Set(Object.keys(used.assets))
   const gallery: string[] = []
   for (const id of book.gallery) {
-    if (Object.hasOwn(used.assets, id)) {
+    if (usedIds.has(id)) {
       gallery.push(id)
+      continue
+    }
+    if (removed === null) {
       continue
     }
     const asset = Object.hasOwn(book.assets, id) ? book.assets[id] : undefined

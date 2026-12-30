@@ -16,7 +16,7 @@ export interface AutosaveControllerDeps {
 }
 
 /** An edit during a folder read reaches the disk within a few seconds. */
-export const DEFAULT_AUTOSAVE_MAX_WAIT_MS = 3000
+const DEFAULT_AUTOSAVE_MAX_WAIT_MS = 3000
 
 export interface AutosaveController {
   getSavePhase: () => SavePhase

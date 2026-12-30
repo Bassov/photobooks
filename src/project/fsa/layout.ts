@@ -127,7 +127,7 @@ export async function writeSplitBook(
   /** Without the list: the tray ids it does not hold, kept in `book.json`. */
   unlisted: ReadonlySet<string> = new Set(),
   /** Called with the `book.json` text once both files are serialised, before either opens. */
-  beforeWrite?: (bookText: string) => Promise<void>,
+  beforeWrite?: (bookText: string) => Promise<void> | undefined,
 ): Promise<string> {
   const bookText = JSON.stringify(
     smallBookJson(book, withList ? undefined : unlisted),

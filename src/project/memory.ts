@@ -178,21 +178,25 @@ export function createMemoryLibraryStorage(): MemoryLibraryStorage {
         }),
       )
     },
-    async saveBook(book: Book, options?: SaveBookOptions) {
+    saveBook(book: Book, options?: SaveBookOptions) {
       const blocked = gateWrite(() =>
         books.has(book.id) ? success(undefined) : failure('not-found'),
       )
       if (!blocked.ok) {
-        return blocked
+        return Promise.resolve(blocked)
       }
       const stored = structuredClone(book)
       diskStates.delete(book.id)
-      await options?.beforeWrite?.(stateOf(stored))
-      books.set(book.id, stored)
-      diskStates.set(book.id, stateOf(stored))
-      touchEdited(book.id)
-      // The book it was given, as the FSA adapter (the store keeps it).
-      return success(book)
+      const commit = (): StorageResult<Book> => {
+        books.set(book.id, stored)
+        diskStates.set(book.id, stateOf(stored))
+        touchEdited(book.id)
+        // The book it was given, as the FSA adapter (the store keeps it).
+        return success(book)
+      }
+      // Nothing to wait for: the write ends in the same turn, as before the journal.
+      const wait = options?.beforeWrite?.(stateOf(stored))
+      return wait === undefined ? Promise.resolve(commit()) : wait.then(commit)
     },
     bookDiskState(id: string) {
       return diskStates.get(id)

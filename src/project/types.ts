@@ -101,7 +101,7 @@ export interface SaveBookOptions {
    * after the book is serialised and before a file is opened; the write
    * waits for it (the edit journal notes the state first).
    */
-  beforeWrite?: (state: string) => Promise<void>
+  beforeWrite?: (state: string) => Promise<void> | undefined
 }
 
 export interface LibraryStorage {
