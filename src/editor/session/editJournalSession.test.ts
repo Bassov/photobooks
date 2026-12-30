@@ -15,9 +15,11 @@ import {
   resetBookStore,
   setImportRunning,
 } from '../bookStore'
+import { getEditorStatus } from '../editorStatus'
 import {
   attachLibraryForTests,
   configureProjectSession,
+  createBookInLibrary,
   deleteBookInLibrary,
   duplicateBookInLibrary,
   getProjectSessionSnapshot,
@@ -82,6 +84,8 @@ function memoryLocal(): Storage {
   }
 }
 
+const LIBRARY_ID = 'shelf-2'
+
 interface World {
   storage: MemoryLibraryStorage
   session: SessionState
@@ -102,6 +106,7 @@ async function live(world: World, debounceMs: number): Promise<void> {
   const attached = await attachLibraryForTests({
     storage: world.storage,
     session: world.session,
+    libraryId: LIBRARY_ID,
     handle: { name: 'Lib' },
     mode: 'browse',
   })
@@ -130,8 +135,8 @@ async function onDisk(world: World, id: string): Promise<Book> {
   return loaded.value
 }
 
-/** The journal key: the default library's id, then the book's. */
-const KEY = (id: string) => `library/${id}`
+/** The journal key: the library's id (not the default one, so every key names it), then the book's. */
+const KEY = (id: string) => `${LIBRARY_ID}/${id}`
 
 /** A library with one book, opened, edited to `2-up` and killed before its disk save. */
 async function editedThenKilled(
@@ -178,6 +183,123 @@ describe('edit journal in the session', () => {
       expect(world.journal.map.size).toBe(0)
     })
     expect(getJournalQuestion()).toBeNull()
+  })
+
+  /** A library whose disk saves go as `step` says, the n-th save being `n` (from 0). */
+  function savesAs(
+    world: World,
+    step: (
+      n: number,
+      write: () => ReturnType<MemoryLibraryStorage['saveBook']>,
+    ) => ReturnType<MemoryLibraryStorage['saveBook']>,
+  ): World {
+    let n = 0
+    const storage: MemoryLibraryStorage = {
+      ...world.storage,
+      saveBook: (book, options) => {
+        const at = n
+        n += 1
+        return step(at, () => world.storage.saveBook(book, options))
+      },
+    }
+    return { ...world, storage }
+  }
+
+  const never = () =>
+    new Promise<never>(() => {
+      /* the process ended first */
+    })
+
+  async function seeded(): Promise<{ world: World; id: string }> {
+    const world: World = {
+      storage: createMemoryLibraryStorage(),
+      session: createMemorySessionState(),
+      journal: memoryJournal(),
+      local: memoryLocal(),
+    }
+    const seed = bigTrayBook(10, 4)
+    assert((await world.storage.createBook(seed)).ok, 'expected the seed')
+    return { world, id: seed.id }
+  }
+
+  async function reopenedQuietly(world: World, id: string): Promise<void> {
+    await live(world, 60_000)
+    await openBook(id)
+    await vi.waitFor(() => {
+      expect(getBookStoreSnapshot().book.title).toBe('Edited 3-up')
+    })
+    expect(getJournalQuestion()).toBeNull()
+  }
+
+  it('killed after a file landed but before the save was noted: the later edit follows that file, no question', async () => {
+    const { world, id } = await seeded()
+    // The write lands; the page dies before it hears so.
+    await live(
+      savesAs(world, (_, write) => write().then(never)),
+      10,
+    )
+    await openBook(id)
+    edit('2-up')
+    await vi.waitFor(async () => {
+      expect((await onDisk(world, id)).title).toBe('Edited 2-up')
+    })
+    edit('3-up')
+    await vi.waitFor(() => {
+      expect(world.journal.map.get(KEY(id))?.book).toContain('Edited 3-up')
+    })
+    kill()
+    await reopenedQuietly(world, id)
+  })
+
+  it('an edit made during a save follows the file that save wrote, no question', async () => {
+    const { world, id } = await seeded()
+    const opened = { open: (): void => undefined }
+    const gate = new Promise<null>((resolve) => {
+      opened.open = () => {
+        resolve(null)
+      }
+    })
+    const release = () => {
+      opened.open()
+    }
+    // The first save waits for the gate; the next one never gets to the disk.
+    await live(
+      savesAs(world, (n, write) => (n === 0 ? gate.then(write) : never())),
+      10,
+    )
+    await openBook(id)
+    edit('2-up')
+    await vi.waitFor(() => {
+      expect(getProjectSessionSnapshot().savePhase).toBe('saving')
+    })
+    edit('3-up')
+    release()
+    await vi.waitFor(async () => {
+      expect((await onDisk(world, id)).title).toBe('Edited 2-up')
+      expect(world.journal.map.get(KEY(id))?.book).toContain('Edited 3-up')
+      expect(world.journal.map.get(KEY(id))?.base).toBe(
+        world.storage.bookDiskState(id),
+      )
+    })
+    kill()
+    await reopenedQuietly(world, id)
+  })
+
+  it('a book just created (no open check) follows the file it was created with', async () => {
+    const { world } = await seeded()
+    await live(world, 60_000)
+    const created = await createBookInLibrary('Fresh')
+    assert(created.ok, 'expected the new book')
+    const { id } = created.value
+    edit('3-up')
+    await vi.waitFor(() => {
+      expect(world.journal.map.get(KEY(id))?.book).toContain('Edited 3-up')
+    })
+    expect(world.journal.map.get(KEY(id))?.base).toBe(
+      world.storage.bookDiskState(id),
+    )
+    kill()
+    await reopenedQuietly(world, id)
   })
 
   // 20,000 photos on the recovery path itself: journalRecovery.test.ts (this one stays fast under Stryker).
@@ -304,13 +426,28 @@ describe('edit journal in the session', () => {
       await vi.waitFor(() => {
         expect(getJournalQuestion()).not.toBeNull()
       })
+      // A book of the copy's name is there already (its title padded as an older file may have it).
+      assert(
+        (
+          await world.storage.createBook({
+            ...bigTrayBook(1, 0),
+            id: 'taken',
+            title: ' Edited 2-up (copy) ',
+          })
+        ).ok,
+        'expected the other book',
+      )
+      const revision = getProjectSessionSnapshot().recentsRevision
       await getJournalQuestion()?.keep()
       const listed = await world.storage.listBooks()
       assert(listed.ok, 'expected the list')
-      const copy = listed.value.find((b) => b.id !== id)
+      const copy = listed.value.find((b) => b.id !== id && b.id !== 'taken')
       assert(copy !== undefined, 'expected the copy')
       // The copy holds the browser's edit (the name), the disk book the other one.
-      expect(copy.title).toBe('Edited 2-up (copy)')
+      expect(copy.title).toBe('Edited 2-up (copy 2)')
+      expect(getEditorStatus()).toBe('Kept as “Edited 2-up (copy 2)”')
+      // The shelf lists the copy.
+      expect(getProjectSessionSnapshot().recentsRevision).toBe(revision + 1)
       expect(JSON.stringify(await onDisk(world, id))).toBe(before)
       expect(world.journal.map.size).toBe(0)
       expect(getJournalQuestion()).toBeNull()
@@ -324,10 +461,12 @@ describe('edit journal in the session', () => {
       await vi.waitFor(() => {
         expect(getJournalQuestion()).not.toBeNull()
       })
+      const revision = getProjectSessionSnapshot().recentsRevision
       world.storage.setLockedElsewhere(true)
       await getJournalQuestion()?.keep()
       world.storage.setLockedElsewhere(false)
       expect(world.journal.map.has(foundKey(KEY(id)))).toBe(true)
+      expect(getProjectSessionSnapshot().recentsRevision).toBe(revision)
     })
 
     it('Discard lets the edits go; the disk book stays', async () => {

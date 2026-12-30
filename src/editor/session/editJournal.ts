@@ -134,9 +134,8 @@ export function followsFrom(
   record: JournalRecord,
   state: string | undefined,
 ): boolean {
-  return (
-    state !== undefined && (record.base === state || record.pending === state)
-  )
+  // A record's states are a string or null, never undefined: an unknown disk state matches neither.
+  return record.base === state || record.pending === state
 }
 
 /** Two books that would write the same `book.json`. */

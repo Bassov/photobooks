@@ -81,9 +81,8 @@ export function createAutosaveController(
     if (!canArm || savePhase === 'error' || savePhase === 'saving') {
       return false
     }
-    if (savePhase !== 'pending' || pendingSince === null) {
-      pendingSince = now()
-    }
+    // Not null exactly while `pending` (setPhase keeps it so).
+    pendingSince ??= now()
     savePhase = 'pending'
     cancel()
     const delay = Math.max(

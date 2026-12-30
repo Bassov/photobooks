@@ -304,4 +304,52 @@ describe('autosave while changes keep coming', () => {
     controller.arm(true, () => true, fire)
     expect(capture.armed.at(-1)?.ms).toBe(1000)
   })
+
+  function late() {
+    const capture = createCaptureTimers()
+    const clock = { now: 10_000 }
+    const controller = createAutosaveController({
+      timers: capture.timers,
+      debounceMs: 1000,
+      isGestureActive: () => false,
+      awaitPendingHashes: () => Promise.resolve(),
+      now: () => clock.now,
+    })
+    const arm = () => {
+      controller.arm(true, () => true, vi.fn())
+      return capture.armed.at(-1)?.ms
+    }
+    return { controller, clock, arm }
+  }
+
+  it('the wait counts from the first pending moment, whatever the clock reads', () => {
+    const { arm } = late()
+    expect(arm()).toBe(1000)
+  })
+
+  it('a save that leaves the book clean ends the wait; the next edit starts a new one', () => {
+    const { controller, clock, arm } = late()
+    arm()
+    controller.beginSaving()
+    clock.now = 11_000
+    controller.settleAfterPersist(false)
+    clock.now = 20_000
+    expect(arm()).toBe(1000)
+  })
+
+  it('a save that leaves edits behind starts the wait when it ends', () => {
+    const { controller, clock, arm } = late()
+    controller.beginSaving()
+    controller.settleAfterPersist(true)
+    clock.now = 12_800
+    expect(arm()).toBe(200)
+  })
+
+  it('a settle while already pending keeps the first pending moment', () => {
+    const { controller, clock, arm } = late()
+    arm()
+    clock.now = 12_500
+    controller.settleAfterPersist(true)
+    expect(arm()).toBe(500)
+  })
 })

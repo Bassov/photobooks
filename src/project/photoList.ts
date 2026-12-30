@@ -80,14 +80,29 @@ export function smallBookJson(
   }
 }
 
+const assetIds = new WeakMap<Book['assets'], readonly string[]>()
+
+/**
+ * The ids of an assets map, listed once per map: a map is never changed in
+ * place (every edit of a photo record copies it), so an edit that leaves the
+ * photos alone keeps the map and its ids (the edit's budget at 8,333 photos).
+ */
+function assetIdsOf(assets: Book['assets']): readonly string[] {
+  let ids = assetIds.get(assets)
+  if (ids === undefined) {
+    ids = Object.keys(assets)
+    assetIds.set(assets, ids)
+  }
+  return ids
+}
+
 /**
  * `JSON.stringify(smallBookJson(book))` without its copies: the text is all
  * the edit journal keeps, so nothing needs a clone (the edit's budget).
  */
 export function smallBookText(book: Book): string {
-  const used = withOwnAssetsOnly(
-    dropDeadAssetRefs({ ...book, gallery: [] }).book,
-  )
+  const lean = dropDeadAssetRefs({ ...book, gallery: [] }).book
+  const used = withOwnAssetsOnly(lean, assetIdsOf(lean.assets))
   // No removed rows (the usual book): no tray photo is kept for one.
   const removed =
     (book.removedPhotos ?? []).length > 0 ? removedPhotoTest(book) : null

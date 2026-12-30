@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../core'
 import { makeBook } from '../../core/testing/fixtures'
 import { smallBookJson } from '../../project/photoList'
@@ -157,7 +157,8 @@ describe('edit journal', () => {
     await journal.idle()
     expect(db.map.has(KEY)).toBe(false)
     expect(db.map.has(foundKey(KEY))).toBe(false)
-    expect(db.writes.at(-1)).toBe(`del ${foundKey(KEY)}`)
+    // The edit's turn comes after the forget began: it writes nothing.
+    expect(db.writes).toEqual([`del ${KEY}`, `del ${foundKey(KEY)}`])
   })
 
   it('database full or gone: the edit is not confirmed, the leave keeps it in localStorage, and take finds it', async () => {
@@ -568,7 +569,201 @@ describe('edit journal edges', () => {
     local.setItem(LOCAL_KEY, '{}')
     await bare.forget(KEY)
     expect(local.getItem(LOCAL_KEY)).toBeNull()
-    await bare.dropFound(KEY)
+    local.setItem(LOCAL_KEY, '{}')
+    await bare.dropLive(KEY)
+    expect(local.getItem(LOCAL_KEY)).toBeNull()
+    local.setItem(LOCAL_KEY, '{}')
     await bare.replace(KEY, record)
+    expect(local.getItem(LOCAL_KEY)).toBeNull()
+    await bare.dropFound(KEY)
+  })
+
+  it('a question record has its own key; a stored value that is no object, or has no book text, is none', () => {
+    expect(foundKey(KEY)).toBe('found:lib/b1')
+    const good = journalRecord(makeBook({ id: 'b1' }), 's', null, 1)
+    expect(parseRecord(undefined, 'b1')).toBeNull()
+    expect(parseRecord(null, 'b1')).toBeNull()
+    expect(parseRecord({ ...good, book: 5 }, 'b1')).toBeNull()
+  })
+
+  it('a fresh load of the module reads records and leaves no timer behind a database read', async () => {
+    vi.resetModules()
+    const fresh = await import('./editJournal')
+    const record = fresh.journalRecord(makeBook({ id: 'b1' }), 's', null, 1)
+    expect(fresh.parseRecord(record, 'b1')).toEqual(record)
+    vi.useFakeTimers()
+    try {
+      const db = memoryStore()
+      db.map.set(KEY, record)
+      const journal = fresh.createEditJournal({
+        store: () => db.store,
+        fallback: () => null,
+        current: () => ({ book: makeBook({ id: 'b1' }), generation: 0 }),
+      })
+      expect((await journal.take(KEY, 'b1')).live).toEqual(record)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a save of an older edit gives the record already written its new disk state', async () => {
+    const { db, journal, edit } = setup()
+    edit({ title: 'One' })
+    await journal.idle()
+    edit({ title: 'Two' })
+    await journal.idle()
+    journal.saved('b1', 1, 'disk-1')
+    await journal.idle()
+    expect(db.map.get(KEY)).toMatchObject({ base: 'disk-1', pending: null })
+    expect(titleIn(db.map.get(KEY))).toBe('Two')
+  })
+
+  it('without a database a leave record stays through later edits until the disk has them', async () => {
+    const { local, journal, edit } = setup({ store: false })
+    edit({ title: 'Kept' })
+    expect(journal.keepAtLeave()).toBe(true)
+    edit({ title: 'More' })
+    await journal.idle()
+    expect(local.length).toBe(1)
+  })
+
+  it('a database that comes back takes the next edit at once (no database is no failed write)', async () => {
+    const db = memoryStore()
+    let on = false
+    const doc = { book: makeBook({ id: 'b1' }), generation: 0 }
+    const journal = createEditJournal({
+      store: () => (on ? db.store : null),
+      fallback: () => null,
+      current: () => doc,
+      now: () => 0,
+    })
+    journal.open(KEY, 'b1', 'disk-0', 0)
+    journal.release(false)
+    doc.generation = 1
+    journal.edited()
+    await journal.idle()
+    on = true
+    doc.generation = 2
+    journal.edited()
+    await journal.idle()
+    expect(db.writes).toEqual([`put ${KEY}`])
+  })
+
+  it('a write that lands after the book was opened again leaves the new open’s leave record', async () => {
+    const { db, local, journal, edit } = timed()
+    journal.open(KEY, 'b1', 'disk-0', 0)
+    journal.release(false)
+    const release = db.holdWrites()
+    edit('One')
+    await vi.waitFor(() => {
+      expect(db.writes).toEqual([`put ${KEY}`])
+    })
+    journal.open(KEY, 'b1', 'disk-0', 0)
+    expect(journal.keepAtLeave()).toBe(true)
+    release()
+    await journal.idle()
+    expect(local.getItem(LOCAL_KEY)).toContain('One')
+  })
+
+  it('edits during a write make one more turn, each turn reading the book once', async () => {
+    const db = memoryStore()
+    const doc = { book: makeBook({ id: 'b1' }), generation: 0 }
+    let reads = 0
+    const journal = createEditJournal({
+      store: () => db.store,
+      fallback: () => null,
+      current: () => {
+        reads += 1
+        return doc
+      },
+    })
+    journal.open(KEY, 'b1', 'disk-0', 0)
+    journal.release(false)
+    await journal.idle()
+    reads = 0
+    const release = db.holdWrites()
+    const edit = (title: string) => {
+      doc.book = { ...doc.book, title }
+      doc.generation += 1
+      journal.edited()
+    }
+    edit('One')
+    await Promise.resolve()
+    edit('Two')
+    edit('Three')
+    release()
+    await journal.idle()
+    await journal.idle()
+    expect(reads).toBe(2)
+    expect(titleIn(db.map.get(KEY))).toBe('Three')
+  })
+
+  it('a forgotten book counts as confirmed even with an edit the database refused', async () => {
+    const { db, journal, edit } = timed()
+    journal.open(KEY, 'b1', 'disk-0', 0)
+    journal.release(false)
+    db.failing(true)
+    edit('One')
+    await journal.idle()
+    expect(journal.confirmed()).toBe(false)
+    await journal.forget(KEY)
+    expect(journal.confirmed()).toBe(true)
+  })
+
+  it('a record kept at the open goes when a save lands before the first write turn', async () => {
+    const { db, doc, journal } = timed()
+    db.map.set(KEY, journalRecord(makeBook({ id: 'b1' }), 'disk-0', null, 1))
+    journal.open(KEY, 'b1', 'disk-0', 0)
+    doc.generation = 1
+    journal.release(true)
+    journal.saved('b1', 1, 'disk-1')
+    await journal.idle()
+    expect(db.map.has(KEY)).toBe(false)
+  })
+
+  it('a kept record is older than the applied edit: it is not confirmed until written again', async () => {
+    const { db, doc, journal } = timed()
+    journal.open(KEY, 'b1', null, 0)
+    doc.generation = 1
+    journal.release(true)
+    expect(journal.confirmed()).toBe(false)
+    await journal.idle()
+    expect(db.writes).toEqual([`put ${KEY}`])
+    expect(journal.confirmed()).toBe(true)
+  })
+
+  it('a save waits half a second at most for a held journal write, and leaves no timer once the write is in', async () => {
+    vi.useFakeTimers()
+    try {
+      const { db, journal, edit } = setup()
+      await journal.idle()
+      const release = db.holdWrites()
+      edit({ title: 'One' })
+      let done = false
+      void journal.willWrite('b1', 'disk-1')?.then(() => {
+        done = true
+      })
+      await vi.advanceTimersByTimeAsync(499)
+      expect(done).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(done).toBe(true)
+      release()
+      await vi.runAllTimersAsync()
+      edit({ title: 'Two' })
+      await journal.willWrite('b1', 'disk-2')
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a leave with nothing open keeps nothing', () => {
+    const journal = createEditJournal({
+      store: () => null,
+      fallback: () => memoryLocal(),
+      current: () => ({ book: makeBook({ id: 'b1' }), generation: 1 }),
+    })
+    expect(journal.keepAtLeave()).toBe(false)
   })
 })

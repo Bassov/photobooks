@@ -626,7 +626,7 @@ function markDirtyFromUserEdit(): void {
   }
   dirty = true
   editGeneration += 1
-  journalEdited()
+  journalEdited(storage, bookId)
   autosave.markPendingFromError()
   if (autosave.getSavePhase() !== 'saving') {
     armAutosaveDebounce()
@@ -1207,7 +1207,7 @@ function noteSavedInJournal(
     journal.saved(
       bookId,
       generation,
-      activeStorage.bookDiskState?.(bookId) ?? null,
+      activeStorage.bookDiskState(bookId) ?? null,
     )
   }
 }
@@ -1361,12 +1361,9 @@ export function saveBeforePageLeave(): boolean {
   return !kept || phase === 'error'
 }
 
-/** The open book's journal key, null without a library book. */
-function openJournalKey(): string | null {
-  const { bookId, libraryId } = current()
-  return bookId === null
-    ? null
-    : journalKey(libraryId ?? DEFAULT_LIBRARY_ID, bookId)
+/** The journal key of `bookId` in the bound library. */
+function libraryJournalKey(bookId: string): string {
+  return journalKey(current().libraryId ?? DEFAULT_LIBRARY_ID, bookId)
 }
 
 /**
@@ -1374,14 +1371,13 @@ function openJournalKey(): string | null {
  * open check (just created, or adopted from the session) is followed from
  * the file this adapter last wrote for it.
  */
-function journalEdited(): void {
-  const { bookId, storage } = current()
-  const key = openJournalKey()
-  if (bookId !== null && key !== null && journal.openedKey() !== key) {
+function journalEdited(storage: LibraryStorage, bookId: string): void {
+  const key = libraryJournalKey(bookId)
+  if (journal.openedKey() !== key) {
     journal.open(
       key,
       bookId,
-      storage?.bookDiskState?.(bookId) ?? null,
+      storage.bookDiskState(bookId) ?? null,
       editGeneration - 1,
     )
     journal.release(false)
@@ -1395,11 +1391,10 @@ const NO_BOOKS: readonly BookSummary[] = []
 /** A just-opened book: the journal's record of it (`recoverJournal`). */
 function recoverOpenedBookJournal(): Promise<void> {
   const { bookId, storage } = current()
-  const key = openJournalKey()
   // `activated` comes with a book of a library: the guard only narrows.
-  return bookId === null || storage === null || key === null
+  return bookId === null || storage === null
     ? Promise.resolve()
-    : recoverJournalOf(bookId, storage, key)
+    : recoverJournalOf(bookId, storage, libraryJournalKey(bookId))
 }
 
 function recoverJournalOf(
@@ -1410,7 +1405,7 @@ function recoverJournalOf(
   return recoverJournal({
     journal,
     key,
-    diskState: storage.bookDiskState?.(bookId),
+    diskState: storage.bookDiskState(bookId),
     generation: () => editGeneration,
     book: () => getBookStoreSnapshot().book,
     stillOpen: () =>
@@ -1906,7 +1901,7 @@ export async function duplicateBookInLibrary(
   // Duplicate takes the edits a closed tab left in the journal, too.
   const source = await withLeaveCopy(
     loaded.value,
-    current().storage?.bookDiskState?.(targetBookId),
+    current().storage?.bookDiskState(targetBookId),
   )
   const listed = await listLibraryBooks()
   const copyTitle = freeCopyTitle(
@@ -1942,10 +1937,7 @@ export async function deleteBookInLibrary(
     return failure
   }
   const deleted = await storage.deleteBook(targetBookId)
-  const key = journalKey(
-    current().libraryId ?? DEFAULT_LIBRARY_ID,
-    targetBookId,
-  )
+  const key = libraryJournalKey(targetBookId)
   if (!deleted.ok) {
     if (deleted.code === 'not-found') {
       // Gone already (removed outside the app): its records go with it.
@@ -1997,7 +1989,7 @@ function journalRetitle(
     libraryId ?? current().libraryId ?? DEFAULT_LIBRARY_ID,
     book.id,
   )
-  const before = storage.bookDiskState?.(book.id)
+  const before = storage.bookDiskState(book.id)
   return () =>
     retitleJournal(
       journal,
@@ -2005,7 +1997,7 @@ function journalRetitle(
       book,
       title,
       before,
-      storage.bookDiskState?.(book.id),
+      storage.bookDiskState(book.id),
     )
 }
 
@@ -2020,13 +2012,7 @@ async function withLeaveCopy(
   const copy =
     leaveCopyStore === null ? null : readLeaveCopy(leaveCopyStore, book.id)
   return (
-    copy ??
-    journaledBook(
-      journal,
-      journalKey(current().libraryId ?? DEFAULT_LIBRARY_ID, book.id),
-      book,
-      diskState,
-    )
+    copy ?? journaledBook(journal, libraryJournalKey(book.id), book, diskState)
   )
 }
 

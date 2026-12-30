@@ -278,7 +278,7 @@ export function createFsaLibraryStorage(
         let state = ''
         const beforeWrite = async (text: string): Promise<void> => {
           state = bookTextState(text)
-          await options?.beforeWrite?.(state)
+          await options?.beforeWrite(state)
         }
         if (at === undefined) {
           // A write that fails on the way may have replaced the list: until

@@ -195,7 +195,7 @@ export function createMemoryLibraryStorage(): MemoryLibraryStorage {
         return success(book)
       }
       // Nothing to wait for: the write ends in the same turn, as before the journal.
-      const wait = options?.beforeWrite?.(stateOf(stored))
+      const wait = options?.beforeWrite(stateOf(stored))
       return wait === undefined ? Promise.resolve(commit()) : wait.then(commit)
     },
     bookDiskState(id: string) {

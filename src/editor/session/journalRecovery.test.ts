@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../core'
 import { makeBook } from '../../core/testing/fixtures'
@@ -6,6 +7,7 @@ import {
   createEditJournal,
   foundKey,
   journalRecord,
+  recordedBook,
   type JournalRecord,
   type JournalStore,
 } from './editJournal'
@@ -134,6 +136,83 @@ describe('recoverJournal', () => {
     expect(map.size).toBe(0)
     expect(host.keepCopy).not.toHaveBeenCalled()
     expect(getJournalQuestion()).toBeNull()
+  })
+
+  it('no record: nothing applied, asked or dropped', async () => {
+    const { map, host } = world()
+    const dropFound = vi.spyOn(host.journal, 'dropFound')
+    await recoverJournal(host)
+    expect(dropFound).not.toHaveBeenCalled()
+    expect(host.apply).not.toHaveBeenCalled()
+    expect(getJournalQuestion()).toBeNull()
+    expect(map.size).toBe(0)
+  })
+
+  it('a record that follows from the file just read is applied without a question', async () => {
+    const { map, host } = world()
+    map.set(KEY, edited('disk-1'))
+    await recoverJournal(host)
+    expect(host.apply).toHaveBeenCalledOnce()
+    expect(vi.mocked(host.apply).mock.calls[0]?.[0].title).toBe('Edited')
+    expect(getJournalQuestion()).toBeNull()
+    expect(map.has(foundKey(KEY))).toBe(false)
+  })
+
+  it('a record with the content of the file, or one that does not parse, goes; nothing applied or asked', async () => {
+    for (const record of [
+      (disk: Book) => journalRecord(disk, 'disk-1', null, 1),
+      () => ({ ...edited('disk-1'), book: '{' }),
+    ]) {
+      const { map, host, disk } = world()
+      // The disk book as a load gives it (parsed), so the same content reads the same.
+      const loaded = recordedBook(journalRecord(disk, null, null, 0), disk)
+      assert(loaded !== null)
+      map.set(KEY, record(loaded))
+      await recoverJournal({ ...host, book: () => loaded })
+      await host.journal.idle()
+      expect(host.apply).not.toHaveBeenCalled()
+      expect(getJournalQuestion()).toBeNull()
+      expect(map.size).toBe(0)
+    }
+  })
+
+  it('an edit made while the records were read wins: the record is asked about, not applied', async () => {
+    const { map, host } = world()
+    map.set(KEY, edited('disk-1'))
+    let generation = 0
+    const store = host.journal
+    const take = store.take.bind(store)
+    vi.spyOn(store, 'take').mockImplementation(async (...args) => {
+      const taken = await take(...args)
+      generation = 1
+      return taken
+    })
+    await recoverJournal({ ...host, generation: () => generation })
+    expect(host.apply).not.toHaveBeenCalled()
+    expect(getJournalQuestion()?.title).toBe('Disk')
+    expect([...map.keys()]).toEqual([foundKey(KEY)])
+  })
+
+  it('a record set aside earlier is asked about again; nothing else is dropped', async () => {
+    const { map, host } = world()
+    map.set(foundKey(KEY), edited('disk-0'))
+    const dropLive = vi.spyOn(host.journal, 'dropLive')
+    await recoverJournal(host)
+    expect(dropLive).not.toHaveBeenCalled()
+    expect(host.apply).not.toHaveBeenCalled()
+    expect(getJournalQuestion()?.title).toBe('Disk')
+  })
+
+  it('a book closed before the question: the record is set aside, nothing asked', async () => {
+    const { map, host } = world()
+    map.set(KEY, edited('disk-0'))
+    const stillOpen = vi
+      .fn<() => boolean>()
+      .mockReturnValueOnce(true)
+      .mockReturnValue(false)
+    await recoverJournal({ ...host, stillOpen })
+    expect(getJournalQuestion()).toBeNull()
+    expect([...map.keys()]).toEqual([foundKey(KEY)])
   })
 
   it('a book of 20,000 photos recovers its last edit with its full tray', async () => {

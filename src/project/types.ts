@@ -101,7 +101,7 @@ export interface SaveBookOptions {
    * after the book is serialised and before a file is opened; the write
    * waits for it (the edit journal notes the state first).
    */
-  beforeWrite?: (state: string) => Promise<void> | undefined
+  beforeWrite: (state: string) => Promise<void> | undefined
 }
 
 export interface LibraryStorage {
@@ -139,7 +139,7 @@ export interface LibraryStorage {
    * read (`loadBook`) or wrote (`saveBook` / `createBook`) for `id`; none
    * before that, or after a write that failed on the way.
    */
-  bookDiskState?: (id: string) => string | undefined
+  bookDiskState: (id: string) => string | undefined
   deleteBook: (id: string) => Promise<StorageResult<void>>
   /** `books/<id>/published.json`; deleting the book deletes it too. */
   loadPublished: (bookId: string) => Promise<StorageResult<PublishedRevision>>
