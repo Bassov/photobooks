@@ -6,6 +6,8 @@
 export interface JournalQuestion {
   /** The book's title as shown (`Untitled book` for none). */
   title: string
+  /** The record set aside cannot be read at all: Keep leaves it for the next open, Discard drops it. */
+  damaged?: boolean
   keep: () => Promise<void>
   discard: () => Promise<void>
   /** Closed without an answer (Esc): the edits stay, asked about at the next open. */

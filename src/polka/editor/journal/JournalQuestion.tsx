@@ -18,11 +18,16 @@ export function JournalQuestion() {
     getJournalQuestion,
   )
   const { state, mark } = useQuestionState(asked)
+  const damaged = asked?.damaged === true
   return (
     <OverlayTriggerStateContext.Provider value={state}>
       <Dialog
-        title="Newer edits found in this browser"
-        confirm="Keep as a copy"
+        title={
+          damaged
+            ? 'Damaged edits found in this browser'
+            : 'Newer edits found in this browser'
+        }
+        confirm={damaged ? 'Keep' : 'Keep as a copy'}
         cancel="Discard"
         focusConfirm
         onConfirm={() => {
@@ -32,9 +37,9 @@ export function JournalQuestion() {
           mark('discard')
         }}
       >
-        “{asked?.title ?? ''}” was changed somewhere else after the last edits
-        made in this browser. It opens as it is in your library folder. You can
-        keep this browser’s edits as a copy of the book.
+        {damaged
+          ? `Edits of “${asked.title}” kept in this browser are damaged and cannot be opened. Keep them for later, or discard them.`
+          : `“${asked?.title ?? ''}” was changed somewhere else after the last edits made in this browser. It opens as it is in your library folder. You can keep this browser’s edits as a copy of the book.`}
       </Dialog>
     </OverlayTriggerStateContext.Provider>
   )

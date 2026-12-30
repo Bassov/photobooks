@@ -1,11 +1,7 @@
 import { parseBook, type Book } from '../../core'
 import { joinPhotoList, smallBookText } from '../../project/photoList'
 import type { SessionIdb } from '../../project/session/idb'
-import {
-  clearLeaveRecord,
-  readLeaveRecord,
-  writeLeaveRecord,
-} from './leaveCopy'
+import { clearLeaveRecord, leaveRecords, writeLeaveRecord } from './leaveCopy'
 
 /**
  * The edit journal: every edit of the open book goes at once into a record
@@ -65,14 +61,23 @@ export function unknownFolderKey(libraryId: string, bookId: string): string {
 
 const inDatabase = (key: string): boolean => !key.startsWith('?')
 
-/** A record set aside for the question (a disk that moved on), one per record: none overwrites another. */
+/**
+ * A record set aside (a disk that moved on, or a value this build cannot
+ * read), one per record: none overwrites another, each open reads it again.
+ */
 export function foundKey(key: string, at: number): string {
   return `found:${key}:${String(at)}`
 }
 
-/** A record this build cannot read (another version wrote it): kept, never overwritten. */
-export function asideKey(key: string, at: number): string {
-  return `aside:${key}:${String(at)}`
+/** The book key (`<folder>/<bookId>`) a database key holds a record of; `aside:` is the older build's `found:`. */
+function bookKeyOf(k: string): string {
+  return /^(?:found|aside):(.+):[^:]*$/.exec(k)?.[1] ?? k
+}
+
+/** Whether a value this build cannot read was written by another version (else it is damaged). */
+export function ofOtherVersion(raw: unknown): boolean {
+  const { version } = (raw ?? {}) as { version?: unknown }
+  return typeof version === 'number' && version !== 1
 }
 
 /** The record of `book` now: its small `book.json`, never the whole tray. */
@@ -100,28 +105,22 @@ export function parseRecord(
   raw: unknown,
   bookId: string,
 ): JournalRecord | null {
-  if (typeof raw !== 'object' || raw === null) {
-    return null
-  }
-  const r = raw as Partial<Record<keyof JournalRecord, unknown>>
-  if (
-    r.version !== 1 ||
-    r.bookId !== bookId ||
-    !stateOrNull(r.base) ||
-    !stateOrNull(r.pending) ||
-    typeof r.book !== 'string' ||
-    typeof r.at !== 'number'
-  ) {
-    return null
-  }
-  return {
-    version: 1,
-    bookId,
-    base: r.base,
-    pending: r.pending,
-    book: r.book,
-    at: r.at,
-  }
+  const {
+    version,
+    bookId: id,
+    base,
+    pending,
+    book,
+    at,
+  } = (raw ?? {}) as Partial<Record<keyof JournalRecord, unknown>>
+  const ok =
+    version === 1 &&
+    id === bookId &&
+    stateOrNull(base) &&
+    stateOrNull(pending) &&
+    typeof book === 'string' &&
+    typeof at === 'number'
+  return ok ? { version, bookId, base, pending, book, at } : null
 }
 
 /**
@@ -162,44 +161,57 @@ export function sameContent(a: Book, b: Book): boolean {
 }
 
 /**
- * The part of the book a person edits: its small `book.json` without the
- * tray's length, so photos a folder read adds to the tray leave it as is.
+ * The part of a small `book.json` a person edits: without the tray's length
+ * and what a folder read learns of a file (its size, pixels, hash), so a
+ * read that adds photos or measures placed ones leaves it as is.
  */
-export function usedPart(book: Book): string {
-  const used = JSON.parse(smallBookText(book)) as Record<string, unknown>
-  delete used.photoList
-  return JSON.stringify(used)
+export function usedText(text: string): string {
+  const facts = (k: string, v: unknown) => (FILE_FACTS.has(k) ? undefined : v)
+  try {
+    const used = JSON.parse(text) as Record<string, unknown>
+    const assets = JSON.stringify(used.assets ?? null, facts)
+    return JSON.stringify({ ...used, photoList: undefined, assets })
+  } catch {
+    return text
+  }
 }
 
-/** A record set aside for the question, under its own key; null: this build cannot read it. */
-export type FoundRecord =
-  | { key: string; record: JournalRecord | null; elsewhere?: undefined }
-  | {
-      key: string
-      record: JournalRecord
-      /** A record of another folder's (`key` is that folder's): answered here, it stays there. */
-      elsewhere: true
-    }
+export const usedPart = (book: Book): string => usedText(smallBookText(book))
 
-/** What the database and `localStorage` hold for a book. */
+const FILE_FACTS = new Set(
+  'byteSize mtimeMs contentHash widthPx heightPx'.split(' '),
+)
+
+/**
+ * A record set aside for the question, under its own key; null: this build
+ * cannot read it (`raw`). `elsewhere`: another folder's record (`key` is
+ * that folder's), answered here, it stays there.
+ */
+export interface FoundRecord {
+  key: string
+  record: JournalRecord | null
+  raw?: unknown
+  elsewhere?: true
+}
+
+/**
+ * What the database and `localStorage` hold for a book. `read: false`: the
+ * database did not answer, nothing may be put over or deleted. `live`: the
+ * database's record; `left`: a page leave's (`leftHeld`: written while the
+ * open check held the journal, before the database's was read); `loose`:
+ * the one under the unknown-folder key; `foreign` (`foreignLeft`): a value
+ * under the book's key this build cannot read; `found`: `foundOf`.
+ */
 export type TakenRecords =
-  | {
-      /** The database did not answer: nothing is known, nothing may be put over or deleted. */
-      read: false
-    }
+  | { read: false }
   | {
       read: true
-      /** The database's record of the book's edits. */
       live: JournalRecord | null
-      /** A value under the book's key this build cannot read (another version's). */
       foreign: unknown
-      /** The record a page leave put in `localStorage`. */
+      foreignLeft: unknown
       left: JournalRecord | null
-      /** That record was written while the open check held the journal (the database's was not read yet). */
       leftHeld: boolean
-      /** The record `localStorage` holds under the book's unknown-folder key. */
       loose: JournalRecord | null
-      /** Records set aside earlier, newest first. */
       found: FoundRecord[]
     }
 
@@ -210,6 +222,8 @@ export interface EditJournalDeps {
   /** The book in the editor and the edit generation it carries. */
   current: () => { book: Book; generation: number }
   now?: () => number
+  /** A book removed: the folder names no record uses any more go (`used`: the folder ids in use). */
+  pruneFolders?: (used: ReadonlySet<string>) => Promise<void>
 }
 
 /** One open of a book: only this open's own check releases or rekeys it. */
@@ -217,7 +231,11 @@ interface JournalOpen {
   readonly key: string
 }
 
-/** How an open check ended: a record applied (`kept`), none, or a database that did not answer (`blind`). */
+/**
+ * How an open check ended. `kept`: a record applied stays (replaced next);
+ * `blind`: the database's record was not read (or could not be set aside),
+ * so this open never writes or deletes it; else `none`.
+ */
 export type ReleaseMode = 'kept' | 'none' | 'blind'
 
 export interface EditJournal {
@@ -232,17 +250,13 @@ export interface EditJournal {
   rekey: (open: JournalOpen, key: string) => void
   /** Whether `open` is still the book the journal follows. */
   isOpen: (open: JournalOpen) => boolean
-  /**
-   * The open's check is done. `kept`: a record taken stays (it is replaced
-   * next); `blind`: the database's record was not read, so this open never
-   * writes or deletes it. `keepLocal`: the `localStorage` record under the
-   * open's key could not be set aside, so this open never clears it or
-   * writes over it.
-   */
+  /** The open's check is done (`ReleaseMode`); `keepLocal`: its `localStorage` record is never cleared or written over. */
   release: (open: JournalOpen, mode: ReleaseMode, keepLocal?: boolean) => void
   edited: () => void
   /** The key of the book the journal follows now; null: none yet. */
   openedKey: () => string | null
+  /** The disk state the edits of `bookId` follow from, when the journal follows that book now (under any key). */
+  followedBase: (bookId: string) => string | null | undefined
   /** A save is about to write `state`: the record names it first. */
   willWrite: (bookId: string, state: string) => Promise<void> | undefined
   /** A save of `generation` ended with the disk at `state`. */
@@ -251,44 +265,30 @@ export interface EditJournal {
   confirmed: () => boolean
   /** Page leave: true when the edit is in the database or now in `localStorage`. */
   keepAtLeave: () => boolean
-  /**
-   * The records of a book. `wait`: the database's answer is awaited however
-   * long it takes (an open check); else a read that does not end within a
-   * second is not read (the shelf's Duplicate and rename).
-   */
+  /** The records of a book; `wait`: however long the database takes (an open), else a second (the shelf). */
   take: (
     key: string,
     bookId: string,
     options: { wait: boolean; loose?: string },
   ) => Promise<TakenRecords>
-  /**
-   * Set a record aside for the question, under a key of its own; true once
-   * that write has committed (false: failed or not ended in time, so the
-   * record's source must stay).
-   */
+  /** Set a record aside for the question; true once committed (else its source must stay). */
   park: (key: string, record: JournalRecord) => Promise<boolean>
-  /** The book's record goes from the database and `localStorage`. */
-  dropLive: (key: string) => Promise<void>
+  /** The book's record goes from the database and `localStorage` (`keepLocal`: not from there). */
+  dropLive: (key: string, keepLocal?: boolean) => Promise<void>
   /** A record set aside goes (`foundKey`). */
   dropFound: (found: string) => Promise<void>
-  /**
-   * A record asked about at the open of `key` has its answer: it goes, or,
-   * when it is another folder's, stays there and is not asked about here again.
-   */
+  /** A record asked about at the open of `key` is answered: it goes, or (another folder's) is not asked about here again. */
   settle: (key: string, found: FoundRecord) => Promise<void>
-  /**
-   * A value this build cannot read moves to a key nothing overwrites; the
-   * book's key is free again. True once both writes have committed.
-   */
-  setAside: (key: string, value: unknown, at: number) => Promise<boolean>
+  /** A value this build cannot read moves under `found:` from the database (or `local`); true once committed. */
+  setAside: (
+    key: string,
+    value: unknown,
+    at: number,
+    local?: boolean,
+  ) => Promise<boolean>
   /** A `localStorage` record goes (one taken under another key). */
   clearLocal: (key: string) => void
-  /**
-   * Replace a closed book's record (a rename on the shelf); its `localStorage`
-   * record goes once the database holds the new one, unless `keepLocal` (a
-   * held leave record, asked about at the next open). An unknown-folder key
-   * is written back to `localStorage`.
-   */
+  /** A shelf rename's record; its `localStorage` one goes once the database holds it, unless `keepLocal`. */
   replace: (
     key: string,
     record: JournalRecord,
@@ -309,15 +309,19 @@ const OP_WAIT_MS = 1000
 
 const NOT_READ = Symbol('not read')
 
-/** `work`, or `instead` once OP_WAIT_MS has passed without it. */
-export function bounded<T, U>(work: Promise<T>, instead: U): Promise<T | U> {
+/** `work`, or `instead` once `ms` have passed without it. */
+export function bounded<T, U>(
+  work: Promise<T>,
+  instead: U,
+  ms = OP_WAIT_MS,
+): Promise<T | U> {
   let timer: ReturnType<typeof setTimeout> | undefined
   return Promise.race<T | U>([
     work,
     new Promise<U>((resolve) => {
       timer = setTimeout(() => {
         resolve(instead)
-      }, OP_WAIT_MS)
+      }, ms)
     }),
   ]).finally(() => {
     clearTimeout(timer)
@@ -357,27 +361,25 @@ function answerOf(key: string, record: JournalRecord): string {
 }
 
 function answeredOf(raw: unknown): Set<string> {
-  return new Set(
-    Array.isArray(raw)
-      ? raw.filter((v): v is string => typeof v === 'string')
-      : [],
-  )
+  const list: unknown[] = Array.isArray(raw) ? raw : []
+  return new Set(list.filter((v): v is string => typeof v === 'string'))
 }
 
-/**
- * Whether the database key `k` holds a record of `bookId` under a folder
- * other than the one of `key` (`<folder>/<bookId>`, or its `found:` keys).
- */
-function ofOtherFolder(k: string, key: string, bookId: string): boolean {
-  const own = k.startsWith('found:')
-    ? k.slice('found:'.length, k.lastIndexOf(':'))
-    : k
-  return (
-    own !== key &&
-    own.endsWith(`/${bookId}`) &&
-    !own.includes(':') &&
-    inDatabase(own)
-  )
+/** A stored value of a book: its key in the database or (`local`) in `localStorage`, and the book key it is of. */
+interface Stored {
+  key: string
+  of: string
+  local: boolean
+  raw: unknown
+}
+
+/** `work`, or a throw when it is not to be waited for and has not ended within OP_WAIT_MS. */
+async function readIn<T>(work: Promise<T>, wait: boolean): Promise<T> {
+  const value = wait ? await work : await bounded(work, NOT_READ)
+  if (value === NOT_READ) {
+    throw new Error('not read')
+  }
+  return value
 }
 
 export function createEditJournal(deps: EditJournalDeps): EditJournal {
@@ -528,75 +530,101 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
     )
   }
 
-  async function read(
-    store: JournalStore,
-    key: string,
-    wait: boolean,
-  ): Promise<unknown> {
-    const value = wait
-      ? await store.get(key)
-      : await bounded(store.get(key), NOT_READ)
-    if (value === NOT_READ) {
-      throw new Error('not read')
-    }
-    return value
-  }
-
-  async function takeStored(
+  /**
+   * Every record of the book `bookId` in both stores under every folder
+   * name, and the database's keys; `raw`: the database's value under `key`.
+   * An unknown-folder key lists `localStorage` only.
+   */
+  async function recordsOf(
     key: string,
     bookId: string,
     wait: boolean,
-  ): Promise<{ raw: unknown; found: FoundRecord[] }> {
+  ): Promise<{ raw: unknown; stored: Stored[]; keys: string[] }> {
+    const ofBook = (of: string) =>
+      of.endsWith(`/${bookId}`) && !of.includes(':')
+    const stored = leaveRecords(deps.fallback())
+      .filter(([k]) => ofBook(k))
+      .map(([k, raw]): Stored => ({ key: k, of: k, local: true, raw }))
     const store = inDatabase(key) ? deps.store() : null
     if (store === null) {
-      return { raw: undefined, found: [] }
+      return { raw: undefined, stored, keys: [] }
     }
-    const raw = await read(store, key, wait)
-    const keys = wait
-      ? await store.keys()
-      : await bounded(store.keys(), NOT_READ)
-    if (keys === NOT_READ) {
-      throw new Error('not read')
+    const raw = await readIn(store.get(key), wait)
+    const keys = await readIn(store.keys(), wait)
+    for (const k of keys) {
+      const of = bookKeyOf(k)
+      if (k !== key && ofBook(of) && inDatabase(of)) {
+        const value = await readIn(store.get(k), wait)
+        stored.push({ key: k, of, local: false, raw: value })
+      }
     }
-    const prefix = `found:${key}:`
-    const foundKeys = keys
-      .filter((k) => k.startsWith(prefix))
-      .sort((a, b) => atOf(b) - atOf(a))
+    return { raw, stored, keys }
+  }
+
+  /**
+   * The records of `key` set aside, newest first, then the records of the
+   * book under another folder's name (the folder moved, its drive letter
+   * changed, or it is a copy) not answered here: asked about, never applied.
+   * An older build's `aside:` value moves under `found:` at an open (`wait`).
+   */
+  async function foundOf(
+    key: string,
+    bookId: string,
+    stored: Stored[],
+    wait: boolean,
+  ): Promise<FoundRecord[]> {
     const found: FoundRecord[] = []
-    for (const k of foundKeys) {
-      found.push({
-        key: k,
-        record: parseRecord(await read(store, k, wait), bookId),
-      })
-    }
-    // A value set aside as another version's is read again: one this build
-    // reads now joins the question; one it still cannot read stays, unsaid.
-    const asidePrefix = `aside:${key}:`
-    for (const k of keys.filter((k) => k.startsWith(asidePrefix))) {
-      const record = parseRecord(await read(store, k, wait), bookId)
+    const own = stored.filter((s) => !s.local && s.of === key)
+    for (const s of own.sort((a, b) => atOf(b.key) - atOf(a.key))) {
+      const record = parseRecord(s.raw, bookId)
+      if (s.key.startsWith('found:')) {
+        found.push({ key: s.key, record, raw: s.raw })
+        continue
+      }
+      const to = foundKey(key, atOf(s.key))
+      const moved = wait && (await move(s.key, to, s.raw))
+      // One it still cannot read is not told of again at this open.
       if (record !== null) {
-        found.push({ key: k, record })
+        found.push({ key: moved ? to : s.key, record })
       }
     }
-    // Records of the book under another folder's name: the folder moved, its
-    // drive letter changed, or it is a copy. Asked about, never applied; an
-    // answer here never deletes them (`settle`).
-    const others = keys.filter((k) => ofOtherFolder(k, key, bookId))
-    const answered =
-      others.length === 0
-        ? new Set<string>()
-        : answeredOf(await read(store, answeredKey(key), wait))
-    for (const k of others) {
-      const record = parseRecord(await read(store, k, wait), bookId)
-      if (record !== null && !answered.has(answerOf(k, record))) {
-        found.push({ key: k, record, elsewhere: true })
+    const others = stored.filter((s) => s.of !== key && inDatabase(s.of))
+    const store = deps.store()
+    if (others.length === 0 || store === null || !inDatabase(key)) {
+      return found
+    }
+    const answered = answeredOf(await readIn(store.get(answeredKey(key)), wait))
+    for (const s of others) {
+      const record = parseRecord(s.raw, bookId)
+      if (record !== null && !answered.has(answerOf(s.key, record))) {
+        found.push({ key: s.key, record, elsewhere: true })
       }
     }
-    return { raw, found }
+    return found
+  }
+
+  /** `value` goes under `to`; `from` goes once that write committed (the database's key, else `localStorage`'s). */
+  function move(
+    from: string,
+    to: string,
+    value: unknown,
+    local = false,
+  ): Promise<boolean> {
+    return attempt(async () => {
+      const store = storeOrThrow()
+      await store.put(to, value)
+      if (local) {
+        clearFallback(from)
+      } else {
+        await store.del(from)
+      }
+    })
   }
 
   return {
     openedKey: () => open?.key ?? null,
+    followedBase: (bookId) =>
+      open?.closed === false && open.bookId === bookId ? open.base : undefined,
     open(key, bookId, base, generation) {
       const next: OpenBook = {
         key,
@@ -655,15 +683,7 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
         // disk) or a database that just failed: the save goes on at once.
         return undefined
       }
-      let timer: ReturnType<typeof setTimeout> | undefined
-      return Promise.race([
-        schedule(),
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, WILL_WRITE_WAIT_MS)
-        }),
-      ]).finally(() => {
-        clearTimeout(timer)
-      })
+      return bounded(schedule(), undefined, WILL_WRITE_WAIT_MS)
     },
     saved(bookId, generation, state) {
       const s = open
@@ -701,29 +721,29 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
       )
     },
     async take(key, bookId, { wait, loose }) {
-      let stored: { raw: unknown; found: FoundRecord[] }
+      let listed: Awaited<ReturnType<typeof recordsOf>>
+      let found: FoundRecord[]
       try {
-        stored = await takeStored(key, bookId, wait)
+        listed = await recordsOf(key, bookId, wait)
+        found = await foundOf(key, bookId, listed.stored, wait)
       } catch {
         return { read: false }
       }
-      const live = parseRecord(stored.raw, bookId)
-      const fallback = deps.fallback()
-      const leftRaw = fallback === null ? null : readLeaveRecord(fallback, key)
-      const looseRaw =
-        fallback === null || loose === undefined
-          ? null
-          : readLeaveRecord(fallback, loose)
+      const { raw, stored } = listed
+      const leftAt = (k: string | undefined): unknown =>
+        stored.find((s) => s.local && s.key === k)?.raw ?? null
+      const live = parseRecord(raw, bookId)
+      const leftRaw = leftAt(key)
+      const left = parseRecord(leftRaw, bookId)
       return {
         read: true,
         live,
-        foreign:
-          live === null && stored.raw !== undefined ? stored.raw : undefined,
-        left: parseRecord(leftRaw, bookId),
-        leftHeld:
-          (leftRaw as { held?: unknown } | null | undefined)?.held === true,
-        loose: parseRecord(looseRaw, bookId),
-        found: stored.found,
+        foreign: live === null && raw !== undefined ? raw : undefined,
+        foreignLeft: left === null && leftRaw !== null ? leftRaw : undefined,
+        left,
+        leftHeld: (leftRaw as { held?: unknown } | null)?.held === true,
+        loose: loose === undefined ? null : parseRecord(leftAt(loose), bookId),
+        found,
       }
     },
     park(key, record) {
@@ -731,12 +751,14 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
         await storeOrThrow().put(foundKey(key, record.at), record)
       })
     },
-    dropLive(key) {
+    dropLive(key, keepLocal = false) {
       return enqueue(async () => {
         if (inDatabase(key)) {
           await deps.store()?.del(key)
         }
-        clearFallback(key)
+        if (!keepLocal) {
+          clearFallback(key)
+        }
       })
     },
     dropFound(found) {
@@ -747,7 +769,7 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
     settle(key, found) {
       return enqueue(async () => {
         const store = storeOrThrow()
-        if (found.elsewhere !== true) {
+        if (found.elsewhere !== true || found.record === null) {
           await store.del(found.key)
           return
         }
@@ -757,13 +779,8 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
         await store.put(note, [...answers])
       })
     },
-    setAside(key, value, at) {
-      return attempt(async () => {
-        const store = storeOrThrow()
-        await store.put(asideKey(key, at), value)
-        await store.del(key)
-      })
-    },
+    setAside: (key, value, at, local = false) =>
+      move(key, foundKey(key, at), value, local),
     clearLocal: clearFallback,
     replace(key, record, keepLocal = false) {
       return enqueue(async () => {
@@ -795,17 +812,38 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
         if (store === null) {
           return
         }
+        const bookId = key.slice(key.lastIndexOf('/') + 1)
+        const { stored } = await recordsOf(key, bookId, true)
         await store.del(key)
-        const keys = await store.keys()
-        for (const k of keys) {
-          if (
-            k.startsWith(`found:${key}:`) ||
-            k.startsWith(`aside:${key}:`) ||
-            k === answeredKey(key)
-          ) {
-            await store.del(k)
+        for (const s of stored) {
+          if (!s.local && s.of === key) {
+            await store.del(s.key)
           }
         }
+        const left = [...(await store.keys()), key]
+        left.push(...leaveRecords(deps.fallback()).map(([k]) => k))
+        // Answers about records gone go: the folder's own, and other folders' answers about them.
+        const notes = left.filter(
+          (k) => /^answered:.*\//.test(k) && k.endsWith(`/${bookId}`),
+        )
+        for (const note of notes) {
+          const answers = [...answeredOf(await store.get(note))]
+          const kept =
+            note === answeredKey(key)
+              ? []
+              : answers.filter((a) =>
+                  left.includes(a.slice(0, a.lastIndexOf('#'))),
+                )
+          if (kept.length === 0) {
+            await store.del(note)
+          } else if (kept.length < answers.length) {
+            await store.put(note, kept)
+          }
+        }
+        const folderOf = (k: string) => k.slice(0, k.lastIndexOf('/'))
+        await deps.pruneFolders?.(
+          new Set(left.map((k) => folderOf(bookKeyOf(k)))),
+        )
       })
     },
     idle() {
