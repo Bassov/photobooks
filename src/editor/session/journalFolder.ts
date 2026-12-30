@@ -164,12 +164,12 @@ async function foldersInUse(): Promise<ReadonlySet<string> | null> {
   }
   try {
     const { held = [], pending = [] } = await locks.query()
-    const ids = [...held, ...pending].flatMap(({ name }) =>
-      name?.startsWith(FOLDER_IN_USE_LOCK) === true
-        ? [name.slice(FOLDER_IN_USE_LOCK.length)]
-        : [],
+    const names = [...held, ...pending].map(({ name }) => name ?? '')
+    return new Set(
+      names
+        .filter((name) => name.startsWith(FOLDER_IN_USE_LOCK))
+        .map((name) => name.slice(FOLDER_IN_USE_LOCK.length)),
     )
-    return new Set(ids)
   } catch {
     return null
   }

@@ -118,13 +118,7 @@ export function parseRecord(
  * Null when the record does not parse as that book (a newer schema too).
  */
 export function recordedBook(record: JournalRecord, disk: Book): Book | null {
-  let raw: unknown
-  try {
-    raw = JSON.parse(record.book)
-  } catch {
-    return null
-  }
-  const parsed = parseBook(raw)
+  const parsed = parsedBookText(record.book)
   if (!parsed.ok || parsed.book.id !== disk.id) {
     return null
   }
@@ -141,11 +135,16 @@ export function recordedBook(record: JournalRecord, disk: Book): Book | null {
  * is broken (a damaged record).
  */
 export function ofNewerSchema(record: JournalRecord): boolean {
+  const parsed = parsedBookText(record.book)
+  return !parsed.ok && parsed.code === 'newer-schema'
+}
+
+/** A record's book text parsed as a book; text that is no JSON is of an invalid shape. */
+function parsedBookText(text: string): ReturnType<typeof parseBook> {
   try {
-    const parsed = parseBook(JSON.parse(record.book))
-    return !parsed.ok && parsed.code === 'newer-schema'
+    return parseBook(JSON.parse(text))
   } catch {
-    return false
+    return { ok: false, code: 'invalid-shape', message: 'not JSON' }
   }
 }
 
@@ -154,21 +153,19 @@ export function ofNewerSchema(record: JournalRecord): boolean {
  * record never brings back a size, pixels or date read before.
  */
 export function withFileFacts(book: Book, current: Book): Book {
-  let assets: Book['assets'] | null = null
-  for (const [id, asset] of Object.entries(book.assets)) {
-    const now = Object.hasOwn(current.assets, id) ? current.assets[id] : null
-    if (now == null) {
-      continue
-    }
-    const facts = Object.fromEntries(
-      Object.entries(now).filter(
-        ([k, v]) => FILE_FACTS.has(k) && v !== undefined,
-      ),
+  const factsOf = (id: string) =>
+    Object.fromEntries(
+      Object.entries(
+        Object.hasOwn(current.assets, id) ? (current.assets[id] ?? {}) : {},
+      ).filter(([k]) => FILE_FACTS.has(k)),
     )
-    assets ??= { ...book.assets }
-    assets[id] = { ...asset, ...facts }
-  }
-  return assets === null ? book : { ...book, assets }
+  const assets = Object.fromEntries(
+    Object.entries(book.assets).map(([id, asset]) => [
+      id,
+      { ...asset, ...factsOf(id) },
+    ]),
+  )
+  return { ...book, assets }
 }
 
 /** Whether a record follows from exactly the disk state `state`. */
@@ -383,11 +380,7 @@ function answeredOf(raw: unknown): Set<string> {
 
 /** Two stored values that hold the same (structured clones of JSON-like records). */
 function sameValue(a: unknown, b: unknown): boolean {
-  try {
-    return JSON.stringify(a) === JSON.stringify(b)
-  } catch {
-    return false
-  }
+  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 /** A stored value of a book: its key in the database or (`local`) in `localStorage`, and the book key it is of. */
@@ -571,9 +564,7 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
   ): Promise<FoundRecord[]> {
     const found: FoundRecord[] = []
     const own = stored.filter((s) => !s.local && s.of === key)
-    const listed = new Map(
-      own.filter((s) => s.key.startsWith('found:')).map((s) => [s.key, s.raw]),
-    )
+    const listed = new Map(own.map((s) => [s.key, s.raw]))
     for (const s of own.sort((a, b) => atOf(b.key) - atOf(a.key))) {
       const record = parseRecord(s.raw, bookId)
       if (s.key.startsWith('found:')) {

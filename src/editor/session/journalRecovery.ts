@@ -177,7 +177,7 @@ async function setAsideForeign(c: Check, raw: unknown, local: boolean) {
  * Every record but the newest goes under `found:`: unreadable values, a held
  * leave's (unless it differs from the database's or the disk's only by tray
  * photos), the unknown-folder one. The newest: the database's, or a leave's
- * written after it (`local`; `heldSame`: a held one that is the disk's but for
+ * written after it (`local`; `heldSame`: a leave's that is the disk's but for
  * tray photos); undefined once the book was left.
  */
 async function setAsideOthers(
@@ -186,11 +186,7 @@ async function setAsideOthers(
   openedUsed: string,
 ) {
   const { live, left, loose } = taken
-  const local =
-    left !== null && (live === null || (!taken.leftHeld && left.at > live.at))
-  const diskOnly = heldDiskOnly(taken, openedUsed)
-  const held = taken.leftHeld && !local ? left : null
-  const same = held !== null && (diskOnly || usedSame(held, live))
+  const { local, held, same, diskOnly } = leaveOf(taken, openedUsed)
   const done =
     (await setAsideForeign(c, taken.foreign, false)) &&
     (await setAsideForeign(c, taken.foreignLeft, true)) &&
@@ -201,14 +197,21 @@ async function setAsideOthers(
     : undefined
 }
 
-/** A held leave record written by a page that had made no edit: the disk's book with the tray it read. */
-function heldDiskOnly({ left, leftHeld }: ReadRecords, openedUsed: string) {
-  return leftHeld && left !== null && usedText(left.book) === openedUsed
+/**
+ * The page leave's record: the newest (`local`), or a held one to set aside
+ * (`same`: it holds nothing the database's or the disk's lacks but tray
+ * photos); `diskOnly`: a page that had made no edit wrote it.
+ */
+function leaveOf({ live, left, leftHeld }: ReadRecords, openedUsed: string) {
+  const local =
+    left !== null && (live === null || (!leftHeld && left.at > live.at))
+  const diskOnly = left !== null && usedText(left.book) === openedUsed
+  const held = leftHeld && !local ? left : null
+  const same =
+    diskOnly ||
+    (held !== null && usedText(held.book) === usedText(live?.book ?? ''))
+  return { local, held, same, diskOnly }
 }
-
-/** Two records that differ only by tray photos (and file facts). */
-const usedSame = (a: JournalRecord, b: JournalRecord | null): boolean =>
-  usedText(a.book) === usedText(b?.book ?? '')
 
 /** A `localStorage` record goes under `found:` (`same`: the database's already); false: the book was left. */
 async function setAsideLeft(

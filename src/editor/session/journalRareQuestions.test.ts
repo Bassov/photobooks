@@ -21,11 +21,14 @@ import {
   journalRecord,
   type JournalRecord,
   type JournalStore,
+  withFileFacts,
 } from './editJournal'
 import {
   dropUnusedFolders,
   FOLDER_IN_USE_LOCK,
   FOLDERS_KEY,
+  holdFolderInUse,
+  journalFolderId,
 } from './journalFolder'
 import { clearJournalQuestion, getJournalQuestion } from './journalQuestion'
 import {
@@ -269,6 +272,66 @@ describe('the edit journal asks no question twice or needlessly', () => {
     expect(db.map.has(foundKey(KEY, 5))).toBe(false)
   })
 
+  it('a book text of another shape or of another book is damaged too: asked about, no line', async () => {
+    const other = journalRecord(makeBook({ id: 'b9' }), 'disk-0', null, 6)
+    for (const book of ['{}', other.book]) {
+      const { db, host, said } = world()
+      db.map.set(foundKey(KEY, 6), { ...edited('disk-0'), book, at: 6 })
+      await recoverJournal(host)
+      expect(said).toEqual([])
+      expect(asked().damaged).toBe(true)
+      clearJournalQuestion()
+    }
+  })
+
+  it('applied, a record keeps its own photos’ facts where the book open now has none, and its own path', () => {
+    const disk = { ...bigTrayBook(8, 4), id: 'b1' }
+    const p0 = disk.assets['p-0']
+    assert(p0 !== undefined)
+    const recorded = {
+      ...disk,
+      assets: {
+        ...disk.assets,
+        'p-0': { ...p0, relativePath: 'renamed.jpg' },
+        extra: { ...p0, byteSize: 5 },
+      },
+    }
+    const current = {
+      ...disk,
+      assets: { ...disk.assets, 'p-0': { ...p0, byteSize: 9 } },
+    }
+    const joined = withFileFacts(recorded, current)
+    expect(joined.assets['p-0']).toMatchObject({
+      relativePath: 'renamed.jpg',
+      byteSize: 9,
+    })
+    expect(joined.assets.extra?.byteSize).toBe(5)
+    expect(joined.title).toBe(recorded.title)
+  })
+
+  it('a plain leave record that is the disk’s book but for tray photos goes too: nothing applied or asked', async () => {
+    const { doc, local, host } = world()
+    const stored = journalRecord(doc.book, 'disk-0', null, 2)
+    const text = JSON.parse(stored.book) as { photoList: { count: number } }
+    text.photoList.count += 40
+    local.setItem(
+      LEFT(KEY),
+      JSON.stringify({ ...stored, book: JSON.stringify(text) }),
+    )
+    await recoverJournal(host)
+    expect(getJournalQuestion()).toBeNull()
+    expect(host.apply).not.toHaveBeenCalled()
+    expect(local.getItem(LEFT(KEY))).toBeNull()
+  })
+
+  it('a plain leave record written at the same moment as the database’s does not win: the database’s is applied', async () => {
+    const { db, doc, local, host } = world()
+    db.map.set(KEY, edited('disk-1', 'Database', 5))
+    local.setItem(LEFT(KEY), JSON.stringify(edited('disk-1', 'Leave', 5)))
+    await recoverJournal(host)
+    expect(doc.book.title).toBe('Database')
+  })
+
   it('a record of a newer book schema under found: still waits for its build: told, not asked', async () => {
     const { db, host, said } = world()
     const readable = edited('disk-0')
@@ -283,33 +346,148 @@ describe('the edit journal asks no question twice or needlessly', () => {
   })
 })
 
-/** Web Locks as a browser gives them: exclusive requests one after the other, shared ones held at once. */
-function fakeLocks() {
+/** Web Locks as a browser gives them: exclusive requests one after the other, shared ones held at once until
+ *  their callback settles; `pending`: what `query` reports as waiting. */
+function fakeLocks(pending: { name?: string }[] = []) {
   const held: { name: string; mode: LockMode }[] = []
   let tail: Promise<unknown> = Promise.resolve()
-  const request = (
-    name: string,
-    options: LockOptions | (() => Promise<unknown>),
-    callback?: () => Promise<unknown>,
-  ) => {
-    const run = typeof options === 'function' ? options : callback
-    assert(run !== undefined)
-    if (typeof options !== 'function' && options.mode === 'shared') {
-      held.push({ name, mode: 'shared' })
-      return Promise.resolve().then(run)
-    }
-    const result = tail.then(run)
-    tail = result.catch(() => undefined)
-    return result
-  }
+  const request = vi.fn(
+    (
+      name: string,
+      options: LockOptions | (() => Promise<unknown>),
+      callback?: () => Promise<unknown>,
+    ) => {
+      const run = typeof options === 'function' ? options : callback
+      assert(run !== undefined)
+      if (typeof options !== 'function' && options.mode === 'shared') {
+        const lock = { name, mode: 'shared' as const }
+        held.push(lock)
+        return Promise.resolve()
+          .then(run)
+          .finally(() => {
+            held.splice(held.indexOf(lock), 1)
+          })
+      }
+      const result = tail.then(run)
+      tail = result.catch(() => undefined)
+      return result
+    },
+  )
   return {
     held,
+    request,
     locks: {
       request,
-      query: () => Promise.resolve({ held: [...held], pending: [] }),
+      query: () => Promise.resolve({ held: [...held], pending }),
     } as unknown as LockManager,
   }
 }
+
+const useLocks = (locks: LockManager | null) => {
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: locks,
+  })
+}
+
+describe('folder names held in use', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'locks')
+  })
+  const named = (...ids: string[]) =>
+    ids.map((id) => ({ id, handle: { name: id } }))
+
+  it('a page asks for the lock of a name once, holds it while it lives, and asks again after a refusal', async () => {
+    const fake = fakeLocks()
+    useLocks(fake.locks)
+    holdFolderInUse('once')
+    holdFolderInUse('once')
+    expect(fake.request).toHaveBeenCalledOnce()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(fake.held.map((l) => l.name)).toEqual([`${FOLDER_IN_USE_LOCK}once`])
+    const refusing = vi.fn(() => Promise.reject(new Error('no')))
+    useLocks({ request: refusing } as unknown as LockManager)
+    holdFolderInUse('refused')
+    await vi.waitFor(() => {
+      expect(refusing).toHaveBeenCalledOnce()
+    })
+    await Promise.resolve()
+    holdFolderInUse('refused')
+    expect(refusing).toHaveBeenCalledTimes(2)
+    useLocks(null)
+    holdFolderInUse('none')
+  })
+
+  it('a prune keeps the names held or waiting and drops the rest; other locks and nameless ones count for none', async () => {
+    const fake = fakeLocks([
+      { name: `${FOLDER_IN_USE_LOCK}waiting` },
+      { name: 'photobooks:other:gone' },
+      {},
+    ])
+    useLocks(fake.locks)
+    const db = memoryStore()
+    db.map.set(FOLDERS_KEY, named('held', 'waiting', 'gone', 'used'))
+    holdFolderInUse('held')
+    await dropUnusedFolders(db.store, new Set(['used']))
+    expect(db.map.get(FOLDERS_KEY)).toEqual(named('held', 'waiting', 'used'))
+  })
+
+  it('a lock list that cannot be read drops no name; no Web Locks: only the names records use stay', async () => {
+    useLocks({
+      request: fakeLocks().request,
+      query: () => Promise.reject(new Error('gone')),
+    } as unknown as LockManager)
+    const db = memoryStore()
+    db.map.set(FOLDERS_KEY, named('a', 'b'))
+    await dropUnusedFolders(db.store, new Set())
+    expect(db.map.get(FOLDERS_KEY)).toEqual(named('a', 'b'))
+    useLocks(null)
+    await dropUnusedFolders(db.store, new Set(['b']))
+    expect(db.map.get(FOLDERS_KEY)).toEqual(named('b'))
+  })
+
+  it('a lock list with no held or waiting entries at all: only the names records use stay', async () => {
+    useLocks({
+      request: fakeLocks().request,
+      query: () => Promise.resolve({}),
+    } as unknown as LockManager)
+    const db = memoryStore()
+    db.map.set(FOLDERS_KEY, named('a', 'b'))
+    await dropUnusedFolders(db.store, new Set(['a']))
+    expect(db.map.get(FOLDERS_KEY)).toEqual(named('a'))
+  })
+
+  it('the naming tells its hold the name it finds or makes, inside the naming lock', async () => {
+    const db = memoryStore()
+    const hold = vi.fn()
+    let inLock = false
+    const lock = async <T>(run: () => Promise<T>) => {
+      inLock = true
+      try {
+        return await run()
+      } finally {
+        inLock = false
+      }
+    }
+    const holding = (id: string) => {
+      hold(id, inLock)
+    }
+    const first = await journalFolderId(
+      db.store,
+      { name: 'L' },
+      () => 'n1',
+      lock,
+      holding,
+    )
+    await journalFolderId(db.store, { name: 'L' }, () => 'n2', lock, holding)
+    expect(first).toBe('n1')
+    expect(hold.mock.calls).toEqual([
+      ['n1', true],
+      ['n1', true],
+    ])
+  })
+})
 
 describe('the folder names of the journal in the session', () => {
   const kill = () => {
@@ -325,10 +503,7 @@ describe('the folder names of the journal in the session', () => {
 
   it('a book removed in another tab never drops the name of a folder open here with no record yet', async () => {
     const { held, locks } = fakeLocks()
-    Object.defineProperty(navigator, 'locks', {
-      configurable: true,
-      value: locks,
-    })
+    useLocks(locks)
     const db = memoryStore()
     const storage: MemoryLibraryStorage = createMemoryLibraryStorage()
     assert((await storage.createBook(bigTrayBook(4, 2))).ok)
