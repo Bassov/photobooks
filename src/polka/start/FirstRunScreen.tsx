@@ -5,6 +5,7 @@ import {
   regrantLibrary,
   retryLibrary,
 } from '../../editor/projectSession'
+import { prefetchEditorOpening } from '../../editor/prefetchEditorOpening'
 import { Button, Icon, Link, ToastQueue } from '../kit'
 import {
   FirstRun,
@@ -73,6 +74,13 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
   const host = useContext(ShownSurface)
   const leaving = host !== null && host !== project.surface
   const reading = make.reading
+
+  // the library is known: what a photo folder's choice needs is fetched while the page is idle
+  useEffect(() => {
+    if (step === 'library-chosen') {
+      prefetchEditorOpening()
+    }
+  }, [step])
 
   // None on load; a press or a choice that replaces the step owes the focus:
   // it goes on to the yellow button once that can be pressed (the kit's

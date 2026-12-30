@@ -2,3 +2,7 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
   Content-Security-Policy: connect-src 'self' https://*.r2.cloudflarestorage.com https://polka-demo-photos.photobooks-bassov.workers.dev; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
+
+# Hashed build files never change under their name: a copy fetched ahead (editor-opens-without-the-network) is used without asking again.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
