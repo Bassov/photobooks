@@ -147,7 +147,7 @@ export async function dropUnusedFolders(
 ): Promise<void> {
   await lock(async () => {
     const known = entries(await store.get(FOLDERS_KEY))
-    const kept = known.filter((entry) => used.has(entry.id))
+    const kept = known.filter(({ id }) => used.has(id))
     if (kept.length < known.length) {
       await store.put(FOLDERS_KEY, kept)
     }

@@ -49,13 +49,10 @@ export const EDITS_KEPT_HERE =
   'The book was changed somewhere else. Your newer edits could not be set aside and are kept in this browser.'
 
 /**
- * A just-opened book: a record of this browser that follows from exactly the
- * file just read, with nothing of the book edited since the open (a folder
- * read may have added photos to the tray), is applied; one with the same
- * content goes; any other is set aside and asked about, the disk having
- * won. Records set aside earlier are asked about again. Journal writes wait
- * until this has decided, however long the database takes to answer; one
- * that fails leaves every record as it is.
+ * A just-opened book: a record that follows from exactly the file just read,
+ * nothing edited since the open, is applied; one of the same content goes;
+ * any other is set aside and asked about (the disk won), as are those set
+ * aside before. Journal writes wait for this; a failed read keeps all.
  */
 export async function recoverJournal(host: JournalRecoveryHost): Promise<void> {
   const { journal } = host
@@ -100,13 +97,10 @@ export async function recoverJournal(host: JournalRecoveryHost): Promise<void> {
 type ReadRecords = Extract<TakenRecords, { read: true }>
 
 /**
- * One open check: the records to ask about, and what stays where it was. A
- * record whose `found:` write did not commit keeps its source, the
- * database's (this open goes blind) or the leave's (`local`: this open never
- * clears or writes over it); the next open asks again. `failed`: a readable
- * record stayed so; `other`: a value this build cannot read. After every
- * await the book must still be the one open (`here`), else nothing more is
- * moved (and the leave's record is kept).
+ * One open check: the records to ask about, and the sources kept where a
+ * `found:` write did not commit (`database`: the open goes blind; `local`:
+ * never cleared or written over), of a readable record (`failed`) or not
+ * (`other`). Each await is followed by `here`: a book left moves nothing more.
  */
 interface Check {
   host: JournalRecoveryHost
@@ -137,15 +131,10 @@ function readFound(found: FoundRecord, disk: Book): Book | 'other' | 'damaged' {
 }
 
 /** What the records of a just-opened book come to: applied, dropped, or asked about. */
-async function decide(
-  c: Check,
-  taken: ReadRecords,
-  openedUsed: string,
-): Promise<ReleaseMode> {
-  const live = await setAsideOthers(c, taken)
-  const mode =
-    live === undefined ? 'blind' : await decideLive(c, live, openedUsed)
-  if (live === undefined || !c.here()) {
+async function decide(c: Check, taken: ReadRecords, openedUsed: string) {
+  const newest = await setAsideOthers(c, taken)
+  const mode = newest && (await decideLive(c, newest, openedUsed))
+  if (mode === undefined || !c.here()) {
     c.kept.local = true
     return 'blind'
   }
@@ -163,11 +152,7 @@ async function decide(
 }
 
 /** A value this build cannot read goes under `found:` from where it is; false: the book was left. */
-async function setAsideForeign(
-  c: Check,
-  raw: unknown,
-  local: boolean,
-): Promise<boolean> {
+async function setAsideForeign(c: Check, raw: unknown, local: boolean) {
   const at = Date.now()
   if (raw === undefined) {
     return true
@@ -180,17 +165,12 @@ async function setAsideForeign(
 }
 
 /**
- * Every record but the newest of the book's edits goes under `found:`: a
- * value this build cannot read (the database's, the leave's), a leave's
- * record written before the database answered (unless it differs from the
- * database's only by tray photos), one of a page that could not name its
- * folder. The newest: the database's, or a leave's written after it
- * (`local`); undefined once the book was left.
+ * Every record but the newest goes under `found:`: unreadable values, a held
+ * leave's (unless it differs from the database's only by tray photos), the
+ * unknown-folder one. The newest: the database's, or a leave's written after
+ * it (`local`); undefined once the book was left.
  */
-async function setAsideOthers(
-  c: Check,
-  taken: ReadRecords,
-): Promise<{ live: JournalRecord; local: boolean } | null | undefined> {
+async function setAsideOthers(c: Check, taken: ReadRecords) {
   const { live, left, loose } = taken
   const local =
     left !== null && (live === null || (!taken.leftHeld && left.at > live.at))
@@ -202,15 +182,10 @@ async function setAsideOthers(
     (await setAsideForeign(c, taken.foreignLeft, true)) &&
     (await setAsideLeft(c, held, c.key, same)) &&
     (await setAsideLeft(c, loose, c.host.looseKey, false))
-  const newest = local ? left : live
-  return !done ? undefined : newest === null ? null : { live: newest, local }
+  return done ? { live: local ? left : live, local } : undefined
 }
 
-/**
- * A `localStorage` record goes under `found:`; its copy there goes once the
- * database holds it (at once when it is the database's record, `same`).
- * False: the book was left.
- */
+/** A `localStorage` record goes under `found:` (`same`: the database's already); false: the book was left. */
 async function setAsideLeft(
   c: Check,
   record: JournalRecord | null,
@@ -231,13 +206,12 @@ async function setAsideLeft(
 /** The newest record of the book: applied (`kept`), dropped, or set aside for the question. */
 async function decideLive(
   c: Check,
-  newest: { live: JournalRecord; local: boolean } | null,
+  { live, local }: { live: JournalRecord | null; local: boolean },
   openedUsed: string,
 ): Promise<ReleaseMode> {
-  if (newest === null) {
+  if (live === null) {
     return 'none'
   }
-  const { live, local } = newest
   const current = c.host.book()
   const joined = recordedBook(live, current)
   const drop = () => c.host.journal.dropLive(c.key, c.kept.local)
@@ -282,9 +256,7 @@ function askNext(
     read === 'other' ||
     (read !== 'damaged' && next.elsewhere === true && sameContent(read, disk))
   ) {
-    // Another version's book: it stays where it is (`found:` keys are never
-    // overwritten). Another folder's record that this file already holds:
-    // nothing to ask.
+    // Another version's book stays; another folder's this file holds: nothing to ask.
     askNext(host, key, rest)
     return
   }
@@ -298,46 +270,40 @@ function askNext(
     // The book as it is open (the disk's): the question is about it.
     title: displayBookTitle(disk.title),
     damaged: read === 'damaged',
-    keep: async () => {
-      if (read === 'damaged') {
-        // Kept for later: asked again at the next open.
-        clearJournalQuestion()
-        return
-      }
-      let created: StorageResult<Book>
-      try {
-        created = await host.keepCopy(read)
-      } catch {
-        created = { ok: false, code: 'corrupted' }
-      }
-      if (!created.ok) {
-        // The record stays: the question comes back at the next open.
-        host.say('Could not keep the copy. The edits stay in this browser.')
-        clearJournalQuestion()
-        return
-      }
-      await host.journal.settle(key, next)
-      host.say(`Kept as “${displayBookTitle(created.value.title)}”`)
-      answered()
-    },
+    // A damaged record kept for later is asked about again at the next open.
+    keep:
+      read === 'damaged'
+        ? clearJournalQuestion
+        : async () => {
+            const created = await host
+              .keepCopy(read)
+              .catch((): StorageResult<Book> => ({
+                ok: false,
+                code: 'corrupted',
+              }))
+            if (!created.ok) {
+              // The record stays: the question comes back at the next open.
+              host.say(
+                'Could not keep the copy. The edits stay in this browser.',
+              )
+              clearJournalQuestion()
+              return
+            }
+            await host.journal.settle(key, next)
+            host.say(`Kept as “${displayBookTitle(created.value.title)}”`)
+            answered()
+          },
     // Another folder's record stays there (that folder may be a copy in use); it is not asked about here again.
     discard: async () => {
       await host.journal.settle(key, next)
       answered()
     },
     // Closed without an answer (Esc): the record stays and is asked about at the next open.
-    dismiss: () => {
-      clearJournalQuestion()
-    },
+    dismiss: clearJournalQuestion,
   })
 }
 
-/**
- * A closed book's newest record joined with `disk`, when it follows from
- * the disk state `state`: the database's, or a leave's written after it (a
- * leave record marked held, written before its open read the database,
- * never shadows the database's: the next open asks about it).
- */
+/** A closed book's newest record (never a held leave's) joined with `disk`, when it follows from `state`. */
 async function followingRecord(
   journal: EditJournal,
   key: string,
@@ -369,10 +335,9 @@ export async function journaledBook(
 }
 
 /**
- * A shelf rename of a closed book: its record (when it followed from the
- * file before the rename) gets the new title and follows from the renamed
- * file, so its other edits stay for the next open. A held leave record that
- * is not the one renamed, or one of another version, stays where it is.
+ * A shelf rename of a closed book: its record that followed from the file
+ * gets the title and follows from the renamed file. A held leave record not
+ * renamed, or one of another version, stays where it is.
  */
 export async function retitleJournal(
   journal: EditJournal,
