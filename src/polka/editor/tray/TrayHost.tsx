@@ -81,17 +81,9 @@ import { useCalm } from '../state/useCalm'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
-/** Outside a folder's read the tray follows the book at once, an edit's marks in the same frame; a read's portions,
- *  an edit made during it and the read's end go at the next beat (`useCalm`). One per hook: it keeps whether the
- *  last change it judged came during a read. */
-function editsOutsideRead(): () => boolean {
-  let reading = getBookStoreSnapshot().importRunning
-  return () => {
-    const was = reading
-    reading = getBookStoreSnapshot().importRunning
-    return !was && !reading
-  }
-}
+/** Outside a folder's read the tray follows the book at once, an edit's marks in the same frame; a read's portions
+ *  and an edit made during it go at the next beat (`useCalm`). */
+const outsideRead = () => !getBookStoreSnapshot().importRunning
 
 /** The tiles' pictures: each drawn tile watches its own thumb, so a thumb that lands draws that tile, not the tray of
  *  hundreds (thumb-background-warm, thumb-bulk-hydrate, thumb-warm-slice), and asks for it as it mounts: the strip
@@ -190,8 +182,7 @@ function useTrayHeight() {
 export function TrayHost() {
   // each portion of a folder being read reaches the tray as a transition, while the rest of the editor hears of it
   // now and then (`subscribeBookPool`): a click, the wheel or a placing goes first (read-leaves-the-editor-free)
-  const [bookUrgent] = useState(editsOutsideRead)
-  const book = useCalm(subscribeBookPool, readBook, bookUrgent)
+  const book = useCalm(subscribeBookPool, readBook, outsideRead)
   // the low-res rule reads sizes and print profiles, which publish without a new book
   // decoded sizes land as a meta-only publish: the book object stays the same. Only a name or a size changes the
   // key; a publish of aspects alone keeps it, so the tray is not made again for it (thumb-warm-slice)
@@ -199,8 +190,7 @@ export function TrayHost() {
     const metaKey = trayMetaKey()
     return () => metaKey(getBookStoreSnapshot().sessionMeta)
   })
-  const [sizesUrgent] = useState(editsOutsideRead)
-  const sizes = useCalm(subscribeBookPool, readSizes, sizesUrgent)
+  const sizes = useCalm(subscribeBookPool, readSizes, outsideRead)
   const profiles = useSyncExternalStore(
     subscribeBookStore,
     getBookPrintProfiles,

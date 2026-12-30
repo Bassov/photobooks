@@ -139,10 +139,10 @@ const subscribeCheckTicks = perFrameTicks(
   trayCheckOf,
 )
 
-/** A run that started or changed its kind or total: drawn at once. A count, and the run's end, which draws the
- *  whole strip again with the read's last portion, go at the next beat (`useCalm`). */
+/** A run that starts, ends or changes its kind or total: drawn at once (the tray's head changes, and the strip's
+ *  width with it). A count alone goes at the next beat (`useCalm`). */
 function started(was: TrayRun | null, now: TrayRun | null): boolean {
-  return now !== null && !onlyCounted(was, now)
+  return !onlyCounted(was, now)
 }
 const readMoved = (was: ImportProgress | null, now: ImportProgress | null) =>
   started(trayRunOf(was), trayRunOf(now))

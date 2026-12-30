@@ -901,7 +901,7 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     expect(trayRenders.mock.calls.length).toBeLessThanOrEqual(BATCHES + 2)
   })
 
-  it('the folder check counts once per beat too; a start or a new total shows at once, the end at the beat', async () => {
+  it('the folder check counts once per beat too; a start, an end or a new total shows at once', async () => {
     const check = (completed: number, total = PHOTOS) => ({
       total,
       completed,
@@ -935,7 +935,6 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     act(() => {
       setFolderRescanProgressForTests(null)
     })
-    await nextFrame()
     expect(document.body.textContent).not.toContain('Checking photos')
   })
 })

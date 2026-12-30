@@ -300,10 +300,6 @@ describe('useTrayRun', () => {
       setImportProgress(null)
       setFolderRescanProgressForTests(null)
     })
-    // the runs' end goes at the next beat
-    act(() => {
-      vi.advanceTimersByTime(CALM_MS)
-    })
     expect(result.current.run).toBeNull()
     vi.useRealTimers()
   })
@@ -402,7 +398,7 @@ describe('useTrayRun while a read counts (tray-host-renders-per-batch)', () => {
     expect(renders.n).toBe(before + 1)
   })
 
-  it('a new total or another kind of run is told at once; the end at the beat', () => {
+  it('a new total, another kind of run or an end is told at once', () => {
     const { result } = watch()
     act(() => {
       setFolderRescanProgressForTests(check(3))
@@ -417,10 +413,6 @@ describe('useTrayRun while a read counts (tray-host-renders-per-batch)', () => {
     expect(result.current.run).toMatchObject({ kind: 'read', done: 4 })
     act(() => {
       setFolderRescanProgressForTests(null)
-    })
-    expect(result.current.run).toMatchObject({ kind: 'read', done: 4 })
-    act(() => {
-      vi.advanceTimersByTime(CALM_MS)
     })
     expect(result.current.run).toBeNull()
   })
