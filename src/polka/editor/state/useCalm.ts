@@ -74,7 +74,6 @@ export function useCalm<T>(
       waiting.delete(take)
       off()
     }
-    // Stryker disable next-line ArrayDeclaration: the three keep their identity for the component's life (the doc above)
   }, [subscribe, read, urgent])
   return value
 }

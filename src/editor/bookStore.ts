@@ -903,7 +903,6 @@ export function getAssetTimeMs(assetId: string): number | null {
   // a record is never changed in place: its time is parsed once (the tray reads every photo's time again whenever
   // a size lands while a folder is read; read-leaves-the-editor-free)
   let time = timeOfRecord.get(asset)
-  // Stryker disable next-line ConditionalExpression: parsing again gives the same time; the cache saves only work
   if (time === undefined) {
     time =
       parseCapturedAtMs(asset.capturedAt) ??
