@@ -502,7 +502,9 @@ test('BM02 Sorting plays on into the flight: from 0 of 38 placed with `Laying ou
         status: string
         count: string
       }>((resolve) => {
-        // the moments the DOM changes: the flight's phase set, the sheet gone (the book's commit)
+        // the moments the DOM changes: the flight's phase set, the sheet gone (the book's commit). Each is seen at the
+        // end of its commit's task: the flight's mounts the whole book (tens of ms under load), the book's only takes
+        // the sheet away, so the kit times the flight from its commit's end and commits the book in the timer's task
         let start = -1
         let statusText = ''
         let countText = ''
