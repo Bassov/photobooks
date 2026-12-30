@@ -41,9 +41,9 @@ interface SampleWindow {
   }
 }
 
-/** The deploy's headers from public/_headers (Vite preview does not send them). */
+/** The deploy's headers from public/_headers' first rule, `/*` (Vite preview does not send them). */
 const DEPLOY_HEADERS: Record<string, string> = Object.fromEntries(
-  readFileSync('public/_headers', 'utf8')
+  (readFileSync('public/_headers', 'utf8').split('\n\n')[0] ?? '')
     .split('\n')
     .slice(1)
     .map((line) => /^\s+([A-Za-z-]+):\s*(.+)$/.exec(line))
