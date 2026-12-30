@@ -107,23 +107,12 @@ function openJournalDb(): Promise<IDBDatabase> {
     request.onerror = () => {
       reject(request.error ?? new Error('indexedDB open failed'))
     }
-    // Blocked (another tab holds an older version open): the journal gives
-    // up on this write instead of waiting; an open that ends later closes.
-    let blocked = false
-    request.onblocked = () => {
-      blocked = true
-      reject(new Error('indexedDB open blocked'))
-    }
+    // A blocked open waits; the journal never makes an edit or a disk save
+    // wait on it (`editJournal.ts` gives a save at most 500 ms).
     request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains(EDIT_JOURNAL_STORE)) {
-        request.result.createObjectStore(EDIT_JOURNAL_STORE)
-      }
+      request.result.createObjectStore(EDIT_JOURNAL_STORE)
     }
     request.onsuccess = () => {
-      if (blocked) {
-        request.result.close()
-        return
-      }
       resolve(request.result)
     }
   })

@@ -7,6 +7,7 @@ import {
   ACTIVE_KEY,
   BOOK_PHOTO_ROOTS_STORE,
   createBookPhotoRootIdb,
+  createEditJournalIdb,
   createSessionIdb,
   createSourceRootEntryIndexIdb,
   createSiteExportFolderIdb,
@@ -155,6 +156,24 @@ runSessionStateContract(() => {
       return handle
     },
   }
+})
+
+describe('createEditJournalIdb (fake-indexeddb)', () => {
+  it('keeps records in a database of its own and leaves the session database at version 5', async () => {
+    const journal = createEditJournalIdb()
+    await journal.set('library/b1', { book: '{}' })
+    await expect(journal.get('library/b1')).resolves.toEqual({
+      present: true,
+      value: { book: '{}' },
+    })
+    await journal.del('library/b1')
+    await expect(journal.get('library/b1')).resolves.toEqual({
+      present: false,
+    })
+    const names = (await indexedDB.databases()).map((db) => db.name)
+    expect(names).toContain('photobooks-journal')
+    expect(names).not.toContain(DB_NAME)
+  })
 })
 
 describe('createSessionIdb (fake-indexeddb)', () => {

@@ -274,3 +274,34 @@ describe('createAutosaveController', () => {
     expect(capture.armed).toHaveLength(0)
   })
 })
+
+describe('autosave while changes keep coming', () => {
+  it('portions of a folder read never put a pending save off past 3 s from its first pending moment', () => {
+    const capture = createCaptureTimers()
+    let now = 0
+    const controller = createAutosaveController({
+      timers: capture.timers,
+      debounceMs: 1000,
+      isGestureActive: () => false,
+      awaitPendingHashes: () => Promise.resolve(),
+      now: () => now,
+    })
+    const fire = vi.fn()
+    controller.arm(true, () => true, fire)
+    expect(capture.armed.at(-1)?.ms).toBe(1000)
+    // A portion every 500 ms: each re-arm waits less, never past 3 s from the edit.
+    for (now = 500; now <= 2500; now += 500) {
+      controller.arm(true, () => true, fire)
+      expect(capture.armed.at(-1)?.ms).toBe(Math.min(1000, 3000 - now))
+    }
+    now = 3200
+    controller.arm(true, () => true, fire)
+    expect(capture.armed.at(-1)?.ms).toBe(0)
+
+    // A save starts a new wait.
+    controller.beginSaving()
+    controller.settleAfterPersist(true)
+    controller.arm(true, () => true, fire)
+    expect(capture.armed.at(-1)?.ms).toBe(1000)
+  })
+})

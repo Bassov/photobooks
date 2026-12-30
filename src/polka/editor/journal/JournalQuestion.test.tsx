@@ -1,0 +1,62 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  askJournalQuestion,
+  clearJournalQuestion,
+} from '../../../editor/session/journalQuestion'
+import { JournalQuestion } from './JournalQuestion'
+
+/* The journal's question in the kit's dialog: shown only while asked; Keep as a copy and Discard (also Esc)
+   each answer once. */
+
+function ask() {
+  const keep = vi.fn(() => {
+    clearJournalQuestion()
+    return Promise.resolve()
+  })
+  const discard = vi.fn(() => {
+    clearJournalQuestion()
+    return Promise.resolve()
+  })
+  act(() => {
+    askJournalQuestion({ title: 'Lake', keep, discard })
+  })
+  return { keep, discard }
+}
+
+describe('JournalQuestion', () => {
+  afterEach(() => {
+    act(() => {
+      clearJournalQuestion()
+    })
+    cleanup()
+  })
+
+  it('shows nothing when nothing is asked', () => {
+    render(<JournalQuestion />)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('Keep as a copy keeps, once', () => {
+    render(<JournalQuestion />)
+    const { keep, discard } = ask()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toContain('Newer edits found in this browser')
+    expect(dialog.textContent).toContain('“Lake”')
+    fireEvent.click(screen.getByRole('button', { name: 'Keep as a copy' }))
+    expect(keep).toHaveBeenCalledTimes(1)
+    expect(discard).not.toHaveBeenCalled()
+  })
+
+  it('Discard and Esc discard', () => {
+    render(<JournalQuestion />)
+    const first = ask()
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(first.discard).toHaveBeenCalledTimes(1)
+    expect(first.keep).not.toHaveBeenCalled()
+
+    const second = ask()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(second.discard).toHaveBeenCalledTimes(1)
+  })
+})
