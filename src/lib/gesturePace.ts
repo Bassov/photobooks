@@ -5,7 +5,7 @@
  */
 
 /** How long after the last wheel or scroll the read keeps still, ms. */
-export const GESTURE_QUIET_MS = 150
+export const GESTURE_QUIET_MS = 100
 
 /** The longest one wait holds the read, ms. */
 export const GESTURE_HOLD_MAX_MS = 1000

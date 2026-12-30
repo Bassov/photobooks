@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 vi.mock('./scanWalk', () => ({
   walkAssetDirectory: vi.fn(),
   finalizeMemoryScanEntries: vi.fn(),
 }))
 
+import { GESTURE_QUIET_MS } from '../lib/gesturePace'
 import { createMemoryAssetDirectory } from './fsa/memoryDirectory'
 import { finalizeMemoryScanEntries, walkAssetDirectory } from './scanWalk'
 
@@ -220,5 +221,51 @@ describe('scan.worker shell', () => {
     ])
     expect(asked?.('a.jpg')).toBe(true)
     expect(asked?.('notes.txt')).toBe(false)
+  })
+
+  it('a gesture message holds a portioned walk’s pace for the quiet time, and answers nothing', async () => {
+    let now = 5000
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+    onTestFinished(() => {
+      clock.mockRestore()
+    })
+    let pace: { held: () => boolean } | undefined
+    vi.mocked(walkAssetDirectory).mockImplementation(
+      (_directory, _prefix, hooks) => {
+        pace = hooks?.pace
+        return Promise.resolve([])
+      },
+    )
+    const postMessage = vi.fn()
+    Object.defineProperty(globalThis, 'postMessage', {
+      configurable: true,
+      value: postMessage,
+    })
+
+    await import('./scan.worker')
+    const handler = (
+      globalThis as typeof globalThis & {
+        onmessage: ((event: MessageEvent) => void) | null
+      }
+    ).onmessage
+    const tree = createMemoryAssetDirectory()
+    handler?.({
+      data: {
+        id: 'g1',
+        kind: 'directory',
+        directory: tree.root,
+        portions: true,
+      },
+    } as MessageEvent)
+    await vi.waitFor(() => {
+      expect(postMessage).toHaveBeenCalledOnce()
+    })
+    expect(pace?.held()).toBe(false)
+
+    handler?.({ data: { id: 'g1', kind: 'gesture' } } as MessageEvent)
+    expect(pace?.held()).toBe(true)
+    now += GESTURE_QUIET_MS
+    expect(pace?.held()).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
   })
 })

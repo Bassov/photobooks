@@ -108,17 +108,17 @@ describe('gesturePace', () => {
     expect(heard).toHaveBeenCalledTimes(2)
   })
 
-  it('the defaults: 150 ms quiet, a second at most', async () => {
-    expect([GESTURE_QUIET_MS, GESTURE_HOLD_MAX_MS]).toEqual([150, 1000])
+  it('the defaults: 100 ms quiet, a second at most', async () => {
+    expect([GESTURE_QUIET_MS, GESTURE_HOLD_MAX_MS]).toEqual([100, 1000])
     const { pace, slept, at } = clocked()
     pace.mark()
     await pace.calm()
-    expect(slept).toEqual([150])
+    expect(slept).toEqual([100])
     at(5000)
     pace.mark()
-    at(5149)
+    at(5099)
     expect(pace.held()).toBe(true)
-    at(5150)
+    at(5100)
     expect(pace.held()).toBe(false)
   })
 

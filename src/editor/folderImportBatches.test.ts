@@ -6,6 +6,7 @@ import {
 } from '../assets'
 import { stubScanWorker } from '../assets/scanWorkerMock.test-helpers'
 import { makeBook } from '../core/testing/fixtures'
+import { pageGesturePace } from '../lib/gesturePace'
 import { IMPORT_BODY_READ_CAP } from './importBodyReads'
 import { getBookStoreSnapshot, resetBookStore } from './bookStore'
 import {
@@ -166,6 +167,35 @@ describe('folderImportBatches', () => {
     }
 
     expect(held).toEqual([0, 1, 5, 6])
+  })
+
+  it('importScannedEntriesInBatches starts no batch while the page scrolls: a held pace is waited out, a calm one is not', async () => {
+    const { tree, entries } = await twoBatchFolder()
+    const events: string[] = []
+    vi.spyOn(importPhotos, 'importPhotoFiles').mockImplementation((files) => {
+      events.push(`import ${String(files.length)}`)
+      return Promise.resolve({ imported: files.length, errors: [], skipped: 0 })
+    })
+    const pace = pageGesturePace()
+    // a scroll before the first batch, none before the second
+    vi.spyOn(pace, 'held').mockReturnValueOnce(true).mockReturnValue(false)
+    vi.spyOn(pace, 'calm').mockImplementation(() => {
+      events.push('calm')
+      return Promise.resolve()
+    })
+
+    await importScannedEntriesInBatches(tree.root, entries, {
+      sourceRootId: 'root',
+      onProgress: vi.fn(),
+      onErrors: vi.fn(),
+    })
+
+    expect(events).toEqual([
+      'calm',
+      `import ${String(IMPORT_BODY_READ_CAP)}`,
+      `import ${String(entries.length - IMPORT_BODY_READ_CAP)}`,
+    ])
+    expect(pace.held).toHaveBeenCalledTimes(2)
   })
 
   it('importScannedEntriesInBatches stops before the next batch once cancelled', async () => {
