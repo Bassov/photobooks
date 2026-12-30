@@ -296,7 +296,7 @@ export function PlanHost() {
             if (id !== undefined) open(id)
           }}
           actions={spreadActions}
-          carrying={photos || (hand !== null && hand.back === null)}
+          carrying={photos || hand?.back === null}
           gap={hand?.gap ?? null}
           gapWord={null}
           {...(hand === null ? {} : { source: hand.index })}

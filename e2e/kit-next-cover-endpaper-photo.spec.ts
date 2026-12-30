@@ -63,7 +63,9 @@ const gap = (px: number[] | undefined, rgb: number[]) =>
   Math.max(...rgb.map((c, i) => Math.abs((px?.[i] ?? 0) - c)))
 
 const sheet = (page: Page) => page.locator('.pk-endsheet-paper')
-const photo = (page: Page) => sheet(page).locator('.pk-endphoto img')
+/** The endpaper's own picture: on a swap the picture drawn before lies under it (`.pk-pic-under`) until it has drawn. */
+const photo = (page: Page) =>
+  sheet(page).locator('.pk-endphoto img.pk-pic:not(.pk-pic-under)')
 const fold = (page: Page) => page.locator('.pk-endsheet-fold')
 const words = (page: Page) => page.locator('.pk-endsheet-words')
 const ring = (page: Page) => page.locator('.pk-endphoto-ring')
@@ -212,10 +214,9 @@ test('a tray photo dragged over the plain sheet lights it and lies across it; bo
   await wholeBook(page)
   await expect(endCells(page)).toHaveCount(2)
   for (const i of [0, 1])
-    await expect(endCells(page).nth(i).locator('img')).toHaveAttribute(
-      'src',
-      OTHER_SRC,
-    )
+    await expect(
+      endCells(page).nth(i).locator('img.pk-pic:not(.pk-pic-under)'),
+    ).toHaveAttribute('src', OTHER_SRC)
 })
 
 test('Remove gives the plain endpaper back with the toast; Undo lays the photo back; Del removes too', async ({

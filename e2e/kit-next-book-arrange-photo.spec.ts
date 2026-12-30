@@ -72,6 +72,9 @@ const spread = (page: Page, pages = '7–8') =>
   page.getByRole('group', { name: `Pages ${pages}` })
 const slot = (page: Page, i: number) =>
   spread(page).locator(`.pk-slot[data-slot="${String(i)}"]`)
+/** The frame's own picture: on a swap the picture drawn before lies under it (`.pk-pic-under`) until it has drawn. */
+const pictureIn = (page: Page, i: number) =>
+  slot(page, i).locator('img.pk-pic:not(.pk-pic-under)')
 const ring = (page: Page) => page.locator('.pk-pif')
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Photo' })
 const zoom = (page: Page) => bar(page).getByRole('slider', { name: 'Zoom' })
@@ -229,7 +232,7 @@ test.describe('crop-in-frame', () => {
     page,
   }) => {
     await open(page, 'crop-in-frame', 'Photo selected')
-    const img = slot(page, SIX_SLOT).locator('img')
+    const img = pictureIn(page, SIX_SLOT)
     // the white of page 8 left of 06, past its extent at 100 % (17.7 px each side), where the photo at 160 %
     // reaches unclipped; away from the bar
     const gap = {
@@ -309,7 +312,7 @@ test.describe('crop-in-frame', () => {
     page,
   }) => {
     await open(page, 'crop-in-frame', 'Photo selected')
-    const img = slot(page, SIX_SLOT).locator('img')
+    const img = pictureIn(page, SIX_SLOT)
     await bar(page).getByRole('button', { name: 'Rotate' }).click()
     expect(await css(img, 'rotate')).toBe('90deg')
     // turned a quarter, the photo still covers its frame
@@ -366,7 +369,7 @@ test.describe('crop-in-frame', () => {
     expect(Math.abs(ty - 0.11 * SIX.height)).toBeLessThanOrEqual(0.5)
     await expect(status(page)).toHaveText(MOVING)
     // the moved photo still covers its frame
-    const b = await box(slot(page, SIX_SLOT).locator('img'))
+    const b = await box(pictureIn(page, SIX_SLOT))
     expect(b.x).toBeLessThanOrEqual(SIX.x + 0.5)
     expect(b.y).toBeLessThanOrEqual(SIX.y + 0.5)
     expect(b.x + b.width).toBeGreaterThanOrEqual(SIX.x + SIX.width - 0.5)

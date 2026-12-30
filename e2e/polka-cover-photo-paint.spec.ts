@@ -1,3 +1,4 @@
+// old-code-guard: its blank frame shows only under CI load; Picture.test.ts (M321 swap) fails on the old kit code
 import type { Locator, Page } from '@playwright/test'
 import { SAMPLE_FULL_WIDTH } from '../src/polka/sample/sampleSource'
 import { photoOf, photoSrc } from '../uikit/src/sample/photos'
@@ -211,16 +212,25 @@ async function expectPaint(box: Locator, id: string) {
 /** The Designer's bound for M321: the sharp picture replaces the thumb within a few seconds of the drop. */
 const SHARP_MS = 8000
 
-interface WatchWindow {
-  __imgWatch?: { frames: { src: string; opacity: string; pic: string }[] }
+interface WatchFrame {
+  src: string
+  opacity: string
+  pic: string
+  /** The `img` has a decoded picture to draw (`naturalWidth > 0`); a new element given an address another place
+   *  already loaded may be noted `there` a frame before its own picture is in. */
+  drawn: boolean
 }
 
-/** From now on, every frame notes the first `img` under `selector`: its address, opacity and `data-pic` (an absent
- *  `img` is noted with an empty address). */
+interface WatchWindow {
+  __imgWatch?: { frames: WatchFrame[] }
+}
+
+/** From now on, every frame notes the first `img` under `selector`: its address, opacity, `data-pic` and whether
+ *  it has a picture to draw (an absent `img` is noted with an empty address). */
 async function watchImg(page: Page, selector: string) {
   await page.evaluate((sel) => {
     const watch = {
-      frames: [] as { src: string; opacity: string; pic: string }[],
+      frames: [] as WatchFrame[],
     }
     ;(window as WatchWindow).__imgWatch = watch
     const tick = () => {
@@ -229,6 +239,7 @@ async function watchImg(page: Page, selector: string) {
         src: img?.currentSrc ?? '',
         opacity: img ? getComputedStyle(img).opacity : '',
         pic: img?.getAttribute('data-pic') ?? '',
+        drawn: (img?.naturalWidth ?? 0) > 0,
       })
       requestAnimationFrame(tick)
     }
@@ -256,8 +267,8 @@ async function holdSharp(page: Page, id: string): Promise<() => void> {
 
 /**
  * M321: within `SHARP_MS` the `img` in `box` is drawn from a file at least as wide as its box in device pixels, and
- * from the first frame it showed a picture until then it never stepped back (no frame without the `img`, below
- * opacity 1 or not `there`), so the thumb was swapped in place.
+ * from the first frame it drew a picture until then it never stepped back (no frame without the `img` or its
+ * decoded picture, below opacity 1 or not `there`), so the thumb was swapped in place.
  */
 async function expectSharpNoBlink(
   page: Page,
@@ -279,8 +290,9 @@ async function expectSharpNoBlink(
     )
     .toBe(true)
   releaseSharp()
+  // the place's own picture: the thumb it showed may lie under it until the sharp one is drawn
   const fit = () =>
-    img.evaluate((el) => {
+    box.locator('img.pk-pic:not(.pk-pic-under)').evaluate((el) => {
       const i = el as HTMLImageElement
       const w = i.getBoundingClientRect().width * window.devicePixelRatio
       return { natural: i.naturalWidth, need: Math.ceil(w) }
@@ -294,16 +306,23 @@ async function expectSharpNoBlink(
       { timeout: SHARP_MS },
     )
     .toBe(true)
+  // the sharp picture drawn, the thumb under it leaves: a place at rest holds one picture
+  await expect(box.locator('img.pk-pic-under')).toHaveCount(0)
   const frames = await page.evaluate(
     () => (window as WatchWindow).__imgWatch?.frames ?? [],
   )
-  const first = frames.findIndex((f) => f.pic === 'there' && f.opacity === '1')
+  // the first frame that draws a picture: noted there, at opacity 1, decoded
+  const first = frames.findIndex(
+    (f) => f.drawn && f.pic === 'there' && f.opacity === '1',
+  )
   expect(first).toBeGreaterThanOrEqual(0)
   const after = frames.slice(first)
   // the picture changed address on the way (the thumb, then the sharp one)
   expect(new Set(after.map((f) => f.src)).size).toBeGreaterThan(1)
   expect(
-    after.filter((f) => f.src === '' || f.pic !== 'there' || f.opacity !== '1'),
+    after.filter(
+      (f) => f.src === '' || !f.drawn || f.pic !== 'there' || f.opacity !== '1',
+    ),
   ).toEqual([])
 }
 
@@ -494,15 +513,17 @@ test('M346 zoomed endpaper cells draw the sheet’s sharp file, thumb first, wit
     { side: 'front', id: landscape, zoom: 4 },
   ] as const) {
     const releaseSharp = await holdSharp(page, id)
-    // the side's own cell: the front is the first endpaper cell, the back the second
-    await watchImg(
-      page,
-      `:nth-child(${side === 'front' ? '1' : '2'} of ${cells})`,
-    )
     const crop = { zoom, center: { x: 0.5, y: 0.5 } }
     await dispatch(page, { type: 'setEndpaperPhoto', side, assetId: id })
     await dispatch(page, { type: 'setEndpaperCrop', side, crop })
     await expectPaint(endCell(page, side), id)
+    // the side's own cell (the front is the first endpaper cell, the back the second), watched from its photo's
+    // thumb on (the sharp file is held): a watch started before the dispatch may first note the sheet's previous
+    // photo, whose change to this one is not the thumb-to-sharp swap
+    await watchImg(
+      page,
+      `:nth-child(${side === 'front' ? '1' : '2'} of ${cells})`,
+    )
     // the thumb, then a file at least as wide as the drawn picture, swapped in the same place
     await expectSharpNoBlink(page, endCell(page, side), releaseSharp)
     await expectPaint(endCell(page, side), id)

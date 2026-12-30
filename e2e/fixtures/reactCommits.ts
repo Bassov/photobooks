@@ -40,7 +40,7 @@ export async function installReactCommitProbe(page: Page): Promise<void> {
       ) {
         out.push(hostOf(next))
       }
-      if (prev !== null && prev.child === next.child) return
+      if (prev?.child === next.child) return
       for (let c = next.child; c; c = c.sibling) visit(c, out)
     }
     const renderers = new Map<number, unknown>()

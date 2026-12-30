@@ -409,7 +409,7 @@ export function useSpreadCarry(
   )
 
   // Esc puts it back
-  const holding = hand !== null && hand.back === null
+  const holding = hand?.back === null
   useEffect(() => {
     if (!holding) {
       return undefined

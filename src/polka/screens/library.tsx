@@ -91,7 +91,7 @@ function useLibraryListing(
     }
   }, [libraryId])
   return {
-    listing: listed !== null && listed.id === libraryId ? listed : null,
+    listing: listed?.id === libraryId ? listed : null,
     places: placesOf(listed?.books ?? before),
     relist: () => {
       setTick((t) => t + 1)

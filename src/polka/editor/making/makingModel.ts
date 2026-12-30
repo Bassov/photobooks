@@ -214,7 +214,7 @@ export function setShow(next: Show | null): void {
 /** Test seam: the show stays at `phase` (and the kit's still holds there); null lets it play on. */
 export function holdShow(phase: ShowPhase | null): void {
   // let go, the held phase plays on from its still
-  if (show !== null && show.phase === held && phase !== held) {
+  if (show?.phase === held && phase !== held) {
     show = { ...show, since: performance.now() - show.flyAt }
   }
   held = phase

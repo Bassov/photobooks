@@ -172,7 +172,10 @@ test.describe('M265 the scenarios open on R1, the sample book as it is', () => {
     const six = page
       .getByRole('group', { name: 'Pages 7–8' })
       .locator('.pk-slot[data-slot="1"]')
-    await expect(six.locator('img')).toHaveAttribute('src', /06-/)
+    await expect(six.locator('img.pk-pic:not(.pk-pic-under)')).toHaveAttribute(
+      'src',
+      /06-/,
+    )
     const ring = await box(page.locator('.pk-pif'))
     const frame = await box(six)
     for (const k of ['x', 'y', 'width', 'height'] as const)

@@ -213,10 +213,7 @@ export async function trayTiles(page: Page) {
         'img.pk-pic:not(.pk-pic-under)',
       )
       const painted =
-        img !== null &&
-        img.dataset.pic === 'there' &&
-        img.complete &&
-        img.naturalWidth > 0
+        img?.dataset.pic === 'there' && img.complete && img.naturalWidth > 0
       return {
         id: el.getAttribute('data-photo') ?? '',
         painted,
