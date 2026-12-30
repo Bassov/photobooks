@@ -136,5 +136,7 @@ test.describe('frame-budget gates', () => {
       )
     expect(seen?.chosen).toBeGreaterThan(0)
     expect(ms).toBeLessThan(BUDGET_MS)
+    // none of the opening's workers, nor the cover's font, came over the network
+    expect(fetched.filter((p) => /\.worker-|\.woff2$/.test(p))).toEqual([])
   })
 })

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { mergeConfig, type Plugin } from 'vite'
-import base from './vite.config'
+import base from './vite.config.ts'
 
 // The e2e server (`playwright.config.ts` webServer): `vite preview` of the build as `vite.config.ts` has it, plus
 // the hosting's `public/_headers` `Cache-Control` for hashed files. Without it the preview answers every file
