@@ -556,15 +556,19 @@ describe('recoverJournal', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve
     })
+    let parking: () => void = () => undefined
+    const parked = new Promise<void>((resolve) => {
+      parking = resolve
+    })
     const put = host.journal.park.bind(host.journal)
     host.journal.park = async (key, record) => {
+      parking()
       await gate
       return put(key, record)
     }
     const checked = recoverJournal({ ...host, stillOpen: () => open })
-    await Promise.resolve()
-    await Promise.resolve()
-    // Another book is in the editor now.
+    // The held leave record is being set aside: another book is in the editor now.
+    await parked
     doc.book = makeBook({ id: 'other', title: 'Other' })
     open = false
     release()
