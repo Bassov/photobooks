@@ -8,7 +8,6 @@ import {
   type PointerEvent,
 } from 'react'
 import { OverlayTriggerStateContext } from 'react-aria-components'
-import { bookPrintProfile, pageCountRange } from '../../../core'
 import {
   dispatchBookOp,
   getAssetCacheKey,
@@ -58,6 +57,7 @@ import { tileTip } from './tileTip'
 import {
   fillOff,
   fillOrder,
+  fillPages,
   firstFillPhoto,
   nextSpreadFrame,
   spreadPlacedIds,
@@ -268,10 +268,7 @@ export function TrayHost() {
   )
   // the fill check reads the first photo a fill would place; the whole order is worked out on the press (`fill`)
   const first = firstFillPhoto(book, placed, source)
-  const off = useMemo(
-    () => fillOff(book, first, pageCountRange(bookPrintProfile(book)).max),
-    [book, first],
-  )
+  const off = useMemo(() => fillOff(book, first), [book, first])
   // the folder button's name: a book with no folder and no title reads as the bar does, never an empty button
   const name = folder ?? displayBookTitle(book.title)
   const removing = useRemove(photos, () => trayParts(marker.current).tray)
@@ -294,7 +291,8 @@ export function TrayHost() {
       type: 'fillBook',
       assetIds: fillOrder(now, spreadPlacedIds(now.spreads), sort, source),
       templates: getSavedTemplates(),
-      maxPages: pageCountRange(bookPrintProfile(now)).max,
+      // the pages the book has: the fill adds no spread (fill-adds-no-pages)
+      maxPages: fillPages(now),
     })
   }
   const check = () => {

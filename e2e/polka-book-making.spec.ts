@@ -176,6 +176,33 @@ const bookPhotos = (page: Page) =>
     return { gallery: book.gallery.map(name), placed, importRunning }
   })
 
+/** The book's pages (a single first and last page, two on every spread between), its empty photo frames and its
+ *  frames holding a photo. */
+const bookFrames = (page: Page) =>
+  page.evaluate(() => {
+    const a = window.__photobooksProject as unknown as
+      | {
+          getBookStoreSnapshot: () => {
+            book: {
+              spreads: {
+                frames: { assetId?: string; kind?: string; locked?: boolean }[]
+              }[]
+            }
+          }
+        }
+      | undefined
+    if (!a) throw new Error('no test api')
+    const { spreads } = a.getBookStoreSnapshot().book
+    const frames = spreads
+      .flatMap((s) => s.frames)
+      .filter((f) => f.kind !== 'text' && f.locked !== true)
+    return {
+      pages: Math.max(1, 2 * spreads.length - 2),
+      empty: frames.filter((f) => f.assetId === undefined).length,
+      placed: frames.filter((f) => f.assetId !== undefined).length,
+    }
+  })
+
 const tray = (page: Page) => page.locator('.pk-frame-tray > .pk-tray')
 const toast = (page: Page) => page.locator('.pk-toast:not([data-exiting])')
 
@@ -243,7 +270,7 @@ test.describe('a book made from a folder starts empty (new-book-starts-empty)', 
     page,
   }) => {
     test.setTimeout(180_000)
-    // 130 small photos: more than the largest book holds (two a spread, 120 pages at most)
+    // 130 small photos: more than the new book's pages hold (the fill adds none) and the largest book (120 pages)
     const files: FileSpec[] = Array.from({ length: 130 }, (_, i) => [
       `q${String(i + 1).padStart(3, '0')}.jpg`,
       datedJpeg(
@@ -271,5 +298,50 @@ test.describe('a book made from a folder starts empty (new-book-starts-empty)', 
     await expect(
       topBar(page).getByRole('button', { name: 'Undo' }),
     ).not.toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('a book of 60 pages and 200 photos: Fill empty frames fills its pages and adds none; Undo empties them', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000)
+    const files: FileSpec[] = Array.from({ length: 200 }, (_, i) => [
+      `f${String(i + 1).padStart(3, '0')}.jpg`,
+      datedJpeg(
+        GROUNDS[i % GROUNDS.length] ?? [0, 0, 0],
+        `2025:06:${String(1 + Math.floor(i / 60)).padStart(2, '0')} 10:${String(i % 60).padStart(2, '0')}:00`,
+        60,
+        40,
+      ),
+    ])
+    await makeBook(page, files)
+    await page.evaluate(() => {
+      const api = window.__photobooksProject
+      if (!api?.dispatchBookOpForTests) throw new Error('no test api')
+      api.dispatchBookOpForTests({ type: 'setPageCount', pages: 60 })
+    })
+    await expect.poll(() => bookFrames(page)).toMatchObject({ pages: 60 })
+    const before = await bookFrames(page)
+    expect(before.placed).toBe(0)
+    // fewer frames than photos: a fill up to the page limit would add spreads
+    expect(before.empty).toBeGreaterThan(0)
+    expect(before.empty).toBeLessThan(200)
+
+    await tray(page).locator('.pk-tray-fill').click()
+    await expect
+      .poll(async () => (await bookFrames(page)).placed, { timeout: 30_000 })
+      .toBe(before.empty)
+    const after = await bookFrames(page)
+    // the book keeps its 60 pages; every frame holds a photo; the rest stay in the tray
+    expect(after).toEqual({ pages: 60, empty: 0, placed: before.empty })
+    await expect(tray(page)).toContainText(`${String(before.empty)} of 200`)
+    // no frame is left: the button is off with its reason
+    await expect(tray(page).locator('.pk-tray-fill')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+
+    // one Undo empties the frames again; the pages stay
+    await topBar(page).getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(() => bookFrames(page)).toEqual(before)
   })
 })
