@@ -1,3 +1,4 @@
+// old-code-guard: T3 only adds the spreads its fill no longer adds (fill-adds-no-pages); its checks are kept
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { fillMadeBook } from './fixtures/madeBook'
