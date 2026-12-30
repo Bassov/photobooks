@@ -273,7 +273,10 @@ function askNext(
     // A damaged record kept for later is asked about again at the next open.
     keep:
       read === 'damaged'
-        ? clearJournalQuestion
+        ? () => {
+            clearJournalQuestion()
+            return Promise.resolve()
+          }
         : async () => {
             const created = await host
               .keepCopy(read)
