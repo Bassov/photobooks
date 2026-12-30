@@ -256,6 +256,17 @@ describe('the edit journal keeps one kind of set-aside record', () => {
     expect(local.getItem(LEFT(KEY))).toBe(other)
   })
 
+  it('a shelf rename never writes over a database value of another version', async () => {
+    const { db, local, journal } = world()
+    const other = { version: 2, bookId: 'b1', book: '{}', at: 9 }
+    db.map.set(KEY, other)
+    local.setItem(LEFT(KEY), JSON.stringify(edited('disk-1')))
+    const disk = makeBook({ id: 'b1' })
+    await retitleJournal(journal, KEY, disk, 'Shelf', 'disk-1', 'disk-2')
+    await journal.idle()
+    expect(db.map.get(KEY)).toEqual(other)
+  })
+
   it('a removed book takes the answers about its records with it, and folder names no record uses go', async () => {
     const { db } = world()
     const prune = vi.fn<(used: ReadonlySet<string>) => Promise<void>>(() =>

@@ -274,7 +274,7 @@ function askNext(
     keep:
       read === 'damaged'
         ? () => {
-            clearJournalQuestion()
+            answered()
             return Promise.resolve()
           }
         : async () => {
@@ -351,7 +351,8 @@ export async function retitleJournal(
   after: string | undefined,
 ): Promise<void> {
   const found = await followingRecord(journal, key, disk, before)
-  if (found === null) {
+  // A database value of another version under the key is never written over (its next open sets it aside).
+  if (found === null || found.taken.foreign !== undefined) {
     return
   }
   const { book, record, taken } = found

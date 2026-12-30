@@ -465,6 +465,74 @@ test('a book changed on disk meanwhile: the focus is on Keep; Esc only closes, t
   expect(await titlesOnDisk(again)).toEqual(['Changed elsewhere'])
 })
 
+test('the library folder picked again under another name after a crash: the book opens as on disk, the edit is asked about, never applied', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(150_000)
+  await bookFromFolder(page, 6)
+  const { id, title } = await bookState(page)
+  await page.evaluate(() => {
+    window.__pbHoldDisk = true
+  })
+  await dispatch(page, { type: 'setTitle', title: 'Edited here' })
+  await journaled(page, 'Edited here')
+  const crashed = page.waitForEvent('crash')
+  for (const pid of await rendererPids(context)) process.kill(pid, 'SIGKILL')
+  await crashed
+
+  const next = await context.newPage()
+  await prepare(next, ['Polka copy'])
+  await next.goto('/')
+  await expect(next.locator('main.po-root')).toHaveAttribute(
+    'data-surface',
+    'library',
+    { timeout: 20_000 },
+  )
+  // the same library under another name (a new drive letter, a copy): a folder of its own for the journal
+  await next.evaluate(async () => {
+    const root = await navigator.storage.getDirectory()
+    const copy = async (
+      from: FileSystemDirectoryHandle,
+      to: FileSystemDirectoryHandle,
+    ): Promise<void> => {
+      for await (const [name, entry] of from.entries()) {
+        if (entry instanceof FileSystemDirectoryHandle) {
+          await copy(entry, await to.getDirectoryHandle(name, { create: true }))
+          continue
+        }
+        const file = await entry.getFile()
+        const out = await to.getFileHandle(name, { create: true })
+        const writable = await out.createWritable()
+        await writable.write(await file.arrayBuffer())
+        await writable.close()
+      }
+    }
+    await copy(
+      await root.getDirectoryHandle('Polka'),
+      await root.getDirectoryHandle('Polka copy', { create: true }),
+    )
+  })
+  const picked = await next.evaluate(
+    async () =>
+      (await window.__photobooksProject?.chooseLibraryFolder())?.ok ?? false,
+  )
+  expect(picked).toBe(true)
+  const opened = await next.evaluate(
+    async (bookId) =>
+      (await window.__photobooksProject?.openBookFromLibrary(bookId))?.ok ??
+      false,
+    id,
+  )
+  expect(opened).toBe(true)
+  await editorOpen(next)
+  await expect(
+    next.getByRole('dialog', { name: 'Newer edits found in this browser' }),
+  ).toBeVisible({ timeout: 20_000 })
+  expect((await bookState(next)).title).toBe(title)
+  expect(await titlesOnDisk(next)).toEqual([title])
+})
+
 test('a book changed on disk meanwhile: Discard drops the edit, the disk copy untouched', async ({
   page,
   context,

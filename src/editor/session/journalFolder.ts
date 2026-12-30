@@ -139,7 +139,10 @@ function foldersLock(store: object): FoldersLock {
   }
 }
 
-/** The names of folders no record uses (`used`: the folder ids that some record still has) go. */
+/**
+ * The names of folders no record uses (`used`: the folder ids that some record still has) go. A name another tab
+ * holds with no record yet goes too: its records then come back as another folder's, asked about, never lost.
+ */
 export async function dropUnusedFolders(
   store: JournalStore,
   used: ReadonlySet<string>,
