@@ -126,11 +126,14 @@ export async function writeSplitBook(
   withList: boolean,
   /** Without the list: the tray ids it does not hold, kept in `book.json`. */
   unlisted: ReadonlySet<string> = new Set(),
-): Promise<void> {
+  /** Called with the `book.json` text once both files are serialised, before either opens. */
+  beforeWrite?: (bookText: string) => Promise<void> | undefined,
+): Promise<string> {
   const bookText = JSON.stringify(
     smallBookJson(book, withList ? undefined : unlisted),
   )
   const listText = withList ? JSON.stringify(photoListFile(book)) : undefined
+  await beforeWrite?.(bookText)
   const bookDir = await getBookDirectory(root, book.id, true)
   if (listText !== undefined) {
     const list = await bookDir.getFile(PHOTOS_JSON, { create: true })
@@ -138,6 +141,7 @@ export async function writeSplitBook(
   }
   const file = await bookDir.getFile(BOOK_JSON, { create: true })
   await file.writeText(bookText)
+  return bookText
 }
 
 export async function writeRawBookJson(

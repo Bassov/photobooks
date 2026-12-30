@@ -7,6 +7,7 @@ import {
   ACTIVE_KEY,
   BOOK_PHOTO_ROOTS_STORE,
   createBookPhotoRootIdb,
+  createEditJournalIdb,
   createSessionIdb,
   createSourceRootEntryIndexIdb,
   createSiteExportFolderIdb,
@@ -155,6 +156,48 @@ runSessionStateContract(() => {
       return handle
     },
   }
+})
+
+describe('createEditJournalIdb (fake-indexeddb)', () => {
+  it('keeps records in a database of its own and leaves the session database at version 5', async () => {
+    const journal = createEditJournalIdb()
+    await journal.set('library/b1', { book: '{}' })
+    await expect(journal.get('library/b1')).resolves.toEqual({
+      present: true,
+      value: { book: '{}' },
+    })
+    await journal.del('library/b1')
+    await expect(journal.get('library/b1')).resolves.toEqual({
+      present: false,
+    })
+    const names = (await indexedDB.databases()).map((db) => db.name)
+    expect(names).toContain('photobooks-journal')
+    expect(names).not.toContain(DB_NAME)
+  })
+
+  it('a journal database that fails to open rejects (the journal then goes on without it)', async () => {
+    for (const error of [
+      new DOMException('open failed', 'UnknownError'),
+      null,
+    ]) {
+      vi.stubGlobal('indexedDB', {
+        open() {
+          const request = {
+            error: null as DOMException | null,
+            onerror: null as ((ev: Event) => void) | null,
+          }
+          queueMicrotask(() => {
+            request.error = error
+            request.onerror?.(new Event('error'))
+          })
+          return request as unknown as IDBOpenDBRequest
+        },
+      })
+      await expect(createEditJournalIdb().get('x')).rejects.toThrow(
+        error === null ? /indexedDB open failed/ : /open failed/,
+      )
+    }
+  })
 })
 
 describe('createSessionIdb (fake-indexeddb)', () => {

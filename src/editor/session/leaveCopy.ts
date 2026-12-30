@@ -1,12 +1,47 @@
 import { parseBook, serializeBook, type Book } from '../../core'
 
 /**
- * Leave copy: when the page is hidden or closed with edits not yet in
- * `book.json`, the book is written synchronously to `localStorage` (the
- * library's async writes do not outlive the page). The next open of that book
- * takes the copy and saves it; a save that covers it removes it.
+ * Leave copy (an older build): when the page was hidden or closed with edits
+ * not yet in `book.json`, the whole book went synchronously to `localStorage`.
+ * The next open of that book takes such a copy once and saves it; a save that
+ * covers it removes it. This build writes the edit journal instead
+ * (`editJournal.ts`), and `localStorage` only gets the journal's small record
+ * at a page leave the database did not confirm (`writeLeaveRecord`).
  */
 const PREFIX = 'photobooks:leave-copy:'
+const RECORD_PREFIX = 'photobooks:journal:'
+
+/** The journal record of `key`, synchronously; false when the store refused it. */
+export function writeLeaveRecord(
+  store: Storage,
+  key: string,
+  record: unknown,
+): boolean {
+  try {
+    store.setItem(RECORD_PREFIX + key, JSON.stringify(record))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The stored journal record of `key` as JSON, else null. */
+export function readLeaveRecord(store: Storage, key: string): unknown {
+  try {
+    const text = store.getItem(RECORD_PREFIX + key)
+    return text === null ? null : (JSON.parse(text) as unknown)
+  } catch {
+    return null
+  }
+}
+
+export function clearLeaveRecord(store: Storage, key: string): void {
+  try {
+    store.removeItem(RECORD_PREFIX + key)
+  } catch {
+    // Blocked storage: nothing was written either.
+  }
+}
 
 /** False when the store refused the write (quota, blocked). */
 export function writeLeaveCopy(store: Storage, book: Book): boolean {
