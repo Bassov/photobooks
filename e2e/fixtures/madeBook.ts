@@ -1,6 +1,9 @@
 import { expect, type Page } from '@playwright/test'
 import { expectStripCount } from './trayStrip'
 
+/** Generic's page limit, the limit the tray's fill added spreads within before fill-adds-no-pages. */
+const MAX_PAGES = 120
+
 interface StoreRead {
   importRunning: boolean
   gallery: number
@@ -60,16 +63,27 @@ export async function fillMadeBook(page: Page, photos: number) {
   await expectStripCount(tray.locator('.pk-tray-strip'), photos, 30_000)
   // a new book from a folder holds no photo of it on its pages
   expect((await storeRead(page)).placed).toBe(0)
-  // the fill adds no pages (fill-adds-no-pages): the pages it used to add come first, one photo a page as its new
-  // spreads took them, so every photo still finds a frame (up to the book's page limit, as before)
+  // the fill adds no pages (fill-adds-no-pages): the spreads it used to add come first, as it added them (two photos
+  // a spread, before the last page, within Generic's 120 pages), so the book is as long as before the change
   const { pages, empty } = await storeRead(page)
-  if (photos > empty) {
-    const more = 2 * Math.ceil((photos - empty) / 2)
+  const spreads = Math.min(
+    Math.ceil(Math.max(0, photos - empty) / 2),
+    Math.floor((MAX_PAGES - pages) / 2),
+  )
+  if (spreads > 0) {
     await page.evaluate((n) => {
-      const api = window.__photobooksProject
-      if (!api?.dispatchBookOpForTests) throw new Error('no test api')
-      api.dispatchBookOpForTests({ type: 'setPageCount', pages: n })
-    }, pages + more)
+      const api = window.__photobooksProject as unknown as {
+        dispatchBookOpForTests: (op: Record<string, unknown>) => void
+        getBookStoreSnapshot: () => { book: { spreads: unknown[] } }
+      }
+      for (let k = 0; k < n; k += 1) {
+        const at = Math.max(
+          1,
+          api.getBookStoreSnapshot().book.spreads.length - 1,
+        )
+        api.dispatchBookOpForTests({ type: 'addSpread', index: at })
+      }
+    }, spreads)
   }
   const fill = tray.locator('.pk-tray-fill')
   await expect(fill).toBeEnabled({ timeout: 30_000 })
