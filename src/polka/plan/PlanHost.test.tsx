@@ -580,7 +580,12 @@ describe('PlanHost', () => {
     act(() => {
       setThumbUrl('ph', new ArrayBuffer(4), 'image/jpeg')
     })
-    const front = () => cellsOf(container)[1]?.querySelector('img')
+    // the place's own picture: `blob:sharp-ph` is already there (the M346 case drew it), so the thumb lies under
+    // the sharp one until its img draws
+    const front = () =>
+      cellsOf(container)[1]?.querySelector<HTMLImageElement>(
+        'img.pk-pic:not(.pk-pic-under)',
+      )
     await waitFor(() => {
       expect(front()?.getAttribute('src')).toMatch(/^blob:/)
     })
