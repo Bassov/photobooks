@@ -488,6 +488,34 @@ describe('projectSession', () => {
     vi.unstubAllGlobals()
   })
 
+  it('a book left right after a portion of its read lands saves that portion', async () => {
+    const storage = createMemoryLibraryStorage()
+    const session = createMemorySessionState()
+    await attachLibraryForTests({ storage, session })
+    const bookId = getBookStoreSnapshot().book.id
+    setImportRunning(true, 10)
+    enqueueGalleryAssets([
+      {
+        assetId: 'early',
+        asset: {
+          sourceRootId: 'root',
+          relativePath: 'early.jpg',
+          byteSize: 1,
+          mtimeMs: 1,
+        },
+      },
+    ])
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+    // the session hears of the portion at once, not at the store's 500 ms catch-up
+    expect(getProjectSessionSnapshot().dirty).toBe(true)
+
+    await leaveEditorForLibrary()
+    const saved = await storage.loadBook(bookId)
+    assert(saved.ok, 'expected the saved book')
+    expect(saved.value.gallery).toEqual(['early'])
+    setImportRunning(false)
+  })
+
   it('getOpenLibraryHandle returns the bound library folder only', async () => {
     expect(await getOpenLibraryHandle()).toBeNull()
 
