@@ -834,9 +834,14 @@ describe('edit journal edges', () => {
     local.setItem(LOCAL_KEY, '{}')
     await bare.dropLive(KEY)
     expect(local.getItem(LOCAL_KEY)).toBeNull()
+    // A rename without a database keeps the renamed record in `localStorage`, never none.
     local.setItem(LOCAL_KEY, '{}')
     await bare.replace(KEY, record)
-    expect(local.getItem(LOCAL_KEY)).toBeNull()
+    expect(JSON.parse(local.getItem(LOCAL_KEY) ?? 'null')).toEqual(record)
+    // A held leave record (asked about at the next open) is never written over.
+    local.setItem(LOCAL_KEY, '{}')
+    await bare.replace(KEY, record, true)
+    expect(local.getItem(LOCAL_KEY)).toBe('{}')
     await bare.dropFound(foundKey(KEY, 1))
   })
 

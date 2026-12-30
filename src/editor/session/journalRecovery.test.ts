@@ -282,7 +282,7 @@ describe('recoverJournal', () => {
     expect(host.keepCopy).toHaveBeenCalledOnce()
   })
 
-  it('a book closed before the question: the record is set aside, nothing asked', async () => {
+  it('a book closed while its record is set aside: the copy is kept, the source is not moved, nothing asked; the next open asks once', async () => {
     const { map, host } = world()
     map.set(KEY, edited('disk-0'))
     const stillOpen = vi
@@ -291,8 +291,16 @@ describe('recoverJournal', () => {
       .mockReturnValueOnce(true)
       .mockReturnValue(false)
     await recoverJournal({ ...host, stillOpen })
+    await host.journal.idle()
     expect(getJournalQuestion()).toBeNull()
-    expect([...map.keys()]).toEqual([FOUND()])
+    expect([...map.keys()].sort()).toEqual([FOUND(), KEY].sort())
+    await recoverJournal(host)
+    await host.journal.idle()
+    expect(getJournalQuestion()).not.toBeNull()
+    await getJournalQuestion()?.discard()
+    await host.journal.idle()
+    expect(getJournalQuestion()).toBeNull()
+    expect(map.size).toBe(0)
   })
 
   it('a book left between two answers: the next record is not asked about', async () => {
@@ -449,14 +457,124 @@ describe('recoverJournal', () => {
     expect(host.apply).not.toHaveBeenCalled()
   })
 
-  it('a record whose book this build cannot read (a newer schema) is kept aside, never dropped', async () => {
+  it('a record whose book this build cannot read (a newer schema) goes under found:, never dropped, and is told once', async () => {
     const { map, host, said } = world()
     const record = { ...edited('disk-1'), book: '{' }
     map.set(KEY, record)
     await recoverJournal(host)
     await host.journal.idle()
-    expect([...map.entries()]).toEqual([[asideKey(KEY, 1), record]])
+    expect([...map.entries()]).toEqual([[FOUND(), record]])
     expect(said).toEqual([OTHER_VERSION_KEPT])
+  })
+
+  it('a record of a newer book schema is asked about once a build reads it (found: is read at every open)', async () => {
+    const { map, host, said } = world()
+    const readable = edited('disk-1', 'Newer build')
+    const book = JSON.parse(readable.book) as { schemaVersion: number }
+    const newer = {
+      ...readable,
+      book: JSON.stringify({ ...book, schemaVersion: book.schemaVersion + 1 }),
+    }
+    map.set(KEY, newer)
+    await recoverJournal(host)
+    await host.journal.idle()
+    expect(said).toEqual([OTHER_VERSION_KEPT])
+    expect(getJournalQuestion()).toBeNull()
+    expect([...map.keys()]).toEqual([FOUND()])
+    // The build that reads that schema opens the book: the record is asked about.
+    map.set(FOUND(), readable)
+    await recoverJournal(host)
+    expect(getJournalQuestion()).not.toBeNull()
+    expect(host.apply).not.toHaveBeenCalled()
+  })
+
+  it('a value set aside earlier as another version’s is read again: one this build reads is asked about, Discard takes it', async () => {
+    const { map, host, said } = world()
+    map.set(asideKey(KEY, 3), edited('disk-0', 'Kept aside', 3))
+    map.set(asideKey(KEY, 4), { version: 2 })
+    await recoverJournal(host)
+    expect(said).toEqual([])
+    const question = getJournalQuestion()
+    assert(question !== null, 'expected the question')
+    await question.discard()
+    await host.journal.idle()
+    expect([...map.keys()]).toEqual([asideKey(KEY, 4)])
+  })
+
+  it('a record of the book under another folder’s name (moved, new drive letter, a broken handle) is asked about, never applied', async () => {
+    const { map, host, said } = world()
+    const OLD = 'old/b1'
+    map.set(OLD, edited('disk-1', 'Before the move', 5))
+    map.set(foundKey(OLD, 2), edited('disk-0', 'Moved on there', 2))
+    // Not this book's, not a record: passed over.
+    map.set('old/b9', journalRecord(makeBook({ id: 'b9' }), 'disk-1', null, 1))
+    map.set('answered:old/b1', ['x'])
+    await recoverJournal(host)
+    expect(host.apply).not.toHaveBeenCalled()
+    expect(said).toEqual([])
+    const first = getJournalQuestion()
+    assert(first !== null, 'expected the question')
+    await first.discard()
+    const second = getJournalQuestion()
+    assert(second !== null, 'expected the second question')
+    await second.keep()
+    await host.journal.idle()
+    expect(host.keepCopy).toHaveBeenCalledOnce()
+    // Answered here, they stay there (that folder may be a copy in use).
+    expect(map.has(OLD)).toBe(true)
+    expect(map.has(foundKey(OLD, 2))).toBe(true)
+    expect(map.get(`answered:${KEY}`)).toEqual([
+      `${OLD}#5`,
+      `${foundKey(OLD, 2)}#2`,
+    ])
+    // The next open does not ask again; a newer write there is asked about.
+    clearJournalQuestion()
+    await recoverJournal(host)
+    expect(getJournalQuestion()).toBeNull()
+    map.set(OLD, edited('disk-1', 'Later there', 7))
+    await recoverJournal(host)
+    expect(getJournalQuestion()).not.toBeNull()
+  })
+
+  it('another folder’s record with the content of this file is not asked about', async () => {
+    const { map, host, disk } = world()
+    // The disk book as a load gives it (parsed), so the same content reads the same.
+    const loaded = recordedBook(journalRecord(disk, null, null, 0), disk)
+    assert(loaded !== null)
+    map.set('old/b1', journalRecord(loaded, 'disk-1', null, 5))
+    await recoverJournal({ ...host, book: () => loaded })
+    expect(getJournalQuestion()).toBeNull()
+    expect(map.has('old/b1')).toBe(true)
+  })
+
+  it('a book left while a leave record is set aside: nothing more is moved, the other book’s content is never taken for it', async () => {
+    const { map, local, host, doc } = world()
+    map.set(KEY, edited('disk-1', 'Crash', 1))
+    leave(local, KEY, { ...edited('disk-1', 'Held', 2), held: true })
+    let open = true
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const put = host.journal.park.bind(host.journal)
+    host.journal.park = async (key, record) => {
+      await gate
+      return put(key, record)
+    }
+    const checked = recoverJournal({ ...host, stillOpen: () => open })
+    await Promise.resolve()
+    await Promise.resolve()
+    // Another book is in the editor now.
+    doc.book = makeBook({ id: 'other', title: 'Other' })
+    open = false
+    release()
+    await checked
+    await host.journal.idle()
+    expect(host.apply).not.toHaveBeenCalled()
+    expect(getJournalQuestion()).toBeNull()
+    // The database's record stays under its key; nothing went to aside:.
+    expect(titleOf(map.get(KEY))).toBe('Crash')
+    expect([...map.keys()].some((k) => k.startsWith('aside:'))).toBe(false)
   })
 
   it('a set-aside record this build cannot read stays where it is; the person is told once', async () => {
@@ -742,6 +860,31 @@ describe('a closed book on the shelf', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('a held leave record never shadows the database’s on the shelf: rename and Duplicate take the database’s, the held one stays', async () => {
+    const { map, local, disk, journal } = world()
+    map.set(KEY, edited('disk-0', 'Crash', 1))
+    leave(local, KEY, { ...edited('disk-0', 'Held', 9), held: true })
+    expect((await journaledBook(journal, KEY, disk, 'disk-0')).title).toBe(
+      'Crash',
+    )
+    await retitleJournal(journal, KEY, disk, 'Shelf', 'disk-0', 'disk-2')
+    expect(titleOf(map.get(KEY))).toBe('Shelf')
+    expect((map.get(KEY) as JournalRecord).base).toBe('disk-2')
+    // Asked about at the next open.
+    expect(local.getItem(`photobooks:journal:${KEY}`)).toContain('Held')
+  })
+
+  it('a rename under the unknown-folder key writes the renamed record back to localStorage', async () => {
+    const { local, disk, journal } = world()
+    leave(local, LOOSE, edited('disk-0', 'Only copy', 2))
+    await retitleJournal(journal, LOOSE, disk, 'Shelf', 'disk-0', 'disk-2')
+    const kept = JSON.parse(
+      local.getItem(`photobooks:journal:${LOOSE}`) ?? 'null',
+    ) as JournalRecord
+    expect(titleOf(kept)).toBe('Shelf')
+    expect(kept.base).toBe('disk-2')
   })
 
   it('a rename gives a record that follows from the file the new title and the renamed file as its base', async () => {

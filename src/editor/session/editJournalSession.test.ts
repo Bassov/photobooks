@@ -742,7 +742,7 @@ describe('edit journal in the session', () => {
     expect(getBookStoreSnapshot().book.gallery).toContain('late-4')
   })
 
-  it('a copy of the library folder never takes, drops or answers for the first folder’s record', async () => {
+  it('a copy of the library folder asks about the first folder’s record, never takes or drops it', async () => {
     const { world, id } = await editedThenKilled()
     const first = world.journal.key(id)
     const copy: World = { ...world, storage: createMemoryLibraryStorage() }
@@ -756,13 +756,24 @@ describe('edit journal in the session', () => {
     await vi.waitFor(() => {
       expect(world.journal.key(id, 'Copy')).not.toBe(first)
     })
-    await new Promise((resolve) => {
-      setTimeout(resolve, 20)
+    // Opened as the copy's file: nothing applied; the first folder's record is asked about (it may be this folder, moved).
+    const question = await vi.waitFor(() => {
+      const asked = getJournalQuestion()
+      assert(asked !== null, 'expected the question')
+      return asked
     })
-    // Opened as the copy's file: nothing applied, nothing asked.
     expect(getBookStoreSnapshot().book.title).not.toBe('Edited 2-up')
-    expect(getJournalQuestion()).toBeNull()
     expect(world.journal.key(id, 'Copy')).not.toBe(first)
+    // Discard here leaves the first folder's record, and the copy is not asked again.
+    await question.discard()
+    expect(world.journal.map.has(first)).toBe(true)
+    kill()
+    await live(copy, 10, 'Copy')
+    await openBook(id)
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50)
+    })
+    expect(getJournalQuestion()).toBeNull()
     // Removing the book in the copy leaves the first folder's record.
     assert((await deleteBookInLibrary(id)).ok, 'expected the delete')
     expect(world.journal.map.has(first)).toBe(true)

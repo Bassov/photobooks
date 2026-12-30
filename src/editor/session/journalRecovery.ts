@@ -79,7 +79,8 @@ export async function recoverJournal(host: JournalRecoveryHost): Promise<void> {
     }
     // A database that did not answer: every record stays as it is, none is written over.
     if (taken.read) {
-      const decided = await decide(host, key, taken, openedUsed)
+      const here = () => journal.isOpen(token) && host.stillOpen()
+      const decided = await decide(host, key, taken, openedUsed, here)
       mode = decided.mode
       keepLocal = decided.keepLocal
     } else {
@@ -98,12 +99,20 @@ interface Decided {
 
 type ReadRecords = Extract<TakenRecords, { read: true }>
 
-/** What the records of a just-opened book come to: applied, dropped, or asked about. */
+/** A book left while its records were decided on: nothing more is moved. */
+const LEFT: Decided = { mode: 'blind', keepLocal: true }
+
+/**
+ * What the records of a just-opened book come to: applied, dropped, or
+ * asked about. After every await the book must still be the one open
+ * (`here`), else nothing more is moved.
+ */
 async function decide(
   host: JournalRecoveryHost,
   key: string,
   taken: ReadRecords,
   openedUsed: string,
+  here: () => boolean,
 ): Promise<Decided> {
   const { journal } = host
   const ask: FoundRecord[] = taken.found.filter((f) => f.record !== null)
@@ -122,11 +131,28 @@ async function decide(
     }
     return true
   }
+  /** The record goes to the question; its source goes once that write committed, and only while the book is open. */
+  const moveToAsk = async (record: JournalRecord): Promise<boolean> => {
+    if (!(await setAsk(record))) {
+      return false
+    }
+    if (here()) {
+      await journal.dropLive(key)
+    }
+    return true
+  }
   if (taken.foreign !== undefined) {
     kept.database = !(await journal.setAside(key, taken.foreign, Date.now()))
     seen.other = true
+    if (!here()) {
+      return LEFT
+    }
   }
-  const { live, local } = await newestOnOpen(host, key, taken, setAsk, kept)
+  const newest = await newestOnOpen(host, key, taken, setAsk, kept, here)
+  if (newest === null) {
+    return LEFT
+  }
+  const { live, local } = newest
   let mode: ReleaseMode = 'none'
   if (live !== null) {
     const current = host.book()
@@ -136,10 +162,13 @@ async function decide(
       kept.local ||= local
     }
     if (joined === null) {
-      if (!(await journal.setAside(key, live, live.at))) {
+      // A record of a newer book schema (or one this build cannot read):
+      // under `found:`, which every open reads again, so the build that
+      // reads it asks about it; this one tells and passes it over.
+      if (!(await moveToAsk(live))) {
         keepSource()
+        seen.other = true
       }
-      seen.other = true
     } else if (sameContent(joined, current)) {
       await journal.dropLive(key)
     } else if (
@@ -152,19 +181,18 @@ async function decide(
       mode = 'kept'
     } else {
       // The disk wins: nothing is written over it; the record waits for the answer.
-      if (await setAsk(live)) {
-        await journal.dropLive(key)
-      } else {
+      if (!(await moveToAsk(live))) {
         keepSource()
       }
     }
   }
+  if (!here()) {
+    return LEFT
+  }
   if (seen.other) {
     host.say(OTHER_VERSION_KEPT)
   }
-  if (host.stillOpen()) {
-    askNext(host, ask)
-  }
+  askNext(host, key, ask)
   return { mode: kept.database ? 'blind' : mode, keepLocal: kept.local }
 }
 
@@ -180,7 +208,8 @@ async function newestOnOpen(
   taken: ReadRecords,
   setAsk: (record: JournalRecord) => Promise<boolean>,
   kept: { local: boolean },
-): Promise<{ live: JournalRecord | null; local: boolean }> {
+  here: () => boolean,
+): Promise<{ live: JournalRecord | null; local: boolean } | null> {
   let live = taken.live
   let local = false
   const { left, loose } = taken
@@ -195,33 +224,50 @@ async function newestOnOpen(
       } else {
         kept.local = true
       }
+      if (!here()) {
+        return null
+      }
     }
   }
-  if (loose !== null && (await setAsk(loose))) {
-    // The unknown-folder key is never this open's: a record not set aside just stays.
-    host.journal.clearLocal(host.looseKey)
+  if (loose !== null) {
+    if (await setAsk(loose)) {
+      // The unknown-folder key is never this open's: a record not set aside just stays.
+      host.journal.clearLocal(host.looseKey)
+    }
+    if (!here()) {
+      return null
+    }
   }
   return { live, local }
 }
 
 /** The newest record set aside is asked about; once answered, the next one. */
-function askNext(host: JournalRecoveryHost, queue: FoundRecord[]): void {
+function askNext(
+  host: JournalRecoveryHost,
+  key: string,
+  queue: FoundRecord[],
+): void {
   const [next, ...rest] = queue
   if (next?.record == null) {
     return
   }
   const disk = host.book()
   const joined = recordedBook(next.record, disk)
-  if (joined === null) {
-    // Another version's book: it stays where it is (`found:` keys are never overwritten).
-    host.say(OTHER_VERSION_KEPT)
-    askNext(host, rest)
+  const elsewhere = next.elsewhere === true
+  if (joined === null || (elsewhere && sameContent(joined, disk))) {
+    // Another version's book: it stays where it is (`found:` keys are never
+    // overwritten). Another folder's record that this file already holds:
+    // nothing to ask.
+    if (!elsewhere) {
+      host.say(OTHER_VERSION_KEPT)
+    }
+    askNext(host, key, rest)
     return
   }
   const answered = () => {
     clearJournalQuestion()
     if (host.stillOpen()) {
-      askNext(host, rest)
+      askNext(host, key, rest)
     }
   }
   askJournalQuestion({
@@ -240,12 +286,13 @@ function askNext(host: JournalRecoveryHost, queue: FoundRecord[]): void {
         clearJournalQuestion()
         return
       }
-      await host.journal.dropFound(next.key)
+      await host.journal.settle(key, next)
       host.say(`Kept as “${displayBookTitle(created.value.title)}”`)
       answered()
     },
+    // Another folder's record stays there (that folder may be a copy in use); it is not asked about here again.
     discard: async () => {
-      await host.journal.dropFound(next.key)
+      await host.journal.settle(key, next)
       answered()
     },
     // Closed without an answer (Esc): the record stays and is asked about at the next open.
@@ -265,25 +312,39 @@ export async function journaledBook(
   disk: Book,
   diskState: string | undefined,
 ): Promise<Book> {
-  const live = newestLive(await journal.take(key, disk.id, { wait: false }))
+  const live = newestLive(
+    await journal.take(key, disk.id, { wait: false }),
+  ).record
   if (live === null || !followsFrom(live, diskState)) {
     return disk
   }
   return recordedBook(live, disk) ?? disk
 }
 
-/** The newest record of a closed book's edits (the database or a leave's), if read. */
-function newestLive(
-  taken: Awaited<ReturnType<EditJournal['take']>>,
-): JournalRecord | null {
+/**
+ * The newest record of a closed book's edits (the database or a leave's), if
+ * read. A leave record marked held (written before its open read the
+ * database) never shadows the database's record and stays where it is
+ * (`heldStays`): the next open asks about it.
+ */
+function newestLive(taken: Awaited<ReturnType<EditJournal['take']>>): {
+  record: JournalRecord | null
+  heldStays: boolean
+} {
   if (!taken.read) {
-    return null
+    return { record: null, heldStays: false }
   }
   const { live, left } = taken
   if (left === null) {
-    return live
+    return { record: live, heldStays: false }
   }
-  return live === null || left.at > live.at ? left : live
+  if (live !== null && taken.leftHeld) {
+    return { record: live, heldStays: true }
+  }
+  return {
+    record: live === null || left.at > live.at ? left : live,
+    heldStays: false,
+  }
 }
 
 /**
@@ -299,7 +360,9 @@ export async function retitleJournal(
   before: string | undefined,
   after: string | undefined,
 ): Promise<void> {
-  const live = newestLive(await journal.take(key, disk.id, { wait: false }))
+  const { record: live, heldStays } = newestLive(
+    await journal.take(key, disk.id, { wait: false }),
+  )
   if (live === null || !followsFrom(live, before)) {
     return
   }
@@ -310,5 +373,6 @@ export async function retitleJournal(
   await journal.replace(
     key,
     journalRecord({ ...joined, title }, after ?? null, null, Date.now()),
+    heldStays,
   )
 }

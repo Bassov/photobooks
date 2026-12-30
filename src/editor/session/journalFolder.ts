@@ -110,26 +110,60 @@ export function createJournalFolders(
   }
 }
 
+/** The Web Lock every page of this browser holds to read and name a folder. */
+export const FOLDERS_LOCK = 'photobooks:journal-folders'
+
+/** Runs `run` alone: no other page (or call of this page) reads or names a folder meanwhile. */
+export type FoldersLock = <T>(run: () => Promise<T>) => Promise<T>
+
+const pageChains = new WeakMap<object, Promise<unknown>>()
+
+/**
+ * The Web Lock `FOLDERS_LOCK` across the tabs of this browser; without Web
+ * Locks, one call after the other on `store` within the page.
+ */
+export function foldersLock(store: object): FoldersLock {
+  return (run) => {
+    // `null` in some hosts (happy-dom), absent in others.
+    const locks = (globalThis as { navigator?: { locks?: LockManager | null } })
+      .navigator?.locks
+    if (locks != null) {
+      return locks.request(FOLDERS_LOCK, run)
+    }
+    const result = (pageChains.get(store) ?? Promise.resolve()).then(run, run)
+    pageChains.set(
+      store,
+      result.catch(() => undefined),
+    )
+    return result
+  }
+}
+
 /**
  * The journal id of the folder `handle`, waiting as long as the database
  * takes; null when the database fails (the journal then keeps no record of
- * the folder's books in it).
+ * the folder's books in it). The read, the compare and the put of a new
+ * name run inside one lock: two tabs that name a new folder at once get one
+ * name, never one each with the last put winning.
  */
 export async function journalFolderId(
   store: JournalStore,
   handle: unknown,
   newId: () => string,
+  lock: FoldersLock = foldersLock(store),
 ): Promise<string | null> {
   try {
-    const known = entries(await store.get(FOLDERS_KEY))
-    for (const entry of known) {
-      if (await sameFolder(entry.handle, handle)) {
-        return entry.id
+    return await lock(async () => {
+      const known = entries(await store.get(FOLDERS_KEY))
+      for (const entry of known) {
+        if (await sameFolder(entry.handle, handle)) {
+          return entry.id
+        }
       }
-    }
-    const id = newId()
-    await store.put(FOLDERS_KEY, [...known, { id, handle }])
-    return id
+      const id = newId()
+      await store.put(FOLDERS_KEY, [...known, { id, handle }])
+      return id
+    })
   } catch {
     return null
   }

@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { JournalStore } from './editJournal'
 import {
   createJournalFolders,
   FOLDERS_KEY,
+  FOLDERS_LOCK,
   journalFolderId,
   sameFolder,
 } from './journalFolder'
@@ -79,6 +80,66 @@ describe('journal folder names', () => {
         () => 'x',
       ),
     ).toBeNull()
+  })
+
+  it('two calls that name a new folder at once get one name (the read, compare and put run in one lock)', async () => {
+    const map = new Map<string, unknown>()
+    const slow = () => new Promise((resolve) => setTimeout(resolve, 2))
+    const store: JournalStore = {
+      get: async (key) => {
+        await slow()
+        return structuredClone(map.get(key))
+      },
+      put: async (key, value) => {
+        await slow()
+        map.set(key, value)
+      },
+      del: () => Promise.resolve(),
+      keys: () => Promise.resolve([...map.keys()]),
+    }
+    let n = 0
+    const newId = () => `id${String((n += 1))}`
+    const ids = await Promise.all([
+      journalFolderId(store, { name: 'L' }, newId),
+      journalFolderId(store, { name: 'L' }, newId),
+    ])
+    expect(ids).toEqual(['id1', 'id1'])
+    expect((map.get(FOLDERS_KEY) as { id: string }[]).map((e) => e.id)).toEqual(
+      ['id1'],
+    )
+    expect(await journalFolderId(store, { name: 'L' }, newId)).toBe('id1')
+  })
+
+  it('two pages name a folder under the Web Lock of the browser, one after the other', async () => {
+    const held: string[] = []
+    let tail: Promise<unknown> = Promise.resolve()
+    const request = vi.fn((name: string, run: () => Promise<unknown>) => {
+      held.push(name)
+      const result = tail.then(run)
+      tail = result.catch(() => undefined)
+      return result
+    })
+    vi.stubGlobal('navigator', { locks: { request } })
+    try {
+      const { map, store } = memory()
+      // Two pages: two calls, each with its own id source, one database.
+      const ids = await Promise.all([
+        journalFolderId(store, { name: 'L' }, () => 'tab1'),
+        journalFolderId(store, { name: 'L' }, () => 'tab2'),
+      ])
+      expect(ids).toEqual(['tab1', 'tab1'])
+      expect(held).toEqual([FOLDERS_LOCK, FOLDERS_LOCK])
+      expect((map.get(FOLDERS_KEY) as unknown[]).length).toBe(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('a call that throws inside the page lock lets the next one run', async () => {
+    const failing = memory({ failGet: true }).store
+    expect(await journalFolderId(failing, { name: 'L' }, () => 'x')).toBeNull()
+    const { store } = memory()
+    expect(await journalFolderId(store, { name: 'L' }, () => 'y')).toBe('y')
   })
 
   it('same folder: the same object, isSameEntry (a throw is no), else equal plain fields', async () => {

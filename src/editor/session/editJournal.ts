@@ -175,6 +175,8 @@ export function usedPart(book: Book): string {
 export interface FoundRecord {
   key: string
   record: JournalRecord | null
+  /** A record of another folder's (`key` is that folder's): answered here, it stays there. */
+  elsewhere?: true
 }
 
 /** What the database and `localStorage` hold for a book. */
@@ -268,14 +270,28 @@ export interface EditJournal {
   /** A record set aside goes (`foundKey`). */
   dropFound: (found: string) => Promise<void>
   /**
+   * A record asked about at the open of `key` has its answer: it goes, or,
+   * when it is another folder's, stays there and is not asked about here again.
+   */
+  settle: (key: string, found: FoundRecord) => Promise<void>
+  /**
    * A value this build cannot read moves to a key nothing overwrites; the
    * book's key is free again. True once both writes have committed.
    */
   setAside: (key: string, value: unknown, at: number) => Promise<boolean>
   /** A `localStorage` record goes (one taken under another key). */
   clearLocal: (key: string) => void
-  /** Replace a closed book's record (a rename on the shelf). */
-  replace: (key: string, record: JournalRecord) => Promise<void>
+  /**
+   * Replace a closed book's record (a rename on the shelf); its `localStorage`
+   * record goes once the database holds the new one, unless `keepLocal` (a
+   * held leave record, asked about at the next open). An unknown-folder key
+   * is written back to `localStorage`.
+   */
+  replace: (
+    key: string,
+    record: JournalRecord,
+    keepLocal?: boolean,
+  ) => Promise<void>
   /** The book is deleted: no record of it is written again; `also`: its unknown-folder key. */
   forget: (key: string, also?: string) => Promise<void>
   /** Settles when every queued write has ended (tests, the leave path). */
@@ -327,6 +343,39 @@ interface OpenBook extends JournalOpen {
 /** The `at` of a `found:` or `aside:` key, for the newest first. */
 const atOf = (key: string): number =>
   Number(key.slice(key.lastIndexOf(':') + 1))
+
+/** The records of other folders the book's key has had its answer about (`settle`). */
+export function answeredKey(key: string): string {
+  return `answered:${key}`
+}
+
+/** One answered record: its key and its write (a newer write there is asked about again). */
+const answerOf = (key: string, record: JournalRecord): string =>
+  `${key}#${String(record.at)}`
+
+function answeredOf(raw: unknown): Set<string> {
+  return new Set(
+    Array.isArray(raw)
+      ? raw.filter((v): v is string => typeof v === 'string')
+      : [],
+  )
+}
+
+/**
+ * Whether the database key `k` holds a record of `bookId` under a folder
+ * other than the one of `key` (`<folder>/<bookId>`, or its `found:` keys).
+ */
+function ofOtherFolder(k: string, key: string, bookId: string): boolean {
+  const own = k.startsWith('found:')
+    ? k.slice('found:'.length, k.lastIndexOf(':'))
+    : k
+  return (
+    own !== key &&
+    own.endsWith(`/${bookId}`) &&
+    !own.includes(':') &&
+    inDatabase(own)
+  )
+}
 
 export function createEditJournal(deps: EditJournalDeps): EditJournal {
   const now = deps.now ?? (() => Date.now())
@@ -517,6 +566,29 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
         record: parseRecord(await read(store, k, wait), bookId),
       })
     }
+    // A value set aside as another version's is read again: one this build
+    // reads now joins the question; one it still cannot read stays, unsaid.
+    const asidePrefix = `aside:${key}:`
+    for (const k of keys.filter((k) => k.startsWith(asidePrefix))) {
+      const record = parseRecord(await read(store, k, wait), bookId)
+      if (record !== null) {
+        found.push({ key: k, record })
+      }
+    }
+    // Records of the book under another folder's name: the folder moved, its
+    // drive letter changed, or it is a copy. Asked about, never applied; an
+    // answer here never deletes them (`settle`).
+    const others = keys.filter((k) => ofOtherFolder(k, key, bookId))
+    const answered =
+      others.length === 0
+        ? new Set<string>()
+        : answeredOf(await read(store, answeredKey(key), wait))
+    for (const k of others) {
+      const record = parseRecord(await read(store, k, wait), bookId)
+      if (record !== null && !answered.has(answerOf(k, record))) {
+        found.push({ key: k, record, elsewhere: true })
+      }
+    }
     return { raw, found }
   }
 
@@ -669,6 +741,23 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
         await deps.store()?.del(found)
       })
     },
+    settle(key, found) {
+      const { record } = found
+      return enqueue(async () => {
+        const store = deps.store()
+        if (store === null) {
+          return
+        }
+        if (found.elsewhere !== true || record === null) {
+          await store.del(found.key)
+          return
+        }
+        const note = answeredKey(key)
+        const answers = answeredOf(await store.get(note))
+        answers.add(answerOf(found.key, record))
+        await store.put(note, [...answers])
+      })
+    },
     setAside(key, value, at) {
       return attempt(async () => {
         const store = storeOrThrow()
@@ -677,12 +766,21 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
       })
     },
     clearLocal: clearFallback,
-    replace(key, record) {
+    replace(key, record, keepLocal = false) {
       return enqueue(async () => {
-        if (inDatabase(key)) {
-          await deps.store()?.put(key, record)
+        const store = inDatabase(key) ? deps.store() : null
+        if (store === null) {
+          // An unknown-folder key (or no database) lives in `localStorage` only: the renamed record goes back there.
+          const fallback = deps.fallback()
+          if (fallback !== null && !keepLocal) {
+            writeLeaveRecord(fallback, key, record)
+          }
+          return
         }
-        clearFallback(key)
+        await store.put(key, record)
+        if (!keepLocal) {
+          clearFallback(key)
+        }
       })
     },
     forget(key, also) {
@@ -701,7 +799,11 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
         await store.del(key)
         const keys = await store.keys()
         for (const k of keys) {
-          if (k.startsWith(`found:${key}:`) || k.startsWith(`aside:${key}:`)) {
+          if (
+            k.startsWith(`found:${key}:`) ||
+            k.startsWith(`aside:${key}:`) ||
+            k === answeredKey(key)
+          ) {
             await store.del(k)
           }
         }
