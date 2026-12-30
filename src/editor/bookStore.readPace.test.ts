@@ -196,6 +196,35 @@ describe('a read past its first screen', () => {
     off()
   })
 
+  it('a publish to everyone before the catch-up takes its place: the editor hears once', () => {
+    readingWith(100)
+    enqueue(100, 1)
+    vi.advanceTimersByTime(250)
+    const general = vi.fn()
+    const off = subscribeBookStore(general)
+    patchAssetRecord('p1', { contentHash: 'f'.repeat(64) })
+    settleAssetPatches()
+    expect(general).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(1000)
+    expect(general).toHaveBeenCalledOnce()
+    off()
+  })
+
+  it("before the first screen, a settled patch's frame publishes nothing again", () => {
+    readingWith(10)
+    const pool = vi.fn()
+    const off = subscribeBookPool(pool)
+    patchAssetRecord('p1', { contentHash: 'a'.repeat(64) })
+    settleAssetPatches()
+    expect(pool).toHaveBeenCalledOnce()
+    expect(getBookStoreSnapshot().book.assets.p1?.contentHash).toBe(
+      'a'.repeat(64),
+    )
+    vi.advanceTimersByTime(100)
+    expect(pool).toHaveBeenCalledOnce()
+    off()
+  })
+
   it('settling with nothing waiting publishes nothing', () => {
     readingWith(100)
     const pool = vi.fn()

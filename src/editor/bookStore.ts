@@ -263,18 +263,21 @@ function mergeWaitingAssetPatches(assets: Record<string, Asset>): void {
     assets[assetId] = { ...assets[assetId], ...patch }
   }
   waitingAssetPatches.clear()
+  // the caller publishes them: a frame's emit scheduled for them has nothing left to say
+  cancelScheduledEmit()
 }
 
-/** Publish the waiting patches as one new `assets` object; the caller emits. */
-function applyWaitingAssetPatches(): void {
+/** Publish the waiting patches as one new `assets` object; true when there were any (the caller emits). */
+function applyWaitingAssetPatches(): boolean {
   if (waitingAssetPatches.size === 0) {
-    return
+    return false
   }
   const assets = { ...state.book.assets }
   mergeWaitingAssetPatches(assets)
   const prev = state
   state = { ...state, book: { ...state.book, assets } }
   notifyAffectedSpreads(prev, state)
+  return true
 }
 
 /**
@@ -306,12 +309,10 @@ function cancelScheduledEmit(): void {
 
 /** Every waiting patch, scheduled for this frame or for the read's next beat: none waits after it. */
 function flushScheduledEmit(): void {
-  if (emitCoalesceRaf === null && waitingAssetPatches.size === 0) {
-    return
+  // a frame's emit is scheduled only while a patch waits for it (`mergeWaitingAssetPatches` drops it)
+  if (applyWaitingAssetPatches()) {
+    emit()
   }
-  cancelScheduledEmit()
-  applyWaitingAssetPatches()
-  emit()
 }
 
 /**
@@ -437,25 +438,13 @@ function flushPendingGalleryAndMeta(): void {
     all ? pendingGalleryIds.length : GALLERY_FLUSH_CHUNK * flushScale,
   )
   const metaBatch = takePendingMetaBatch(ids, all)
-  // the patches waiting for the beat land with it (`scheduleEmit`)
-  const patches = all && waitingAssetPatches.size > 0
-  if (ids.length === 0 && metaBatch.size === 0 && !patches) {
-    if (pendingGalleryIds.length > 0 || pendingMeta.size > 0) {
-      scheduleFlush()
-    }
-    return
-  }
-  let book = state.book
-  let galleryChanged = false
-  if (ids.length > 0) {
-    book = withFlushedAssetRecords(
-      applyBookOp(book, { type: 'addToGallery', assetIds: ids }),
-      ids,
-    )
-    galleryChanged = book.gallery !== state.book.gallery
-  } else if (patches) {
-    book = withFlushedAssetRecords(book, ids)
-  }
+  // the photos, their records and every patch still waiting (for a frame, or for the read's beat: `scheduleEmit`)
+  // land in one copy of `assets`; a flush that changes nothing publishes nothing (below)
+  const book = withFlushedAssetRecords(
+    applyBookOp(state.book, { type: 'addToGallery', assetIds: ids }),
+    ids,
+  )
+  const galleryChanged = book.gallery !== state.book.gallery
   let sessionMeta = state.sessionMeta
   const metaUpdates: [string, AssetSessionMeta][] = []
   for (const [id, meta] of metaBatch) {
