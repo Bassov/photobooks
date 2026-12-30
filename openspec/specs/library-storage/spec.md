@@ -229,6 +229,11 @@ The FSA adapter's `saveBook` / `createBook` SHALL write `photos.json` (the whole
 - **WHEN** a book opened with its list lost, unreadable as a list, or without a row for a tray photo is saved with the same tray, after that photo was taken off its page
 - **THEN** `book.json` keeps that photo in `gallery` and `assets` until the list is written, so a reopen still has it in the tray
 
+#### Scenario: An older list does not hold a photo whose record changed
+
+- **WHEN** `photos.json` is older than `book.json` (a lagging sync) and has another record for a page photo, and that photo is taken off its page and the book saved with the same tray
+- **THEN** the list row does not count as holding the photo (a row holds it only when `book.json` has no record for that id or the same record), so `book.json` keeps the newer record and a reopen has it
+
 #### Scenario: A failed book.json write keeps the list alone on retry
 
 - **WHEN** a save that does not write `photos.json` fails while writing `book.json`, and the same book is saved again
