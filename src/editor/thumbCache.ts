@@ -35,6 +35,7 @@ import { trackHashJob } from './pendingHashes'
 import { restoreAspectFromPreview } from './previewAspect'
 import { yieldForPaint } from './relink/yieldForPaint'
 import { decodeThumbOnCacheMiss } from './thumbMissDecode'
+import { setThumbStoredListener } from '../photo/tierCache'
 
 /**
  * Hot thumb bytes kept this session; LRU past the budget (mounted stay). The open book's own photos (pages, cover,
@@ -654,6 +655,21 @@ async function readCachedThumb(request: HydrateRequest): Promise<boolean> {
   }
   return false
 }
+
+/**
+ * A thumb of `assetId` is being stored under `cacheKey` by another writer (the dual-tier encode of `tierCache`): it
+ * counts as put this session, and a read that found none under the key no longer marks the photo as one with no
+ * thumb, so its cells stop holding the sharp picture their thumb covers (book-pictures-stay).
+ */
+export function noteThumbStored(assetId: string, cacheKey: string): void {
+  if (cacheKey.length === 0) return
+  putCacheKeys.add(cacheKey)
+  if (missedReads.get(assetId) === cacheKey) {
+    missedReads.delete(assetId)
+    enqueueNotify(assetId)
+  }
+}
+setThumbStoredListener(noteThumbStored)
 
 /**
  * True when no thumb of `assetId` is known: none in memory, and none stored (no cache key yet, or a read of this

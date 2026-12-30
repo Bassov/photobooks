@@ -142,6 +142,20 @@ export function subscribeTier(
   }
 }
 
+let thumbStoredListener:
+  ((assetId: string, cacheKey: string) => void) | undefined
+
+/**
+ * Who hears of a thumb a dual-tier encode stores (the thumb cache, book-pictures-stay): told as its write starts, so
+ * a thumb read that misses meanwhile, or ran before it, does not leave the photo marked as one with no thumb (its
+ * cells would ask for a sharp picture its thumb covers). `undefined` stops the telling.
+ */
+export function setThumbStoredListener(
+  listener: ((assetId: string, cacheKey: string) => void) | undefined,
+): void {
+  thumbStoredListener = listener
+}
+
 /** Test seam: the byte budget from the next store on (undefined restores the default). */
 export function setTierCacheByteBudgetForTests(bytes?: number): void {
   byteBudget = bytes ?? TIER_CACHE_BYTES
@@ -242,14 +256,11 @@ export function requestTier(
           buffer: retained,
           mimeType: selected.mimeType,
         })
-        const thumbKey = dualThumbCacheKey(dualTiers, result, cacheKey)
-        if (thumbKey !== undefined) {
-          const cache = await getDerivedCache()
-          await cache.put(thumbKey, THUMB_PRESET_ID, {
-            bytes: result.previewBuffer.slice(0),
-            mimeType: result.previewMimeType,
-          })
-        }
+        await storeDualThumb(
+          assetId,
+          dualThumbCacheKey(dualTiers, result, cacheKey),
+          result,
+        )
         if (cacheKey !== undefined && cacheKey.length > 0) {
           const cache = await getDerivedCache()
           await cache.put(cacheKey, tierPresetId(tier), {
@@ -276,6 +287,21 @@ export function requestTier(
       }
     }
   })()
+}
+
+/** The thumb a dual-tier encode made, stored under `thumbKey` (none when undefined); its listener hears it first. */
+async function storeDualThumb(
+  assetId: string,
+  thumbKey: string | undefined,
+  result: { previewBuffer: ArrayBuffer; previewMimeType: string },
+): Promise<void> {
+  if (thumbKey === undefined) return
+  thumbStoredListener?.(assetId, thumbKey)
+  const cache = await getDerivedCache()
+  await cache.put(thumbKey, THUMB_PRESET_ID, {
+    bytes: result.previewBuffer.slice(0),
+    mimeType: result.previewMimeType,
+  })
 }
 
 /** Steps above the working preview rank below visible 1280 jobs. */

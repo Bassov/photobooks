@@ -21,6 +21,7 @@ import {
   requestTier,
   resetTierCache,
   seedWorkingPreview,
+  setThumbStoredListener,
   dualThumbCacheKey,
   selectTierEncodeBuffers,
   shouldSeedThumbFromDual,
@@ -937,6 +938,8 @@ describe('tierCache', () => {
     }
     vi.stubGlobal('Worker', EmptyThumbWorker)
     retainAssetSource('empty-thumb', jpeg('e.jpg'))
+    const told = vi.fn()
+    setThumbStoredListener(told)
     requestTier('empty-thumb', WORKING_PREVIEW_EDGE, SAMPLE_HASH)
     for (let step = 0; step < 20; step += 1) {
       await Promise.resolve()
@@ -947,6 +950,9 @@ describe('tierCache', () => {
     }
     const thumb = await cache.get(SAMPLE_HASH, 'thumb')
     expect(thumb.ok).toBe(false)
+    // no thumb stored: the thumb cache hears nothing
+    expect(told).not.toHaveBeenCalled()
+    setThumbStoredListener(undefined)
     const working = await cache.get(
       SAMPLE_HASH,
       tierPresetId(WORKING_PREVIEW_EDGE),
@@ -1118,6 +1124,13 @@ describe('tierCache', () => {
     }
     vi.stubGlobal('Worker', DualWorker)
     retainAssetSource('work', jpeg('w.jpg'))
+    // the thumb cache hears of the thumb as its write starts (book-pictures-stay)
+    const told: { assetId: string; key: string; stored: boolean }[] = []
+    setThumbStoredListener((assetId, key) => {
+      void cache.has(key, 'thumb').then((stored) => {
+        told.push({ assetId, key, stored })
+      })
+    })
 
     requestTier('work', WORKING_PREVIEW_EDGE, SAMPLE_HASH)
     for (let step = 0; step < 20; step += 1) {
@@ -1131,6 +1144,8 @@ describe('tierCache', () => {
     expect(posts[0]?.dualTiers).toBe(true)
     expect(posts[0]?.maxEdge).toBe(WORKING_PREVIEW_EDGE)
     expect(getTierUrl('work', WORKING_PREVIEW_EDGE)).toBe('blob:working')
+    expect(told).toEqual([{ assetId: 'work', key: SAMPLE_HASH, stored: false }])
+    setThumbStoredListener(undefined)
     const thumb = await cache.get(SAMPLE_HASH, 'thumb')
     expect(thumb.ok).toBe(true)
     assert.equal(thumb.ok, true)

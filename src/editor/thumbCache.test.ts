@@ -27,6 +27,7 @@ import {
   hydrateGalleryThumbs,
   isThumbAbsent,
   noteFilmstripScroll,
+  noteThumbStored,
   putCachedThumbForHash,
   releaseThumbBulkHydrateForTests,
   resetThumbCache,
@@ -773,6 +774,36 @@ describe('thumbCache', () => {
     setThumbCacheByteBudgetForTests()
     expect(hasThumbData('a1')).toBe(false)
     expect(isThumbAbsent('a1', OTHER_HASH)).toBe(false)
+  })
+
+  it('a thumb another writer stores after a missed read ends the miss; a watcher hears it', async () => {
+    mockObjectUrls('stored-by-tier')
+    vi.spyOn(missDecode, 'decodeThumbOnCacheMiss').mockResolvedValue(null)
+    setDerivedCacheForTests(createMemoryDerivedCache())
+    warmThumb('dual', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(isThumbAbsent('dual', OTHER_HASH)).toBe(true)
+    })
+    const heard = vi.fn()
+    const unsubscribe = subscribeThumb('dual', heard)
+    // another key is not this miss: it stays
+    noteThumbStored('dual', SAMPLE_HASH)
+    noteThumbStored('dual', '')
+    expect(isThumbAbsent('dual', OTHER_HASH)).toBe(true)
+    // the dual-tier encode stores the thumb under the missed key (tierCache tells it as the write starts)
+    noteThumbStored('dual', OTHER_HASH)
+    expect(isThumbAbsent('dual', OTHER_HASH)).toBe(false)
+    await vi.waitFor(() => {
+      expect(heard).toHaveBeenCalled()
+    })
+    unsubscribe()
+    // a later read that finds nothing under the key while its write runs marks no miss
+    warmThumb('dual', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(getThumbCacheStatsForTests().pending).toBe(0)
+    })
+    expect(isThumbAbsent('dual', OTHER_HASH)).toBe(false)
+    expect(hasThumbData('dual')).toBe(false)
   })
 
   it('a tile that asks while a warm read waits makes its miss after all', async () => {
