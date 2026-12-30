@@ -9,8 +9,8 @@ export type ScanWorkerRequest =
       id: string
       kind: 'directory'
       directory: AssetDirectoryHandle
-      /** Answer the first importable photo and the walk's portions (with the `File`s it read) as they come; the last answer's
-       *  list is empty. After the first photo the listing waits for `resume` (the page makes its book). */
+      /** Answer the first importable photo and the walk's portions (with the `File`s it read) as they come; the
+       *  last answer's list is empty. After the first photo the listing waits for `resume` (the page makes its book). */
       portions?: boolean
     }
   | { id: string; kind: 'resume' }
