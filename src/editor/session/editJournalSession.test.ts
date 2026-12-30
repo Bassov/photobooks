@@ -180,15 +180,16 @@ describe('edit journal in the session', () => {
     expect(getJournalQuestion()).toBeNull()
   })
 
-  it('a book of 20,000 photos recovers its last edit with its full tray', async () => {
-    const { world, id } = await editedThenKilled(bigTrayBook(20_000, 120))
+  // 20,000 photos on the recovery path itself: journalRecovery.test.ts (this one stays fast under Stryker).
+  it('a big book recovers its last edit with its full tray', async () => {
+    const { world, id } = await editedThenKilled(bigTrayBook(2_000, 120))
     expect(world.journal.map.get(KEY(id))?.book.length).toBeLessThan(100_000)
     await live(world, 60_000)
     await openBook(id)
     await vi.waitFor(() => {
       expect(getBookStoreSnapshot().book.title).toBe('Edited 2-up')
     })
-    expect(getBookStoreSnapshot().book.gallery).toHaveLength(20_000)
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(2_000)
     expect(getProjectSessionSnapshot().dirty).toBe(true)
   })
 

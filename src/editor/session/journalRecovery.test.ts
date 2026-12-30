@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../core'
 import { makeBook } from '../../core/testing/fixtures'
+import { bigTrayBook } from '../../project/photoList.test-helpers'
 import {
   createEditJournal,
   foundKey,
@@ -132,6 +133,29 @@ describe('recoverJournal', () => {
     await getJournalQuestion()?.discard()
     expect(map.size).toBe(0)
     expect(host.keepCopy).not.toHaveBeenCalled()
+    expect(getJournalQuestion()).toBeNull()
+  })
+
+  it('a book of 20,000 photos recovers its last edit with its full tray', async () => {
+    // The session path (memory library, open, kill) runs on a smaller tray in editJournalSession.test.ts.
+    const { map, host } = world()
+    const disk = bigTrayBook(20_000, 120)
+    const record = journalRecord(
+      { ...disk, title: 'Edited 2-up' },
+      'disk-1',
+      null,
+      1,
+    )
+    expect(record.book.length).toBeLessThan(100_000)
+    map.set(KEY, record)
+    const apply = vi.fn<(book: Book) => void>()
+    await recoverJournal({ ...host, book: () => disk, apply })
+    expect(apply).toHaveBeenCalledOnce()
+    const applied = apply.mock.calls[0]?.[0]
+    expect(applied?.title).toBe('Edited 2-up')
+    expect(applied?.gallery).toHaveLength(20_000)
+    expect(applied?.gallery).toEqual(disk.gallery)
+    expect(Object.keys(applied?.assets ?? {})).toHaveLength(20_000)
     expect(getJournalQuestion()).toBeNull()
   })
 })
