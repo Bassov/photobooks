@@ -1,4 +1,13 @@
-import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { flushSync } from "react-dom"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { FrameToasts, useToastBottom } from "../../frame/demo/toasts"
@@ -83,6 +92,25 @@ const trayTile = (id: string) =>
 
 const systemReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
+/** Whether the sheet still stands: the flight's end takes it away on its own, before the making's next render. */
+function sheetSwitch() {
+  let standing = true
+  const calls = new Set<() => void>()
+  return {
+    up: () => standing,
+    subscribe: (call: () => void) => {
+      calls.add(call)
+      return () => {
+        calls.delete(call)
+      }
+    },
+    down: () => {
+      standing = false
+      for (const call of calls) call()
+    },
+  }
+}
+
 /** The making's timeline: a scenario's still held 1.2 s (for ever under `?hold=1`; none from the first photo), then one photo read every `READ_MS`, the
  *  last landed, the sort, the flight into the book, the book. `skip` ends it at once. */
 function useMaking(at: MakingStart) {
@@ -98,6 +126,7 @@ function useMaking(at: MakingStart) {
   const [flyAt] = useState(at.phase === "fly" && !reduced ? FLY.still : 0)
   // how far into the flight the tray stands
   const [flyT, setFlyT] = useState(flyAt)
+  const [sheet] = useState(sheetSwitch)
 
   useEffect(() => {
     if (held || !still) return
@@ -141,8 +170,9 @@ function useMaking(at: MakingStart) {
   }, [still, phase, read, fromStill, next])
 
   // the flight: the tray follows the photos as they land, then the book. Timed from the end of the flight's commit,
-  // when its sheet and whole book stand in the DOM (the book's mount lays it out once more after this effect), and
-  // the book commits in the timer's own task, not a scheduler task behind the flight's frames (BM02)
+  // when its sheet and whole book stand in the DOM (the book's mount lays it out once more after this effect); at the
+  // end the sheet alone goes in the timer's own task, and the bar, the tray and the toast follow in the next render,
+  // so the sheet leaves on its time however busy the page is (BM02)
   useLayoutEffect(() => {
     if (still || phase !== "fly") return
     const end = reduced ? FLY.fade : flyTotal(CELLS)
@@ -158,7 +188,8 @@ function useMaking(at: MakingStart) {
       )
       timers.push(
         window.setTimeout(() => {
-          flushSync(next)
+          flushSync(sheet.down)
+          next()
         }, end - flyAt),
       )
     })
@@ -166,7 +197,7 @@ function useMaking(at: MakingStart) {
       gone = true
       for (const t of timers) window.clearTimeout(t)
     }
-  }, [still, phase, reduced, flyAt, next])
+  }, [still, phase, reduced, flyAt, next, sheet])
 
   const skip = useCallback(() => {
     setRead(ALL)
@@ -198,7 +229,7 @@ function useMaking(at: MakingStart) {
         }
       : null
 
-  return { phase, read, still: at.phase === "read" ? at.read : ALL, held: still, making, skip, fly, placing }
+  return { phase, read, still: at.phase === "read" ? at.read : ALL, held: still, making, skip, fly, placing, sheet }
 }
 
 const NO_OPEN = () => undefined
@@ -209,10 +240,11 @@ function BookTable({ m, book }: { m: ReturnType<typeof useMaking>; book: SampleB
   const status = m.phase === "sort" ? SORT_STATUS : m.phase === "fly" ? LAYING_OUT : null
   // the same element while the book stays: the flight's end does not draw the whole book again
   const plan = useMemo(() => <Flatplan book={book} onOpen={NO_OPEN} />, [book])
+  const up = useSyncExternalStore(m.sheet.subscribe, m.sheet.up)
   return (
     <Table insets={SPREAD_INSETS} camera={false} status={status}>
       {m.making && !m.fly ? null : plan}
-      {m.making ? (
+      {m.making && up ? (
         <Making
           photos={PHOTOS}
           read={m.read}
