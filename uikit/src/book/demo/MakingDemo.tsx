@@ -1,4 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { FrameToasts, useToastBottom } from "../../frame/demo/toasts"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
@@ -139,19 +140,30 @@ function useMaking(at: MakingStart) {
     }
   }, [still, phase, read, fromStill, next])
 
-  // the flight: the tray follows the photos as they land, then the book; timed from the flight's commit, as its
-  // animations are
+  // the flight: the tray follows the photos as they land, then the book. Timed from the end of the flight's commit,
+  // when its sheet and whole book stand in the DOM (the book's mount lays it out once more after this effect), and
+  // the book commits in the timer's own task, not a scheduler task behind the flight's frames (BM02)
   useLayoutEffect(() => {
     if (still || phase !== "fly") return
     const end = reduced ? FLY.fade : flyTotal(CELLS)
     const times = reduced ? [FLY.fade] : TRAY_TIMES.filter((t) => t > flyAt)
-    const timers = times.map((t) =>
-      window.setTimeout(() => {
-        setFlyT(t)
-      }, t - flyAt),
-    )
-    timers.push(window.setTimeout(next, end - flyAt))
+    let timers: number[] = []
+    let gone = false
+    queueMicrotask(() => {
+      if (gone) return
+      timers = times.map((t) =>
+        window.setTimeout(() => {
+          setFlyT(t)
+        }, t - flyAt),
+      )
+      timers.push(
+        window.setTimeout(() => {
+          flushSync(next)
+        }, end - flyAt),
+      )
+    })
     return () => {
+      gone = true
       for (const t of timers) window.clearTimeout(t)
     }
   }, [still, phase, reduced, flyAt, next])
@@ -187,6 +199,31 @@ function useMaking(at: MakingStart) {
       : null
 
   return { phase, read, still: at.phase === "read" ? at.read : ALL, held: still, making, skip, fly, placing }
+}
+
+const NO_OPEN = () => undefined
+
+/** The table while the book is made, and the whole book once it is: one `Table` and one `Flatplan` from the flight
+ *  on, so the flight's end only takes the sheet away and comes on its time (BM02), not a whole book's mount later. */
+function BookTable({ m, book }: { m: ReturnType<typeof useMaking>; book: SampleBook }) {
+  const status = m.phase === "sort" ? SORT_STATUS : m.phase === "fly" ? LAYING_OUT : null
+  // the same element while the book stays: the flight's end does not draw the whole book again
+  const plan = useMemo(() => <Flatplan book={book} onOpen={NO_OPEN} />, [book])
+  return (
+    <Table insets={SPREAD_INSETS} camera={false} status={status}>
+      {m.making && !m.fly ? null : plan}
+      {m.making ? (
+        <Making
+          photos={PHOTOS}
+          read={m.read}
+          still={m.still}
+          sorted={m.phase === "read" ? null : BY_DATE}
+          held={m.held}
+          fly={m.fly}
+        />
+      ) : null}
+    </Table>
+  )
 }
 
 /** The demo of a making scenario (rd-book B17, B18): rd-frame's frame with the bar in its making state and `Skip`,
@@ -244,27 +281,7 @@ export function makingDemo(at: MakingStart) {
           />
         }
         table={
-          m.making ? (
-            <Table
-              insets={SPREAD_INSETS}
-              camera={false}
-              status={m.phase === "sort" ? SORT_STATUS : m.phase === "fly" ? LAYING_OUT : null}
-            >
-              {m.fly ? <Flatplan book={BOOK} onOpen={() => undefined} /> : null}
-              <Making
-                photos={PHOTOS}
-                read={m.read}
-                still={m.still}
-                sorted={m.phase === "read" ? null : BY_DATE}
-                held={m.held}
-                fly={m.fly}
-              />
-            </Table>
-          ) : s.view === "book" ? (
-            <Flatplan book={made} onOpen={() => undefined} />
-          ) : (
-            viewTable(s.view, s.mode, { book: made })
-          )
+          m.making || s.view === "book" ? <BookTable m={m} book={made} /> : viewTable(s.view, s.mode, { book: made })
         }
         tray={
           s.mode === "arrange" ? (
