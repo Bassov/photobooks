@@ -100,7 +100,9 @@ interface Decided {
 type ReadRecords = Extract<TakenRecords, { read: true }>
 
 /** A book left while its records were decided on: nothing more is moved. */
-const LEFT: Decided = { mode: 'blind', keepLocal: true }
+function bookLeft(): Decided {
+  return { mode: 'blind', keepLocal: true }
+}
 
 /**
  * What the records of a just-opened book come to: applied, dropped, or
@@ -145,12 +147,12 @@ async function decide(
     kept.database = !(await journal.setAside(key, taken.foreign, Date.now()))
     seen.other = true
     if (!here()) {
-      return LEFT
+      return bookLeft()
     }
   }
   const newest = await newestOnOpen(host, key, taken, setAsk, kept, here)
   if (newest === null) {
-    return LEFT
+    return bookLeft()
   }
   const { live, local } = newest
   let mode: ReleaseMode = 'none'
@@ -187,7 +189,7 @@ async function decide(
     }
   }
   if (!here()) {
-    return LEFT
+    return bookLeft()
   }
   if (seen.other) {
     host.say(OTHER_VERSION_KEPT)

@@ -536,6 +536,14 @@ describe('recoverJournal', () => {
     map.set(OLD, edited('disk-1', 'Later there', 7))
     await recoverJournal(host)
     expect(getJournalQuestion()).not.toBeNull()
+    clearJournalQuestion()
+    // An answer list that is no list counts as none.
+    map.delete(foundKey(OLD, 2))
+    map.set(`answered:${KEY}`, 'nonsense')
+    await recoverJournal(host)
+    await getJournalQuestion()?.discard()
+    await host.journal.idle()
+    expect(map.get(`answered:${KEY}`)).toEqual([`${OLD}#7`])
   })
 
   it('another folder’s record with the content of this file is not asked about, nothing said', async () => {
