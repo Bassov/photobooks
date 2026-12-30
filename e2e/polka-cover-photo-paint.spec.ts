@@ -290,8 +290,9 @@ async function expectSharpNoBlink(
     )
     .toBe(true)
   releaseSharp()
+  // the place's own picture: the thumb it showed may lie under it until the sharp one is drawn
   const fit = () =>
-    img.evaluate((el) => {
+    box.locator('img.pk-pic:not(.pk-pic-under)').evaluate((el) => {
       const i = el as HTMLImageElement
       const w = i.getBoundingClientRect().width * window.devicePixelRatio
       return { natural: i.naturalWidth, need: Math.ceil(w) }
@@ -305,6 +306,8 @@ async function expectSharpNoBlink(
       { timeout: SHARP_MS },
     )
     .toBe(true)
+  // the sharp picture drawn, the thumb under it leaves: a place at rest holds one picture
+  await expect(box.locator('img.pk-pic-under')).toHaveCount(0)
   const frames = await page.evaluate(
     () => (window as WatchWindow).__imgWatch?.frames ?? [],
   )
