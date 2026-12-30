@@ -532,7 +532,7 @@ describe('tierCache', () => {
       configurable: true,
       value: 2,
     })
-    const posted: { name: string; maxEdge?: number }[] = []
+    const posted: { name: string; maxEdge: number | undefined }[] = []
     class HeldWorker {
       addEventListener(): void {
         // never answers: the jobs stay where they are
