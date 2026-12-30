@@ -25,6 +25,7 @@ import {
   hasThumbData,
   holdThumbBulkHydrateForTests,
   hydrateGalleryThumbs,
+  isThumbAbsent,
   noteFilmstripScroll,
   putCachedThumbForHash,
   releaseThumbBulkHydrateForTests,
@@ -687,6 +688,49 @@ describe('thumbCache', () => {
     warmThumb('stored', SAMPLE_HASH)
     await Promise.resolve()
     expect(get).toHaveBeenCalledTimes(2)
+  })
+
+  it('a thumb is absent only when none is in memory and none is stored; a watcher hears the miss', async () => {
+    mockObjectUrls('absent')
+    vi.spyOn(missDecode, 'decodeThumbOnCacheMiss').mockResolvedValue(null)
+    const cache = createMemoryDerivedCache()
+    setDerivedCacheForTests(cache)
+    const get = vi.spyOn(cache, 'get')
+    await cache.put(SAMPLE_HASH, 'thumb', {
+      bytes: bytes(3, 4, 5),
+      mimeType: 'image/png',
+    })
+    // no cache key yet: nothing stored to wait on
+    expect(isThumbAbsent('unstored')).toBe(true)
+    expect(isThumbAbsent('unstored', '')).toBe(true)
+    // stored, or not read yet: known, not absent
+    expect(isThumbAbsent('stored', SAMPLE_HASH)).toBe(false)
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(false)
+    const heard = vi.fn()
+    const unsubscribe = subscribeThumb('unstored', heard)
+    warmThumb('unstored', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(true)
+      expect(heard).toHaveBeenCalled()
+    })
+    // a new key is read again; the missed key is not
+    expect(isThumbAbsent('unstored', SAMPLE_HASH)).toBe(false)
+    warmThumb('unstored', OTHER_HASH)
+    await Promise.resolve()
+    expect(get).toHaveBeenCalledTimes(1)
+    // a thumb made for it ends the miss
+    setThumbUrl('unstored', bytes(1), 'image/jpeg')
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(false)
+    unsubscribe()
+    // a reset forgets the misses
+    const third = 'c'.repeat(64)
+    warmThumb('other', third)
+    await vi.waitFor(() => {
+      expect(isThumbAbsent('other', third)).toBe(true)
+    })
+    resetThumbCache()
+    expect(isThumbAbsent('other', third)).toBe(false)
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(false)
   })
 
   it('a tile that asks while a warm read waits makes its miss after all', async () => {

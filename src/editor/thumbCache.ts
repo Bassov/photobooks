@@ -129,6 +129,9 @@ const hydrateRunning = new Set<HydrateRequest>()
 /** Started reads (incl. miss decode) per asset; reset aborts them. */
 const hydrateInflight = new Map<string, AbortController>()
 
+/** Per asset, the cache key a read found nothing stored for: no thumb to wait on until one is made. */
+const missedReads = new Map<string, string>()
+
 /** Identity digests already written to DerivedCache this session (skip re-puts). */
 const putCacheKeys = new Set<string>()
 
@@ -347,6 +350,7 @@ function storeThumb(assetId: string, blob: Blob): void {
   if (prior !== undefined) {
     removeEntry(key, prior)
   }
+  missedReads.delete(assetId)
   entries.set(key, {
     blob,
     url: '',
@@ -639,12 +643,26 @@ async function readCachedThumb(request: HydrateRequest): Promise<boolean> {
     return false
   }
   if (!got.ok) {
+    missedReads.set(assetId, cacheKey)
     return true
   }
   if (!entries.has(scopedAssetKey(assetId))) {
     storeCachedThumb(assetId, got.value)
   }
   return false
+}
+
+/**
+ * True when no thumb of `assetId` is known: none in memory, and none stored (no cache key yet, or a read of this
+ * key found none). A thumb only in DerivedCache, or one whose read still runs, is known (book-pictures-stay).
+ */
+export function isThumbAbsent(assetId: string, cacheKey?: string): boolean {
+  if (entries.has(scopedAssetKey(assetId))) return false
+  return (
+    cacheKey === undefined ||
+    cacheKey.length === 0 ||
+    missedReads.get(assetId) === cacheKey
+  )
 }
 
 /** Hot-store DerivedCache bytes; aspect from them when dims are unknown. */
@@ -660,6 +678,8 @@ async function runHydrate(request: HydrateRequest): Promise<void> {
     const missed = await readCachedThumb(request)
     // The miss decode has its own queue; free the read slot first.
     releaseHydrateSlot(request)
+    // a watcher of the asset learns it has no stored thumb (`isThumbAbsent`)
+    if (missed) enqueueNotify(assetId)
     if (missed && request.makeOnMiss) {
       // Reset aborts `controller`, so a non-null result is still current.
       const decoded = await decodeThumbOnCacheMiss(assetId, controller.signal)
@@ -724,6 +744,10 @@ function queueThumb(
     return
   }
   if (cacheKey === undefined || cacheKey.length === 0) {
+    return
+  }
+  // a warm ahead does not read again a key that found nothing stored
+  if (!makeOnMiss && missedReads.get(assetId) === cacheKey) {
     return
   }
   hydrateQueue.set(assetId, {
@@ -1004,6 +1028,7 @@ export function resetThumbCache(): void {
   // A held pass is stale now: let it return.
   releaseThumbBulkHydrateForTests()
   putCacheKeys.clear()
+  missedReads.clear()
   flushScheduled = false
   clearTimeout(flushWatchdogTimer)
   flushWatchdogTimer = undefined
