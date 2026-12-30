@@ -87,6 +87,10 @@ interface Shown {
   faded: boolean
   pending: boolean
   last: string | undefined
+  /** The main `<img>`'s key. On a swap with `last` the element that drew it stays (it keeps its picture; a new
+   *  element may get its own copy a frame late) and lies under under `lastKey`; the new address gets the other key. */
+  key: "p" | "n"
+  lastKey: "p" | "n"
 }
 
 interface Seen {
@@ -98,13 +102,19 @@ interface Seen {
 
 function shownOf(src: string, seen: Seen, before: Shown | undefined): Shown {
   const there = seen.state === "there"
-  const last = there && before ? (seen.beforeState === "there" ? before.src : before.last) : undefined
+  const fresh = { src, still: there || !fades(), faded: false }
+  const key = before?.key ?? "p"
+  if (there && before && seen.beforeState === "there") {
+    // the element that drew the picture before stays, under it
+    return { ...fresh, pending: true, last: before.src, key: key === "p" ? "n" : "p", lastKey: key }
+  }
+  const last = there ? before?.last : undefined
   return {
-    src,
-    still: there || !fades(),
-    faded: false,
+    ...fresh,
     pending: there && (last !== undefined || seen.underText !== ""),
     last,
+    key,
+    lastKey: before?.lastKey ?? "n",
   }
 }
 
@@ -205,6 +215,7 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
     <>
       {below ? (
         <img
+          key={below === cur.last ? cur.lastKey : "u"}
           className={join("pk-pic pk-pic-under", className)}
           style={style}
           src={below}
@@ -215,7 +226,7 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
         />
       ) : null}
       <img
-        key={state === "failed" ? `f${roundText}` : "p"}
+        key={state === "failed" ? `f${roundText}` : cur.key}
         {...rest}
         data-force={rest["data-force"] ?? rule?.force}
         ref={ref}

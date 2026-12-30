@@ -221,9 +221,13 @@ describe("larger over smaller", () => {
     expect(imgs(container)).toHaveLength(1)
     // the app decoded the new file itself (useSharpUrl) and says so before it hands the address out
     noteDecoded(after)
+    const drewBefore = main(container)
     rerender(h(Picture, { src: after, alt: "" }))
     // the new element has no picture yet: the one drawn before lies under it, never the ground
     expect(imgs(container).map((i) => i.getAttribute("src"))).toEqual([before, after])
+    // the very element that drew it (a new one may get its own copy a frame late)
+    expect(imgs(container)[0]).toBe(drewBefore)
+    expect(drewBefore.classList.contains("pk-pic-under")).toBe(true)
     expect(main(container).dataset.pic).toBe("there")
     fireEvent.load(main(container))
     expect(imgs(container).map((i) => i.getAttribute("src"))).toEqual([after])
