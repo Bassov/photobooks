@@ -18,15 +18,43 @@ describe('tierPastThumb (book-pictures-stay)', () => {
 })
 
 describe('sharpTiersPastThumb', () => {
+  const covering = new Map([
+    ['small', 1280],
+    ['large', 1280],
+    ['huge', 2560],
+  ])
+  const pastThumb = new Map([
+    ['small', 0],
+    ['large', 1280],
+    ['huge', 2560],
+  ])
+
   it('keeps only the photos that need more than their thumb', () => {
-    const tiers = new Map([
-      ['small', 0],
+    expect([...sharpTiersPastThumb(covering, pastThumb, () => true)]).toEqual([
       ['large', 1280],
       ['huge', 2560],
     ])
-    expect([...sharpTiersPastThumb(tiers)]).toEqual([
+  })
+
+  it('holds the covering tier of a photo whose thumb is not there yet', () => {
+    expect([
+      ...sharpTiersPastThumb(covering, pastThumb, (id) => id !== 'small'),
+    ]).toEqual([
+      ['small', 1280],
       ['large', 1280],
       ['huge', 2560],
     ])
+  })
+
+  it('holds nothing for a photo no size needs', () => {
+    expect([
+      ...sharpTiersPastThumb(new Map([['none', 0]]), new Map(), () => false),
+    ]).toEqual([])
+  })
+
+  it('takes the covering tier when the past-thumb map misses a photo', () => {
+    expect([
+      ...sharpTiersPastThumb(new Map([['odd', 1280]]), new Map(), () => true),
+    ]).toEqual([['odd', 1280]])
   })
 })

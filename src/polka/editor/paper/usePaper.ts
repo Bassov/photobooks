@@ -25,6 +25,7 @@ import {
   resolveSpreadPreviewUrl,
   subscribeAssetIds,
   thumbSnapshotFor,
+  thumbUrlFromSnapshot,
   tierDisplayKeyFor,
   tierNumberFromKey,
 } from '../../../editor/spreadPreviewKeys'
@@ -49,11 +50,22 @@ export function tierPastThumb(cssPx: number, dpr: number): number {
   return cssPx * dpr <= THUMB_MAX_EDGE ? 0 : selectImageTier(cssPx, dpr)
 }
 
-/** Only the photos that need more than their thumb. */
+/**
+ * The sharp tiers a cell holds: a photo whose thumb is there keeps only what its thumb does not cover (`pastThumb`,
+ * 0 for none); one with no thumb yet (none stored, the tray has not made it) holds its covering tier (`covering`),
+ * so the cell, and a surface that shows the same photo first (the Preview's cover), draw it before the thumb comes.
+ */
 export function sharpTiersPastThumb(
-  tiers: ReadonlyMap<string, number>,
+  covering: ReadonlyMap<string, number>,
+  pastThumb: ReadonlyMap<string, number>,
+  hasThumb: (assetId: string) => boolean,
 ): Map<string, number> {
-  return new Map([...tiers].filter(([, tier]) => tier > 0))
+  const sharp = new Map<string, number>()
+  for (const [assetId, tier] of covering) {
+    const need = hasThumb(assetId) ? (pastThumb.get(assetId) ?? tier) : tier
+    if (need > 0) sharp.set(assetId, need)
+  }
+  return sharp
 }
 
 /** A single page's side of the fold; `undefined` for a pair. */
@@ -114,6 +126,11 @@ export function usePaper(
     (listener) => subscribeAssetIds(assetIds, subscribeThumb, listener),
     () => thumbSnapshotFor(assetIds, getThumbUrl),
   )
+  // the photos whose thumb is there, read from `thumbKey` (each thumb publish of this spread): their sharp tier may
+  // go. It changes only when a thumb comes or goes, not when a URL is made again.
+  const thumbedKey = assetIds
+    .filter((assetId) => thumbUrlFromSnapshot(thumbKey, assetId) !== undefined)
+    .join('\n')
   const relinkRevision = useSyncExternalStore(
     subscribeRelink,
     getProblemRevisionSnapshot,
@@ -132,6 +149,7 @@ export function usePaper(
       return
     }
     const items = snapshot.resolved.items
+    const thumbed = new Set(thumbedKey.split('\n'))
     const onSpread = assetIdsOnSpread(items)
     setSpreadVisibleAssetIds(spreadId, onSpread)
     // the thumb first: a hot one is only touched, else it is read from the DerivedCache; a miss is not decoded here
@@ -139,23 +157,20 @@ export function usePaper(
     for (const assetId of onSpread) {
       warmThumb(assetId, getAssetCacheKey(assetId))
     }
+    const dpr = positiveDevicePixelRatio()
     const release = holdDisplayTiers(
       spreadId,
       sharpTiersPastThumb(
-        desiredTiersForItems(
-          items,
-          1,
-          positiveDevicePixelRatio(),
-          pxPerMm,
-          tierPastThumb,
-        ),
+        desiredTiersForItems(items, 1, dpr, pxPerMm, selectImageTier),
+        desiredTiersForItems(items, 1, dpr, pxPerMm, tierPastThumb),
+        (assetId) => thumbed.has(assetId),
       ),
     )
     return () => {
       release()
       setSpreadVisibleAssetIds(spreadId, [])
     }
-  }, [snapshot, spreadId, pxPerMm])
+  }, [snapshot, spreadId, pxPerMm, thumbedKey])
 
   // a master (wave 4) has a snapshot but no place among the spreads: a pair with no pages
   if (snapshot === undefined) {

@@ -172,8 +172,10 @@ describe('Paper', () => {
     expect(document.querySelector('.po-paper')).toBeNull()
   })
 
-  it('holds its photos visible and their tiers while drawn, at its size', () => {
+  it('holds its photos visible and their tiers while drawn, at its size', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:thumb')
     load(threeSpreads(), [['here', 'blob:here']])
+    setThumbUrl('here', new ArrayBuffer(4), 'image/jpeg')
     const visible = vi.spyOn(assetPool, 'setSpreadVisibleAssetIds')
     const release = vi.fn()
     const hold = vi.spyOn(holds, 'holdDisplayTiers').mockReturnValue(release)
@@ -190,19 +192,32 @@ describe('Paper', () => {
     ])
     expect(hold).toHaveBeenCalledTimes(1)
     expect(hold.mock.calls[0]?.[0]).toBe('pair')
-    // 100 mm frames at 1.5 px per mm: 150 px, the 320 px thumb covers each (book-pictures-stay)
-    expect([...(hold.mock.calls[0]?.[1].keys() ?? [])]).toEqual([])
-    rerender(<Paper spreadId="pair" width={3360} parts={PARTS} />)
+    // 100 mm frames at 1.5 px per mm: 150 px, the 320 px thumb covers each (book-pictures-stay); only `here` has
+    // its thumb, the other two hold their picture until theirs comes
+    expect([...(hold.mock.calls[0]?.[1] ?? [])]).toEqual([
+      ['gone', 1280],
+      ['late', 1280],
+    ])
+    // `late`'s thumb comes: its sharp picture goes
+    act(() => {
+      setThumbUrl('late', new ArrayBuffer(4), 'image/jpeg')
+    })
+    await waitFor(() => {
+      expect(hold).toHaveBeenCalledTimes(2)
+    })
     expect(release).toHaveBeenCalledTimes(1)
-    expect(hold).toHaveBeenCalledTimes(2)
+    expect([...(hold.mock.calls[1]?.[1] ?? [])]).toEqual([['gone', 1280]])
+    rerender(<Paper spreadId="pair" width={3360} parts={PARTS} />)
+    expect(release).toHaveBeenCalledTimes(2)
+    expect(hold).toHaveBeenCalledTimes(3)
     // at 6 px per mm (600 px) each needs its 1280 px picture
-    expect([...(hold.mock.calls[1]?.[1] ?? [])]).toEqual([
+    expect([...(hold.mock.calls[2]?.[1] ?? [])]).toEqual([
       ['here', 1280],
       ['gone', 1280],
       ['late', 1280],
     ])
     unmount()
-    expect(release).toHaveBeenCalledTimes(2)
+    expect(release).toHaveBeenCalledTimes(3)
     expect(visible).toHaveBeenLastCalledWith('pair', [])
   })
 
