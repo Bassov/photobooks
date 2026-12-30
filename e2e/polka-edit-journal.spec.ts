@@ -545,3 +545,103 @@ test('a book changed on disk meanwhile: Discard drops the edit, the disk copy un
   expect(await titlesOnDisk(next)).toEqual(['Changed elsewhere'])
   expect((await bookState(next)).title).toBe('Changed elsewhere')
 })
+
+/** The journal's folder names (ids), straight from IndexedDB. */
+const folderNames = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open('photobooks-journal', 1)
+        open.onerror = () => {
+          reject(open.error ?? new Error('open'))
+        }
+        open.onsuccess = () => {
+          const db = open.result
+          const read = db
+            .transaction('edits', 'readonly')
+            .objectStore('edits')
+            .get('folders')
+          read.onsuccess = () => {
+            db.close()
+            const list = (read.result ?? []) as { id: string }[]
+            resolve(list.map((f) => f.id))
+          }
+        }
+      }),
+  )
+
+test('a book removed in one tab, a second tab open on a book of another library folder: that folder keeps its name, its crash edit comes back with no question', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(150_000)
+  await prepare(page, ['Polka'])
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Choose the library folder…' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Books are kept in Polka' }),
+  ).toBeVisible()
+  const create = (tab: Page, title: string) =>
+    tab.evaluate(async (t) => {
+      const made = (await window.__photobooksProject?.createBookInLibrary(
+        t,
+      )) as { ok: boolean; value?: { id: string } } | undefined
+      return made?.value?.id ?? null
+    }, title)
+  const gone = await create(page, 'To remove')
+  expect(gone).not.toBeNull()
+
+  // the second tab: another library folder, a book of its own open, no record yet
+  const other = await context.newPage()
+  await prepare(other, ['Polka two'])
+  await other.goto('/')
+  await expect(other.locator('main.po-root')).toHaveAttribute(
+    'data-surface',
+    'library',
+    { timeout: 20_000 },
+  )
+  expect(
+    await other.evaluate(async () => {
+      const chosen = await window.__photobooksProject?.chooseLibraryFolder()
+      return chosen?.ok === true ? 'ok' : JSON.stringify(chosen)
+    }),
+  ).toBe('ok')
+  const id = await create(other, 'Second tab')
+  expect(id).not.toBeNull()
+  expect(
+    await other.evaluate(
+      async (bookId) =>
+        (await window.__photobooksProject?.openBookFromLibrary(bookId))?.ok ??
+        false,
+      id ?? '',
+    ),
+  ).toBe(true)
+  await editorOpen(other)
+  await expect.poll(() => folderNames(other)).toHaveLength(2)
+
+  // the first tab removes its book: the folder open in the second tab keeps its name
+  expect(
+    await page.evaluate(async (bookId) => {
+      // Exposed by the app (`projectSession.ts`), not in the spec's window type.
+      const api = window.__photobooksProject as unknown as {
+        deleteBookInLibrary: (id: string) => Promise<{ ok: boolean }>
+      }
+      return (await api.deleteBookInLibrary(bookId)).ok
+    }, gone ?? ''),
+  ).toBe(true)
+  expect(await folderNames(page)).toHaveLength(2)
+
+  // the second tab edits, the disk lags, the browser dies: the edit comes back, nothing asked
+  await other.evaluate(() => {
+    window.__pbHoldDisk = true
+  })
+  await dispatch(other, { type: 'setTitle', title: 'Edited in tab two' })
+  await journaled(other, 'Edited in tab two')
+  const next = await killAndReopen(other, context, id ?? '')
+  await expect
+    .poll(async () => (await bookState(next)).title, { timeout: 20_000 })
+    .toBe('Edited in tab two')
+  await expect(
+    next.getByRole('dialog', { name: 'Newer edits found in this browser' }),
+  ).toHaveCount(0)
+})
