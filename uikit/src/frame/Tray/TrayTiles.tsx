@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react"
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { Collection, GridListSection, Virtualizer, type Key, type Selection } from "react-aria-components"
 import { PhotoTile, PhotoTiles, type TilePictures } from "../../ui/PhotoTile/PhotoTile"
 import { StripLayout, type StripLayoutOptions } from "./stripLayout"
@@ -96,8 +96,19 @@ function sameTiles(a: TrayTilesProps, b: TrayTilesProps) {
   })
 }
 
-const NO_PLACES: readonly string[] = []
 const NONE: Selection = new Set<Key>()
+
+/** A place still to come, one object per index for good: React Aria caches a row per item object, so a portion
+ *  that takes places away draws no place again (thousands of places at a big folder's start). */
+interface Place {
+  id: string
+}
+const PLACES: Place[] = []
+
+function placesOf(n: number): readonly Place[] {
+  for (let i = PLACES.length; i < n; i++) PLACES.push({ id: `place-${String(i)}` })
+  return PLACES.slice(0, n)
+}
 
 /** The tray's strip: its photos as tiles in the unplaced and placed parts (spec 4.2). Virtualized: React Aria's
  *  collection holds every photo (the keys, a Shift run, Home and End, the count assistive tech reads,
@@ -118,14 +129,21 @@ export const TrayTiles = memo(function TrayTiles({
   leaving,
   forcedHover,
 }: TrayTilesProps) {
-  const placeIds = places === 0 ? NO_PLACES : Array.from({ length: places }, (_, i) => `place-${String(i)}`)
+  const placeItems = useMemo(() => placesOf(places), [places])
   const gone = (id: string) => leaving?.includes(id) ?? false
   const strip = useRef<HTMLDivElement>(null)
   const tileH = useTileHeight(strip)
-  const ratioOf = useMemo(() => {
-    const ratios = new Map<Key, number>([...unplaced, ...placed].map((p) => [p.id, p.ratio]))
-    return (key: Key) => ratios.get(key) ?? PLACE_RATIO
-  }, [unplaced, placed])
+  // one function for good, reading the strip's current photos: a portion changes the collection, which lays the
+  // strip out again; a new function each portion laid it out a second time (thousands of tiles each)
+  const shown = useRef({ unplaced, placed, ratios: null as Map<Key, number> | null })
+  if (shown.current.unplaced !== unplaced || shown.current.placed !== placed) {
+    shown.current = { unplaced, placed, ratios: null }
+  }
+  const ratioOf = useCallback((key: Key) => {
+    const now = shown.current
+    now.ratios ??= new Map<Key, number>([...now.unplaced, ...now.placed].map((p) => [p.id, p.ratio]))
+    return now.ratios.get(key) ?? PLACE_RATIO
+  }, [])
   const leavingKeys = useMemo(() => new Set<Key>(leaving ?? []), [leaving])
   const layoutOptions = useMemo<StripLayoutOptions>(
     () => ({ tileH, ratioOf, leaving: leavingKeys }),
@@ -154,7 +172,6 @@ export const TrayTiles = memo(function TrayTiles({
         const key = keys === "all" ? undefined : keys.values().next().value
         if (key !== undefined) onChoose(String(key))
       }}
-      disabledKeys={placeIds}
     >
       {[unplaced, placed]
         .filter((part) => part.length > 0 || (part === unplaced && places > 0))
@@ -200,9 +217,13 @@ export const TrayTiles = memo(function TrayTiles({
               />
               )}
             </Collection>
-            {part === unplaced
-              ? placeIds.map((id) => <PhotoTile key={id} id={id} ratio={1.5} alt="Still to come" status="arriving" />)
-              : null}
+            {part === unplaced ? (
+              // each place is disabled on its own row: a `disabledKeys` list, new with each portion, made the
+              // collection's selection anew
+              <Collection items={placeItems}>
+                {(p) => <PhotoTile id={p.id} ratio={PLACE_RATIO} alt="Still to come" status="arriving" isDisabled />}
+              </Collection>
+            ) : null}
           </GridListSection>
         ))}
     </PhotoTiles>
