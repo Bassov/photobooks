@@ -643,7 +643,10 @@ async function readCachedThumb(request: HydrateRequest): Promise<boolean> {
     return false
   }
   if (!got.ok) {
-    missedReads.set(assetId, cacheKey)
+    // a thumb made while the read ran (in memory, its put started) is not a miss
+    if (!entries.has(scopedAssetKey(assetId)) && !putCacheKeys.has(cacheKey)) {
+      missedReads.set(assetId, cacheKey)
+    }
     return true
   }
   if (!entries.has(scopedAssetKey(assetId))) {
@@ -654,15 +657,13 @@ async function readCachedThumb(request: HydrateRequest): Promise<boolean> {
 
 /**
  * True when no thumb of `assetId` is known: none in memory, and none stored (no cache key yet, or a read of this
- * key found none). A thumb only in DerivedCache, or one whose read still runs, is known (book-pictures-stay).
+ * key found none and this session put none under it). A thumb only in DerivedCache, or one whose read still runs, is
+ * known (book-pictures-stay). A later read that finds one stored ends the miss.
  */
 export function isThumbAbsent(assetId: string, cacheKey?: string): boolean {
   if (entries.has(scopedAssetKey(assetId))) return false
-  return (
-    cacheKey === undefined ||
-    cacheKey.length === 0 ||
-    missedReads.get(assetId) === cacheKey
-  )
+  if (cacheKey === undefined || cacheKey.length === 0) return true
+  return missedReads.get(assetId) === cacheKey && !putCacheKeys.has(cacheKey)
 }
 
 /** Hot-store DerivedCache bytes; aspect from them when dims are unknown. */
@@ -744,10 +745,6 @@ function queueThumb(
     return
   }
   if (cacheKey === undefined || cacheKey.length === 0) {
-    return
-  }
-  // a warm ahead does not read again a key that found nothing stored
-  if (!makeOnMiss && missedReads.get(assetId) === cacheKey) {
     return
   }
   hydrateQueue.set(assetId, {

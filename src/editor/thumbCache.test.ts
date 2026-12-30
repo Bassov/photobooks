@@ -713,15 +713,25 @@ describe('thumbCache', () => {
       expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(true)
       expect(heard).toHaveBeenCalled()
     })
-    // a new key is read again; the missed key is not
+    // another key is not missed; a warm reads the missed key again and it stays absent while none is stored
     expect(isThumbAbsent('unstored', SAMPLE_HASH)).toBe(false)
     warmThumb('unstored', OTHER_HASH)
-    await Promise.resolve()
-    expect(get).toHaveBeenCalledTimes(1)
-    // a thumb made for it ends the miss
-    setThumbUrl('unstored', bytes(1), 'image/jpeg')
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(true)
+    await vi.waitFor(() => {
+      expect(get).toHaveBeenCalledTimes(2)
+      expect(getThumbCacheStatsForTests().pending).toBe(0)
+    })
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(true)
+    // a thumb made and put under the key ends the miss, also once memory lets it go
+    setThumbUrl('unstored', bytes(1), 'image/jpeg', OTHER_HASH)
     expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(false)
     unsubscribe()
+    await awaitPendingHashes()
+    setThumbCacheByteBudgetForTests(0)
+    setThumbUrl('filler', bytes(1, 2), 'image/jpeg')
+    expect(hasThumbData('unstored')).toBe(false)
+    expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(false)
+    setThumbCacheByteBudgetForTests()
     // a reset forgets the misses
     const third = 'c'.repeat(64)
     warmThumb('other', third)
@@ -731,6 +741,38 @@ describe('thumbCache', () => {
     resetThumbCache()
     expect(isThumbAbsent('other', third)).toBe(false)
     expect(isThumbAbsent('unstored', OTHER_HASH)).toBe(false)
+  })
+
+  it('a read that finds nothing while its thumb is made meanwhile marks no miss', async () => {
+    mockObjectUrls('race')
+    const cache = createMemoryDerivedCache()
+    setDerivedCacheForTests(cache)
+    let answer: (() => void) | undefined
+    const realGet = cache.get.bind(cache)
+    vi.spyOn(cache, 'get').mockImplementation(
+      (...args: Parameters<typeof cache.get>) =>
+        new Promise((resolve) => {
+          answer = () => {
+            resolve(realGet(...args))
+          }
+        }),
+    )
+    warmThumb('a1', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(answer).toBeDefined()
+    })
+    // the tray makes it while the read waits; the read then finds nothing stored yet
+    setThumbUrl('a1', bytes(1), 'image/jpeg')
+    answer?.()
+    await vi.waitFor(() => {
+      expect(getThumbCacheStatsForTests().pending).toBe(0)
+    })
+    // memory lets it go: no stale miss says none is stored
+    setThumbCacheByteBudgetForTests(0)
+    setThumbUrl('filler', bytes(1, 2), 'image/jpeg')
+    setThumbCacheByteBudgetForTests()
+    expect(hasThumbData('a1')).toBe(false)
+    expect(isThumbAbsent('a1', OTHER_HASH)).toBe(false)
   })
 
   it('a tile that asks while a warm read waits makes its miss after all', async () => {
