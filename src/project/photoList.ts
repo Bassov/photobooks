@@ -93,13 +93,29 @@ export function smallBookText(book: Book): string {
     (book.removedPhotos ?? []).length > 0 ? removedPhotoTest(book) : null
   const assets: Record<string, Asset> = { ...used.assets }
   const usedIds = new Set(Object.keys(used.assets))
+  return JSON.stringify({
+    ...used,
+    gallery:
+      removed === null
+        ? // The tray in one native pass (no callback of ours per photo: the edit's budget).
+          book.gallery.filter(usedIds.has.bind(usedIds))
+        : keptGallery(book, usedIds, removed, assets),
+    assets,
+    photoList: { count: book.gallery.length },
+  })
+}
+
+/** The tray ids a small book keeps when it has removed rows; their assets go into `assets`. */
+function keptGallery(
+  book: Book,
+  usedIds: ReadonlySet<string>,
+  removed: (asset: Asset) => boolean,
+  assets: Record<string, Asset>,
+): string[] {
   const gallery: string[] = []
   for (const id of book.gallery) {
     if (usedIds.has(id)) {
       gallery.push(id)
-      continue
-    }
-    if (removed === null) {
       continue
     }
     const asset = Object.hasOwn(book.assets, id) ? book.assets[id] : undefined
@@ -108,12 +124,7 @@ export function smallBookText(book: Book): string {
       assets[id] = asset
     }
   }
-  return JSON.stringify({
-    ...used,
-    gallery,
-    assets,
-    photoList: { count: book.gallery.length },
-  })
+  return gallery
 }
 
 const listLostAtLoad = new WeakSet<Book>()
