@@ -184,15 +184,18 @@ describe('when the list is written', () => {
     const book = bigBook(10, 2)
     await storage.createBook(book)
 
-    const steps: Book[] = [
-      { ...book, gallery: [...book.gallery].reverse() },
-      { ...book, assets: { ...book.assets } },
+    // each step from the one before: only the named object is new
+    const steps: ((at: Book) => Book)[] = [
+      (at) => ({ ...at, gallery: [...at.gallery].reverse() }),
+      (at) => ({ ...at, assets: { ...at.assets } }),
       // a leave copy: the book parsed again, other objects
-      reread(book),
+      (at) => reread(at),
     ]
-    for (const next of steps) {
+    let at = book
+    for (const change of steps) {
+      at = change(at)
       clear()
-      await storage.saveBook(next)
+      await storage.saveBook(at)
       expect(log.written.map((w) => w.name)).toEqual([PHOTOS_JSON, BOOK_JSON])
     }
 
@@ -259,6 +262,31 @@ describe('when the list is written', () => {
     expect((await storage.deleteBook('big')).ok).toBe(true)
     expect(await fileText(root, 'big', PHOTOS_JSON)).toBeUndefined()
     expect((await storage.loadBook('big')).ok).toBe(false)
+  })
+
+  it('a book deleted and written again whole by someone else gets its list at the next save', async () => {
+    const { log, storage, clear } = harness()
+    const book = bigBook(10, 2)
+    await storage.createBook(book)
+    await storage.deleteBook('big')
+    await storage.seedRawBook('big', serializeBook(book))
+    clear()
+    await storage.saveBook(book)
+    expect(log.written.map((w) => w.name)).toEqual([PHOTOS_JSON, BOOK_JSON])
+  })
+
+  it('the list file skips a tray id without a record', () => {
+    const book = bigBook(3, 1)
+    const stray = { ...book, gallery: ['p-0', 'ghost', 'p-2'] }
+    const file = photoListFile(stray)
+    expect(file.gallery).toEqual(['p-0', 'p-2'])
+    expect(Object.keys(file.assets)).toEqual(['p-0', 'p-2'])
+    expect(photoListFile({ ...book, gallery: [] })).toEqual({
+      version: 1,
+      bookId: 'big',
+      gallery: [],
+      assets: {},
+    })
   })
 })
 
