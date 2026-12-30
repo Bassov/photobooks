@@ -83,7 +83,9 @@ import { useTrayRun } from './useTrayRun'
 const readBook = () => getBookStoreSnapshot().book
 /** Outside a folder's read the tray follows the book at once, an edit's marks in the same frame; a read's portions
  *  and an edit made during it go at the next beat (`useCalm`). */
-const outsideRead = () => !getBookStoreSnapshot().importRunning
+function outsideRead(): boolean {
+  return !getBookStoreSnapshot().importRunning
+}
 
 /** The tiles' pictures: each drawn tile watches its own thumb, so a thumb that lands draws that tile, not the tray of
  *  hundreds (thumb-background-warm, thumb-bulk-hydrate, thumb-warm-slice), and asks for it as it mounts: the strip

@@ -144,12 +144,18 @@ const subscribeCheckTicks = perFrameTicks(
 function started(was: TrayRun | null, now: TrayRun | null): boolean {
   return !onlyCounted(was, now)
 }
-const readMoved = (was: ImportProgress | null, now: ImportProgress | null) =>
-  started(trayRunOf(was), trayRunOf(now))
-const checkMoved = (
+function readMoved(
+  was: ImportProgress | null,
+  now: ImportProgress | null,
+): boolean {
+  return started(trayRunOf(was), trayRunOf(now))
+}
+function checkMoved(
   was: FolderRescanProgress | null,
   now: FolderRescanProgress | null,
-) => started(trayCheckOf(was), trayCheckOf(now))
+): boolean {
+  return started(trayCheckOf(was), trayCheckOf(now))
+}
 
 /** The tray's run and the files not added, from today's import stores. */
 export function useTrayRun(): {

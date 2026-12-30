@@ -6,7 +6,9 @@ import {
   getBookStoreSnapshot,
   patchAssetRecord,
   resetBookStore,
+  setAssetSessionMeta,
   setImportRunning,
+  settleAssetPatches,
   subscribeBookPool,
   subscribeBookStore,
 } from './bookStore'
@@ -123,6 +125,69 @@ describe('a read past its first screen', () => {
     expect(general.mock.calls.length).toBe(pool.mock.calls.length)
     offPool()
     offGeneral()
+  })
+
+  it("a beat takes every photo's waiting meta, not only its new photos'", () => {
+    readingWith(100)
+    enqueue(100, 1)
+    const meta = {
+      name: 'IMG_7.jpg',
+      correctedWidth: 300,
+      correctedHeight: 200,
+      orientation: 1 as const,
+      aspect: 1.5,
+    }
+    setAssetSessionMeta('p7', meta)
+    vi.advanceTimersByTime(250)
+    expect(getBookStoreSnapshot().sessionMeta.get('p7')).toEqual(meta)
+  })
+
+  it('patches alone, no photo waiting, land at the beat', () => {
+    readingWith(100)
+    patchAssetRecord('p3', { contentHash: 'c'.repeat(64) })
+    const pool = vi.fn()
+    const off = subscribeBookPool(pool)
+    vi.advanceTimersByTime(250)
+    expect(getBookStoreSnapshot().book.assets.p3?.contentHash).toBe(
+      'c'.repeat(64),
+    )
+    expect(pool).toHaveBeenCalledOnce()
+    off()
+  })
+
+  it("the read's end lands the patches waiting for the beat at once", () => {
+    readingWith(100)
+    patchAssetRecord('p5', { contentHash: 'd'.repeat(64) })
+    expect(getBookStoreSnapshot().book.assets.p5?.contentHash).toBeUndefined()
+    setImportRunning(false)
+    expect(getBookStoreSnapshot().book.assets.p5?.contentHash).toBe(
+      'd'.repeat(64),
+    )
+  })
+
+  it('a beat with nothing left to take publishes nothing', () => {
+    readingWith(100)
+    patchAssetRecord('p2', { contentHash: 'e'.repeat(64) })
+    // a save settles the patch before the beat comes
+    settleAssetPatches()
+    expect(getBookStoreSnapshot().book.assets.p2?.contentHash).toBe(
+      'e'.repeat(64),
+    )
+    const pool = vi.fn()
+    const off = subscribeBookPool(pool)
+    vi.advanceTimersByTime(250)
+    expect(pool).not.toHaveBeenCalled()
+    off()
+  })
+
+  it('a pool listener taken off hears no more', () => {
+    readingWith(100)
+    const pool = vi.fn()
+    const off = subscribeBookPool(pool)
+    off()
+    enqueue(100, 1)
+    vi.advanceTimersByTime(250)
+    expect(pool).not.toHaveBeenCalled()
   })
 
   it("a beat's waiting patches land with its photos in one new assets map", () => {

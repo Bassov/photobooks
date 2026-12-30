@@ -901,6 +901,35 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     expect(trayRenders.mock.calls.length).toBeLessThanOrEqual(BATCHES + 2)
   })
 
+  it('outside a read the book reaches the tray at once; during one, at the beat', async () => {
+    draw()
+    trayRenders.mockClear()
+    const next = (gallery: string[], importRunning: boolean) => {
+      resetBookStore({
+        book: makeBook({
+          assets: Object.fromEntries(
+            gallery.map((id) => [id, { widthPx: 3600, heightPx: 2400 }]),
+          ),
+          gallery,
+        }),
+        sessionMeta: new Map(gallery.map((id) => [id, meta(`${id}.jpg`)])),
+        importRunning,
+        importExpectedCount: importRunning ? PHOTOS : 0,
+      })
+    }
+    act(() => {
+      next(ids.slice(0, 900), true)
+    })
+    expect(trayRenders).not.toHaveBeenCalled()
+    await nextFrame()
+    expect(trayRenders).toHaveBeenCalled()
+    trayRenders.mockClear()
+    act(() => {
+      next(ids.slice(0, 800), false)
+    })
+    expect(trayRenders).toHaveBeenCalled()
+  })
+
   it('the folder check counts once per beat too; a start, an end or a new total shows at once', async () => {
     const check = (completed: number, total = PHOTOS) => ({
       total,

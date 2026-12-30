@@ -84,6 +84,21 @@ describe('useCalm', () => {
     expect(result.current).toEqual([2, 5])
   })
 
+  it('a hook gone before its beat reads its store no more', () => {
+    const s = store(1)
+    const read = vi.fn(s.read)
+    const { unmount } = renderHook(() => useCalm(s.subscribe, read, never))
+    act(() => {
+      s.set(2)
+    })
+    unmount()
+    read.mockClear()
+    act(() => {
+      vi.advanceTimersByTime(CALM_MS)
+    })
+    expect(read).not.toHaveBeenCalled()
+  })
+
   it('a change before the subscription is not lost; unmount stops listening', () => {
     const s = store(1)
     const { result, unmount } = renderHook(() => {

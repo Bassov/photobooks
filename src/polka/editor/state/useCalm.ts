@@ -55,29 +55,26 @@ export function useCalm<T>(
   // the value last handed to React, urgent or at a beat
   const told = useRef(value)
   useEffect(() => {
-    let on = true
     const take = () => {
-      if (!on) return
       const now = read()
       told.current = now
       setValue(() => now)
     }
+    // an urgent change leaves a take already waiting: at the beat it reads the same value, and React keeps it
     const change = () => {
       const now = read()
       if (Object.is(told.current, now)) return
-      if (urgent(told.current, now)) {
-        waiting.delete(take)
-        take()
-      } else onBeat(take)
+      if (urgent(told.current, now)) take()
+      else onBeat(take)
     }
     // a change between the first render and the subscription is not lost
     change()
     const off = subscribe(change)
     return () => {
-      on = false
       waiting.delete(take)
       off()
     }
+    // Stryker disable next-line ArrayDeclaration: the three keep their identity for the component's life (the doc above)
   }, [subscribe, read, urgent])
   return value
 }
