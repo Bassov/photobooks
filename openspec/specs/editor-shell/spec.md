@@ -121,25 +121,6 @@ Library-backed import MUST register a source root and write identity fields (pat
 - **WHEN** a library-backed folder import reloads after flushing some assets
 - **THEN** those gallery ids restore immediately and photo-root restore can continue background import
 
-#### Scenario: An edit during a folder read reaches the disk
-
-- **WHEN** the user edits while the photos of a folder keep arriving
-- **THEN** the save starts within 3 s of the edit
-
-### Requirement: Edit journal
-
-Each edit of a library book held by this tab SHALL be written, without the edit waiting, into an IndexedDB record of its own database (`photobooks-journal`), one per library and book: the small `book.json` of the newest edit and the disk state (hash of the `book.json` text read or written) it follows from. A finished save that covers it SHALL remove it; a save with newer edits after it SHALL give it the new disk state. On open the disk SHALL be read first; a record that follows from exactly that state, with no edit since the open, SHALL be applied (joined with the disk's tray) and saved; any other record MUST NOT overwrite the disk: the person SHALL be asked in the kit's dialog whether to keep the edits as a copy of the book (a new book) or discard them. Duplicate and a shelf rename SHALL use the record as the leave copy was used. A failing, full or blocked database MUST NOT stop editing or the save to disk. A full-book leave copy an older build left SHALL be taken once. Deleting a book SHALL delete its record.
-
-#### Scenario: A killed page keeps its edit
-
-- **WHEN** the page's process ends right after an edit, before the save reached the disk
-- **THEN** opening the book again shows the edit and saves it
-
-#### Scenario: A disk that moved on wins
-
-- **WHEN** the book's `book.json` was written elsewhere (another computer, a cloud copy, another tab or browser) after this browser's record
-- **THEN** the book opens as on disk, nothing is written over it, and the question offers Keep as a copy and Discard
-
 ### Requirement: Single-writer lock and locked-elsewhere
 
 Activating a library-backed book MUST acquire its exclusive session lock until leave/detach. On `locked-elsewhere`, the tab MUST NOT become writable for that book; show a clear message; Save/mutations unavailable; library / New book remain reachable. Message MUST NOT create page scroll.
