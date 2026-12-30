@@ -576,13 +576,17 @@ function failing(
   })
 }
 
-type ListDamage = 'gone' | 'not-json' | 'short' | 'version-2'
+type ListDamage = 'gone' | 'not-json' | 'short' | 'version-2' | 'older'
 
-/** Damages `photos.json` of book `big` as a copy, a sync or a newer app may leave it. */
+/**
+ * Damages `photos.json` of book `big` as a copy, a sync or a newer app may
+ * leave it; `older` puts back the list text `older` (a sync that lags).
+ */
 async function damageList(
   root: LibraryDirectoryHandle,
   how: ListDamage,
   id = 'p-1',
+  older?: string,
 ): Promise<void> {
   const dir = await (await root.getDirectory(BOOKS_DIR)).getDirectory('big')
   if (!(await dir.list()).some((entry) => entry.name === PHOTOS_JSON)) {
@@ -593,6 +597,10 @@ async function damageList(
     return
   }
   const file = await dir.getFile(PHOTOS_JSON)
+  if (how === 'older') {
+    await file.writeText(need(older))
+    return
+  }
   if (how === 'not-json') {
     await file.writeText('not json')
     return
@@ -704,6 +712,38 @@ describe('a tray photo is in one of the two files after every save', () => {
     expect(await fileText(root, 'big', PHOTOS_JSON)).toBe(newer)
   })
 
+  it('F4: an older list with an older record of a page photo keeps the newer record', async () => {
+    const root = createMemoryDirectory()
+    const book = bigBook(10, 3)
+    await harness(root).storage.createBook(book)
+    const older = need(await fileText(root, 'big', PHOTOS_JSON))
+    const relinked = {
+      ...book,
+      assets: {
+        ...book.assets,
+        'p-1': {
+          ...need(book.assets['p-1']),
+          sourceRootId: 'relink-new',
+          relativePath: 'moved/a.jpg',
+        },
+      },
+    }
+    await harness(root).storage.saveBook(relinked)
+    // a lagging sync puts back the list from before the relink
+    await damageList(root, 'older', 'p-1', older)
+    const { storage } = harness(root)
+    const opened = await open(storage)
+    expect(opened.assets['p-1']?.relativePath).toBe('moved/a.jpg')
+    // p-1 leaves its page; gallery and assets stay the very objects
+    const edited = unplaceFirst(opened, 1)
+    expect(edited.assets).toBe(opened.assets)
+    expect(placedIds(edited).has('p-1')).toBe(false)
+    await storage.saveBook(edited)
+    const again = await open(harness(root).storage)
+    expect(again.assets['p-1']).toEqual(opened.assets['p-1'])
+    expect(again).toEqual(reread(edited))
+  })
+
   it("round trip: new → 5cbadcf's whole-book writer → new", async () => {
     const root = createMemoryDirectory()
     const book = bigBook(30, 6)
@@ -760,7 +800,13 @@ const moreStep: fc.Arbitrary<MoreStep> = fc.oneof(
   fc.record({ type: fc.constant('master' as const), at: fc.nat() }),
   fc.record({
     type: fc.constant('damage' as const),
-    how: fc.constantFrom<ListDamage>('gone', 'not-json', 'short', 'version-2'),
+    how: fc.constantFrom<ListDamage>(
+      'gone',
+      'not-json',
+      'short',
+      'version-2',
+      'older',
+    ),
     at: fc.nat(),
   }),
   fc.record({
@@ -846,10 +892,12 @@ describe('split and join give the same book with removals, covers, masters and l
       let counter = 100
       const next = () => (counter += 1)
       await storage.createBook(book)
+      // The first list: an `older` damage puts it back with its old records.
+      const first = need(await fileText(root, 'big', PHOTOS_JSON))
       for (const s of steps) {
         if (s.type === 'reopen' || s.type === 'damage') {
           if (s.type === 'damage') {
-            await damageList(root, s.how, pickTray(book, s.at))
+            await damageList(root, s.how, pickTray(book, s.at), first)
           }
           if (s.type === 'damage' || s.fresh) storage = make()
           book = await open(storage)

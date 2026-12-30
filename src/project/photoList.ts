@@ -100,6 +100,24 @@ export interface PhotoListRow {
   asset: Asset
 }
 
+/** Two asset records with the same fields and values (key order aside). */
+export function sameRecord(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((x, i) => sameRecord(x, b[i]))
+  }
+  if (!isRecord(a) || !isRecord(b)) {
+    return false
+  }
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameRecord(a[key], b[key]))
+  )
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

@@ -25,6 +25,7 @@ import {
   joinPhotoList,
   listLostOnLoad,
   mayHavePhotoList,
+  sameRecord,
 } from './photoList'
 import { splitPhotoList } from './photoList.test-helpers'
 
@@ -506,5 +507,52 @@ describe('reading photos.json', () => {
       name: 'NotReadableError',
     })
     expect(seen).toEqual([{ kind: 'unread' }])
+  })
+})
+
+describe('sameRecord: a list row holds its photo only with the same record', () => {
+  const a = {
+    relativePath: 'a.jpg',
+    meta: { keywords: ['x', 'y'], gps: { lat: 1, lon: 2 } },
+  }
+
+  it.each([
+    [
+      'the same fields in another order',
+      { meta: a.meta, relativePath: 'a.jpg' },
+    ],
+    ['a deep copy', structuredClone(a)],
+  ])('equal: %s', (_, b) => {
+    expect(sameRecord(a, b)).toBe(true)
+  })
+
+  it.each([
+    ['another value', { ...a, relativePath: 'b.jpg' }],
+    ['one field more', { ...a, mtimeMs: 1 }],
+    ['one field less', { relativePath: 'a.jpg' }],
+    ['the same count, another field', { relativePath: 'a.jpg', mime: 'x' }],
+    [
+      'another nested value',
+      { ...a, meta: { ...a.meta, gps: { lat: 1, lon: 3 } } },
+    ],
+    ['a shorter array', { ...a, meta: { ...a.meta, keywords: ['x'] } }],
+    ['another array item', { ...a, meta: { ...a.meta, keywords: ['x', 'z'] } }],
+    ['an array for an object', { ...a, meta: [] }],
+    ['null', null],
+    ['undefined', undefined],
+  ])('not equal: %s', (_, b) => {
+    expect(sameRecord(a, b)).toBe(false)
+    expect(sameRecord(b, a)).toBe(false)
+  })
+
+  it('a field undefined on one side is not a field the other lacks', () => {
+    const x = { mime: undefined, byteSize: 1 }
+    const y = { byteSize: 1, mtimeMs: undefined }
+    expect(sameRecord(x, y)).toBe(false)
+    expect(sameRecord(y, x)).toBe(false)
+  })
+
+  it('arrays of equal items are equal', () => {
+    expect(sameRecord(['x', { y: 1 }], ['x', { y: 1 }])).toBe(true)
   })
 })

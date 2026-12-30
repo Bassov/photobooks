@@ -9,6 +9,7 @@ import {
   hasPhotoList,
   joinPhotoList,
   noteListLostOnLoad,
+  sameRecord,
   type PhotoListText,
 } from '../photoList'
 
@@ -93,7 +94,18 @@ export function processBookLoadRequest(
   }
   const book = joinPhotoList(result.book, rows)
   noteEmptiedOnLoad(book, emptiedOnLoad(result.book))
-  const inList = new Set(rows.map((row) => row.id))
+  // A row holds its photo only with the record `book.json` has (or none): an
+  // older list with another record would lose the newer one when the small
+  // `book.json` drops the photo.
+  const own = result.book.assets
+  const inList = new Set(
+    rows
+      .filter(
+        (row) =>
+          !Object.hasOwn(own, row.id) || sameRecord(own[row.id], row.asset),
+      )
+      .map((row) => row.id),
+  )
   const unlisted = book.gallery.filter((id) => !inList.has(id))
   return { ...loaded, book, listed: true, unlisted }
 }
