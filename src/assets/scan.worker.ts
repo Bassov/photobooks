@@ -1,3 +1,4 @@
+import { createGesturePace } from '../lib/gesturePace'
 import type { AssetDirectoryHandle } from './fsa/handles'
 import { isImportablePhotoPath } from './importablePhoto'
 import { finalizeMemoryScanEntries, walkAssetDirectory } from './scanWalk'
@@ -13,6 +14,8 @@ export type ScanWorkerRequest =
       portions?: boolean
     }
   | { id: string; kind: 'resume' }
+  /** The page saw a wheel or a scroll: a portioned walk keeps still until the page is quiet. */
+  | { id: string; kind: 'gesture' }
   | {
       id: string
       kind: 'memory-files'
@@ -37,8 +40,11 @@ const workerScope = globalThis as typeof globalThis & {
 /** Portioned walks held at their first photo, by request id, until `resume`. */
 const held = new Map<string, () => void>()
 
+/** The page's gestures as its messages tell them (marked on this worker's own clock). */
+const pageGestures = createGesturePace()
+
 async function answer(
-  request: Exclude<ScanWorkerRequest, { kind: 'resume' }>,
+  request: Exclude<ScanWorkerRequest, { kind: 'resume' | 'gesture' }>,
 ): Promise<ScannedEntry[]> {
   if (request.kind === 'memory-files') {
     return finalizeMemoryScanEntries(request.files)
@@ -49,6 +55,7 @@ async function answer(
   const { id } = request
   await walkAssetDirectory(request.directory, '', {
     isFirst: isImportablePhotoPath,
+    pace: pageGestures,
     onFirst: () =>
       new Promise<void>((resolve) => {
         held.set(id, resolve)
@@ -74,6 +81,10 @@ async function answer(
 
 workerScope.onmessage = (event: MessageEvent<ScanWorkerRequest>) => {
   const request = event.data
+  if (request.kind === 'gesture') {
+    pageGestures.mark()
+    return
+  }
   if (request.kind === 'resume') {
     // the id comes from a message: call only a held walk's own resume, never whatever the key finds
     const resume = held.get(request.id)

@@ -30,6 +30,7 @@ import {
   type ImportPhotoResult,
   type ImportProgress,
 } from './importPhotos'
+import { pageGesturePace } from '../lib/gesturePace'
 import { readHold } from './readHold'
 import { runChromeImport } from './runChromeImport'
 import { hydrateGalleryThumbs } from './thumbCache'
@@ -1902,6 +1903,8 @@ export async function importScannedEntriesInBatches(
   let interrupted = false
   // One set of path and duplicate indexes for the whole read, not per batch.
   const readIndex = createImportReadIndex()
+  // a wheel or a scroll of the page holds the next batch until it is quiet: the person's scroll goes first
+  const pace = pageGesturePace()
   try {
     let offset = 0
     let batch = 0
@@ -1915,6 +1918,9 @@ export async function importScannedEntriesInBatches(
         continue
       }
       await readHold(batchOffsetOf(options) + batch)
+      if (pace.held()) {
+        await pace.calm()
+      }
       batch += 1
       const start = offset
       const slice = queue.slice(start, start + FOLDER_IMPORT_BATCH_SIZE)
