@@ -10,6 +10,10 @@ updates:
       # the patch was made for; Dependabot cannot bump it and fails the whole
       # grouped job. Bump by hand together with re-making the patch in patches/.
       - dependency-name: '@stryker-mutator/vitest-runner'
+      # Git dependency (github:Bassov/ts-agent-rig#vX.Y.Z), pinned by tag and
+      # bumped by the rig release flow; Dependabot cannot resolve it on the
+      # npm registry and fails the whole job.
+      - dependency-name: '@albasov/ts-agent-rig'
     groups:
       production-minor-patch:
         dependency-type: production
