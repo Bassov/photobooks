@@ -63,7 +63,8 @@ const colour = (page: Page, hex: string) =>
   coverBar(page)
     .getByRole('group', { name: 'Colour', exact: true })
     .getByRole('button', { name: hex })
-const img = (page: Page) => front(page).locator('img')
+/** The front's own picture: on a swap (Replace) the picture drawn before lies under it (`.pk-pic-under`) until it has drawn. */
+const img = (page: Page) => front(page).locator('img.pk-pic:not(.pk-pic-under)')
 const toast = (page: Page) =>
   page.locator('.pk-toast', { hasText: 'Photo removed from the cover' })
 

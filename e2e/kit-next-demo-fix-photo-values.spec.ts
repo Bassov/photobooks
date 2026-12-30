@@ -64,7 +64,10 @@ async function heroSlot(page: Page, id = 's1') {
   )
   expect(i).toBeGreaterThanOrEqual(0)
   const slot = paper(page).locator('.pk-slot').nth(i)
-  await expect(slot.locator('img')).toHaveJSProperty('complete', true)
+  await expect(slot.locator('img.pk-pic:not(.pk-pic-under)')).toHaveJSProperty(
+    'complete',
+    true,
+  )
   return slot
 }
 
@@ -112,7 +115,7 @@ const wrapperTransform = async (slot: Locator) =>
     .locator('.pk-slot-crop')
     .evaluate((el) => (el as HTMLElement).style.transform)
 const imgStyle = async (slot: Locator) =>
-  slot.locator('img').evaluate((el) => {
+  slot.locator('img.pk-pic:not(.pk-pic-under)').evaluate((el) => {
     const s = getComputedStyle(el)
     return { rotate: s.rotate, scale: s.scale, filter: s.filter }
   })
