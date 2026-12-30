@@ -174,6 +174,30 @@ describe('createEditJournalIdb (fake-indexeddb)', () => {
     expect(names).toContain('photobooks-journal')
     expect(names).not.toContain(DB_NAME)
   })
+
+  it('a journal database that fails to open rejects (the journal then goes on without it)', async () => {
+    for (const error of [
+      new DOMException('open failed', 'UnknownError'),
+      null,
+    ]) {
+      vi.stubGlobal('indexedDB', {
+        open() {
+          const request = {
+            error: null as DOMException | null,
+            onerror: null as ((ev: Event) => void) | null,
+          }
+          queueMicrotask(() => {
+            request.error = error
+            request.onerror?.(new Event('error'))
+          })
+          return request as unknown as IDBOpenDBRequest
+        },
+      })
+      await expect(createEditJournalIdb().get('x')).rejects.toThrow(
+        error === null ? /indexedDB open failed/ : /open failed/,
+      )
+    }
+  })
 })
 
 describe('createSessionIdb (fake-indexeddb)', () => {

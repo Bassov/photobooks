@@ -350,6 +350,34 @@ describe('edit journal edges', () => {
     expect(map.size).toBe(0)
   })
 
+  it('localStorage full or broken: the leave record is not kept, and a broken one reads as none', async () => {
+    const { readLeaveRecord, writeLeaveRecord } = await import('./leaveCopy')
+    const full = memoryLocal()
+    full.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError')
+    }
+    expect(writeLeaveRecord(full, KEY, { a: 1 })).toBe(false)
+    const broken = memoryLocal()
+    broken.setItem(`photobooks:journal:${KEY}`, '{')
+    expect(readLeaveRecord(broken, KEY)).toBeNull()
+    expect(readLeaveRecord(broken, 'none')).toBeNull()
+    expect(writeLeaveRecord(broken, KEY, { a: 1 })).toBe(true)
+    expect(readLeaveRecord(broken, KEY)).toEqual({ a: 1 })
+  })
+
+  it('release with nothing open does nothing; a disk tray id without a record is left out of the join', async () => {
+    const { db, journal } = timed()
+    journal.release(true)
+    await journal.idle()
+    expect(db.writes).toEqual([])
+    const disk = makeBook({ id: 'b1' })
+    const joined = recordedBook(journalRecord(disk, 's', null, 1), {
+      ...disk,
+      gallery: ['ghost'],
+    })
+    expect(joined?.gallery).toEqual([])
+  })
+
   it('a record that does not parse as the book is none', () => {
     const disk = makeBook({ id: 'b1' })
     const good = journalRecord(disk, 's', null, 1)

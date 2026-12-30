@@ -1389,13 +1389,24 @@ function journalEdited(): void {
   journal.edited()
 }
 
+/** No other titles to keep clear of (a library list that failed). */
+const NO_BOOKS: readonly BookSummary[] = []
+
 /** A just-opened book: the journal's record of it (`recoverJournal`). */
 function recoverOpenedBookJournal(): Promise<void> {
   const { bookId, storage } = current()
   const key = openJournalKey()
-  if (bookId === null || storage === null || key === null) {
-    return Promise.resolve()
-  }
+  // `activated` comes with a book of a library: the guard only narrows.
+  return bookId === null || storage === null || key === null
+    ? Promise.resolve()
+    : recoverJournalOf(bookId, storage, key)
+}
+
+function recoverJournalOf(
+  bookId: string,
+  storage: LibraryStorage,
+  key: string,
+): Promise<void> {
   return recoverJournal({
     journal,
     key,
@@ -1422,7 +1433,9 @@ function recoverOpenedBookJournal(): Promise<void> {
         id: nowId(),
         title: freeCopyTitle(
           displayBookTitle(book.title),
-          new Set(listed.ok ? listed.value.map((b) => b.title.trim()) : []),
+          new Set(
+            (listed.ok ? listed.value : NO_BOOKS).map((b) => b.title.trim()),
+          ),
         ),
       })
       if (created.ok) {

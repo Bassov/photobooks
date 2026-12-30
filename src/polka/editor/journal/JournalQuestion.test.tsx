@@ -1,10 +1,18 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   askJournalQuestion,
   clearJournalQuestion,
 } from '../../../editor/session/journalQuestion'
 import { JournalQuestion } from './JournalQuestion'
+import { useQuestionState } from './questionState'
 
 /* The journal's question in the kit's dialog: shown only while asked; Keep as a copy and Discard (also Esc)
    each answer once. */
@@ -58,6 +66,26 @@ describe('JournalQuestion', () => {
     const second = ask()
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(second.discard).toHaveBeenCalledTimes(1)
+  })
+
+  it('the open state: setOpen(true) answers nothing, setOpen(false) discards once; nothing asked, nothing answered', () => {
+    const keep = vi.fn(() => Promise.resolve())
+    const discard = vi.fn(() => Promise.resolve())
+    const asked = { title: 'Lake', keep, discard }
+    const { result, rerender } = renderHook(
+      ({ q }: { q: typeof asked | null }) => useQuestionState(q),
+      { initialProps: { q: null as typeof asked | null } },
+    )
+    expect(result.current.state.isOpen).toBe(false)
+    result.current.state.close()
+    rerender({ q: asked })
+    expect(result.current.state.isOpen).toBe(true)
+    result.current.state.setOpen(true)
+    expect(discard).not.toHaveBeenCalled()
+    result.current.state.setOpen(false)
+    result.current.state.toggle()
+    expect(discard).toHaveBeenCalledTimes(1)
+    expect(keep).not.toHaveBeenCalled()
   })
 
   it('a question still shown while its answer runs is answered once', () => {
