@@ -1929,16 +1929,22 @@ export async function deleteBookInLibrary(
     return failure
   }
   const deleted = await storage.deleteBook(targetBookId)
+  const key = journalKey(
+    current().libraryId ?? DEFAULT_LIBRARY_ID,
+    targetBookId,
+  )
   if (!deleted.ok) {
+    if (deleted.code === 'not-found') {
+      // Gone already (removed outside the app): its records go with it.
+      await journal.forget(key)
+    }
     setStatus({ kind: 'error', code: deleted.code, action: 'remove book' })
     setHomeError(humanMessageForCode(deleted.code, 'Could not remove book.'))
     return deleted
   }
   // After the folder is gone, through the journal's own queue: a write of
   // the book still under way cannot bring its record back.
-  await journal.forget(
-    journalKey(current().libraryId ?? DEFAULT_LIBRARY_ID, targetBookId),
-  )
+  await journal.forget(key)
   if (current().bookId === targetBookId) {
     sessionStore.apply(bookClosed())
     persistIds()

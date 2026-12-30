@@ -371,8 +371,35 @@ describe('edit journal in the session', () => {
       // Not in the database: the leave keeps it in localStorage, so closing need not ask.
       expect(saveBeforePageLeave()).toBe(false)
       expect(world.local.length).toBe(1)
-    })
+
+      // The shelf's duplicate, rename and delete end too.
+      const other = bigTrayBook(3, 1)
+      assert(
+        (await world.storage.createBook({ ...other, id: 'other' })).ok,
+        'expected the other book',
+      )
+      assert((await duplicateBookInLibrary('other')).ok, 'expected duplicate')
+      assert(
+        (await renameBookInLibrary('other', 'Shelf')).ok,
+        'expected rename',
+      )
+      assert((await deleteBookInLibrary('other')).ok, 'expected delete')
+    }, 15_000)
   }
+
+  it('a book removed outside the app: Remove forgets its records', async () => {
+    const { world, id } = await editedThenKilled()
+    await live(world, 60_000)
+    assert(
+      (await world.storage.deleteBook(id)).ok,
+      'expected the outside delete',
+    )
+    const deleted = await deleteBookInLibrary(id)
+    expect(deleted.ok).toBe(false)
+    await vi.waitFor(() => {
+      expect(world.journal.map.size).toBe(0)
+    })
+  })
 
   it('deleting a book deletes its record, also with a write under way', async () => {
     const { world, id } = await editedThenKilled()

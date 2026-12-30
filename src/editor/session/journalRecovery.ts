@@ -52,6 +52,8 @@ export async function recoverJournal(host: JournalRecoveryHost): Promise<void> {
       if (joined === null || sameContent(joined, disk)) {
         await journal.dropLive(key)
       } else if (
+        // An edit made while the records were read (one database read, writes
+        // held) is newer than the record: it goes to the question, never over.
         followsFrom(live, host.diskState) &&
         host.generation() === openedAt
       ) {

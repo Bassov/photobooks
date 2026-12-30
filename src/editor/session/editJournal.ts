@@ -199,6 +199,23 @@ export interface EditJournal {
 const WILL_WRITE_WAIT_MS = 500
 /** After a failed write, the next try waits this long (a full or broken database). */
 const RETRY_MS = 2000
+/** A database step that has not ended in this time gives way (a blocked or hung database). */
+const OP_WAIT_MS = 1000
+
+/** `work`, or `instead` once OP_WAIT_MS has passed without it. */
+function bounded<T>(work: Promise<T>, instead: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([
+    work,
+    new Promise<T>((resolve) => {
+      timer = setTimeout(() => {
+        resolve(instead)
+      }, OP_WAIT_MS)
+    }),
+  ]).finally(() => {
+    clearTimeout(timer)
+  })
+}
 
 interface OpenBook {
   key: string
@@ -221,8 +238,13 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
   let queued = false
   let retryAt = 0
 
+  // Each queued step waits at most OP_WAIT_MS: a database that never answers
+  // never holds a delete, a rename or a duplicate (IndexedDB still runs the
+  // writes on one store in the order they were made).
   function enqueue(op: () => Promise<void>): Promise<void> {
-    const next = chain.then(op).catch(() => undefined)
+    const next = chain
+      .then(() => bounded(op(), undefined))
+      .catch(() => undefined)
     chain = next
     return next
   }
@@ -394,7 +416,7 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
           return null
         }
         try {
-          return parseRecord(await store.get(k), bookId)
+          return parseRecord(await bounded(store.get(k), undefined), bookId)
         } catch {
           return null
         }
