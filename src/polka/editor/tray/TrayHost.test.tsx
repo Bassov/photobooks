@@ -930,7 +930,7 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     expect(trayRenders).toHaveBeenCalled()
   })
 
-  it('the folder check counts once per beat too; a start, an end or a new total shows at once', async () => {
+  it('the folder check counts once per beat too, a rising total with it; a start, an end or a falling total shows at once', async () => {
     const check = (completed: number, total = PHOTOS) => ({
       total,
       completed,
@@ -955,11 +955,20 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     expect(document.body.textContent).toContain(
       `${String(BATCH)} of ${String(PHOTOS)}`,
     )
+    // a total that rises (the walk finds more) goes at the beat, as a count does
     act(() => {
       setFolderRescanProgressForTests(check(BATCH, PHOTOS + 5))
     })
+    await nextFrame()
     expect(document.body.textContent).toContain(
       `${String(BATCH)} of ${String(PHOTOS + 5)}`,
+    )
+    // a total that falls is a check that starts over: at once
+    act(() => {
+      setFolderRescanProgressForTests(check(BATCH, PHOTOS))
+    })
+    expect(document.body.textContent).toContain(
+      `${String(BATCH)} of ${String(PHOTOS)}`,
     )
     act(() => {
       setFolderRescanProgressForTests(null)
