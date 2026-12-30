@@ -222,7 +222,12 @@ While a gallery import is running, the decode worker pool MAY use a higher concu
 
 ### Requirement: The open book's thumbnails stay while it is open
 
-The hot thumbnail cache (byte budget 128 MB) SHALL keep the thumbnails of the photos the open book places (pages, cover, endpapers) past every other: over the budget, thumbnails of photos the book does not place and no mounted tile shows leave first, and the book's own leave (oldest first) only when they alone pass the budget. While the book is open, the object URL of each of its thumbnails MUST stay the same once made, with no cell drawn; it is released once the photo leaves the book or another book opens. The whole book SHALL read its cells' thumbnails one drawn window ahead above and below, without drawing those cells.
+The hot thumbnail cache (byte budget 128 MB) SHALL keep the thumbnails of the photos the open book places (pages, cover, endpapers) past every other: over the budget, thumbnails of photos the book does not place and no mounted tile shows leave first, and the book's own leave (oldest first) only when they alone pass the budget. While the book is open, the object URL of each of its thumbnails MUST stay the same once made, with no cell drawn; it is released once the photo leaves the book or another book opens. The whole book SHALL read its cells' thumbnails one drawn window ahead above and below, without drawing those cells. That read, and a drawn whole-book cell's, MUST only take a hot thumbnail or the DerivedCache's: a thumbnail the DerivedCache does not hold is not decoded from the file by it (the tray's tiles and lanes make it), so a book edit never decodes the book's photos or writes their decoded size.
+
+#### Scenario: A book edit decodes no photo of the whole book
+
+- **WHEN** the whole book is open, its cells' thumbnails are not in the DerivedCache and a print shop is picked
+- **THEN** no photo of a cell is decoded for its thumbnail and no photo's recorded pixel size changes, so the tray's low-res marks follow the shop alone
 
 #### Scenario: The tray's thousands never push the book's thumbnails out
 
