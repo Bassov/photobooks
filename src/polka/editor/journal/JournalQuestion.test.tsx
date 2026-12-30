@@ -59,4 +59,18 @@ describe('JournalQuestion', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(second.discard).toHaveBeenCalledTimes(1)
   })
+
+  it('a question still shown while its answer runs is answered once', () => {
+    render(<JournalQuestion />)
+    const keep = vi.fn(() => Promise.resolve())
+    const discard = vi.fn(() => Promise.resolve())
+    act(() => {
+      askJournalQuestion({ title: 'Lake', keep, discard })
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Keep as a copy' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(keep).toHaveBeenCalledTimes(1)
+    expect(discard).not.toHaveBeenCalled()
+  })
 })

@@ -96,5 +96,32 @@ describe('book disk state', () => {
     expect(announced[0]).not.toBe(created)
     expect((await storage.loadBook('missing')).ok).toBe(false)
     expect(storage.bookDiskState?.('missing')).toBeUndefined()
+
+    // The write waits for the announcement; meanwhile no state is known and the old book is stored.
+    let release: () => void = () => undefined
+    const saving = storage.saveBook(
+      { ...book, title: 'Held' },
+      {
+        beforeWrite: () =>
+          new Promise<void>((resolve) => {
+            release = resolve
+          }),
+      },
+    )
+    await Promise.resolve()
+    expect(storage.bookDiskState?.('b1')).toBeUndefined()
+    const during = await storage.loadBook('b1')
+    assert(during.ok, 'expected load')
+    expect(during.value.title).toBe('Sea')
+    release()
+    assert((await saving).ok, 'expected save')
+    const after = await storage.loadBook('b1')
+    assert(after.ok, 'expected load')
+    expect(after.value.title).toBe('Held')
+
+    // A book gone since its last read has no state.
+    assert((await storage.deleteBook('b1')).ok, 'expected delete')
+    expect((await storage.loadBook('b1')).ok).toBe(false)
+    expect(storage.bookDiskState?.('b1')).toBeUndefined()
   })
 })
