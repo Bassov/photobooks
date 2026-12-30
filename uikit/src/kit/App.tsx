@@ -28,7 +28,7 @@ function Page({ r }: { r: Route }) {
     case "feature":
       return <FeaturePage key={r.slug} slug={r.slug} scenario={r.scenario} />
     case "screen":
-      return <ScreenPage key={r.id} id={r.id} scenario={r.scenario} />
+      return <ScreenPage key={r.id} id={r.id} />
     case "full":
       return <FullPage key={r.id} id={r.id} scenario={r.scenario} />
     case "demo":
