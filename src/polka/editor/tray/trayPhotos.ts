@@ -1,4 +1,9 @@
-import { placementsOfAsset, planFillBook, type Book } from '../../../core'
+import {
+  pagesOf,
+  placementsOfAsset,
+  planFillBook,
+  type Book,
+} from '../../../core'
 import {
   deriveGalleryView,
   type GallerySortKey,
@@ -275,16 +280,17 @@ export function nextSpreadFrame(
   return frames[(at + 1) % frames.length] ?? null
 }
 
+/** The page limit of the tray's fill: the pages the book has, so the fill adds no spread (fill-adds-no-pages; the
+ *  kit's `bookFill`). */
+export function fillPages(book: Book): number {
+  return pagesOf(book.spreads.length)
+}
+
 /** Why `Fill empty frames` does nothing (the kit's words), or null when it places photos: `first`, the first photo a
- *  fill would place (`firstFillPhoto`), finds an empty frame or a new spread within `maxPages`. */
-export function fillOff(
-  book: Book,
-  first: string | null,
-  maxPages: number,
-): string | null {
+ *  fill would place (`firstFillPhoto`), finds an empty frame on the pages the book has (no spread is added). */
+export function fillOff(book: Book, first: string | null): string | null {
   if (first === null) return 'Every photo is placed'
-  const plan = planFillBook(book, [first], maxPages)
-  return plan.intoFrames === 0 && plan.onNewSpreads === 0
+  return planFillBook(book, [first], fillPages(book)).intoFrames === 0
     ? 'No empty frames in the book'
     : null
 }

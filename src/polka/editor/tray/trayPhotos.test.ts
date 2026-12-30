@@ -4,6 +4,7 @@ import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import { TRAY_SORTS } from '../../kitFrame'
 import {
   fillOff,
+  fillPages,
   fillOrder,
   firstFillPhoto,
   nextSpreadFrame,
@@ -485,22 +486,36 @@ describe('fillOff', () => {
       gallery: ['a', 'b'],
       spreads: [makeSpread({ frames: [makeFrame({ assetId: 'a' })] })],
     })
-  const pages = (b: ReturnType<typeof full>) =>
-    planFillBook(b, [], 999).pagesBefore
-
   it('is off with every photo placed', () => {
-    expect(fillOff(book(), null, 999)).toBe('Every photo is placed')
+    expect(fillOff(book(), null)).toBe('Every photo is placed')
   })
 
-  it('places into an empty frame, even with no room for a spread', () => {
-    const b = book()
-    expect(fillOff(b, 'b', 999)).toBeNull()
-    expect(fillOff(b, 'b', pages(b))).toBeNull()
+  it('places into an empty frame', () => {
+    expect(fillOff(book(), 'b')).toBeNull()
   })
 
-  it('places on a new spread while the book has room, off without it', () => {
+  it('is off with no empty frame, also while pages could still be added', () => {
     const b = full()
-    expect(fillOff(b, 'b', 999)).toBeNull()
-    expect(fillOff(b, 'b', pages(b))).toBe('No empty frames in the book')
+    // the book has room for a new spread: a fill up to the page limit would place `b` there
+    expect(planFillBook(b, ['b'], 999).onNewSpreads).toBe(1)
+    expect(fillOff(b, 'b')).toBe('No empty frames in the book')
+  })
+})
+
+describe('fillPages', () => {
+  it('is the pages the book has: a fill within it adds no spread', () => {
+    const b = makeBook({
+      assets: { a: {}, b: {}, c: {} },
+      gallery: ['a', 'b', 'c'],
+      spreads: [makeSpread({ frames: [makeFrame({ assetId: 'a' })] })],
+    })
+    expect(fillPages(b)).toBe(planFillBook(b, [], 999).pagesBefore)
+    const filled = applyBookOp(b, {
+      type: 'fillBook',
+      assetIds: ['b', 'c'],
+      templates: [],
+      maxPages: fillPages(b),
+    })
+    expect(filled.spreads).toHaveLength(b.spreads.length)
   })
 })
