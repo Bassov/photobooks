@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { adjustFilter } from '../../../render/frameLookCss'
 import { frameBox, imageCropBox } from '../../../render/frameBox'
 import { turnedPhotoStyle } from '../../../render/photoLayout'
+import { SwapImg } from '../../../render/SwapImg'
 import type { PaperState } from './usePaper'
 
 const FULL_CROP = { x: 0, y: 0, width: 1, height: 1 } as const
@@ -62,11 +63,12 @@ export function PaperPhoto({
           : { transform: `rotate(${String(item.rotation)}deg)` }),
       }}
     >
-      <img
+      {/* a tier swap keeps the drawn picture until the next one is decoded in its own element */}
+      <SwapImg
         className="po-paper-photo-image"
         alt=""
         decoding="async"
-        src={src}
+        source={{ src }}
         style={{ ...photoBox, filter }}
       />
     </div>

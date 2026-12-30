@@ -100,15 +100,21 @@ const tile = (page: Page, id: keyof typeof TILE) =>
   page
     .getByRole('region', { name: 'Photos' })
     .getByRole('row', { name: TILE[id], exact: true })
+/** The frame's own picture: on a swap the picture drawn before lies under it (`.pk-pic-under`) until it has drawn. */
+const pictureIn = (page: Page, i: number, pages?: string) =>
+  slot(page, i, pages).locator('img.pk-pic:not(.pk-pic-under)')
 const srcIn = (page: Page, i: number, pages?: string) =>
-  slot(page, i, pages).locator('img').getAttribute('src')
-const expectPhoto = (
+  pictureIn(page, i, pages).getAttribute('src')
+/** Frame `i` shows `src`, and once the swap settles it holds that one picture alone. */
+const expectPhoto = async (
   page: Page,
   i: number,
   src: string | null,
   pages?: string,
-) =>
-  expect(slot(page, i, pages).locator('img')).toHaveAttribute('src', src ?? '')
+) => {
+  await expect(pictureIn(page, i, pages)).toHaveAttribute('src', src ?? '')
+  await expect(slot(page, i, pages).locator('img')).toHaveCount(1)
+}
 
 /** `rotate(a)` and `translate(x, y) rotate(a)` as getComputedStyle prints them. */
 const matrix = (deg: number, x = 0, y = 0) => {

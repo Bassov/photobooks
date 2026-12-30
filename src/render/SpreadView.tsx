@@ -36,6 +36,7 @@ export interface FrameControl {
   editing?: boolean
 }
 import { dropChipLabel } from './dropChip'
+import { SwapImg } from './SwapImg'
 import { overrideBadgeFit } from './overrideBadge'
 import { adjustFilter, frameStyleCss } from './frameLookCss'
 import {
@@ -741,7 +742,8 @@ function SpreadFrame({
       )
     ) : (
       layer(
-        <img
+        // a tier swap keeps the drawn picture until the next one is decoded in its own element
+        <SwapImg
           className="spread-frame-image"
           data-testid={thumb ? undefined : 'spread-frame-image'}
           alt=""
@@ -749,11 +751,13 @@ function SpreadFrame({
           // body above still drags
           draggable={false}
           decoding="async"
-          src={previewUrl}
-          srcSet={source?.srcset}
-          sizes={source?.sizes}
-          loading={source?.loading}
-          data-tier={tier}
+          source={{
+            src: previewUrl,
+            srcSet: source?.srcset,
+            sizes: source?.sizes,
+            loading: source?.loading,
+            tier,
+          }}
           style={imageStyle}
         />,
       )

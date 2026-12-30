@@ -20,15 +20,20 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Node and pnpm
-        uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.30
+        uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.31
 
       # A PR mutates its changed files of the risky list only
       # (scripts/stryker-scope.mjs); stryker-full mutates the rest by night and
       # files a survivor there in the daily finding.
+      # Its one line is also the text of a skipped mutation section.
       - name: Risky files
+        id: scope
         env:
           STRYKER_PR_SCOPE: risky
-        run: node scripts/stryker-scope.mjs origin/main | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          line="$(node scripts/stryker-scope.mjs origin/main)"
+          printf '%s\n' "$line" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'line=%s\n' "$line" >> "$GITHUB_OUTPUT"
 
       - name: Mutation test changed files
         id: mutate
@@ -59,9 +64,11 @@ jobs:
 
       - name: Pack mutation section
         if: always()
-        uses: Bassov/ts-agent-rig/.github/actions/report-section-pack@v0.2.30
+        # Rig PR head (reason input); back to the v0.2.31 tag with the rig bump.
+        uses: Bassov/ts-agent-rig/.github/actions/report-section-pack@v0.2.31
         with:
           section: mutation
+          reason: ${{ steps.scope.outputs.line }}
           step-outcome: ${{ steps.mutate.outcome }}
           missing-report: skipped
           report: reports/mutation/mutation.json
@@ -71,7 +78,7 @@ jobs:
   ci-comment:
     needs: stryker-diff
     if: always() && github.event_name == 'pull_request' && needs['stryker-diff'].result != 'cancelled'
-    uses: Bassov/ts-agent-rig/.github/workflows/ci-report-comment.yml@v0.2.30
+    uses: Bassov/ts-agent-rig/.github/workflows/ci-report-comment.yml@v0.2.31
     with:
       section: mutation
       artifact-name: ci-section-mutation

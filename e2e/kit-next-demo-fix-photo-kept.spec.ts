@@ -82,7 +82,8 @@ const ROWS = 6
  *  its own size. The top left, as the sample's stand-in is one flat colour but for the dark block in its top-left
  *  eighth (`samplePhotos.ts`): a pan or a turn shows there. */
 async function paintOf(slotLoc: Locator): Promise<number[]> {
-  const img = slotLoc.locator('img')
+  // the slot's own picture; on a swap the one drawn before lies under it (`.pk-pic-under`)
+  const img = slotLoc.locator('img.pk-pic:not(.pk-pic-under)')
   await expect
     .poll(() =>
       img.evaluate(

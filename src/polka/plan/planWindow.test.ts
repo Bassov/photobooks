@@ -1,5 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { planWindow } from './planWindow'
+import { planWindow, warmRange } from './planWindow'
+
+describe('warmRange (book-pictures-stay)', () => {
+  it('reaches as many cells again on each side of the drawn ones', () => {
+    expect(warmRange({ start: 40, end: 60 }, 103)).toEqual({
+      start: 20,
+      end: 80,
+    })
+  })
+
+  it('stays within the plan', () => {
+    expect(warmRange({ start: 0, end: 20 }, 103)).toEqual({ start: 0, end: 40 })
+    expect(warmRange({ start: 85, end: 103 }, 103)).toEqual({
+      start: 67,
+      end: 103,
+    })
+  })
+
+  it('nothing drawn: nothing warmed', () => {
+    expect(warmRange({ start: 0, end: 0 }, 103)).toEqual({ start: 0, end: 0 })
+  })
+})
 
 /** A 100-spread book with endpapers: cover, 2 endpapers, 100 spreads. */
 const CELLS = 103

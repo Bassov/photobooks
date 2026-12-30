@@ -1,4 +1,9 @@
-import { removedPhotoMatcher, type Asset, type Book } from '../core'
+import {
+  removedPhotoMatcher,
+  serializeBook,
+  type Asset,
+  type Book,
+} from '../core'
 import { assetSchema } from '../core/schema'
 
 /**
@@ -6,10 +11,72 @@ import { assetSchema } from '../core/schema'
  * (`{ version: 1, bookId, gallery, assets }`). A `book.json` with
  * `photoList: { count }` holds only the photos it uses (pages, local copies,
  * masters, cover, endpapers); the list holds every tray photo, those on
- * pages too. Without the field `book.json` is complete. This side only
- * reads it; nothing writes it yet (photo-list-write).
+ * pages too, so placing a photo never changes it. Without the field
+ * `book.json` is complete.
  */
 const PHOTO_LIST_VERSION = 1
+
+/** `photos.json` as written: every tray id in order, a record for each. */
+export interface PhotoListFile {
+  version: typeof PHOTO_LIST_VERSION
+  bookId: string
+  gallery: string[]
+  assets: Record<string, Asset>
+}
+
+/** The book's whole tray as `photos.json` (written only when the tray changed). */
+export function photoListFile(book: Book): PhotoListFile {
+  const rows = book.gallery.flatMap((id) => {
+    const asset = book.assets[id]
+    return asset === undefined ? [] : [[id, asset] as const]
+  })
+  return {
+    version: PHOTO_LIST_VERSION,
+    bookId: book.id,
+    gallery: rows.map(([id]) => id),
+    // `fromEntries` defines each id as an own key, whatever its name.
+    assets: Object.fromEntries(rows),
+  }
+}
+
+/**
+ * The small `book.json`: a whole version 11 book with only the photos it
+ * uses (pages, local copies, masters, cover, endpapers), those of them in the
+ * tray as its `gallery` in tray order, and `photoList: { count }`. An older
+ * app opens it as a book with a tray of only those photos.
+ *
+ * Two kinds of unplaced tray photo stay in it too: `keep`, the tray ids
+ * `photos.json` does not hold while the list is not rewritten (a list lost or
+ * short at load), and a photo that matches a `removedPhotos` row (a twin of a
+ * removed file), which the join would leave out of the list.
+ */
+export function smallBookJson(
+  book: Book,
+  keep: ReadonlySet<string> = new Set(),
+): Record<string, unknown> {
+  // A book serialised without its tray keeps exactly the photos it shows.
+  const used = serializeBook({ ...book, gallery: [] }) as Book
+  const removed = removedPhotoTest(book)
+  const assets = used.assets
+  const gallery: string[] = []
+  for (const id of book.gallery) {
+    if (Object.hasOwn(used.assets, id)) {
+      gallery.push(id)
+      continue
+    }
+    const asset = Object.hasOwn(book.assets, id) ? book.assets[id] : undefined
+    if (asset !== undefined && (keep.has(id) || removed(asset))) {
+      gallery.push(id)
+      assets[id] = structuredClone(asset)
+    }
+  }
+  return {
+    ...used,
+    gallery,
+    assets,
+    photoList: { count: book.gallery.length },
+  }
+}
 
 const listLostAtLoad = new WeakSet<Book>()
 
@@ -31,6 +98,24 @@ export type PhotoListText =
 export interface PhotoListRow {
   id: string
   asset: Asset
+}
+
+/** Two asset records with the same fields and values (key order aside). */
+export function sameRecord(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((x, i) => sameRecord(x, b[i]))
+  }
+  if (!isRecord(a) || !isRecord(b)) {
+    return false
+  }
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameRecord(a[key], b[key]))
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -103,12 +188,8 @@ export function checkPhotoList(
   return rows
 }
 
-/**
- * The book with the list's tray: the list's order, then tray photos only
- * `book.json` has. For a photo in both the record of `book.json` wins; a list
- * photo the book removed (`removedPhotos`) is left out unless the book has it.
- */
-export function joinPhotoList(book: Book, rows: readonly PhotoListRow[]): Book {
+/** Whether a photo's file matches a `removedPhotos` row of `book`. */
+function removedPhotoTest(book: Book): (asset: Asset) => boolean {
   const roots = new Set((book.removedPhotos ?? []).map((r) => r.sourceRootId))
   // The matcher is picked by comparing roots, never looked up by a key the
   // list supplies (a list row's `sourceRootId` must not choose what is called).
@@ -116,7 +197,7 @@ export function joinPhotoList(book: Book, rows: readonly PhotoListRow[]): Book {
     root,
     match: removedPhotoMatcher(book, root),
   }))
-  const removed = (asset: Asset): boolean => {
+  return (asset) => {
     // No removed row has an empty path: a photo without a file matches none.
     const relativePath = asset.relativePath ?? ''
     return matchers.some(
@@ -129,7 +210,15 @@ export function joinPhotoList(book: Book, rows: readonly PhotoListRow[]): Book {
         }),
     )
   }
+}
 
+/**
+ * The book with the list's tray: the list's order, then tray photos only
+ * `book.json` has. For a photo in both the record of `book.json` wins; a list
+ * photo the book removed (`removedPhotos`) is left out unless the book has it.
+ */
+export function joinPhotoList(book: Book, rows: readonly PhotoListRow[]): Book {
+  const removed = removedPhotoTest(book)
   const assets: Book['assets'] = { ...book.assets }
   const gallery: string[] = []
   const fromList = new Set<string>()

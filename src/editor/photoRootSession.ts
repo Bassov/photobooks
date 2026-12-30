@@ -35,7 +35,7 @@ import { readHold } from './readHold'
 import { runChromeImport } from './runChromeImport'
 import { hydrateGalleryThumbs } from './thumbCache'
 import { readMissingDates } from './readMissingDates'
-import { restorePlacedPixelSizes } from './restorePlacedDims'
+import { restoreMissingPixelSizes } from './restorePlacedDims'
 import {
   clearBookPhotoRoot,
   clearSourceRootHandle,
@@ -1512,12 +1512,15 @@ export async function startFolderRescan(options: {
       return
     }
     flushPriorityProgress()
-    // Placed photos the manifest had no size for read it from the file
-    // (after the used-in-book verify, so it never slows that phase).
-    // Then the photos whose head was never read (a read a reload cut short,
-    // a list read back without dates) get their date taken and camera, in
-    // the background, slice by slice (interrupted-import-dates).
-    void restorePlacedPixelSizes(isCancelled)
+    // The verify above only re-attaches files: the book's photos the manifest
+    // had no size for (its size patches of a read's last seconds, lost to a
+    // reload) read it from the file, placed first (after the used-in-book
+    // verify, so it never slows that phase; the lazy read below measures its
+    // own paths: reload-finishes-each-photo). Then the photos whose head was
+    // never read (a read a reload cut short, a list read back without dates)
+    // get their date taken and camera, in the background, slice by slice
+    // (interrupted-import-dates).
+    void restoreMissingPixelSizes(isCancelled, missingEntries)
       .then(() => readMissingDates(options.sourceRootId, isCancelled))
       .catch(() => undefined)
 

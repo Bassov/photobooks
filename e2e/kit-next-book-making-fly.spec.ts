@@ -310,32 +310,33 @@ test('BM03 paint: the landed frames show their photos where the sheet has left t
   expect(Math.max(spread(0), spread(1), spread(2))).toBeGreaterThan(30)
 })
 
+/** What BM03's sampler saw per animation frame: each flight's timing, ends and frames, the sheet's photos, the
+ *  tray's count and one tile, the frames' times. */
+interface PlaysOn {
+  flights: {
+    src: string
+    duration: number
+    delay: number
+    first: number
+    last: number
+    from: number[]
+    to: number[]
+    shadows: string[]
+  }[]
+  sheet: Record<string, number[]>
+  counts: string[]
+  tile: { opacity: string; mark: string }[]
+  times: number[]
+}
+
 test('BM03 plays on: each photo flies 520 ms from the sheet to its frame, the count runs to 34 of 38, the unused fly to the tray after the last cell in 480 ms, then the whole book and the toast', async ({
   page,
 }) => {
-  // the sampling starts as the page loads: the still stands 1.2 s, and the whole book's 59 cells (13 before) can
-  // take the fonts' wait of `open` past it
-  await page.goto(
-    `${NEXT}#/full/${SLUG}?scenario=${encodeURIComponent('Into the book')}`,
-  )
-  const got = await page.evaluate(
-    () =>
-      new Promise<{
-        flights: {
-          src: string
-          duration: number
-          delay: number
-          first: number
-          last: number
-          from: number[]
-          to: number[]
-          shadows: string[]
-        }[]
-        sheet: Record<string, number[]>
-        counts: string[]
-        tile: { opacity: string; mark: string }[]
-        times: number[]
-      }>((resolve) => {
+  // the sampling starts with the document, before the kit's scripts: the still stands 1.2 s, and the page's load
+  // (the sample's pictures, the fonts) can take longer than that, so a sampler started after `goto` misses flights
+  await page.addInitScript(() => {
+    ;(window as unknown as { playsOn: unknown }).playsOn = new Promise<PlaysOn>(
+      (resolve) => {
         const ids = new WeakMap<Element, number>()
         interface F {
           src: string
@@ -419,7 +420,14 @@ test('BM03 plays on: each photo flies 520 ms from the sheet to its frame, the co
           requestAnimationFrame(tick)
         }
         requestAnimationFrame(tick)
-      }),
+      },
+    )
+  })
+  await page.goto(
+    `${NEXT}#/full/${SLUG}?scenario=${encodeURIComponent('Into the book')}`,
+  )
+  const got = await page.evaluate(
+    () => (window as unknown as { playsOn: Promise<PlaysOn> }).playsOn,
   )
   await expectBookMade(page)
   const shadow = await lifted(page)
@@ -493,6 +501,10 @@ test('BM03 plays on: each photo flies 520 ms from the sheet to its frame, the co
 test('BM02 Sorting plays on into the flight: from 0 of 38 placed with `Laying out 26 pages`, the flight takes cells × step + 620 ms (≈ 2.1 s)', async ({
   page,
 }) => {
+  // on a CPU twice as slow, as a busy runner is: the flight keeps its length however long the page's frames take
+  // (a book committed behind them, or a clock started before the flight's commit ends, is 60–80 ms off here)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 2 })
   await open(page, 'Sorting', false)
   const got = await page.evaluate(
     () =>
@@ -502,7 +514,9 @@ test('BM02 Sorting plays on into the flight: from 0 of 38 placed with `Laying ou
         status: string
         count: string
       }>((resolve) => {
-        // the moments the DOM changes: the flight's phase set, the sheet gone (the book's commit)
+        // the moments the DOM changes: the flight's phase set, the sheet gone. Each is seen at the end of its commit's
+        // task: the flight's mounts the whole book (tens of ms under load), the sheet's end only takes the sheet
+        // away, so the kit times the flight from its commit's end and takes the sheet away in the timer's task
         let start = -1
         let statusText = ''
         let countText = ''
@@ -545,17 +559,21 @@ test('BM03 a key in flight shows the whole book at once', async ({ page }) => {
   await expectBookMade(page)
 })
 
-/** Per animation frame until the making ends: each sheet photo's and cell's transform, the fade's two opacities. */
-const sampleReduced = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<{
-        transforms: Record<string, string[]>
-        sheet: number[]
-        book: number[]
-        flights: number
-        fades: number[]
-      }>((resolve) => {
+interface Reduced {
+  transforms: Record<string, string[]>
+  sheet: number[]
+  book: number[]
+  flights: number
+  fades: number[]
+}
+
+/** Per animation frame until the making ends: each sheet photo's and cell's transform, the fade's two opacities.
+ *  The sampling starts with the document, before the kit's scripts: the sheet stands 1.2 s, and the page's load (the
+ *  sample's pictures, the fonts) can take longer, so a sampler started after `goto` can miss the whole fade. */
+async function sampleReduced(page: Page, scenario: string): Promise<Reduced> {
+  await page.addInitScript(() => {
+    ;(window as unknown as { reduced: unknown }).reduced = new Promise<Reduced>(
+      (resolve) => {
         const transforms: Record<string, string[]> = {}
         const sheet: number[] = []
         const book: number[] = []
@@ -596,10 +614,18 @@ const sampleReduced = (page: Page) =>
           requestAnimationFrame(tick)
         }
         requestAnimationFrame(tick)
-      }),
+      },
+    )
+  })
+  await page.goto(
+    `${NEXT}#/full/${SLUG}?scenario=${encodeURIComponent(scenario)}`,
   )
+  return page.evaluate(
+    () => (window as unknown as { reduced: Promise<Reduced> }).reduced,
+  )
+}
 
-function expectReduced(got: Awaited<ReturnType<typeof sampleReduced>>) {
+function expectReduced(got: Reduced) {
   // nothing flies and nothing changes its transform
   expect(got.flights).toBe(0)
   expect(Object.keys(got.transforms).length).toBeGreaterThan(91 + CELLS)
@@ -637,12 +663,7 @@ test('BM04 Reduced motion (`?hold=1`): the sorted sheet over the whole book, whi
 test('BM04 plays on: no flight and no transform changes, a 240 ms cross-fade, then the whole book', async ({
   page,
 }) => {
-  // the sampling starts as the page loads: the sheet stands 1.2 s, and the whole book's 59 cells (13 before) can
-  // take the fonts' wait of `open` past it
-  await page.goto(
-    `${NEXT}#/full/${SLUG}?scenario=${encodeURIComponent('Reduced motion')}`,
-  )
-  expectReduced(await sampleReduced(page))
+  expectReduced(await sampleReduced(page, 'Reduced motion'))
   await expectBookMade(page)
 })
 
@@ -650,9 +671,6 @@ test('the system’s reduced motion: Into the book takes the reduced path', asyn
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto(
-    `${NEXT}#/full/${SLUG}?scenario=${encodeURIComponent('Into the book')}`,
-  )
-  expectReduced(await sampleReduced(page))
+  expectReduced(await sampleReduced(page, 'Into the book'))
   await expectBookMade(page)
 })

@@ -106,13 +106,20 @@ test('the tray names each photo by its file name, before and after a reload', as
     .toBe(0)
 
   expect(await labels(page)).toEqual(before)
-  // the names the session keeps (the Photo panel's, the making's) are file names too, never an asset id
-  const kept = await page.evaluate(() => {
-    const a = window.__photobooksProject as unknown as {
-      getBookStoreSnapshot: () => { sessionMeta: Map<string, { name: string }> }
-    }
-    return [...a.getBookStoreSnapshot().sessionMeta.values()].map((m) => m.name)
-  })
-  expect(kept.sort()).toEqual(NAMES)
+  // the names the session keeps (the Photo panel's, the making's) are file names too, never an asset id.
+  // The rescan (its worker only fetched above; the cached thumbs already decoded) writes them into the
+  // store in chunks after it walks the folder, so the read waits for that write instead of catching it halfway.
+  const kept = () =>
+    page.evaluate(() => {
+      const a = window.__photobooksProject as unknown as {
+        getBookStoreSnapshot: () => {
+          sessionMeta: Map<string, { name: string }>
+        }
+      }
+      return [...a.getBookStoreSnapshot().sessionMeta.values()]
+        .map((m) => m.name)
+        .sort()
+    })
+  await expect.poll(kept).toEqual(NAMES)
   expect(await firstTip(page)).toBe('IMG_1001.jpg')
 })

@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryDerivedCache, setDerivedCacheForTests } from '../assets'
-import { resetAssetPool, runImportBatch } from './assetPool'
+import {
+  getPendingRetryAssetIdsForTests,
+  getQueuedDecodeAssetIds,
+  processAsset,
+  resetAssetPool,
+  runImportBatch,
+  setVisibleAssetIds,
+} from './assetPool'
 import {
   bindAssetScope,
   noteAssetScope,
@@ -10,13 +17,18 @@ import {
 } from './assetSources'
 import { mockWorkerSuccess } from './photo.test-helpers'
 import {
-  TIER_CACHE_CAPACITY,
+  LARGEST_WINDOW,
+  TIER_CACHE_BYTES,
+  screenTierBytes,
   cancelTier,
+  getTierCacheBytesForTests,
+  setTierCacheByteBudgetForTests,
   getTierUrl,
   putCachedTierForHash,
   requestTier,
   resetTierCache,
   seedWorkingPreview,
+  setThumbStoredListener,
   dualThumbCacheKey,
   selectTierEncodeBuffers,
   shouldSeedThumbFromDual,
@@ -33,8 +45,12 @@ function jpeg(name: string): File {
   return new File([new Uint8Array([1])], name, { type: 'image/jpeg' })
 }
 
+/** A byte budget for the tests: their pictures are 1 byte each, so it holds this many. */
+const TEST_BUDGET = 48
+
 describe('tierCache', () => {
   afterEach(() => {
+    setTierCacheByteBudgetForTests()
     resetTierCache()
     resetAssetSources()
     resetAssetPool()
@@ -43,7 +59,18 @@ describe('tierCache', () => {
     vi.restoreAllMocks()
   })
 
-  it('publishes one object url per frame and revokes the oldest past capacity', async () => {
+  it('keeps one screen of the largest window twice, in bytes', () => {
+    expect(LARGEST_WINDOW).toEqual({ width: 2560, height: 1300, dpr: 1.5 })
+    // 3840 × 1950 device px, 2 bytes each, twice
+    expect(TIER_CACHE_BYTES).toBe(2 * 3840 * 1950 * 2)
+    expect(TIER_CACHE_BYTES).toBe(29_952_000)
+    expect(screenTierBytes({ width: 100, height: 50, dpr: 2 }, 3)).toBe(
+      3 * 200 * 100 * 2,
+    )
+  })
+
+  it('publishes one object url per frame and revokes the oldest past the byte budget', async () => {
+    setTierCacheByteBudgetForTests(TEST_BUDGET)
     const callbacks: FrameRequestCallback[] = []
     vi.stubGlobal(
       'requestAnimationFrame',
@@ -74,7 +101,7 @@ describe('tierCache', () => {
       previewMimeType: 'image/jpeg',
     })
 
-    const count = TIER_CACHE_CAPACITY + 1
+    const count = TEST_BUDGET + 1
     for (let index = 0; index < count; index += 1) {
       const assetId = `asset-${String(index)}`
       retainAssetSource(assetId, jpeg(`${assetId}.jpg`))
@@ -95,6 +122,128 @@ describe('tierCache', () => {
     )
     expect(revoke).toHaveBeenCalled()
     expect(created).toBe(count)
+  })
+
+  it('never throws out a tier a reader holds for ones nobody does; lets it go once it is let go', async () => {
+    setTierCacheByteBudgetForTests(2)
+    const callbacks: FrameRequestCallback[] = []
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        callbacks.push(cb)
+        return callbacks.length
+      },
+    )
+    let created = 0
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      created += 1
+      return `blob:held-${String(created)}`
+    })
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    mockWorkerSuccess({
+      ok: true,
+      name: 'a.jpg',
+      mimeType: 'image/jpeg',
+      byteLength: 1,
+      width: 2,
+      height: 2,
+      correctedWidth: 2,
+      correctedHeight: 2,
+      orientation: 1,
+      previewBuffer: new Uint8Array([1]).buffer,
+      previewMimeType: 'image/jpeg',
+    })
+    const settle = async () => {
+      for (let step = 0; step < 12; step += 1) {
+        await Promise.resolve()
+        for (const callback of callbacks.splice(0)) {
+          callback(0)
+        }
+      }
+    }
+    retainAssetSource('held', jpeg('held.jpg'))
+    const release = subscribeTier('held', 1280, () => undefined)
+    requestTier('held', 1280)
+    await settle()
+    expect(getTierUrl('held', 1280)).toBe('blob:held-1')
+    for (let index = 0; index < 4; index += 1) {
+      const assetId = `free-${String(index)}`
+      retainAssetSource(assetId, jpeg(`${assetId}.jpg`))
+      requestTier(assetId, 1280)
+      await settle()
+    }
+    // the held one is the oldest, yet it stays; the free ones past the budget left
+    expect(getTierUrl('held', 1280)).toBe('blob:held-1')
+    expect(getTierUrl('free-0', 1280)).toBeUndefined()
+    expect(getTierUrl('free-3', 1280)).toBe('blob:held-5')
+    expect(getTierCacheBytesForTests().urls).toBe(2)
+    // let go under a smaller budget: the cache trims after the task, with nothing new stored
+    setTierCacheByteBudgetForTests(1)
+    release()
+    expect(getTierUrl('held', 1280)).toBe('blob:held-1')
+    await Promise.resolve()
+    expect(getTierUrl('held', 1280)).toBeUndefined()
+    expect(getTierCacheBytesForTests().urls).toBe(1)
+  })
+
+  it('a tier of a book left is not held by a reader of an equal photo id in the open one', async () => {
+    setTierCacheByteBudgetForTests(2)
+    const callbacks: FrameRequestCallback[] = []
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        callbacks.push(cb)
+        return callbacks.length
+      },
+    )
+    let created = 0
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      created += 1
+      return `blob:scope-${String(created)}`
+    })
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    mockWorkerSuccess({
+      ok: true,
+      name: 'a.jpg',
+      mimeType: 'image/jpeg',
+      byteLength: 1,
+      width: 2,
+      height: 2,
+      correctedWidth: 2,
+      correctedHeight: 2,
+      orientation: 1,
+      previewBuffer: new Uint8Array([1]).buffer,
+      previewMimeType: 'image/jpeg',
+    })
+    const settle = async () => {
+      for (let step = 0; step < 12; step += 1) {
+        await Promise.resolve()
+        for (const callback of callbacks.splice(0)) {
+          callback(0)
+        }
+      }
+    }
+    let scope = 'book-a'
+    bindAssetScope(() => scope)
+    noteAssetScope()
+    const release = subscribeTier('x', 1280, () => undefined)
+    retainAssetSource('x', jpeg('x.jpg'))
+    requestTier('x', 1280)
+    await settle()
+    expect(getTierUrl('x', 1280)).toBe('blob:scope-1')
+    scope = 'book-b'
+    noteAssetScope()
+    await settle()
+    for (const id of ['y', 'z']) {
+      retainAssetSource(id, jpeg(`${id}.jpg`))
+      requestTier(id, 1280)
+      await settle()
+    }
+    // book a's `x` went for book b's free ones, though a reader of `x` listens
+    scope = 'book-a'
+    noteAssetScope()
+    expect(getTierUrl('x', 1280)).toBeUndefined()
+    release()
   })
 
   it('does not enqueue a second job for the same asset and tier', async () => {
@@ -377,6 +526,54 @@ describe('tierCache', () => {
     expect(getTierUrl('a', 320)).toBeUndefined()
   })
 
+  it('a tier job dropped as its photo leaves view is not run again when it comes back (book-pictures-stay)', async () => {
+    // two cores: one decode worker, so the tier job waits behind the photo it decodes; nothing is answered
+    Object.defineProperty(navigator, 'hardwareConcurrency', {
+      configurable: true,
+      value: 2,
+    })
+    const posted: { name: string; maxEdge: number | undefined }[] = []
+    class HeldWorker {
+      addEventListener(): void {
+        // never answers: the jobs stay where they are
+      }
+      removeEventListener(): void {
+        // nothing was listened to
+      }
+      postMessage(data: { file: File; maxEdge?: number }): void {
+        posted.push({ name: data.file.name, maxEdge: data.maxEdge })
+      }
+      terminate(): void {
+        // nothing runs
+      }
+    }
+    vi.stubGlobal('Worker', HeldWorker)
+    try {
+      setVisibleAssetIds(['busy', 'sharp'])
+      retainAssetSource('sharp', jpeg('sharp.jpg'))
+      void processAsset({
+        assetId: 'busy',
+        file: jpeg('busy.jpg'),
+        priority: 'visible',
+      }).catch(() => undefined)
+      requestTier('sharp', WORKING_PREVIEW_EDGE)
+      await vi.waitFor(() => {
+        expect(getQueuedDecodeAssetIds()).toContain('sharp')
+      })
+      // the cell scrolls away: its queued job is dropped, and the tier's readers own any next ask
+      setVisibleAssetIds(['busy'])
+      expect(getQueuedDecodeAssetIds()).not.toContain('sharp')
+      expect(getPendingRetryAssetIdsForTests()).toEqual([])
+      // back in view with no reader asking: no 1280 encode runs for nobody
+      setVisibleAssetIds(['busy', 'sharp'])
+      await Promise.resolve()
+      expect(getQueuedDecodeAssetIds()).not.toContain('sharp')
+      expect(posted.map((p) => p.name)).toEqual(['busy.jpg'])
+    } finally {
+      Reflect.deleteProperty(navigator, 'hardwareConcurrency')
+    }
+  })
+
   it('reset notifies subscribers and aborts an in-flight tier', () => {
     vi.stubGlobal(
       'Worker',
@@ -457,7 +654,8 @@ describe('tierCache', () => {
     expect(new Uint8Array(stored.value.bytes)).toEqual(new Uint8Array([6]))
   })
 
-  it('keeps at most TIER_CACHE_CAPACITY tier buffers and re-produces an evicted one', async () => {
+  it('keeps tier buffers up to the byte budget and re-produces an evicted one', async () => {
+    setTierCacheByteBudgetForTests(TEST_BUDGET)
     const callbacks: FrameRequestCallback[] = []
     vi.stubGlobal(
       'requestAnimationFrame',
@@ -473,7 +671,7 @@ describe('tierCache', () => {
     const hashFor = (index: number): string =>
       index.toString(16).padStart(64, '0')
     const preset = tierPresetId(WORKING_PREVIEW_EDGE)
-    const count = TIER_CACHE_CAPACITY + 2
+    const count = TEST_BUDGET + 2
     for (let index = 0; index < count; index += 1) {
       await seedWorkingPreview(
         `asset-${String(index)}`,
@@ -489,7 +687,8 @@ describe('tierCache', () => {
         retained += 1
       }
     }
-    expect(retained).toBe(TIER_CACHE_CAPACITY)
+    expect(retained).toBe(TEST_BUDGET)
+    expect(getTierCacheBytesForTests().kept).toBe(TEST_BUDGET)
     expect((await cache.get(hashFor(0), preset)).ok).toBe(false)
     expect((await cache.get(hashFor(1), preset)).ok).toBe(false)
     expect((await cache.get(hashFor(count - 1), preset)).ok).toBe(true)
@@ -794,6 +993,8 @@ describe('tierCache', () => {
     }
     vi.stubGlobal('Worker', EmptyThumbWorker)
     retainAssetSource('empty-thumb', jpeg('e.jpg'))
+    const told = vi.fn()
+    setThumbStoredListener(told)
     requestTier('empty-thumb', WORKING_PREVIEW_EDGE, SAMPLE_HASH)
     for (let step = 0; step < 20; step += 1) {
       await Promise.resolve()
@@ -804,6 +1005,9 @@ describe('tierCache', () => {
     }
     const thumb = await cache.get(SAMPLE_HASH, 'thumb')
     expect(thumb.ok).toBe(false)
+    // no thumb stored: the thumb cache hears nothing
+    expect(told).not.toHaveBeenCalled()
+    setThumbStoredListener(undefined)
     const working = await cache.get(
       SAMPLE_HASH,
       tierPresetId(WORKING_PREVIEW_EDGE),
@@ -975,6 +1179,13 @@ describe('tierCache', () => {
     }
     vi.stubGlobal('Worker', DualWorker)
     retainAssetSource('work', jpeg('w.jpg'))
+    // the thumb cache hears of the thumb as its write starts (book-pictures-stay)
+    const told: { assetId: string; key: string; stored: boolean }[] = []
+    setThumbStoredListener((assetId, key) => {
+      void cache.has(key, 'thumb').then((stored) => {
+        told.push({ assetId, key, stored })
+      })
+    })
 
     requestTier('work', WORKING_PREVIEW_EDGE, SAMPLE_HASH)
     for (let step = 0; step < 20; step += 1) {
@@ -988,6 +1199,8 @@ describe('tierCache', () => {
     expect(posts[0]?.dualTiers).toBe(true)
     expect(posts[0]?.maxEdge).toBe(WORKING_PREVIEW_EDGE)
     expect(getTierUrl('work', WORKING_PREVIEW_EDGE)).toBe('blob:working')
+    expect(told).toEqual([{ assetId: 'work', key: SAMPLE_HASH, stored: false }])
+    setThumbStoredListener(undefined)
     const thumb = await cache.get(SAMPLE_HASH, 'thumb')
     expect(thumb.ok).toBe(true)
     assert.equal(thumb.ok, true)

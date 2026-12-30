@@ -64,11 +64,66 @@ export interface PictureProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 
   "data-force"?: "mid"
 }
 
+/** The app decoded `src` itself (a detached `Image`) before it hands it out: the picture is there, so a place
+ *  swapped to it keeps the picture it showed under it until its own `<img>` has drawn it, and never fades. */
+export function noteDecoded(src: string): void {
+  note(src, "there")
+}
+
 /** The address each `<img>` was first committed with while asked (`Picture`'s ref): the "complete before the first
  *  paint" check runs once per element and address. */
 const checked = new WeakMap<HTMLImageElement, string>()
 
 const join = (base: string, extra: string | undefined) => (extra ? `${base} ${extra}` : base)
+
+/* `last`: the picture this place showed (there) before a swap to an address already there. `pending`: such a
+   picture, or a narrower file, lies under a picture there until this place's `<img>` has drawn it (complete in its
+   ref, or its `load`): the browser may give the element its own copy of an already decoded file a frame later
+   (Chromium 161), and that frame would show the ground. A swap to a picture still on its way keeps the fade over the
+   narrower file (Spec 2.2). Only a pending place sets state when it draws, so a place at rest renders once. */
+interface Shown {
+  src: string
+  still: boolean
+  faded: boolean
+  pending: boolean
+  last: string | undefined
+  /** The main `<img>`'s key. On a swap with `last` the element that drew it stays (it keeps its picture; a new
+   *  element may get its own copy a frame late) and lies under under `lastKey`; the new address gets the other key. */
+  key: "p" | "n"
+  lastKey: "p" | "n"
+}
+
+interface Seen {
+  state: Arrival | undefined
+  underText: string
+  /** The store's state of the address shown before, while a swap renders. */
+  beforeState: string
+}
+
+function shownOf(src: string, seen: Seen, before: Shown | undefined): Shown {
+  const there = seen.state === "there"
+  const fresh = { src, still: there || !fades(), faded: false }
+  const key = before?.key ?? "p"
+  if (there && before && seen.beforeState === "there") {
+    // the element that drew the picture before stays, under it
+    return { ...fresh, pending: true, last: before.src, key: key === "p" ? "n" : "p", lastKey: key }
+  }
+  const last = there ? before?.last : undefined
+  return {
+    ...fresh,
+    pending: there && (last !== undefined || seen.underText !== ""),
+    last,
+    key,
+    lastKey: before?.lastKey ?? "n",
+  }
+}
+
+/** What lies under the main picture: nothing once it is there, settled and drawn; else the narrower file, or the
+ *  picture this place showed before (never under a failed one). */
+const belowOf = (pic: Arrival | "wait", cur: Shown, underText: string): string | undefined =>
+  pic === "there" && (cur.still || cur.faded) && !cur.pending
+    ? undefined
+    : underText || (pic === "failed" ? undefined : cur.last)
 
 /** The `<img class="pk-pic">` of a place (Spec 2.2): `data-pic` `wait` / `there` / `failed`; it fades in over
  *  `--t-move` when its picture arrives, except a picture there at the first paint (`data-still`), or when `fades()`
@@ -79,17 +134,23 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
   const rule = useContext(HoldContext)
   /* Every value of the store is read through the snapshot: the kit's React compiler memoizes a render's plain calls
      by their arguments. */
-  const snap = useSyncExternalStore(subscribe, () =>
-    [stateOf(src) ?? "", round(), under(src) ?? "", holdOf(src, rule) ?? ""].join("\n"),
+  const [shown, setShown] = useState<Shown>(() =>
+    shownOf(src, { state: stateOf(src), underText: under(src) ?? "", beforeState: "" }, undefined),
   )
-  const [stateText = "", roundText, underText = "", heldText = ""] = snap.split("\n")
+  const snap = useSyncExternalStore(subscribe, () =>
+    [stateOf(src) ?? "", round(), under(src) ?? "", holdOf(src, rule) ?? "", stateOf(shown.src) ?? ""].join("\n"),
+  )
+  const [stateText = "", roundText, underText = "", heldText = "", beforeState = ""] = snap.split("\n")
   const state = stateText === "" ? undefined : (stateText as Arrival)
   const held = heldText === "" ? undefined : (heldText as "late" | "fail")
-  const [shown, setShown] = useState(() => ({ src, still: state === "there" || !fades(), faded: false }))
   let cur = shown
   if (shown.src !== src) {
-    cur = { src, still: state === "there" || !fades(), faded: false }
+    cur = shownOf(src, { state, underText, beforeState }, shown)
     setShown(cur)
+  }
+  const pending = cur.pending
+  const drew = () => {
+    if (pending) setShown((s) => (s.src === src && s.pending ? { ...s, pending: false } : s))
   }
 
   useEffect(() => {
@@ -100,7 +161,7 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
   const late = held === "late"
   const pic = late ? "wait" : state === "there" ? "there" : state === "failed" ? "failed" : "wait"
   const asked = !late && held !== "fail" && state !== "failed"
-  const below = pic === "there" && (cur.still || cur.faded) ? undefined : underText || undefined
+  const below = belowOf(pic, cur, underText)
   const main = useRef<HTMLImageElement | null>(null)
 
   /* A picture there whose fade never runs or is cancelled ends its fade, so the narrower file leaves (Spec 2.2: a
@@ -139,8 +200,10 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
     main.current = el
     if (!el || !asked || checked.get(el) === src) return
     checked.set(el, src)
+    const complete = el.complete && el.naturalWidth > 0
+    if (complete) drew()
     if (el.dataset.pic === "there") return
-    if (el.complete && el.naturalWidth > 0) {
+    if (complete) {
       el.dataset.pic = "there"
       el.dataset.still = ""
       setShown((s) => (s.src === src && !s.still ? { ...s, still: true } : s))
@@ -152,6 +215,7 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
     <>
       {below ? (
         <img
+          key={below === cur.last ? cur.lastKey : "u"}
           className={join("pk-pic pk-pic-under", className)}
           style={style}
           src={below}
@@ -162,7 +226,7 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
         />
       ) : null}
       <img
-        key={state === "failed" ? `f${roundText}` : "p"}
+        key={state === "failed" ? `f${roundText}` : cur.key}
         {...rest}
         data-force={rest["data-force"] ?? rule?.force}
         ref={ref}
@@ -173,6 +237,7 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
         data-still={cur.still ? "" : undefined}
         data-over={below ? "" : undefined}
         onLoad={(e) => {
+          drew()
           note(src, "there")
           onLoad?.(e)
         }}

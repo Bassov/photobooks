@@ -184,7 +184,7 @@ The File System Access adapter SHALL perform parse, validate, and migrate of sto
 
 ### Requirement: A book's photo list in its own file is read and joined
 
-A `book.json` (version 11) MAY carry `photoList: { count }`: its full tray is then in `books/<bookId>/photos.json` (`{ version: 1, bookId, gallery, assets }`). Without the field the book is complete and any `photos.json` MUST be ignored. With it, load MUST join the list in the worker before validation: the list's order first, then tray photos only `book.json` has; for a photo in both the `book.json` record wins; a list photo named in `removedPhotos` is left out unless `book.json` has it. The list is checked row by row on its own: a row with no valid asset record is dropped, and a list that is missing, not JSON, of another version or another book opens the book with the photos `book.json` has. A list read that fails (permission, disk) MUST fail the load like a failed `book.json` read. The book list does not read `photos.json`; saving writes the whole tray to `book.json` without `photoList`.
+A `book.json` (version 11) MAY carry `photoList: { count }`: its full tray is then in `books/<bookId>/photos.json` (`{ version: 1, bookId, gallery, assets }`). Without the field the book is complete and any `photos.json` MUST be ignored. With it, load MUST join the list in the worker before validation: the list's order first, then tray photos only `book.json` has; for a photo in both the `book.json` record wins; a list photo named in `removedPhotos` is left out unless `book.json` has it. The list is checked row by row on its own: a row with no valid asset record is dropped, and a list that is missing, not JSON, of another version or another book opens the book with the photos `book.json` has. A list read that fails (permission, disk) MUST fail the load like a failed `book.json` read. The book list does not read `photos.json`.
 
 #### Scenario: A split book opens with its full tray
 
@@ -201,6 +201,54 @@ A `book.json` (version 11) MAY carry `photoList: { count }`: its full tray is th
 - **WHEN** `book.json` has `photoList` and reading `photos.json` fails with an error other than not-found
 - **THEN** load fails with that error and nothing is written
 
+### Requirement: A book is saved as a small book.json and its photo list
+
+The FSA adapter's `saveBook` / `createBook` SHALL write `photos.json` (the whole tray) first and `book.json` second: a whole version 11 book with only the photos it uses and `photoList: { count }`. Both are serialised before either opens; a failed list write MUST fail the save with `book.json` untouched. Both adapters SHALL return the book they were given.
+
+#### Scenario: A failed list write loses nothing
+
+- **WHEN** a save with a changed tray fails while writing `photos.json`
+- **THEN** the save fails, `book.json` and `photos.json` are as before, and a reopen returns the previous book
+
+### Requirement: The photo list is written only when the tray changed
+
+`saveBook` SHALL write `photos.json` only when the book's `gallery` or `assets` is another object than at that adapter's last load of a `book.json` with `photoList` (list joined or lost) or its last finished write of the book. A book loaded from a `book.json` without `photoList` (an old library) MUST be split at its first save and never on open; `createBook` always writes both files.
+
+#### Scenario: A page edit leaves the list alone
+
+- **WHEN** a book with 8,333 tray photos is loaded and saved after a crop change on a page
+- **THEN** only `book.json` is opened and written, under 100 KB, and a reopen returns the edited book with its full tray
+
+#### Scenario: A lost list is not overwritten by a shorter one
+
+- **WHEN** a book whose list was lost on open is saved with the same tray
+- **THEN** `photos.json` is not written; a save after the tray changed writes that tray
+
+#### Scenario: A tray photo the list does not hold stays in book.json
+
+- **WHEN** a book opened with its list lost, unreadable as a list, or without a row for a tray photo is saved with the same tray, after that photo was taken off its page
+- **THEN** `book.json` keeps that photo in `gallery` and `assets` until the list is written, so a reopen still has it in the tray
+
+#### Scenario: An older list does not hold a photo whose record changed
+
+- **WHEN** `photos.json` is older than `book.json` (a lagging sync) and has another record for a page photo, and that photo is taken off its page and the book saved with the same tray
+- **THEN** the list row does not count as holding the photo (a row holds it only when `book.json` has no record for that id or the same record), so `book.json` keeps the newer record and a reopen has it
+
+#### Scenario: A failed book.json write keeps the list alone on retry
+
+- **WHEN** a save that does not write `photos.json` fails while writing `book.json`, and the same book is saved again
+- **THEN** the retry does not write `photos.json` either
+
+#### Scenario: The twin of a removed file stays in the tray
+
+- **WHEN** one of two tray photos of the same file is removed and the book is saved and reopened
+- **THEN** the other photo is still in the tray (`book.json` keeps tray photos that match a `removedPhotos` row)
+
+#### Scenario: An old library is split at its first save
+
+- **WHEN** a book from a `book.json` without `photoList` is opened and then saved
+- **THEN** the open writes nothing, the save writes `photos.json` then a small `book.json`, and a reopen returns the same book
+
 ### Requirement: A lost photo list is said on open
 
 When `book.json` has `photoList` and the list is missing, not JSON, of another version or of another book, the load SHALL mark the book (worker reply `listLost: true`, kept on the main thread's book), and the editor SHALL open it with one line on the table's status line: "The photo list could not be read. Photos on your pages are safe." (it takes the place of the open's `Book restored…` sentence). A book without `photoList`, or whose list was read, SHALL open without it.
@@ -212,7 +260,7 @@ When `book.json` has `photoList` and the list is missing, not JSON, of another v
 
 ### Requirement: Book serialization cost is benchmarked
 
-The system SHALL include a vitest bench that serializes a 1000-asset book (same scale as the large-book core fixture) and records a time budget for that serialization. The bench MUST fail when the budget is exceeded.
+The system SHALL include a vitest bench that serializes a 1000-asset book (same scale as the large-book core fixture) and records a time budget for that serialization. The bench MUST fail when the budget is exceeded. It SHALL also bench a page-edit save of a book with 8,333 tray photos: the whole book (the single-file save) against the small `book.json`, and MUST fail when the small file is 100 KB or more.
 
 #### Scenario: Serialize 1000-asset book within budget
 
@@ -230,7 +278,7 @@ The system SHALL write an exported PDF to `<library folder>/exports/<name>`, cre
 
 ### Requirement: Reads survive an overlapping write
 
-A library folder file read (`library.json`, `book.json`, `published.json`) that overlaps a write to the same file (autosave, a settings commit, a second tab) SHALL return the whole old or whole new content, not fail with `NotReadableError`; it fails only when the file keeps changing across 4 reads.
+A library folder file read (`library.json`, `book.json`, `photos.json`, `published.json`) that overlaps a write to the same file (autosave, a settings commit, a second tab) SHALL return the whole old or whole new content, not fail with `NotReadableError`; it fails only when the file keeps changing across 4 reads.
 
 #### Scenario: Write commits between snapshot and read
 
