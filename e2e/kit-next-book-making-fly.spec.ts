@@ -501,6 +501,10 @@ test('BM03 plays on: each photo flies 520 ms from the sheet to its frame, the co
 test('BM02 Sorting plays on into the flight: from 0 of 38 placed with `Laying out 26 pages`, the flight takes cells × step + 620 ms (≈ 2.1 s)', async ({
   page,
 }) => {
+  // on a CPU twice as slow, as a busy runner is: the flight keeps its length however long the page's frames take
+  // (a book committed behind them, or a clock started before the flight's commit ends, is 60–80 ms off here)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 2 })
   await open(page, 'Sorting', false)
   const got = await page.evaluate(
     () =>
