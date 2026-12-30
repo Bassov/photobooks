@@ -45,7 +45,10 @@ jobs:
       - name: Mutation summary
         if: always()
         id: summary
+        # Why the gate passed or failed, at the end of the log: score vs the
+        # break, Survived / NoCoverage by file:line, or the initial-run failure.
         run: |
+          node scripts/stryker-diff-summary.mjs
           if [ ! -f reports/mutation/mutation.json ]; then
             echo "has_report=false" >> "$GITHUB_OUTPUT"
             echo "No mutation report (empty mutate set or early exit)." >> "$GITHUB_STEP_SUMMARY"
