@@ -244,7 +244,11 @@ export function createFsaLibraryStorage(
         if (!(await bookDirectoryExists(root, book.id))) {
           return failure('not-found')
         }
-        await writeSplitBook(root, book, !listIsCurrent(book))
+        const withList = !listIsCurrent(book)
+        // A write that fails on the way may have replaced the list: until
+        // both files are written, no tray is known to be in it.
+        listed.delete(book.id)
+        await writeSplitBook(root, book, withList)
         noteListed(book)
         return success(book)
       })

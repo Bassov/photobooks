@@ -204,4 +204,21 @@ describe('the two files: a failed write of either loses nothing', () => {
     const saved = await storage.loadBook(book.id)
     expect(saved.ok && saved.value).toEqual(next)
   })
+
+  it('after a book.json write that failed behind a new list, an undo to the old tray writes that tray again', async () => {
+    const { spy, storage, fileText } = harness()
+    const { book, next } = trayAndPage()
+    await storage.createBook(book)
+    const listBefore = await fileText(book.id, PHOTOS_JSON)
+    spy.failWrite = BOOK_JSON
+    await expect(storage.saveBook(next)).rejects.toThrow('disk full')
+    expect(await fileText(book.id, PHOTOS_JSON)).not.toBe(listBefore)
+
+    // undo: the very objects of the last good save
+    spy.failWrite = null
+    expect((await storage.saveBook(book)).ok).toBe(true)
+    expect(await fileText(book.id, PHOTOS_JSON)).toBe(listBefore)
+    const reopened = await storage.loadBook(book.id)
+    expect(reopened.ok && reopened.value).toEqual(book)
+  })
 })

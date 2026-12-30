@@ -1,5 +1,8 @@
 import { serializeBook, type Asset, type Book } from '../core'
+import type { TestContext } from 'vitest'
+
 import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
+import { smallBookJson } from './photoList'
 
 /** A tray photo as a folder read stores it (about 300 bytes in JSON). */
 export function trayPhoto(i: number): Asset {
@@ -57,6 +60,33 @@ const pick = (assets: Book['assets'], ids: Iterable<string>) =>
       return asset === undefined ? [] : [[id, asset] as const]
     }),
   )
+
+/*
+ * `serialize.bench.ts`: a page edit of a book with 8,333 tray photos (120 on
+ * pages). Before photo-list-write the save wrote the whole book
+ * (`serializeBook`, about 2.6 MB); after, it writes the small `book.json`
+ * and leaves `photos.json` alone while the tray is the same. Fails when the
+ * small file reaches 100 KB.
+ */
+const PAGE_EDIT_BYTES = 100_000
+
+export async function benchPageEditSave({
+  bench,
+}: Pick<TestContext, 'bench'>): Promise<void> {
+  const big = bigTrayBook(8333, 120)
+  const small = JSON.stringify(smallBookJson(big)).length
+  if (small >= PAGE_EDIT_BYTES) {
+    throw new Error(
+      `small book.json ${String(small)} B >= ${String(PAGE_EDIT_BYTES)} B`,
+    )
+  }
+  await bench('before: whole book.json, 8,333 photos', () => {
+    JSON.stringify(serializeBook(big))
+  }).run()
+  await bench('after: small book.json, 8,333 photos', () => {
+    JSON.stringify(smallBookJson(big))
+  }).run()
+}
 
 /**
  * The two files of the split shape (the accepted design's slice A, which
