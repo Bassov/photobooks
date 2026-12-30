@@ -46,7 +46,7 @@
     "test:lhci": "ts-rig-ci with-playwright-env pnpm build && pnpm assert:dist-clean && ts-rig-ci with-playwright-env lhci autorun --config=lighthouserc.cjs",
     "pdf:pages": "node scripts/pdf-pages.mjs",
     "stryker": "stryker run",
-    "stryker:diff": "STRYKER_PR_SCOPE=risky ts-rig-check --run stryker-diff -- ts-rig-gate stryker-diff",
+    "stryker:diff": "rm -f reports/mutation/mutation.json; STRYKER_PR_SCOPE=risky ts-rig-check --run stryker-diff -- ts-rig-gate stryker-diff >/dev/null; node scripts/stryker-diff-summary.mjs --gate-exit $?",
     "mutation-scope": "ts-rig-gate mutation-scope",
     "gate-values": "ts-rig-gate gate-values",
     "openspec-budget": "ts-rig-gate openspec-budget",
