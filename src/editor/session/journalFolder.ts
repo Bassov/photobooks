@@ -157,7 +157,7 @@ export function holdFolderInUse(id: string): void {
 }
 
 /** The folder names some page of this browser holds in use; null: not known (nothing may be dropped). */
-export async function foldersInUse(): Promise<ReadonlySet<string> | null> {
+async function foldersInUse(): Promise<ReadonlySet<string> | null> {
   const locks = webLocks()
   if (locks == null) {
     return new Set()
