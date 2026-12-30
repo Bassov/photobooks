@@ -34,10 +34,14 @@ import {
   setThumbViewportProvider,
   subscribeThumb,
   subscribeThumbPublishes,
+  warmThumb,
 } from './thumbCache'
+import * as missDecode from './thumbMissDecode'
 
 const SAMPLE_HASH =
   '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+const OTHER_HASH =
+  'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
 
 /** Minimal JPEG with SOF0 width=200 height=100. */
 function jpegLandscape200x100(): ArrayBuffer {
@@ -654,6 +658,49 @@ describe('thumbCache', () => {
     await Promise.resolve()
     expect(get).not.toHaveBeenCalled()
     expect(getThumbUrl('a1')).toBe('blob:hot-1')
+  })
+
+  it('warmThumb reads a stored thumb; a miss is not made from the file', async () => {
+    mockObjectUrls('warm')
+    const make = vi
+      .spyOn(missDecode, 'decodeThumbOnCacheMiss')
+      .mockResolvedValue({ buffer: bytes(7), mimeType: 'image/jpeg' })
+    const cache = createMemoryDerivedCache()
+    setDerivedCacheForTests(cache)
+    const get = vi.spyOn(cache, 'get')
+    await cache.put(SAMPLE_HASH, 'thumb', {
+      bytes: bytes(3, 4, 5),
+      mimeType: 'image/png',
+    })
+    warmThumb('stored', SAMPLE_HASH)
+    warmThumb('unstored', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(get).toHaveBeenCalledTimes(2)
+      expect(getThumbUrl('stored')).toBe('blob:warm-1')
+    })
+    await vi.waitFor(() => {
+      expect(getThumbCacheStatsForTests().pending).toBe(0)
+    })
+    expect(make).not.toHaveBeenCalled()
+    expect(getThumbUrl('unstored')).toBeUndefined()
+    // a later warm of a hot thumb reads nothing again
+    warmThumb('stored', SAMPLE_HASH)
+    await Promise.resolve()
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+
+  it('a tile that asks while a warm read waits makes its miss after all', async () => {
+    mockObjectUrls('asked')
+    const make = vi
+      .spyOn(missDecode, 'decodeThumbOnCacheMiss')
+      .mockResolvedValue({ buffer: bytes(7), mimeType: 'image/jpeg' })
+    setDerivedCacheForTests(createMemoryDerivedCache())
+    warmThumb('a1', OTHER_HASH)
+    ensureThumb('a1', OTHER_HASH)
+    await vi.waitFor(() => {
+      expect(getThumbUrl('a1')).toBe('blob:asked-1')
+    })
+    expect(make).toHaveBeenCalledTimes(1)
   })
 
   it('evicts least-recently-mounted thumbs past the byte budget and revokes them', () => {

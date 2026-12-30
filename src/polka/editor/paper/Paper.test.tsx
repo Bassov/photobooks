@@ -177,7 +177,7 @@ describe('Paper', () => {
     const visible = vi.spyOn(assetPool, 'setSpreadVisibleAssetIds')
     const release = vi.fn()
     const hold = vi.spyOn(holds, 'holdDisplayTiers').mockReturnValue(release)
-    const ensure = vi.spyOn(thumbs, 'ensureThumb')
+    const ensure = vi.spyOn(thumbs, 'warmThumb')
     const { rerender, unmount } = render(
       <Paper spreadId="pair" width={840} parts={PARTS} />,
     )

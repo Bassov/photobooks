@@ -119,6 +119,8 @@ interface HydrateRequest {
   controller: AbortController
   /** A tile was mounted when it asked; unmount before the read drops it. */
   mounted: boolean
+  /** A miss is made from the file (a tile asks); a warm ahead only reads what is stored (`warmThumb`). */
+  makeOnMiss: boolean
 }
 
 /** Waiting DerivedCache reads (insertion order); started ones leave. */
@@ -658,7 +660,7 @@ async function runHydrate(request: HydrateRequest): Promise<void> {
     const missed = await readCachedThumb(request)
     // The miss decode has its own queue; free the read slot first.
     releaseHydrateSlot(request)
-    if (missed) {
+    if (missed && request.makeOnMiss) {
       // Reset aborts `controller`, so a non-null result is still current.
       const decoded = await decodeThumbOnCacheMiss(assetId, controller.signal)
       if (decoded !== null) {
@@ -679,8 +681,35 @@ async function runHydrate(request: HydrateRequest): Promise<void> {
   }
 }
 
-/** Tile mount: touch a hot entry, else queue a DerivedCache read. */
+/** Tile mount: touch a hot entry, else queue a DerivedCache read (a miss is made from the file). */
 export function ensureThumb(assetId: string, cacheKey?: string): void {
+  queueThumb(assetId, cacheKey, true)
+}
+
+/**
+ * A warm ahead (the whole book's cells, book-pictures-stay): touch a hot entry, else queue a DerivedCache read; a
+ * miss is left to the tile that asks. Made here, its decode would write the file's real size over the recorded one
+ * and take the main thread for every photo of the book on a book edit (print-shop-switch gate).
+ */
+export function warmThumb(assetId: string, cacheKey?: string): void {
+  queueThumb(assetId, cacheKey, false)
+}
+
+/** A queued or started read of `assetId`, if any. */
+function pendingRead(assetId: string): HydrateRequest | undefined {
+  const queued = hydrateQueue.get(assetId)
+  if (queued !== undefined) return queued
+  for (const request of hydrateRunning) {
+    if (request.assetId === assetId) return request
+  }
+  return undefined
+}
+
+function queueThumb(
+  assetId: string,
+  cacheKey: string | undefined,
+  makeOnMiss: boolean,
+): void {
   const key = scopedAssetKey(assetId)
   const entry = entries.get(key)
   if (entry !== undefined) {
@@ -689,6 +718,9 @@ export function ensureThumb(assetId: string, cacheKey?: string): void {
     return
   }
   if (hydrateInflight.has(assetId) || hydrateQueue.has(assetId)) {
+    // a tile asks while a warm read waits or runs: its miss is made after all
+    const pending = makeOnMiss ? pendingRead(assetId) : undefined
+    if (pending !== undefined) pending.makeOnMiss = true
     return
   }
   if (cacheKey === undefined || cacheKey.length === 0) {
@@ -699,6 +731,7 @@ export function ensureThumb(assetId: string, cacheKey?: string): void {
     cacheKey,
     controller: new AbortController(),
     mounted: assetListeners.has(assetId),
+    makeOnMiss,
   })
   pumpHydrate()
 }

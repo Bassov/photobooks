@@ -384,7 +384,7 @@ describe('PlanHost', () => {
       })
     }
     withPhotos((id) => `${id}1`)
-    const ensure = vi.spyOn(thumbs, 'ensureThumb')
+    const ensure = vi.spyOn(thumbs, 'warmThumb')
     const { container } = render(<PlanHost />)
     const asked = () => new Set(ensure.mock.calls.map(([id]) => id))
     // cells 0–3 are drawn (cover, front endpaper, spreads a, b): the cells to 8 are warmed, spreads a–f

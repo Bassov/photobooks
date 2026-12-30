@@ -14,11 +14,7 @@ import {
 } from '../../editor/bookStore'
 import { getProblemRevisionSnapshot } from '../../editor/relink/hatch'
 import { subscribeRelink } from '../../editor/relink/statusStore'
-import {
-  ensureThumb,
-  getThumbUrl,
-  subscribeThumb,
-} from '../../editor/thumbCache'
+import { getThumbUrl, subscribeThumb, warmThumb } from '../../editor/thumbCache'
 import { useCachedCoverUrl } from '../../editor/useCachedCoverUrl'
 import { tryCacheKeyFromAsset } from '../../assets/cacheKey'
 import { type Book, spreadFrames } from '../../core'
@@ -227,7 +223,7 @@ function useWarmAhead(
         if (spread === undefined) continue
         for (const frame of spreadFrames(spread)) {
           if (frame.assetId !== undefined) {
-            ensureThumb(frame.assetId, getAssetCacheKey(frame.assetId))
+            warmThumb(frame.assetId, getAssetCacheKey(frame.assetId))
           }
         }
       }

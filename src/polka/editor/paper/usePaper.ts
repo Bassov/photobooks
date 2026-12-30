@@ -29,9 +29,9 @@ import {
   tierNumberFromKey,
 } from '../../../editor/spreadPreviewKeys'
 import {
-  ensureThumb,
   getThumbUrl,
   subscribeThumb,
+  warmThumb,
 } from '../../../editor/thumbCache'
 import {
   getTierDisplaySnapshot,
@@ -134,9 +134,10 @@ export function usePaper(
     const items = snapshot.resolved.items
     const onSpread = assetIdsOnSpread(items)
     setSpreadVisibleAssetIds(spreadId, onSpread)
-    // the thumb first: a hot one is only touched, else it is read from the DerivedCache (or made once)
+    // the thumb first: a hot one is only touched, else it is read from the DerivedCache; a miss is not decoded here
+    // (the tray's lanes make it), so a book edit redraws its cells without a decode per photo
     for (const assetId of onSpread) {
-      ensureThumb(assetId, getAssetCacheKey(assetId))
+      warmThumb(assetId, getAssetCacheKey(assetId))
     }
     const release = holdDisplayTiers(
       spreadId,
