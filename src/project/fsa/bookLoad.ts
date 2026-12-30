@@ -30,6 +30,12 @@ export type BookLoadResponse =
       listed?: true
       /** `book.json` names a list the load could not use (gone or unreadable as a list). */
       listLost?: true
+      /**
+       * With `listed`: the tray ids `photos.json` does not hold (the whole
+       * tray when the list was lost). A save that skips the list keeps them
+       * in `book.json`, so they are in one of the two files.
+       */
+      unlisted?: string[]
     }
   /** `photo-list-unread`: the book needs its list and reading it failed. */
   | {
@@ -73,9 +79,16 @@ export function processBookLoadRequest(
   if (rows === undefined) {
     // The list is lost: the book opens from `book.json` alone and says so.
     noteListLostOnLoad(loaded.book)
-    return { ...loaded, listed: true, listLost: true }
+    return {
+      ...loaded,
+      listed: true,
+      listLost: true,
+      unlisted: [...loaded.book.gallery],
+    }
   }
   const book = joinPhotoList(result.book, rows)
   noteEmptiedOnLoad(book, emptiedOnLoad(result.book))
-  return { ...loaded, book, listed: true }
+  const inList = new Set(rows.map((row) => row.id))
+  const unlisted = book.gallery.filter((id) => !inList.has(id))
+  return { ...loaded, book, listed: true, unlisted }
 }

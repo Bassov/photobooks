@@ -4,8 +4,15 @@ import { join } from 'node:path'
 import { fc, test } from '@fast-check/vitest'
 import { describe, expect, it } from 'vitest'
 
-import { parseBook, serializeBook, type Book } from '../core'
+import {
+  parseBook,
+  removeManyFromGallery,
+  serializeBook,
+  type Book,
+} from '../core'
 import { placeAsset } from '../core/ops/place'
+import { ensureDefaultParent } from '../core/parentSpreads'
+import { makeFrame } from '../core/testing/fixtures'
 import { loadBookTextSync } from './fsa/bookLoadWorkerClient'
 import { createFsaLibraryStorage } from './fsa/fsaLibraryStorage'
 import type { LibraryDirectoryHandle, LibraryFileHandle } from './fsa/handles'
@@ -497,3 +504,349 @@ describe('split and join give the same book after random edits', () => {
     },
   )
 })
+
+/*
+ * The second data review of #1583 (F1–F3): a tray photo is in one of the
+ * two files after every save, whatever the list was at load.
+ */
+
+/** The directory with `writeText` of the file named `fail.name` refused (a full disk). */
+function failing(
+  dir: LibraryDirectoryHandle,
+  fail: { name?: string },
+): LibraryDirectoryHandle {
+  return new Proxy(dir, {
+    get(target, key) {
+      if (key === 'getDirectory') {
+        return async (name: string, options?: { create?: boolean }) =>
+          failing(await target.getDirectory(name, options), fail)
+      }
+      if (key === 'getFile') {
+        return async (name: string, options?: { create?: boolean }) => {
+          const file = await target.getFile(name, options)
+          return new Proxy(file, {
+            get(f, k) {
+              if (k === 'writeText') {
+                return (text: string) =>
+                  fail.name === name
+                    ? Promise.reject(new Error('disk full'))
+                    : f.writeText(text)
+              }
+              const value = Reflect.get(f, k) as unknown
+              return typeof value === 'function'
+                ? (value.bind(f) as unknown)
+                : value
+            },
+          })
+        }
+      }
+      const value = Reflect.get(target, key) as unknown
+      return typeof value === 'function'
+        ? (value.bind(target) as unknown)
+        : value
+    },
+  })
+}
+
+type ListDamage = 'gone' | 'not-json' | 'short' | 'version-2'
+
+/** Damages `photos.json` of book `big` as a copy, a sync or a newer app may leave it. */
+async function damageList(
+  root: LibraryDirectoryHandle,
+  how: ListDamage,
+  id = 'p-1',
+): Promise<void> {
+  const dir = await (await root.getDirectory(BOOKS_DIR)).getDirectory('big')
+  if (!(await dir.list()).some((entry) => entry.name === PHOTOS_JSON)) {
+    return
+  }
+  if (how === 'gone') {
+    await dir.removeEntry(PHOTOS_JSON)
+    return
+  }
+  const file = await dir.getFile(PHOTOS_JSON)
+  if (how === 'not-json') {
+    await file.writeText('not json')
+    return
+  }
+  const text = await file.getText()
+  if (!text.startsWith('{')) {
+    // already not JSON
+    return
+  }
+  const list = JSON.parse(text) as {
+    version: number
+    gallery: string[]
+    assets: Record<string, unknown>
+  }
+  if (how === 'version-2') {
+    list.version = 2
+  } else {
+    list.gallery = list.gallery.filter((g) => g !== id)
+    list.assets = Object.fromEntries(
+      Object.entries(list.assets).filter(([key]) => key !== id),
+    )
+  }
+  await file.writeText(JSON.stringify(list))
+}
+
+/** `book` with frame `n` of the first spread empty. */
+function unplaceFirst(book: Book, n: number): Book {
+  return edit(book, { type: 'unplace', frame: n }, () => 0)
+}
+
+async function open(
+  storage: ReturnType<typeof harness>['storage'],
+): Promise<Book> {
+  const loaded = await storage.loadBook('big')
+  return need(loaded.ok && loaded.value)
+}
+
+describe('a tray photo is in one of the two files after every save', () => {
+  it.each(['gone', 'not-json', 'short'] as const)(
+    'F1: list %s at load, a photo taken off its page stays in the tray',
+    async (how) => {
+      const root = createMemoryDirectory()
+      await harness(root).storage.createBook(bigBook(10, 3))
+      await damageList(root, how)
+      const { storage } = harness(root)
+      const opened = await open(storage)
+      expect(opened.gallery).toContain('p-1')
+      // gallery and assets stay the very objects: the list is not written
+      const edited = unplaceFirst(opened, 1)
+      expect(edited.gallery).toBe(opened.gallery)
+      await storage.saveBook(edited)
+      const again = await open(harness(root).storage)
+      expect(again.gallery).toEqual(edited.gallery)
+      // and a second save with the same tray keeps it as well
+      await storage.saveBook({ ...edited, title: 'Again' })
+      expect((await open(harness(root).storage)).gallery).toEqual(
+        edited.gallery,
+      )
+    },
+  )
+
+  it('F1: once the tray changes the list is written whole and book.json is small again', async () => {
+    const root = createMemoryDirectory()
+    await harness(root).storage.createBook(bigBook(10, 3))
+    await damageList(root, 'gone')
+    const { storage } = harness(root)
+    const edited = unplaceFirst(await open(storage), 1)
+    await storage.saveBook(edited)
+    const changed = { ...edited, gallery: [...edited.gallery].reverse() }
+    await storage.saveBook(changed)
+    const small = JSON.parse(
+      need(await fileText(root, 'big', BOOK_JSON)),
+    ) as Book
+    expect(small.gallery).toEqual(['p-2', 'p-0'])
+    expect((await open(harness(root).storage)).gallery).toEqual(changed.gallery)
+  })
+
+  it('F2: of two tray photos of one file, removing one keeps the other', async () => {
+    const root = createMemoryDirectory()
+    const { storage } = harness(root)
+    const base = bigBook(10, 3)
+    const book = {
+      ...base,
+      assets: { ...base.assets, 'p-9': { ...need(base.assets['p-8']) } },
+    }
+    await storage.createBook(book)
+    const removed = removeManyFromGallery(book, ['p-8'])
+    expect(removed.gallery).toContain('p-9')
+    await storage.saveBook(removed)
+    expect(await open(harness(root).storage)).toEqual(reread(removed))
+  })
+
+  it('F3: a failed book.json write does not let the retry overwrite a lost list', async () => {
+    const root = createMemoryDirectory()
+    const fail: { name?: string } = {}
+    const storage = createFsaLibraryStorage({
+      root: failing(root, fail),
+      loadBookText: loadBookTextSync,
+    })
+    await storage.createBook(bigBook(10, 2))
+    await damageList(root, 'version-2')
+    const newer = need(await fileText(root, 'big', PHOTOS_JSON))
+    const edited = { ...(await open(storage)), title: 'n' }
+    fail.name = BOOK_JSON
+    await expect(storage.saveBook(edited)).rejects.toThrow('disk full')
+    delete fail.name
+    expect(await fileText(root, 'big', PHOTOS_JSON)).toBe(newer)
+    await storage.saveBook(edited)
+    expect(await fileText(root, 'big', PHOTOS_JSON)).toBe(newer)
+  })
+
+  it("round trip: new → 5cbadcf's whole-book writer → new", async () => {
+    const root = createMemoryDirectory()
+    const book = bigBook(30, 6)
+    await harness(root).storage.createBook(book)
+    // 5cbadcf reads as this reader (slice C) and saves `serializeBook` whole.
+    const older = harness(root).storage
+    const read = await open(older)
+    expect(read).toEqual(reread(book))
+    const cut = removeManyFromGallery(read, ['p-20', 'p-2'])
+    await older.seedRawBook('big', serializeBook(cut))
+    expect(await fileText(root, 'big', BOOK_JSON)).not.toContain('photoList')
+
+    const newer = harness(root).storage
+    const back = await open(newer)
+    expect(back).toEqual(reread(cut))
+    await newer.saveBook({ ...back, title: 'x' })
+    const again = await open(harness(root).storage)
+    expect(again).toEqual(reread({ ...cut, title: 'x' }))
+    await older.seedRawBook('big', serializeBook(again))
+    expect(await open(harness(root).storage)).toEqual(again)
+  })
+})
+
+/*
+ * The property test again with what the review asked for: removed photos
+ * (and twins of their files), photos on the cover, the endpapers and a
+ * master, a list damaged between saves, and a write of either file that
+ * fails once.
+ */
+type MoreStep =
+  | Step
+  | { type: 'remove'; at: number }
+  | { type: 'twin'; at: number }
+  | { type: 'cover'; at: number; back: boolean }
+  | { type: 'endpaper'; at: number; back: boolean }
+  | { type: 'master'; at: number }
+  | { type: 'damage'; how: ListDamage; at: number }
+  | { type: 'fail'; file: typeof BOOK_JSON | typeof PHOTOS_JSON }
+
+const moreStep: fc.Arbitrary<MoreStep> = fc.oneof(
+  step,
+  fc.record({ type: fc.constant('remove' as const), at: fc.nat() }),
+  fc.record({ type: fc.constant('twin' as const), at: fc.nat() }),
+  fc.record({
+    type: fc.constant('cover' as const),
+    at: fc.nat(),
+    back: fc.boolean(),
+  }),
+  fc.record({
+    type: fc.constant('endpaper' as const),
+    at: fc.nat(),
+    back: fc.boolean(),
+  }),
+  fc.record({ type: fc.constant('master' as const), at: fc.nat() }),
+  fc.record({
+    type: fc.constant('damage' as const),
+    how: fc.constantFrom<ListDamage>('gone', 'not-json', 'short', 'version-2'),
+    at: fc.nat(),
+  }),
+  fc.record({
+    type: fc.constant('fail' as const),
+    file: fc.constantFrom(BOOK_JSON, PHOTOS_JSON),
+  }),
+)
+
+function editMore(book: Book, s: MoreStep, next: () => number): Book {
+  const pickId = (at: number) =>
+    book.gallery[at % Math.max(book.gallery.length, 1)]
+  switch (s.type) {
+    case 'remove': {
+      const id = pickId(s.at)
+      return id === undefined ? book : removeManyFromGallery(book, [id])
+    }
+    case 'twin': {
+      const id = pickId(s.at)
+      if (id === undefined) return book
+      const twin = `p-${String(next())}`
+      return {
+        ...book,
+        gallery: [...book.gallery, twin],
+        assets: { ...book.assets, [twin]: { ...need(book.assets[id]) } },
+      }
+    }
+    case 'cover': {
+      const id = pickId(s.at)
+      if (id === undefined) return book
+      const side = s.back ? 'back' : 'front'
+      return {
+        ...book,
+        cover: { ...book.cover, [side]: { ...book.cover[side], assetId: id } },
+      }
+    }
+    case 'endpaper': {
+      const id = pickId(s.at)
+      if (id === undefined) return book
+      const side = s.back ? 'back' : 'front'
+      return {
+        ...book,
+        endpapers: {
+          ...book.endpapers,
+          [side]: { ...book.endpapers[side], assetId: id },
+        },
+      }
+    }
+    case 'master': {
+      const id = pickId(s.at)
+      if (id === undefined) return book
+      return {
+        ...book,
+        parents: need(book.parents).map((p, i) =>
+          i === 0
+            ? { ...p, frames: [makeFrame({ id: 'm-0', assetId: id })] }
+            : p,
+        ),
+      }
+    }
+    case 'damage':
+    case 'fail':
+      return book
+    default:
+      return edit(book, s, next)
+  }
+}
+
+describe('split and join give the same book with removals, covers, masters and lost lists', () => {
+  test.prop([fc.array(moreStep, { minLength: 1, maxLength: 20 })], {
+    numRuns: 100,
+  })(
+    'every reopen equals the book last saved',
+    async (steps) => {
+      const root = createMemoryDirectory()
+      const fail: { name?: string } = {}
+      const make = () =>
+        createFsaLibraryStorage({
+          root: failing(root, fail),
+          loadBookText: loadBookTextSync,
+        })
+      let storage = make()
+      let book = ensureDefaultParent(bigBook(6, 5))
+      let counter = 100
+      const next = () => (counter += 1)
+      await storage.createBook(book)
+      for (const s of steps) {
+        if (s.type === 'reopen' || s.type === 'damage') {
+          if (s.type === 'damage') {
+            await damageList(root, s.how, pickTray(book, s.at))
+          }
+          if (s.type === 'damage' || s.fresh) storage = make()
+          book = await open(storage)
+          continue
+        }
+        if (s.type === 'fail') {
+          fail.name = s.file
+          const saved = await storage.saveBook(book).then(
+            (r) => r.ok,
+            () => false,
+          )
+          delete fail.name
+          // A write may fail only when it has a file of that name to write.
+          if (!saved) expect((await storage.saveBook(book)).ok).toBe(true)
+        } else {
+          book = editMore(book, s, next)
+          expect((await storage.saveBook(book)).ok).toBe(true)
+        }
+        expect(await open(make())).toEqual(reread(book))
+      }
+    },
+    60_000,
+  )
+})
+
+function pickTray(book: Book, at: number): string {
+  return book.gallery[at % Math.max(book.gallery.length, 1)] ?? 'p-1'
+}

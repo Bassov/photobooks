@@ -124,8 +124,12 @@ export async function writeSplitBook(
   root: LibraryDirectoryHandle,
   book: Book,
   withList: boolean,
+  /** Without the list: the tray ids it does not hold, kept in `book.json`. */
+  unlisted: ReadonlySet<string> = new Set(),
 ): Promise<void> {
-  const bookText = JSON.stringify(smallBookJson(book))
+  const bookText = JSON.stringify(
+    smallBookJson(book, withList ? undefined : unlisted),
+  )
   const listText = withList ? JSON.stringify(photoListFile(book)) : undefined
   const bookDir = await getBookDirectory(root, book.id, true)
   if (listText !== undefined) {

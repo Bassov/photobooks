@@ -44,13 +44,36 @@ export function photoListFile(book: Book): PhotoListFile {
  * uses (pages, local copies, masters, cover, endpapers), those of them in the
  * tray as its `gallery` in tray order, and `photoList: { count }`. An older
  * app opens it as a book with a tray of only those photos.
+ *
+ * Two kinds of unplaced tray photo stay in it too: `keep`, the tray ids
+ * `photos.json` does not hold while the list is not rewritten (a list lost or
+ * short at load), and a photo that matches a `removedPhotos` row (a twin of a
+ * removed file), which the join would leave out of the list.
  */
-export function smallBookJson(book: Book): Record<string, unknown> {
+export function smallBookJson(
+  book: Book,
+  keep: ReadonlySet<string> = new Set(),
+): Record<string, unknown> {
   // A book serialised without its tray keeps exactly the photos it shows.
   const used = serializeBook({ ...book, gallery: [] }) as Book
+  const removed = removedPhotoTest(book)
+  const assets = used.assets
+  const gallery: string[] = []
+  for (const id of book.gallery) {
+    if (Object.hasOwn(used.assets, id)) {
+      gallery.push(id)
+      continue
+    }
+    const asset = Object.hasOwn(book.assets, id) ? book.assets[id] : undefined
+    if (asset !== undefined && (keep.has(id) || removed(asset))) {
+      gallery.push(id)
+      assets[id] = structuredClone(asset)
+    }
+  }
   return {
     ...used,
-    gallery: book.gallery.filter((id) => Object.hasOwn(used.assets, id)),
+    gallery,
+    assets,
     photoList: { count: book.gallery.length },
   }
 }
@@ -147,12 +170,8 @@ export function checkPhotoList(
   return rows
 }
 
-/**
- * The book with the list's tray: the list's order, then tray photos only
- * `book.json` has. For a photo in both the record of `book.json` wins; a list
- * photo the book removed (`removedPhotos`) is left out unless the book has it.
- */
-export function joinPhotoList(book: Book, rows: readonly PhotoListRow[]): Book {
+/** Whether a photo's file matches a `removedPhotos` row of `book`. */
+function removedPhotoTest(book: Book): (asset: Asset) => boolean {
   const roots = new Set((book.removedPhotos ?? []).map((r) => r.sourceRootId))
   // The matcher is picked by comparing roots, never looked up by a key the
   // list supplies (a list row's `sourceRootId` must not choose what is called).
@@ -160,7 +179,7 @@ export function joinPhotoList(book: Book, rows: readonly PhotoListRow[]): Book {
     root,
     match: removedPhotoMatcher(book, root),
   }))
-  const removed = (asset: Asset): boolean => {
+  return (asset) => {
     // No removed row has an empty path: a photo without a file matches none.
     const relativePath = asset.relativePath ?? ''
     return matchers.some(
@@ -173,7 +192,15 @@ export function joinPhotoList(book: Book, rows: readonly PhotoListRow[]): Book {
         }),
     )
   }
+}
 
+/**
+ * The book with the list's tray: the list's order, then tray photos only
+ * `book.json` has. For a photo in both the record of `book.json` wins; a list
+ * photo the book removed (`removedPhotos`) is left out unless the book has it.
+ */
+export function joinPhotoList(book: Book, rows: readonly PhotoListRow[]): Book {
+  const removed = removedPhotoTest(book)
   const assets: Book['assets'] = { ...book.assets }
   const gallery: string[] = []
   const fromList = new Set<string>()
