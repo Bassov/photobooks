@@ -807,17 +807,30 @@ const moreStep: fc.Arbitrary<MoreStep> = fc.oneof(
     back: fc.boolean(),
   }),
   fc.record({ type: fc.constant('master' as const), at: fc.nat() }),
-  fc.record({
-    type: fc.constant('damage' as const),
-    how: fc.constantFrom<ListDamage>(
-      'gone',
-      'not-json',
-      'short',
-      'version-2',
-      'older',
-    ),
-    at: fc.nat(),
-  }),
+  {
+    arbitrary: fc.record({
+      type: fc.constant('damage' as const),
+      how: fc.constantFrom<ListDamage>(
+        'gone',
+        'not-json',
+        'short',
+        'version-2',
+        'older',
+        'older',
+      ),
+      at: fc.nat(),
+    }),
+    weight: 2,
+  },
+  // A photo taken off its page keeps the tray objects: the list is not
+  // written, so `book.json` alone must keep what an older list lacks.
+  {
+    arbitrary: fc.record({
+      type: fc.constant('unplace' as const),
+      frame: fc.nat({ max: 7 }),
+    }),
+    weight: 2,
+  },
   fc.record({
     type: fc.constant('fail' as const),
     file: fc.constantFrom(BOOK_JSON, PHOTOS_JSON),
