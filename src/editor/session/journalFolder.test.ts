@@ -135,6 +135,16 @@ describe('journal folder names', () => {
     }
   })
 
+  it('a host without navigator names the folder one call after the other', async () => {
+    vi.stubGlobal('navigator', undefined)
+    try {
+      const { store } = memory()
+      expect(await journalFolderId(store, { name: 'L' }, () => 'n1')).toBe('n1')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('a call that throws inside the page lock lets the next one run', async () => {
     const failing = memory({ failGet: true }).store
     expect(await journalFolderId(failing, { name: 'L' }, () => 'x')).toBeNull()

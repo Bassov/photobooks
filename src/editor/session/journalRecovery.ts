@@ -312,9 +312,8 @@ export async function journaledBook(
   disk: Book,
   diskState: string | undefined,
 ): Promise<Book> {
-  const live = newestLive(
-    await journal.take(key, disk.id, { wait: false }),
-  ).record
+  const taken = await journal.take(key, disk.id, { wait: false })
+  const live = taken.read ? newestLive(taken) : null
   if (live === null || !followsFrom(live, diskState)) {
     return disk
   }
@@ -322,35 +321,24 @@ export async function journaledBook(
 }
 
 /**
- * The newest record of a closed book's edits (the database or a leave's), if
- * read. A leave record marked held (written before its open read the
- * database) never shadows the database's record and stays where it is
- * (`heldStays`): the next open asks about it.
+ * The newest record of a closed book's edits: the database's, or a leave's
+ * written after it. A leave record marked held (written before its open read
+ * the database) never shadows the database's record: the next open asks
+ * about it.
  */
-function newestLive(taken: Awaited<ReturnType<EditJournal['take']>>): {
-  record: JournalRecord | null
-  heldStays: boolean
-} {
-  if (!taken.read) {
-    return { record: null, heldStays: false }
-  }
+function newestLive(taken: ReadRecords): JournalRecord | null {
   const { live, left } = taken
-  if (left === null) {
-    return { record: live, heldStays: false }
+  if (live === null) {
+    return left
   }
-  if (live !== null && taken.leftHeld) {
-    return { record: live, heldStays: true }
-  }
-  return {
-    record: live === null || left.at > live.at ? left : live,
-    heldStays: false,
-  }
+  return left !== null && !taken.leftHeld && left.at > live.at ? left : live
 }
 
 /**
  * A shelf rename of a closed book: its record (when it followed from the
  * file before the rename) gets the new title and follows from the renamed
- * file, so its other edits stay for the next open.
+ * file, so its other edits stay for the next open. A held leave record that
+ * is not the one renamed stays where it is.
  */
 export async function retitleJournal(
   journal: EditJournal,
@@ -360,9 +348,11 @@ export async function retitleJournal(
   before: string | undefined,
   after: string | undefined,
 ): Promise<void> {
-  const { record: live, heldStays } = newestLive(
-    await journal.take(key, disk.id, { wait: false }),
-  )
+  const taken = await journal.take(key, disk.id, { wait: false })
+  if (!taken.read) {
+    return
+  }
+  const live = newestLive(taken)
   if (live === null || !followsFrom(live, before)) {
     return
   }
@@ -373,6 +363,6 @@ export async function retitleJournal(
   await journal.replace(
     key,
     journalRecord({ ...joined, title }, after ?? null, null, Date.now()),
-    heldStays,
+    taken.leftHeld && live !== taken.left,
   )
 }

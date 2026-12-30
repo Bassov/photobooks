@@ -172,12 +172,14 @@ export function usedPart(book: Book): string {
 }
 
 /** A record set aside for the question, under its own key; null: this build cannot read it. */
-export interface FoundRecord {
-  key: string
-  record: JournalRecord | null
-  /** A record of another folder's (`key` is that folder's): answered here, it stays there. */
-  elsewhere?: true
-}
+export type FoundRecord =
+  | { key: string; record: JournalRecord | null; elsewhere?: undefined }
+  | {
+      key: string
+      record: JournalRecord
+      /** A record of another folder's (`key` is that folder's): answered here, it stays there. */
+      elsewhere: true
+    }
 
 /** What the database and `localStorage` hold for a book. */
 export type TakenRecords =
@@ -350,8 +352,9 @@ function answeredKey(key: string): string {
 }
 
 /** One answered record: its key and its write (a newer write there is asked about again). */
-const answerOf = (key: string, record: JournalRecord): string =>
-  `${key}#${String(record.at)}`
+function answerOf(key: string, record: JournalRecord): string {
+  return `${key}#${String(record.at)}`
+}
 
 function answeredOf(raw: unknown): Set<string> {
   return new Set(
@@ -742,19 +745,15 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
       })
     },
     settle(key, found) {
-      const { record } = found
       return enqueue(async () => {
-        const store = deps.store()
-        if (store === null) {
-          return
-        }
-        if (found.elsewhere !== true || record === null) {
+        const store = storeOrThrow()
+        if (found.elsewhere !== true) {
           await store.del(found.key)
           return
         }
         const note = answeredKey(key)
         const answers = answeredOf(await store.get(note))
-        answers.add(answerOf(found.key, record))
+        answers.add(answerOf(found.key, found.record))
         await store.put(note, [...answers])
       })
     },

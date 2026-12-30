@@ -509,6 +509,8 @@ describe('recoverJournal', () => {
     // Not this book's, not a record: passed over.
     map.set('old/b9', journalRecord(makeBook({ id: 'b9' }), 'disk-1', null, 1))
     map.set('answered:old/b1', ['x'])
+    // An answer list of another shape keeps only its names.
+    map.set(`answered:${KEY}`, [5, null])
     await recoverJournal(host)
     expect(host.apply).not.toHaveBeenCalled()
     expect(said).toEqual([])
@@ -536,49 +538,104 @@ describe('recoverJournal', () => {
     expect(getJournalQuestion()).not.toBeNull()
   })
 
-  it('another folder’s record with the content of this file is not asked about', async () => {
-    const { map, host, disk } = world()
+  it('another folder’s record with the content of this file is not asked about, nothing said', async () => {
+    const { map, host, disk, said } = world()
     // The disk book as a load gives it (parsed), so the same content reads the same.
     const loaded = recordedBook(journalRecord(disk, null, null, 0), disk)
     assert(loaded !== null)
     map.set('old/b1', journalRecord(loaded, 'disk-1', null, 5))
     await recoverJournal({ ...host, book: () => loaded })
     expect(getJournalQuestion()).toBeNull()
+    expect(said).toEqual([])
     expect(map.has('old/b1')).toBe(true)
   })
 
-  it('a book left while a leave record is set aside: nothing more is moved, the other book’s content is never taken for it', async () => {
-    const { map, local, host, doc } = world()
-    map.set(KEY, edited('disk-1', 'Crash', 1))
-    leave(local, KEY, { ...edited('disk-1', 'Held', 2), held: true })
+  /** The check runs until `step` is under way; then the book is left (`other`: another book in the editor). */
+  async function leaveDuring(
+    w: ReturnType<typeof world>,
+    step: 'park' | 'setAside',
+    other: boolean,
+  ): Promise<void> {
     let open = true
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => {
       release = resolve
     })
-    let parking: () => void = () => undefined
-    const parked = new Promise<void>((resolve) => {
-      parking = resolve
+    let started: () => void = () => undefined
+    const underWay = new Promise<void>((resolve) => {
+      started = resolve
     })
-    const put = host.journal.park.bind(host.journal)
-    host.journal.park = async (key, record) => {
-      parking()
-      await gate
-      return put(key, record)
+    const { journal } = w.host
+    if (step === 'park') {
+      const park = journal.park.bind(journal)
+      journal.park = async (key, record) => {
+        started()
+        await gate
+        return park(key, record)
+      }
+    } else {
+      const setAside = journal.setAside.bind(journal)
+      journal.setAside = async (key, value, at) => {
+        started()
+        await gate
+        return setAside(key, value, at)
+      }
     }
-    const checked = recoverJournal({ ...host, stillOpen: () => open })
-    // The held leave record is being set aside: another book is in the editor now.
-    await parked
-    doc.book = makeBook({ id: 'other', title: 'Other' })
+    const checked = recoverJournal({ ...w.host, stillOpen: () => open })
+    await underWay
+    if (other) {
+      w.doc.book = makeBook({ id: 'other', title: 'Other' })
+    }
     open = false
     release()
     await checked
-    await host.journal.idle()
-    expect(host.apply).not.toHaveBeenCalled()
+    await journal.idle()
+    expect(w.host.apply).not.toHaveBeenCalled()
     expect(getJournalQuestion()).toBeNull()
-    // The database's record stays under its key; nothing went to aside:.
-    expect(titleOf(map.get(KEY))).toBe('Crash')
-    expect([...map.keys()].some((k) => k.startsWith('aside:'))).toBe(false)
+  }
+
+  it('a book left while a held leave record is set aside: nothing more is moved, the other book’s content is never taken for it', async () => {
+    const w = world()
+    w.map.set(KEY, edited('disk-1', 'Crash', 1))
+    leave(w.local, KEY, { ...edited('disk-1', 'Held', 2), held: true })
+    await leaveDuring(w, 'park', true)
+    // The database's record stays under its key; only the held one went to found:.
+    expect(titleOf(w.map.get(KEY))).toBe('Crash')
+    expect([...w.map.keys()].sort()).toEqual([FOUND(2), KEY].sort())
+  })
+
+  it('a book left while a loose leave record is set aside: the database’s record is not moved', async () => {
+    const w = world()
+    w.map.set(KEY, edited('disk-1', 'Crash', 1))
+    leave(w.local, LOOSE, edited('disk-1', 'Loose', 2))
+    await leaveDuring(w, 'park', true)
+    expect([...w.map.keys()].sort()).toEqual([FOUND(2), KEY].sort())
+  })
+
+  it('a book left while another version’s value is set aside: the leave record is neither moved nor cleared', async () => {
+    const w = world()
+    w.map.set(KEY, { version: 2 })
+    leave(w.local, KEY, edited('disk-1', 'Left', 2))
+    await leaveDuring(w, 'setAside', false)
+    expect(
+      [...w.map.keys()].filter((k) => !k.startsWith(`aside:${KEY}:`)),
+    ).toEqual([])
+    // The same book still in the journal (its next check not begun): it never clears what it did not set aside.
+    w.host.journal.edited()
+    await w.host.journal.idle()
+    expect(w.local.getItem(`photobooks:journal:${KEY}`)).toContain('Left')
+  })
+
+  it('a check whose book was left keeps the database’s record from later edits of the same book', async () => {
+    const w = world()
+    w.map.set(KEY, edited('disk-1', 'Crash', 1))
+    leave(w.local, KEY, { ...edited('disk-1', 'Held', 2), held: true })
+    await leaveDuring(w, 'park', false)
+    w.doc.book = makeBook({ id: 'b1', title: 'Later' })
+    w.doc.generation = 1
+    w.host.journal.edited()
+    await w.host.journal.idle()
+    expect(titleOf(w.map.get(KEY))).toBe('Crash')
   })
 
   it('a set-aside record this build cannot read stays where it is; the person is told once', async () => {
@@ -878,6 +935,30 @@ describe('a closed book on the shelf', () => {
     expect((map.get(KEY) as JournalRecord).base).toBe('disk-2')
     // Asked about at the next open.
     expect(local.getItem(`photobooks:journal:${KEY}`)).toContain('Held')
+  })
+
+  it('a rename clears a leave record it covers: an older plain one, or a held one with no database record', async () => {
+    const { map, local, disk, journal } = world()
+    const LOCAL = `photobooks:journal:${KEY}`
+    map.set(KEY, edited('disk-0', 'Stored', 5))
+    leave(local, KEY, edited('disk-0', 'Older', 2))
+    await retitleJournal(journal, KEY, disk, 'Shelf', 'disk-0', 'disk-2')
+    expect(titleOf(map.get(KEY))).toBe('Shelf')
+    expect(local.getItem(LOCAL)).toBeNull()
+    map.clear()
+    leave(local, KEY, { ...edited('disk-0', 'Held only', 2), held: true })
+    await retitleJournal(journal, KEY, disk, 'Shelf 2', 'disk-0', 'disk-2')
+    expect(titleOf(map.get(KEY))).toBe('Shelf 2')
+    expect(local.getItem(LOCAL)).toBeNull()
+  })
+
+  it('a leave record written at the same moment as the database’s does not win', async () => {
+    const { map, local, disk, journal } = world()
+    map.set(KEY, edited('disk-0', 'Stored', 5))
+    leave(local, KEY, edited('disk-0', 'Left', 5))
+    expect((await journaledBook(journal, KEY, disk, 'disk-0')).title).toBe(
+      'Stored',
+    )
   })
 
   it('a rename under the unknown-folder key writes the renamed record back to localStorage', async () => {
