@@ -149,20 +149,29 @@ function parsedBookText(text: string): ReturnType<typeof parseBook> {
 }
 
 /**
- * `book` with what the folder read knows of each of its photos now (`current`'s file facts win): an applied
- * record never brings back a size, pixels or date read before.
+ * `book` with what the folder read knows of each of its photos now (`current`'s file facts win where the photo
+ * points to the same file in both): an applied record never brings back a size, pixels or date read before, and a
+ * relinked photo keeps its own file's facts.
  */
 export function withFileFacts(book: Book, current: Book): Book {
-  const factsOf = (id: string) =>
-    Object.fromEntries(
-      Object.entries(
-        Object.hasOwn(current.assets, id) ? (current.assets[id] ?? {}) : {},
-      ).filter(([k]) => FILE_FACTS.has(k)),
+  const factsOf = (id: string, asset: Book['assets'][string]) => {
+    const now = Object.hasOwn(current.assets, id)
+      ? current.assets[id]
+      : undefined
+    if (
+      now === undefined ||
+      now.sourceRootId !== asset.sourceRootId ||
+      now.relativePath !== asset.relativePath
     )
+      return {}
+    return Object.fromEntries(
+      Object.entries(now).filter(([k]) => FILE_FACTS.has(k)),
+    )
+  }
   const assets = Object.fromEntries(
     Object.entries(book.assets).map(([id, asset]) => [
       id,
-      { ...asset, ...factsOf(id) },
+      { ...asset, ...factsOf(id, asset) },
     ]),
   )
   return { ...book, assets }

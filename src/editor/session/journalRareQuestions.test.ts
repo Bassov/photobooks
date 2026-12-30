@@ -296,17 +296,54 @@ describe('the edit journal asks no question twice or needlessly', () => {
         extra: { ...p0, byteSize: 5 },
       },
     }
+    const p1 = disk.assets['p-1']
+    assert(p1 !== undefined)
     const current = {
       ...disk,
-      assets: { ...disk.assets, 'p-0': { ...p0, byteSize: 9 } },
+      assets: {
+        ...disk.assets,
+        'p-0': { ...p0, byteSize: 9 },
+        'p-1': { ...p1, byteSize: 9 },
+      },
     }
     const joined = withFileFacts(recorded, current)
     expect(joined.assets['p-0']).toMatchObject({
       relativePath: 'renamed.jpg',
-      byteSize: 9,
+      byteSize: p0.byteSize,
     })
+    expect(joined.assets['p-1']?.byteSize).toBe(9)
     expect(joined.assets.extra?.byteSize).toBe(5)
     expect(joined.title).toBe(recorded.title)
+  })
+
+  it('applied after a crash, a relinked photo keeps the facts of the file it points to now', async () => {
+    const disk = { ...bigTrayBook(6, 4), id: 'b1' }
+    const p0 = disk.assets['p-0']
+    assert(p0 !== undefined)
+    const relinked: Asset = {
+      sourceRootId: 'relink:1',
+      relativePath: 'new/other.jpg',
+      byteSize: 5,
+      mtimeMs: 5,
+      contentHash: 'b'.repeat(64),
+      widthPx: 100,
+      heightPx: 300,
+      orientation: 6,
+      capturedAt: '2020-01-01T00:00:00.000Z',
+    }
+    const { db, doc, host } = world(disk)
+    db.map.set(
+      KEY,
+      journalRecord(
+        { ...disk, assets: { ...disk.assets, 'p-0': relinked } },
+        'disk-1',
+        null,
+        1,
+      ),
+    )
+    await recoverJournal(host)
+    expect(host.apply).toHaveBeenCalledOnce()
+    expect(doc.book.assets['p-0']).toMatchObject(relinked)
   })
 
   it('a plain leave record that is the disk’s book but for tray photos goes too: nothing applied or asked', async () => {
