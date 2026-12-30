@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cacheKeyFromIdentity } from '../assets/cacheKey'
 import { resetAssetSources } from '../photo/assetSources'
 import {
@@ -50,6 +50,7 @@ import {
   resetFilmstripScrollQuietForTests,
 } from './filmstripScrollQuiet'
 import { getEditorStatus, setEditorStatus } from './editorStatus'
+import { INPUT_HOLD_MS, pageGesturePace } from '../lib/gesturePace'
 import {
   getDecodeImportActiveForTests,
   resetAssetPool,
@@ -1522,6 +1523,39 @@ describe('bookStore', () => {
     })
 
     expect(getEditorStatus()).toBe('1 photo was unplaced from the spread')
+  })
+
+  it('an edit, its undo and its redo hold a running read for the input hold; a no-op, a nothing to undo and arriving photos do not', async () => {
+    loadPlacedBook(['a', 'b'])
+    const heard = vi.fn()
+    const stop = pageGesturePace().onMark(heard)
+    onTestFinished(stop)
+
+    setImportRunning(true, 2)
+    enqueueGalleryAssets([{ assetId: 'c' }])
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+    expect(getGalleryIdsSnapshot()).toContain('c')
+    redoBook()
+    dispatchBookOp({
+      type: 'applyTemplate',
+      spreadId: 'nowhere',
+      templateId: 'one-per-page',
+    })
+    expect(heard).not.toHaveBeenCalled()
+
+    dispatchBookOp({
+      type: 'applyTemplate',
+      spreadId: 'spread-1',
+      templateId: 'one-per-page',
+    })
+    undoBook()
+    redoBook()
+    expect(heard.mock.calls).toEqual([
+      [INPUT_HOLD_MS],
+      [INPUT_HOLD_MS],
+      [INPUT_HOLD_MS],
+    ])
+    expect(pageGesturePace().held()).toBe(true)
   })
 
   it('leaves the status unchanged when a template change drops nothing', () => {

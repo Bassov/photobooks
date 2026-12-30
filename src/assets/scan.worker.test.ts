@@ -5,7 +5,7 @@ vi.mock('./scanWalk', () => ({
   finalizeMemoryScanEntries: vi.fn(),
 }))
 
-import { GESTURE_QUIET_MS } from '../lib/gesturePace'
+import { GESTURE_HOLD_MAX_MS, GESTURE_QUIET_MS } from '../lib/gesturePace'
 import { createMemoryAssetDirectory } from './fsa/memoryDirectory'
 import { finalizeMemoryScanEntries, walkAssetDirectory } from './scanWalk'
 
@@ -266,6 +266,33 @@ describe('scan.worker shell', () => {
     expect(pace?.held()).toBe(true)
     now += GESTURE_QUIET_MS
     expect(pace?.held()).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+
+    // a press's hold comes with its length
+    handler?.({
+      data: { id: 'g1', kind: 'gesture', holdMs: 400 },
+    } as MessageEvent)
+    now += 399
+    expect(pace?.held()).toBe(true)
+    now += 1
+    expect(pace?.held()).toBe(false)
+    // never longer than the longest hold; a hold that is no number is the quiet time
+    handler?.({
+      data: { id: 'g1', kind: 'gesture', holdMs: 60_000 },
+    } as MessageEvent)
+    now += GESTURE_HOLD_MAX_MS - 1
+    expect(pace?.held()).toBe(true)
+    now += 1
+    expect(pace?.held()).toBe(false)
+    for (const holdMs of ['900', 0, -5]) {
+      handler?.({
+        data: { id: 'g1', kind: 'gesture', holdMs },
+      } as unknown as MessageEvent)
+      now += GESTURE_QUIET_MS - 1
+      expect(pace?.held()).toBe(true)
+      now += 1
+      expect(pace?.held()).toBe(false)
+    }
     expect(postMessage).toHaveBeenCalledOnce()
   })
 })

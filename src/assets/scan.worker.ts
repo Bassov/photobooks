@@ -1,4 +1,4 @@
-import { createGesturePace } from '../lib/gesturePace'
+import { GESTURE_HOLD_MAX_MS, createGesturePace } from '../lib/gesturePace'
 import type { AssetDirectoryHandle } from './fsa/handles'
 import { isImportablePhotoPath } from './importablePhoto'
 import { finalizeMemoryScanEntries, walkAssetDirectory } from './scanWalk'
@@ -14,8 +14,9 @@ export type ScanWorkerRequest =
       portions?: boolean
     }
   | { id: string; kind: 'resume' }
-  /** The page saw a wheel or a scroll: a portioned walk keeps still until the page is quiet. */
-  | { id: string; kind: 'gesture' }
+  /** The page saw a wheel or a scroll (or, with `holdMs`, a press, a key or an edit): a portioned walk keeps
+   *  still until the page is quiet. */
+  | { id: string; kind: 'gesture'; holdMs?: number }
   | {
       id: string
       kind: 'memory-files'
@@ -82,7 +83,13 @@ async function answer(
 workerScope.onmessage = (event: MessageEvent<ScanWorkerRequest>) => {
   const request = event.data
   if (request.kind === 'gesture') {
-    pageGestures.mark()
+    // a hold from a message: a number within the longest hold, else the quiet time
+    const holdMs = request.holdMs
+    pageGestures.mark(
+      typeof holdMs === 'number' && holdMs > 0
+        ? Math.min(holdMs, GESTURE_HOLD_MAX_MS)
+        : undefined,
+    )
     return
   }
   if (request.kind === 'resume') {

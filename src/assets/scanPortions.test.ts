@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { pageGesturePace } from '../lib/gesturePace'
+import { INPUT_HOLD_MS, pageGesturePace } from '../lib/gesturePace'
 import type { AssetDirectoryHandle } from './fsa/handles'
 import { createMemoryAssetDirectory } from './fsa/memoryDirectory'
 import { createFsaAssetSource } from './index'
@@ -330,12 +330,23 @@ describe('scanDirectoryInPortions', () => {
         { id: 'scan-1', kind: 'gesture' },
         { id: 'scan-1', kind: 'gesture' },
       ])
+      // a press and a key right after a wheel still go, each with its longer hold
+      window.dispatchEvent(new PointerEvent('pointerdown'))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z' }))
+      expect(gestures().slice(2)).toEqual([
+        { id: 'scan-1', kind: 'gesture', holdMs: INPUT_HOLD_MS },
+        { id: 'scan-1', kind: 'gesture', holdMs: INPUT_HOLD_MS },
+      ])
+      // and do not let a wheel inside the post time through
+      window.dispatchEvent(new WheelEvent('wheel'))
+      expect(gestures()).toHaveLength(4)
 
       release?.()
       await walked
       now += GESTURE_POST_MS
       window.dispatchEvent(new WheelEvent('wheel'))
-      expect(gestures()).toHaveLength(2)
+      window.dispatchEvent(new PointerEvent('pointerdown'))
+      expect(gestures()).toHaveLength(4)
     } finally {
       clock.mockRestore()
     }

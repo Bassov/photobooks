@@ -25,6 +25,7 @@ import {
   type Spread,
 } from '../core'
 import { cacheKeyFromRecord, tryCacheKeyFromAsset } from '../assets/cacheKey'
+import { markEdit } from '../lib/gesturePace'
 import { setBookUsedAssetIds, setDecodeImportActive } from '../photo/assetPool'
 import type { ExifOrientation } from '../photo/types'
 import {
@@ -1343,6 +1344,8 @@ function moveHistory(move: HistoryMove | null): void {
   if (move === null) {
     return
   }
+  // an undo or a redo goes before a running read's next step
+  markEdit()
   // The restored book starts from the patched assets (emit below).
   applyWaitingAssetPatches()
   const book: Book = {
@@ -1431,6 +1434,8 @@ export function dispatchBookOp(
   }
   const prev = state
   if (isUndoableOp(op)) {
+    // the person's edit goes before a running read's next step
+    markEdit()
     setHistory(
       recordStep(
         history,

@@ -1,4 +1,4 @@
-import { pageGesturePace } from '../lib/gesturePace'
+import { GESTURE_QUIET_MS, pageGesturePace } from '../lib/gesturePace'
 import type { AssetDirectoryHandle } from './fsa/handles'
 import type { ScanWorkerRequest, ScanWorkerResponse } from './scan.worker'
 import { isImportablePhotoPath } from './importablePhoto'
@@ -40,12 +40,17 @@ function requestScan(
   const worker = getScanWorker()
   return new Promise((resolve, reject) => {
     // a portioned walk is a read in the background: the page's wheels and scrolls reach it, at most one
-    // message per GESTURE_POST_MS (it keeps still a quiet time after the last)
+    // message per GESTURE_POST_MS (it keeps still a quiet time after the last); a longer hold (a press, a
+    // key, an edit) always goes, with its length
     let postedAt = Number.NEGATIVE_INFINITY
     const stopGestures =
       message.kind === 'directory' && message.portions === true
-        ? pageGesturePace().onMark(() => {
+        ? pageGesturePace().onMark((holdMs) => {
             const now = performance.now()
+            if (holdMs > GESTURE_QUIET_MS) {
+              worker.postMessage({ id: message.id, kind: 'gesture', holdMs })
+              return
+            }
             if (now - postedAt < GESTURE_POST_MS) {
               return
             }

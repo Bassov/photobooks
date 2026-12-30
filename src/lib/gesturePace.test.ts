@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   GESTURE_HOLD_MAX_MS,
   GESTURE_QUIET_MS,
+  INPUT_HOLD_MS,
+  RELEASE_STEP_MS,
   createGesturePace,
+  markEdit,
   pageGesturePace,
 } from './gesturePace'
 
@@ -136,6 +139,92 @@ describe('gesturePace', () => {
     scroller.remove()
     expect(heard).toHaveBeenCalledTimes(2)
     expect(pace.held()).toBe(true)
+  })
+
+  it('a longer hold is kept whole: a wheel inside it does not shorten it', async () => {
+    const { pace, slept, at } = clocked({ quietMs: 100 })
+    const heard = vi.fn()
+    pace.onMark(heard)
+    pace.mark(INPUT_HOLD_MS)
+    at(1000 + 300)
+    pace.mark()
+    expect(heard.mock.calls).toEqual([[INPUT_HOLD_MS], [100]])
+    at(1000 + INPUT_HOLD_MS - 1)
+    expect(pace.held()).toBe(true)
+    await pace.calm()
+    expect(slept).toEqual([1])
+    expect(pace.held()).toBe(false)
+  })
+
+  it('after a hold the steps that waited start one at a time, a release step apart', async () => {
+    let t = 0
+    const pace = createGesturePace({
+      quietMs: 100,
+      releaseStepMs: 16,
+      now: () => t,
+      sleep: (ms) =>
+        new Promise((resolve) => {
+          timers.push({ at: t + ms, resolve })
+        }),
+    })
+    const timers: { at: number; resolve: () => void }[] = []
+    const started: number[] = []
+    const tick = async (to: number) => {
+      t = to
+      for (const timer of timers.filter((x) => x.at <= to)) {
+        timers.splice(timers.indexOf(timer), 1)
+        timer.resolve()
+      }
+      // the settled waits run on
+      for (let i = 0; i < 10; i += 1) await Promise.resolve()
+    }
+    pace.mark()
+    for (const step of [0, 1, 2]) {
+      void pace.calm().then(() => {
+        started.push(step)
+      })
+    }
+    await tick(100)
+    expect(started).toEqual([0])
+    await tick(115)
+    expect(started).toEqual([0])
+    await tick(116)
+    expect(started).toEqual([0, 1])
+    await tick(132)
+    expect(started).toEqual([0, 1, 2])
+    // long after: the next hold's first step starts at once again
+    pace.mark()
+    void pace.calm().then(() => {
+      started.push(3)
+    })
+    await tick(1000)
+    expect(started).toEqual([0, 1, 2, 3])
+  })
+
+  it('a pace of its own lets the waiting steps go together; the page spaces them by a frame', async () => {
+    expect(RELEASE_STEP_MS).toBe(16)
+    const { pace, slept } = clocked()
+    pace.mark()
+    await Promise.all([pace.calm(), pace.calm()])
+    // the first wait moved the clock past the hold: the second goes at once, no release step after the first
+    expect(slept).toEqual([100])
+  })
+
+  it('a press, a key and an edit hold the page for the input hold', () => {
+    expect(INPUT_HOLD_MS).toBe(500)
+    const pace = pageGesturePace()
+    const heard = vi.fn()
+    const stop = pace.onMark(heard)
+    window.dispatchEvent(new PointerEvent('pointerdown'))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z' }))
+    markEdit()
+    window.dispatchEvent(new PointerEvent('pointerup'))
+    stop()
+    expect(heard.mock.calls).toEqual([
+      [INPUT_HOLD_MS],
+      [INPUT_HOLD_MS],
+      [INPUT_HOLD_MS],
+    ])
   })
 
   it('the real sleep waits on a timer', async () => {
