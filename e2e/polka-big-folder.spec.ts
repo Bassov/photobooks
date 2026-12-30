@@ -45,7 +45,9 @@ const RUNS: { throttle: number; limits: Limits }[] = [
     limits: {
       editor: 500,
       firstTile: 3000,
-      longestTask: 100,
+      // Printed (the note "longest task"), not asserted: the 100 ms assertion moves
+      // unchanged to the item `big-folder-slow-computer` (Owner, Q-81).
+      longestTask: Number.POSITIVE_INFINITY,
       inputP95: 50,
       place: 100,
       readBox: 180_000,
@@ -57,8 +59,8 @@ const RUNS: { throttle: number; limits: Limits }[] = [
       editor: 1000,
       firstTile: 5000,
       // Printed (the note "longest task"), not asserted: the 200 ms assertion moves
-      // unchanged to the item `big-folder-slow-computer` (cause so far: a React
-      // scheduler task, the tray's render inside).
+      // unchanged to the item `big-folder-slow-computer` (Owner, Q-81; cause so far:
+      // a React scheduler task, the tray's render inside).
       longestTask: Number.POSITIVE_INFINITY,
       inputP95: 100,
       place: 100,
