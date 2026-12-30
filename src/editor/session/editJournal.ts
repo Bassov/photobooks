@@ -345,7 +345,7 @@ const atOf = (key: string): number =>
   Number(key.slice(key.lastIndexOf(':') + 1))
 
 /** The records of other folders the book's key has had its answer about (`settle`). */
-export function answeredKey(key: string): string {
+function answeredKey(key: string): string {
   return `answered:${key}`
 }
 

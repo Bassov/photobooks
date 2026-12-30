@@ -122,7 +122,7 @@ const pageChains = new WeakMap<object, Promise<unknown>>()
  * The Web Lock `FOLDERS_LOCK` across the tabs of this browser; without Web
  * Locks, one call after the other on `store` within the page.
  */
-export function foldersLock(store: object): FoldersLock {
+function foldersLock(store: object): FoldersLock {
   return (run) => {
     // `null` in some hosts (happy-dom), absent in others.
     const locks = (globalThis as { navigator?: { locks?: LockManager | null } })
