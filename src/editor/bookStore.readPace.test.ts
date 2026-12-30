@@ -180,6 +180,35 @@ describe('a read past its first screen', () => {
     off()
   })
 
+  it('a book opened after a reset in the middle of a catch-up catches up again', () => {
+    readingWith(100)
+    enqueue(100, 1)
+    vi.advanceTimersByTime(250)
+    // the catch-up is armed; the book is left before it comes
+    readingWith(100)
+    const general = vi.fn()
+    const off = subscribeBookStore(general)
+    enqueue(100, 1)
+    vi.advanceTimersByTime(250)
+    expect(general).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(500)
+    expect(general).toHaveBeenCalledOnce()
+    off()
+  })
+
+  it('settling with nothing waiting publishes nothing', () => {
+    readingWith(100)
+    const pool = vi.fn()
+    const general = vi.fn()
+    const offPool = subscribeBookPool(pool)
+    const offGeneral = subscribeBookStore(general)
+    settleAssetPatches()
+    expect(pool).not.toHaveBeenCalled()
+    expect(general).not.toHaveBeenCalled()
+    offPool()
+    offGeneral()
+  })
+
   it('a pool listener taken off hears no more', () => {
     readingWith(100)
     const pool = vi.fn()

@@ -243,7 +243,7 @@ function emitPool(): void {
     emit()
     return
   }
-  syncBookUsedDecodeIds(state.book)
+  // a read's portions and patches place nothing: the used ids stay as the last `emit` synced them
   for (const listener of poolListeners) {
     listener()
   }
