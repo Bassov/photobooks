@@ -16,6 +16,7 @@ import {
   getBookPrintProfiles,
   getBookStoreSnapshot,
   getLatestAssetSessionMeta,
+  subscribeBookPool,
   subscribeBookStore,
 } from '../../../editor/bookStore'
 import { setImportProgress } from '../../../editor/importProgressStore'
@@ -76,9 +77,18 @@ import { askState } from './trayAsk'
 import { RemoveHost } from './RemoveHost'
 import { useRemove } from './useRemove'
 import { sameItems, useSame } from '../state/useSame'
+import { useCalm } from '../state/useCalm'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
+/** The list holds a photo whose file is not in its folder: the tray shows `N missing`. */
+const anyMissing = (photos: readonly { missing?: boolean }[]): boolean =>
+  photos.some((p) => p.missing === true)
+/** Outside a folder's read the tray follows the book at once, an edit's marks in the same frame; a read's portions
+ *  and an edit made during it go at the next beat (`useCalm`). */
+function outsideRead(): boolean {
+  return !getBookStoreSnapshot().importRunning
+}
 
 /** The tiles' pictures: each drawn tile watches its own thumb, so a thumb that lands draws that tile, not the tray of
  *  hundreds (thumb-background-warm, thumb-bulk-hydrate, thumb-warm-slice), and asks for it as it mounts: the strip
@@ -175,14 +185,17 @@ function useTrayHeight() {
 /** The photo tray (Spec rd-prod-w2 §8 P10): the kit's `Tray` fed by today's book, gallery, import, relink and
  *  photo folder stores. */
 export function TrayHost() {
-  const book = useSyncExternalStore(subscribeBookStore, readBook)
+  // each portion of a folder being read reaches the tray as a transition, while the rest of the editor hears of it
+  // now and then (`subscribeBookPool`): a click, the wheel or a placing goes first (read-leaves-the-editor-free)
+  const book = useCalm(subscribeBookPool, readBook, outsideRead)
   // the low-res rule reads sizes and print profiles, which publish without a new book
   // decoded sizes land as a meta-only publish: the book object stays the same. Only a name or a size changes the
   // key; a publish of aspects alone keeps it, so the tray is not made again for it (thumb-warm-slice)
-  const [metaKey] = useState(trayMetaKey)
-  const sizes = useSyncExternalStore(subscribeBookStore, () =>
-    metaKey(getBookStoreSnapshot().sessionMeta),
-  )
+  const [readSizes] = useState(() => {
+    const metaKey = trayMetaKey()
+    return () => metaKey(getBookStoreSnapshot().sessionMeta)
+  })
+  const sizes = useCalm(subscribeBookPool, readSizes, outsideRead)
   const profiles = useSyncExternalStore(
     subscribeBookStore,
     getBookPrintProfiles,
@@ -264,7 +277,15 @@ export function TrayHost() {
   const removing = useRemove(photos, () => trayParts(marker.current).tray)
   // the grid of tiles follows the list as a deferred render: hundreds of tiles drawn again are drawn in slices
   // that a frame can interrupt, not in one long task (thumb-warm-slice)
-  const shown = useDeferredValue(removing.photos)
+  const deferred = useDeferredValue(removing.photos)
+  // the first missing photo, or the last one found again, changes the tray's head (`N missing`): drawn at once. A
+  // deferred render of thousands of tiles starts over with every urgent publish elsewhere (a reopened folder's
+  // records are patched each frame after its check), so the link waited seconds for them on a slow computer
+  // (polka-reopen-no-false-missing)
+  const shown =
+    anyMissing(removing.photos) === anyMissing(deferred)
+      ? deferred
+      : removing.photos
 
   const fill = () => {
     const now = readBook()

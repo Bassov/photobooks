@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { subscribeBookStore } from '../../../editor/bookStore'
+import { subscribeBookPool } from '../../../editor/bookStore'
 import type { ImportProgress } from '../../../editor/importPhotos'
 import {
   dismissImportError,
@@ -18,6 +18,7 @@ import {
 import type { ImportFileError } from '../../../photo/assetPool'
 import type { LeftOutFile, LeftOutReason, TrayRun } from '../../kitFrame'
 import { useMakingRun } from '../making/makingModel'
+import { useCalm } from '../state/useCalm'
 
 /** A folder being read: `Reading photos`, `completed` of `total`. Nothing when no import runs. */
 export function trayRunOf(progress: ImportProgress | null): TrayRun | null {
@@ -115,7 +116,8 @@ function perFrameTicks<T>(
       else wait ??= setTimeout(tell, TICK_MS)
     })
     // a publish with no count waiting tells the snapshot React has: it draws nothing for it
-    const offBook = subscribeBookStore(tell)
+    // the tray's own publishes: those of a read's portions too (`subscribeBookPool`)
+    const offBook = subscribeBookPool(tell)
     return () => {
       clearTimeout(wait)
       offStore()
@@ -135,26 +137,45 @@ const subscribeCheckTicks = perFrameTicks(
   trayCheckOf,
 )
 
+/** A run that starts, ends or changes its kind, or a run of the same kind that starts over (its total or count
+ *  falls): drawn at once (the tray's head changes, and the strip's width with it). A count, and a total that rises
+ *  as a folder's walk finds more photos to read, go at the next beat (`useCalm`): the walk of a big folder raises
+ *  the total hundreds of times, and each urgent rise drew the whole strip in one task (read-leaves-the-editor-free). */
+function started(was: TrayRun | null, now: TrayRun | null): boolean {
+  if (was === null || now === null) return true
+  return was.kind !== now.kind || now.all < was.all || now.done < was.done
+}
+function readMoved(
+  was: ImportProgress | null,
+  now: ImportProgress | null,
+): boolean {
+  return started(trayRunOf(was), trayRunOf(now))
+}
+function checkMoved(
+  was: FolderRescanProgress | null,
+  now: FolderRescanProgress | null,
+): boolean {
+  return started(trayCheckOf(was), trayCheckOf(now))
+}
+
 /** The tray's run and the files not added, from today's import stores. */
 export function useTrayRun(): {
   run: TrayRun | null
   leftOut: readonly LeftOutFile[]
   onLeftOut: (files: readonly LeftOutFile[]) => void
 } {
-  const progress = useSyncExternalStore(
-    subscribeReadTicks,
-    getImportProgress,
-    getImportProgress,
-  )
+  // a count that only grows is drawn as a transition, as the read's portions are (`useCalm`): no urgent render per
+  // frame starts the strip's drawing over (read-leaves-the-editor-free); a run that starts or ends draws at once
+  const progress = useCalm(subscribeReadTicks, getImportProgress, readMoved)
   const errors = useSyncExternalStore(
     subscribeImportErrors,
     getImportErrors,
     getImportErrors,
   )
-  const rescan = useSyncExternalStore(
+  const rescan = useCalm(
     subscribeCheckTicks,
     getFolderRescanProgress,
-    getFolderRescanProgress,
+    checkMoved,
   )
   const leftOut = useMemo(() => leftOutOf(errors), [errors])
   // a folder's import counts its own reading; the sample's is the making's; the book's folder checked on opening

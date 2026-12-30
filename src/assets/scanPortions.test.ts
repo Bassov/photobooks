@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { INPUT_HOLD_MS, pageGesturePace } from '../lib/gesturePace'
 import type { AssetDirectoryHandle } from './fsa/handles'
 import { createMemoryAssetDirectory } from './fsa/memoryDirectory'
 import { createFsaAssetSource } from './index'
 import { isImportablePhotoPath } from './importablePhoto'
-import { resetScanWorker, scanDirectoryInPortions } from './scanClient'
+import {
+  GESTURE_POST_MS,
+  resetScanWorker,
+  scanDirectoryInPortions,
+  scanDirectoryInWorker,
+} from './scanClient'
 import {
   SCAN_PORTION_SIZE,
   SCAN_PORTION_WAIT_MS,
@@ -50,6 +56,9 @@ class PortionWorker {
     if (data.kind === 'resume') {
       PortionWorker.resumed.push(id)
       this.held.get(id)?.()
+      return
+    }
+    if (data.kind === 'gesture') {
       return
     }
     // another request's answers are not this one's
@@ -264,6 +273,7 @@ describe('scanDirectoryInPortions', () => {
     PortionWorker.asked = []
     resetScanWorker()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('hands the worker’s first photo and portions over, then ends', async () => {
@@ -285,6 +295,88 @@ describe('scanDirectoryInPortions', () => {
     expect(PortionWorker.asked[0]).toEqual(
       expect.objectContaining({ kind: 'directory', portions: true }),
     )
+  })
+
+  it('the page’s wheels and scrolls reach the walk while it runs, at most one message per post time; none once it ended', async () => {
+    vi.stubGlobal('Worker', PortionWorker)
+    let now = 1000
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+    try {
+      const tree = createMemoryAssetDirectory()
+      tree.putFile('a.jpg', new Uint8Array([1]), 1)
+      let release: (() => void) | undefined
+      const walked = scanDirectoryInPortions(tree.root, {
+        onFirst: () =>
+          new Promise<void>((resolve) => {
+            release = resolve
+          }),
+      })
+      // the walk waits at its first photo: it runs while the page scrolls
+      await vi.waitFor(() => {
+        expect(release).toBeDefined()
+      })
+      const gestures = () =>
+        PortionWorker.asked.filter(
+          (data) => (data as { kind: string }).kind === 'gesture',
+        )
+
+      window.dispatchEvent(new WheelEvent('wheel'))
+      now += GESTURE_POST_MS - 1
+      window.dispatchEvent(new WheelEvent('wheel'))
+      now += 1
+      document.body.dispatchEvent(new Event('scroll'))
+      window.dispatchEvent(new PointerEvent('pointermove'))
+      expect(gestures()).toEqual([
+        { id: 'scan-1', kind: 'gesture' },
+        { id: 'scan-1', kind: 'gesture' },
+      ])
+      // a press and a key right after a wheel still go, each with its longer hold
+      window.dispatchEvent(new PointerEvent('pointerdown'))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z' }))
+      expect(gestures().slice(2)).toEqual([
+        { id: 'scan-1', kind: 'gesture', holdMs: INPUT_HOLD_MS },
+        { id: 'scan-1', kind: 'gesture', holdMs: INPUT_HOLD_MS },
+      ])
+      // and do not let a wheel inside the post time through
+      window.dispatchEvent(new WheelEvent('wheel'))
+      expect(gestures()).toHaveLength(4)
+
+      release?.()
+      await walked
+      now += GESTURE_POST_MS
+      window.dispatchEvent(new WheelEvent('wheel'))
+      window.dispatchEvent(new PointerEvent('pointerdown'))
+      expect(gestures()).toHaveLength(4)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('a directory scan that is not portioned hears no gesture', async () => {
+    vi.stubGlobal('Worker', PortionWorker)
+    const tree = createMemoryAssetDirectory()
+    tree.putFile('a.jpg', new Uint8Array([1]), 1)
+    let release: (() => void) | undefined
+    const walked = scanDirectoryInPortions(tree.root, {
+      onFirst: () =>
+        new Promise<void>((resolve) => {
+          release = resolve
+        }),
+    })
+    await vi.waitFor(() => {
+      expect(release).toBeDefined()
+    })
+    // a plain scan runs beside the portioned one: only the portioned one hears the wheel
+    const plain = scanDirectoryInWorker(tree.root)
+    window.dispatchEvent(new WheelEvent('wheel'))
+    expect(
+      PortionWorker.asked.filter(
+        (data) => (data as { kind: string }).kind === 'gesture',
+      ),
+    ).toHaveLength(1)
+    release?.()
+    await walked
+    await plain
   })
 
   it('the walk goes on past its first photo once the caller’s promise settles, even a failed one', async () => {
@@ -347,6 +439,10 @@ describe('scanDirectoryInPortions', () => {
     tree.putFile('a.png', new Uint8Array([1]), 1)
     const onFirst = vi.fn()
     const portions: ScannedEntry[][] = []
+    // the page's own pace: a scroll as the walk takes its first name
+    const pace = pageGesturePace()
+    vi.spyOn(pace, 'held').mockReturnValueOnce(true).mockReturnValue(false)
+    const calm = vi.spyOn(pace, 'calm').mockResolvedValue(undefined)
 
     await scanDirectoryInPortions(tree.root, {
       onFirst,
@@ -355,6 +451,7 @@ describe('scanDirectoryInPortions', () => {
 
     expect(onFirst).toHaveBeenCalledOnce()
     expect(paths(portions.flat()).sort()).toEqual(['a.png', 'notes.txt'])
+    expect(calm).toHaveBeenCalledOnce()
   })
 
   it('other worker failures are not walked in process', async () => {

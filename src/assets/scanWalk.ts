@@ -1,6 +1,7 @@
 import type { AssetDirectoryHandle, AssetFileHandle } from './fsa/handles'
 import { isBrowserDirectoryHandle } from './fsa/handles'
 import { isAssetDirectoryHandle } from './fsa/memoryDirectory'
+import type { ReadPace } from '../lib/gesturePace'
 import type { ScannedEntry, WalkedEntry } from './types'
 
 /** What a caller hears while the walk goes on (all optional; none: today's walk). */
@@ -13,6 +14,8 @@ export interface WalkHooks {
    *  {@link SCAN_PORTION_SIZE} files, once {@link SCAN_PORTION_WAIT_MS} passed since the last portion, and at
    *  the end. Every portion follows the one before in that order. */
   onPortion?: (entries: WalkedEntry[]) => void
+  /** Asked before each name listed and each file read: while it is held, the walk waits until it is calm. */
+  pace?: ReadPace
 }
 
 /** Files of a portion the walk hands over while its reads go on. */
@@ -67,7 +70,14 @@ export async function walkAssetDirectory(
     await listInto(directory, prefix, context)
   }
   context.listed.sort(byPath)
-  return readListed(context.listed, hooks.onPortion)
+  return readListed(context.listed, hooks.onPortion, hooks.pace)
+}
+
+/** Waits while `pace` is held (a scroll on the page); at once otherwise. */
+async function paced(pace: ReadPace | undefined): Promise<void> {
+  if (pace?.held() === true) {
+    await pace.calm()
+  }
 }
 
 /** A listed file; the first photo's `onFirst` may hold the listing (what it returns, until it settles). */
@@ -76,6 +86,7 @@ async function found(
   relativePath: string,
   handle: PendingFile['handle'],
 ): Promise<void> {
+  await paced(context.hooks.pace)
   context.listed.push({ relativePath, handle })
   const { isFirst, onFirst } = context.hooks
   if (!context.firstMet && isFirst?.(relativePath) === true) {
@@ -149,6 +160,7 @@ async function* asAsyncEntries(
 async function readListed(
   listed: readonly PendingFile[],
   onPortion: WalkHooks['onPortion'],
+  pace: ReadPace | undefined,
 ): Promise<WalkedEntry[]> {
   /** By list index: the entry, `null` when unreadable, `undefined` while unread. */
   const read: (WalkedEntry | null | undefined)[] = new Array<undefined>(
@@ -193,6 +205,7 @@ async function readListed(
       index = next++, item = listed[index]
     ) {
       const { relativePath, handle } = item
+      await paced(pace)
       try {
         const file = await handle.getFile()
         settle(index, {

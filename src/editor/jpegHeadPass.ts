@@ -10,6 +10,7 @@ import {
 } from './bookStore'
 import { tryPatchManifestFromAsset } from './folderManifestWrite'
 import { IMPORT_BODY_READ_CAP, mapWithConcurrency } from './importBodyReads'
+import { readJpegHeadOffMain } from './jpegHeadWorkerClient'
 import { yieldForPaint } from './relink/yieldForPaint'
 import { hasThumbData, setThumbUrl } from './thumbCache'
 
@@ -64,7 +65,6 @@ export async function runJpegHeadPass(
   if (jpegEntries.length === 0) {
     return
   }
-  const { JPEG_HEAD_BYTES, parseJpegHead } = await import('../photo/jpegHead')
   const concurrency = options.concurrency ?? IMPORT_BODY_READ_CAP
   await mapWithConcurrency(jpegEntries, concurrency, async (entry) => {
     try {
@@ -82,22 +82,16 @@ export async function runJpegHeadPass(
       if (hasRealDims && hasThumb && hasMetadata) {
         return
       }
-      const head = await entry.file.slice(0, JPEG_HEAD_BYTES).arrayBuffer()
-      if (!hasMetadata) {
-        const { extractAssetMetadata } =
-          await import('../assets/extractAssetMetadata')
-        const { capturedAt, meta = {} } = await extractAssetMetadata(head)
-        if (left()) {
-          return
-        }
-        patchAssetRecord(
-          entry.assetId,
-          capturedAt === undefined ? { meta } : { capturedAt, meta },
-        )
-      }
-      const parsed = await parseJpegHead(head)
+      // read and parsed in the jpeg head worker: thousands of heads hold the main thread no more
+      const { metadata, parsed } = await readJpegHeadOffMain(
+        entry.file,
+        !hasMetadata,
+      )
       if (left()) {
         return
+      }
+      if (metadata !== undefined) {
+        patchAssetRecord(entry.assetId, metadata)
       }
       if (!hasRealDims) {
         applyHeadDims(entry, parsed, existing)

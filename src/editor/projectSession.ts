@@ -39,7 +39,7 @@ import {
   dispatchBookOp,
   getBookStoreSnapshot,
   settleAssetPatches,
-  subscribeBookStore,
+  subscribeBookPool,
 } from './bookStore'
 import { resetOpenBookState } from './session/openBookState'
 import {
@@ -702,7 +702,8 @@ function onGestureChanged(): void {
   }
 }
 
-subscribeBookStore(onBookStoreChanged)
+// every publish, a read's portions too: a book left inside the store's catch-up still saves what was read of it
+subscribeBookPool(onBookStoreChanged)
 subscribeEditorGesture(onGestureChanged)
 
 function emit(): void {
