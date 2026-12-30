@@ -250,7 +250,7 @@ export function createFsaLibraryStorage(
           // Joined, or lost (then a save with this short tray leaves the
           // file alone until the tray changes, and keeps in `book.json` the
           // tray photos the list does not hold).
-          noteListed(loaded.book, new Set(loaded.unlisted ?? []))
+          noteListed(loaded.book, new Set(loaded.unlisted))
         }
         return success(loaded.book)
       })

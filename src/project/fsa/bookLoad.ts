@@ -19,24 +19,29 @@ export interface BookLoadRequest {
   photoList?: PhotoListText | undefined
 }
 
+/** `emptied`: dead photos the parse dropped (absent for a clean book). */
+interface BookLoaded {
+  ok: true
+  id: string
+  book: Book
+  emptied?: number
+}
+
 export type BookLoadResponse =
-  /** `emptied`: dead photos the parse dropped (absent for a clean book). */
-  | {
-      ok: true
-      id: string
-      book: Book
-      emptied?: number
-      /** `book.json` has `photoList`: its tray is in `photos.json` (joined, or lost). */
-      listed?: true
+  /** A whole `book.json` (no `photoList`): any `photos.json` is ignored. */
+  | (BookLoaded & { listed?: undefined; listLost?: undefined })
+  /** `book.json` has `photoList`: its tray is in `photos.json` (joined, or lost). */
+  | (BookLoaded & {
+      listed: true
       /** `book.json` names a list the load could not use (gone or unreadable as a list). */
       listLost?: true
       /**
-       * With `listed`: the tray ids `photos.json` does not hold (the whole
-       * tray when the list was lost). A save that skips the list keeps them
-       * in `book.json`, so they are in one of the two files.
+       * The tray ids `photos.json` does not hold (the whole tray when the
+       * list was lost). A save that skips the list keeps them in
+       * `book.json`, so they are in one of the two files.
        */
-      unlisted?: string[]
-    }
+      unlisted: string[]
+    })
   /** `photo-list-unread`: the book needs its list and reading it failed. */
   | {
       ok: false

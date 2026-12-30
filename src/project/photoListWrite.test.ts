@@ -175,6 +175,25 @@ describe('a page edit writes a small book.json', () => {
     await storage.saveBook(placed)
     expect(log.opened).toEqual([BOOK_JSON])
   })
+
+  it('after a save that wrote a changed tray, a page edit on the same adapter skips the list', async () => {
+    const { root, log, storage, clear } = harness()
+    const book = bigBook(8333, 120)
+    await storage.createBook(book)
+    const reordered = { ...book, gallery: [...book.gallery].reverse() }
+    clear()
+    await storage.saveBook(reordered)
+    expect(log.written.map((w) => w.name)).toEqual([PHOTOS_JSON, BOOK_JSON])
+    const list = need(await fileText(root, 'big', PHOTOS_JSON))
+
+    const edited: Book = { ...reordered, spreads: [...reordered.spreads] }
+    clear()
+    expect((await storage.saveBook(edited)).ok).toBe(true)
+    expect(log.opened).toEqual([BOOK_JSON])
+    expect(log.written.map((w) => w.name)).toEqual([BOOK_JSON])
+    expect(need(log.written[0]).length).toBeLessThan(100_000)
+    expect(await fileText(root, 'big', PHOTOS_JSON)).toBe(list)
+  })
 })
 
 describe('when the list is written', () => {
@@ -294,6 +313,15 @@ describe('when the list is written', () => {
       gallery: [],
       assets: {},
     })
+  })
+
+  it('the small book.json skips a kept tray id without a record', () => {
+    const book = bigBook(3, 1)
+    const stray = { ...book, gallery: ['p-0', 'ghost', 'p-2'] }
+    const small = smallBookJson(stray, new Set(['ghost', 'p-2']))
+    expect(small.gallery).toEqual(['p-0', 'p-2'])
+    expect(Object.hasOwn(small.assets as object, 'ghost')).toBe(false)
+    expect(parseBook(small).ok).toBe(true)
   })
 })
 
