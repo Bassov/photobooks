@@ -362,6 +362,7 @@ describe('edit journal edges', () => {
     expect(await store.get(KEY)).toBeUndefined()
     await store.put(KEY, record)
     expect(await store.get(KEY)).toEqual(record)
+    expect(await store.keys()).toEqual([KEY])
     await store.del(KEY)
     expect(map.size).toBe(0)
   })
@@ -454,13 +455,15 @@ describe('edit journal edges', () => {
       await journal.idle()
       expect(db.map.has(KEY)).toBe(false)
 
+      // Past the wait, the next write is tried and fails again.
+      clock.t = 2000
       db.failing(true)
       edit('Three')
       await journal.idle()
       db.failing(false)
       expect(db.map.has(KEY)).toBe(false)
       // No later edit: the retry comes by itself once the wait is over.
-      clock.t = 2000
+      clock.t = 4000
       await vi.advanceTimersByTimeAsync(2000)
       await journal.idle()
       expect(titleIn(db.map.get(KEY))).toBe('Three')
@@ -712,6 +715,15 @@ describe('edit journal edges', () => {
     expect(
       need(await journal.take(KEY, 'b1', { wait: true })).foreign,
     ).toBeUndefined()
+    // A record of this version is live, never foreign.
+    db.map.set(KEY, record)
+    const read = need(await journal.take(KEY, 'b1', { wait: true }))
+    expect([read.live, read.foreign]).toEqual([record, undefined])
+    // An unknown-folder key has nothing in the database, so no found records.
+    db.map.set(foundKey('?lib/b1', 3), record)
+    expect(
+      need(await journal.take('?lib/b1', 'b1', { wait: true })).found,
+    ).toEqual([])
   })
 
   it('take without waiting: a database slower than a second is not read; with waiting it is', async () => {

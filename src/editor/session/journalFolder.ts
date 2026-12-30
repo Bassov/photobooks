@@ -20,9 +20,7 @@ function entries(raw: unknown): FolderEntry[] {
   }
   return raw.filter(
     (entry): entry is FolderEntry =>
-      typeof entry === 'object' &&
-      entry !== null &&
-      typeof (entry as { id?: unknown }).id === 'string',
+      typeof (entry as { id?: unknown } | null | undefined)?.id === 'string',
   )
 }
 
@@ -47,13 +45,7 @@ export async function sameFolder(
       return false
     }
   }
-  return (
-    typeof left === 'object' &&
-    left !== null &&
-    typeof right === 'object' &&
-    right !== null &&
-    JSON.stringify(left) === JSON.stringify(right)
-  )
+  return JSON.stringify(left) === JSON.stringify(right)
 }
 
 /** The journal's names of the library folders a page opened, by their storage. */
@@ -83,7 +75,7 @@ export function createJournalFolders(
 ): JournalFolders {
   const named = new WeakMap<
     object,
-    { id: string | null | undefined; ready: Promise<string | null> }
+    { id: string | null; ready: Promise<string | null> }
   >()
   return {
     register(storage, handle) {
@@ -91,11 +83,8 @@ export function createJournalFolders(
         return
       }
       const db = store()
-      const entry: {
-        id: string | null | undefined
-        ready: Promise<string | null>
-      } = {
-        id: db === null ? null : undefined,
+      const entry: { id: string | null; ready: Promise<string | null> } = {
+        id: null,
         ready: Promise.resolve(null),
       }
       if (db !== null) {

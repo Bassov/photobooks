@@ -92,6 +92,10 @@ describe('journal folder names', () => {
     expect(await sameFolder(null, { name: 'L' })).toBe(false)
     expect(await sameFolder({ name: 'L' }, null)).toBe(false)
     expect(await sameFolder('L', 'M')).toBe(false)
+    // The same handle is one folder before any field is read (a cyclic one cannot be compared by fields).
+    const cyclic: { self?: unknown } = {}
+    cyclic.self = cyclic
+    expect(await sameFolder(cyclic, cyclic)).toBe(true)
   })
 
   it('keys by storage: the unknown-folder key until named, the folder key after; none without a database', async () => {

@@ -48,12 +48,14 @@ function memoryJournal() {
   // The folder names (`journalFolder.ts`) apart from the records: `map` holds records only.
   let folders: unknown
   /** Each read of a record waits for this first (a slow or failing database). */
-  const reads = { gate: (): Promise<void> => Promise.resolve() }
+  const reads = {
+    gate: (): Promise<void> => Promise.resolve(),
+    /** Each read of the folder names waits for this first (a folder not named yet). */
+    folders: (): Promise<void> => Promise.resolve(),
+  }
   const store: JournalStore = {
     get: async (key) => {
-      if (key !== FOLDERS_KEY) {
-        await reads.gate()
-      }
+      await (key === FOLDERS_KEY ? reads.folders() : reads.gate())
       return structuredClone(key === FOLDERS_KEY ? folders : map.get(key))
     },
     put: async (key, record) => {
@@ -334,6 +336,31 @@ describe('edit journal in the session', () => {
       world.storage.bookDiskState(id),
     )
     kill()
+    await reopenedQuietly(world, id)
+  })
+
+  it('an edit before the folder is named goes into the database once it is, under the folder’s key', async () => {
+    const { world } = await seeded()
+    let named: () => void = () => undefined
+    world.journal.reads.folders = () =>
+      new Promise<void>((resolve) => {
+        named = resolve
+      })
+    await live(world, 60_000)
+    const created = await createBookInLibrary('Fresh')
+    assert(created.ok, 'expected the new book')
+    const { id } = created.value
+    edit('3-up')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(world.journal.map.size).toBe(0)
+    named()
+    await vi.waitFor(() => {
+      expect(world.journal.map.get(world.journal.key(id))?.book).toContain(
+        'Edited 3-up',
+      )
+    })
+    kill()
+    world.journal.reads.folders = () => Promise.resolve()
     await reopenedQuietly(world, id)
   })
 

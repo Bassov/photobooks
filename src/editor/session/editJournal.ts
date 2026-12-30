@@ -603,9 +603,7 @@ export function createEditJournal(deps: EditJournalDeps): EditJournal {
           live === null && stored.raw !== undefined ? stored.raw : undefined,
         left: parseRecord(leftRaw, bookId),
         leftHeld:
-          typeof leftRaw === 'object' &&
-          leftRaw !== null &&
-          (leftRaw as { held?: unknown }).held === true,
+          (leftRaw as { held?: unknown } | null | undefined)?.held === true,
         loose: parseRecord(looseRaw, bookId),
         found: stored.found,
       }

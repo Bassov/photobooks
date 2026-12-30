@@ -465,12 +465,16 @@ test('X8 the folder relinked from refused: its photo is missing, the tray and th
   await expect(
     tray(page).getByRole('button', { name: /^Allow access/ }),
   ).toHaveCount(0)
-  expect(
-    await page.evaluate(
-      ({ key }) => JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[],
-      { key: ASKED },
-    ),
-  ).toEqual(['Trip', 'Away'])
+  // Away is asked after Trip's answer lands, so the list is polled, not read once
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ({ key }) =>
+          JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[],
+        { key: ASKED },
+      ),
+    )
+    .toEqual(['Trip', 'Away'])
   await expect(link(page)).toHaveText('1 missing')
   for (const name of others) {
     await expect.poll(() => paintsPhoto(page, name)).toBe(true)

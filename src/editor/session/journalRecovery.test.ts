@@ -465,6 +465,32 @@ describe('recoverJournal', () => {
     }
   })
 
+  it('a set-aside record this build cannot read is passed over: the next one is asked about', async () => {
+    const { map, host, said } = world()
+    map.set(FOUND(9), { ...edited('disk-0', 'Newer', 9), book: '{' })
+    map.set(FOUND(2), edited('disk-0', 'Older', 2))
+    await recoverJournal(host)
+    expect(said).toEqual([OTHER_VERSION_KEPT])
+    expect(getJournalQuestion()).not.toBeNull()
+    await getJournalQuestion()?.discard()
+    await host.journal.idle()
+    expect([...map.keys()]).toEqual([FOUND(9)])
+  })
+
+  it('a book closed while the database answered: nothing applied, asked or dropped', async () => {
+    const { map, host } = world()
+    map.set(KEY, edited('disk-1'))
+    const stillOpen = vi
+      .fn<() => boolean>()
+      .mockReturnValueOnce(true)
+      .mockReturnValue(false)
+    await recoverJournal({ ...host, stillOpen })
+    await host.journal.idle()
+    expect(host.apply).not.toHaveBeenCalled()
+    expect(getJournalQuestion()).toBeNull()
+    expect(map.has(KEY)).toBe(true)
+  })
+
   it('a book of 20,000 photos recovers its last edit with its full tray', async () => {
     // The session path (memory library, open, kill) runs on a smaller tray in editJournalSession.test.ts.
     const { map, host } = world()
