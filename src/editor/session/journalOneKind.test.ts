@@ -17,6 +17,7 @@ import {
 import {
   attachLibraryForTests,
   configureProjectSession,
+  deleteBookInLibrary,
   regrantLibraryWithHandleForTests,
   resetProjectSessionForTests,
   tryActivateLibraryBookForTests,
@@ -27,7 +28,9 @@ import {
   journalRecord,
   type JournalRecord,
   type JournalStore,
+  usedText,
 } from './editJournal'
+import { leaveRecords } from './leaveCopy'
 import { dropUnusedFolders, FOLDERS_KEY } from './journalFolder'
 import { clearJournalQuestion, getJournalQuestion } from './journalQuestion'
 import {
@@ -468,5 +471,47 @@ describe('the edit journal in the session asks no needless question', () => {
       expect(getBookStoreSnapshot().book.title).toBe('Crash edit')
     })
     expect(getJournalQuestion()).toBeNull()
+  })
+
+  it('removing a book in the session drops the folder names no record uses', async () => {
+    const w = {
+      storage: createMemoryLibraryStorage(),
+      journal: sessionJournal(),
+      local: memoryLocal(),
+    }
+    assert((await w.storage.createBook(bigTrayBook(20, 4))).ok)
+    assert((await w.storage.createBook(makeBook({ id: 'b2' }))).ok)
+    await live(w)
+    const named = w.journal.map.get(FOLDERS_KEY) as { id: string }[]
+    expect(named).toHaveLength(1)
+    w.journal.map.set(FOLDERS_KEY, [...named, { ...named[0], id: 'stale' }])
+    assert((await deleteBookInLibrary('b2')).ok)
+    await vi.waitFor(() => {
+      expect(w.journal.map.get(FOLDERS_KEY)).toEqual(named)
+    })
+  })
+})
+
+describe('the used part of a book and the leave records', () => {
+  it('the used part leaves out the tray length and what a folder read learns of a file', () => {
+    const text = (count: number, path: string, size: number) =>
+      JSON.stringify({
+        title: 'T',
+        photoList: { count },
+        assets: { p: { relativePath: path, byteSize: size, widthPx: size } },
+      })
+    expect(usedText(text(1, 'a.jpg', 1))).toBe(usedText(text(9, 'a.jpg', 5)))
+    expect(usedText(text(1, 'a.jpg', 1))).not.toBe(
+      usedText(text(1, 'b.jpg', 1)),
+    )
+    expect(usedText('not json')).toBe('not json')
+  })
+
+  it('only the journal records of localStorage are listed', () => {
+    expect(leaveRecords(null)).toEqual([])
+    const local = memoryLocal()
+    local.setItem('photobooks:journal:lib/b1', '{"a":1}')
+    local.setItem('photobooks:other', 'x')
+    expect(leaveRecords(local)).toEqual([['lib/b1', { a: 1 }]])
   })
 })

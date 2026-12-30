@@ -35,14 +35,13 @@ export function readLeaveRecord(store: Storage, key: string): unknown {
 
 /** Every journal record in `store`: its key and value. */
 export function leaveRecords(store: Storage | null): [string, unknown][] {
-  try {
-    return Array.from({ length: store?.length ?? 0 }, (_, i) => store?.key(i))
-      .filter((k) => k?.startsWith(RECORD_PREFIX) === true)
-      .map((k) => (k ?? '').slice(RECORD_PREFIX.length))
-      .map((k) => [k, store === null ? null : readLeaveRecord(store, k)])
-  } catch {
+  if (store === null) {
     return []
   }
+  return Array.from({ length: store.length }, (_, i) => store.key(i) ?? '')
+    .filter((k) => k.startsWith(RECORD_PREFIX))
+    .map((k) => k.slice(RECORD_PREFIX.length))
+    .map((k) => [k, readLeaveRecord(store, k)])
 }
 
 export function clearLeaveRecord(store: Storage | null, key: string): void {
