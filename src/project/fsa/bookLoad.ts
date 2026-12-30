@@ -9,6 +9,7 @@ import {
   hasPhotoList,
   joinPhotoList,
   noteListLostOnLoad,
+  sameRecord,
   type PhotoListText,
 } from '../photoList'
 
@@ -19,16 +20,29 @@ export interface BookLoadRequest {
   photoList?: PhotoListText | undefined
 }
 
+/** `emptied`: dead photos the parse dropped (absent for a clean book). */
+interface BookLoaded {
+  ok: true
+  id: string
+  book: Book
+  emptied?: number
+}
+
 export type BookLoadResponse =
-  /** `emptied`: dead photos the parse dropped (absent for a clean book). */
-  | {
-      ok: true
-      id: string
-      book: Book
-      emptied?: number
+  /** A whole `book.json` (no `photoList`): any `photos.json` is ignored. */
+  | (BookLoaded & { listed?: undefined; listLost?: undefined })
+  /** `book.json` has `photoList`: its tray is in `photos.json` (joined, or lost). */
+  | (BookLoaded & {
+      listed: true
       /** `book.json` names a list the load could not use (gone or unreadable as a list). */
       listLost?: true
-    }
+      /**
+       * The tray ids `photos.json` does not hold (the whole tray when the
+       * list was lost). A save that skips the list keeps them in
+       * `book.json`, so they are in one of the two files.
+       */
+      unlisted: string[]
+    })
   /** `photo-list-unread`: the book needs its list and reading it failed. */
   | {
       ok: false
@@ -71,9 +85,27 @@ export function processBookLoadRequest(
   if (rows === undefined) {
     // The list is lost: the book opens from `book.json` alone and says so.
     noteListLostOnLoad(loaded.book)
-    return { ...loaded, listLost: true }
+    return {
+      ...loaded,
+      listed: true,
+      listLost: true,
+      unlisted: [...loaded.book.gallery],
+    }
   }
   const book = joinPhotoList(result.book, rows)
   noteEmptiedOnLoad(book, emptiedOnLoad(result.book))
-  return { ...loaded, book }
+  // A row holds its photo only with the record `book.json` has (or none): an
+  // older list with another record would lose the newer one when the small
+  // `book.json` drops the photo.
+  const own = result.book.assets
+  const inList = new Set(
+    rows
+      .filter(
+        (row) =>
+          !Object.hasOwn(own, row.id) || sameRecord(own[row.id], row.asset),
+      )
+      .map((row) => row.id),
+  )
+  const unlisted = book.gallery.filter((id) => !inList.has(id))
+  return { ...loaded, book, listed: true, unlisted }
 }

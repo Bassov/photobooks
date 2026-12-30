@@ -25,6 +25,7 @@ import {
   joinPhotoList,
   listLostOnLoad,
   mayHavePhotoList,
+  sameRecord,
 } from './photoList'
 import { splitPhotoList } from './photoList.test-helpers'
 
@@ -163,25 +164,39 @@ describe('a book whose tray is in photos.json', () => {
     expect(book.cover.front.assetId).toBe(BENCH)
   })
 
-  it('is saved whole in book.json without the field, the list left as it was', async () => {
+  it('is saved small in book.json with the field, the list left as it was while the tray is the same', async () => {
     const root = await library()
     const storage = storageOf(root)
-    const book = await open(root)
-    expect((await storage.saveBook(book)).ok).toBe(true)
-    const saved = JSON.parse(
+    const loaded = await storage.loadBook(ID)
+    const book = need(loaded.ok ? loaded.value : undefined)
+    const edited = { ...book, title: 'Pond again' }
+    const saved = await storage.saveBook(edited)
+    // the book it was given, not a clone
+    expect(saved.ok && saved.value).toBe(edited)
+    const file = JSON.parse(
       need(await readMemoryFileText(root, [...BOOK_PATH])),
     ) as Json
-    expect(saved).not.toHaveProperty('photoList')
-    expect(saved.gallery).toEqual(FULL_TRAY)
-    expect(Object.keys(saved.assets as Json).sort()).toEqual(
-      [...FULL_TRAY].sort(),
-    )
+    expect(file.photoList).toEqual({ count: FULL_TRAY.length })
+    expect(file.gallery).toEqual([ROSE, BENCH])
+    expect(Object.keys(file.assets as Json).sort()).toEqual([ROSE, BENCH])
     expect(await readMemoryFileText(root, [...LIST_PATH])).toBe(
       readFileSync(join(FIXTURE, ...LIST_PATH), 'utf8'),
     )
-    // A whole book.json is complete: the list beside it is not read again.
-    const again = await open(failingOn(root, PHOTOS_JSON))
-    expect(again).toEqual(book)
+    expect(await open(root)).toEqual(edited)
+  })
+
+  it('writes the list again once the tray changed', async () => {
+    const root = await library()
+    const storage = storageOf(root)
+    const loaded = await storage.loadBook(ID)
+    const book = need(loaded.ok ? loaded.value : undefined)
+    const fewer = { ...book, gallery: book.gallery.filter((id) => id !== GATE) }
+    expect((await storage.saveBook(fewer)).ok).toBe(true)
+    const list = JSON.parse(
+      need(await readMemoryFileText(root, [...LIST_PATH])),
+    ) as Json
+    expect(list.gallery).toEqual([POND, ROSE, BENCH, HERON])
+    expect((await open(root)).gallery).toEqual([POND, ROSE, BENCH, HERON])
   })
 
   it('is listed from book.json alone', async () => {
@@ -492,5 +507,52 @@ describe('reading photos.json', () => {
       name: 'NotReadableError',
     })
     expect(seen).toEqual([{ kind: 'unread' }])
+  })
+})
+
+describe('sameRecord: a list row holds its photo only with the same record', () => {
+  const a = {
+    relativePath: 'a.jpg',
+    meta: { keywords: ['x', 'y'], gps: { lat: 1, lon: 2 } },
+  }
+
+  it.each([
+    [
+      'the same fields in another order',
+      { meta: a.meta, relativePath: 'a.jpg' },
+    ],
+    ['a deep copy', structuredClone(a)],
+  ])('equal: %s', (_, b) => {
+    expect(sameRecord(a, b)).toBe(true)
+  })
+
+  it.each([
+    ['another value', { ...a, relativePath: 'b.jpg' }],
+    ['one field more', { ...a, mtimeMs: 1 }],
+    ['one field less', { relativePath: 'a.jpg' }],
+    ['the same count, another field', { relativePath: 'a.jpg', mime: 'x' }],
+    [
+      'another nested value',
+      { ...a, meta: { ...a.meta, gps: { lat: 1, lon: 3 } } },
+    ],
+    ['a shorter array', { ...a, meta: { ...a.meta, keywords: ['x'] } }],
+    ['another array item', { ...a, meta: { ...a.meta, keywords: ['x', 'z'] } }],
+    ['an array for an object', { ...a, meta: [] }],
+    ['null', null],
+    ['undefined', undefined],
+  ])('not equal: %s', (_, b) => {
+    expect(sameRecord(a, b)).toBe(false)
+    expect(sameRecord(b, a)).toBe(false)
+  })
+
+  it('a field undefined on one side is not a field the other lacks', () => {
+    const x = { mime: undefined, byteSize: 1 }
+    const y = { byteSize: 1, mtimeMs: undefined }
+    expect(sameRecord(x, y)).toBe(false)
+    expect(sameRecord(y, x)).toBe(false)
+  })
+
+  it('arrays of equal items are equal', () => {
+    expect(sameRecord(['x', { y: 1 }], ['x', { y: 1 }])).toBe(true)
   })
 })

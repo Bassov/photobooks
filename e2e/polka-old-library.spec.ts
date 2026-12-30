@@ -75,7 +75,24 @@ const storedBook = (page: Page, id: string): Promise<RawBook> =>
       for (let read = 1; ; read += 1) {
         try {
           const handle = await dir.getFileHandle('book.json')
-          return JSON.parse(await (await handle.getFile()).text()) as RawBook
+          const book = JSON.parse(
+            await (await handle.getFile()).text(),
+          ) as RawBook & { photoList?: unknown }
+          if (book.photoList === undefined) return book
+          // a saved book keeps its tray in `photos.json`: join it as the load does (the book's records win)
+          const list = JSON.parse(
+            await (
+              await (await dir.getFileHandle('photos.json')).getFile()
+            ).text(),
+          ) as Pick<RawBook, 'gallery' | 'assets'>
+          return {
+            ...book,
+            gallery: [
+              ...list.gallery,
+              ...book.gallery.filter((id) => !list.gallery.includes(id)),
+            ],
+            assets: { ...list.assets, ...book.assets },
+          }
         } catch (error) {
           const name = (error as Error).name
           if (

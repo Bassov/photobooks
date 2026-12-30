@@ -117,7 +117,7 @@ dependency-cruiser: `core-is-pure` (core imports nothing from UI/React/platform 
 - **Crop is non-destructive and resolution-independent:** `{ zoom ≥ 1, center: { x, y } }` in normalized source coordinates, relative to "cover" fit. Survives swapping originals for previews or derivatives.
 - **Physical units (mm)** in the document. Screen zoom is camera state, never document geometry.
 - **Layout grid and guides are document data** (book level, optional per-spread override); see "Grids and guides".
-- **Per-book gallery (working set):** each book stores an ordered list of asset ids the user added (a folder or individual files, appended over time). Placing a photo does not remove it from the gallery; one asset may be placed several times. Not every gallery photo ends up in the book. Invariant: every placed asset is in the gallery; removing an asset from the gallery also removes its placements (UI warns first).
+- **Per-book gallery (working set):** each book stores an ordered list of asset ids the user added (a folder or individual files, appended over time). Placing a photo does not remove it from the gallery; one asset may be placed several times. Not every gallery photo ends up in the book. Invariant: every placed asset is in the gallery; removing an asset from the gallery also removes its placements (UI warns first). In memory the gallery is one list; on disk the full tray lies in `photos.json` and `book.json` keeps only the tray photos it uses (see "Project storage").
 - **No denormalized counters** (used/unused, placement counts) in the document — compute them with selectors.
 - **Versioning:** integer `schemaVersion`, chain of pure migrations, Zod parse at every load boundary. Refuse to open a newer `schemaVersion` instead of trying to preserve unknown fields.
 - **No `File` / `Blob` / handles** in the document (see `openspec/specs/book-core/`). Assets are referenced by id.
@@ -175,13 +175,15 @@ References: InDesign / Affinity Publisher (pasteboard, guides), Google Slides (s
   ```text
   <library>/
     library.json            # library + site settings
-    books/<bookId>/book.json
+    books/<bookId>/book.json        # the book with the photos it uses + photoList: { count }
+    books/<bookId>/photos.json      # the whole tray: { version: 1, bookId, gallery, assets }
     books/<bookId>/published.json   # frozen published revision
   ```
 
+- **Two book files:** `book.json` stays a complete version 11 book with the photos it uses (pages, local copies, masters, cover, endpapers), those in the tray as its `gallery`, and `photoList: { count }`; `photos.json` holds every tray photo, those on pages too, so placing a photo never changes it. A `book.json` without `photoList` (an old library, or a file an older app saved) is complete and any `photos.json` beside it is ignored; it is split at its first save, never on open. Load joins the list in the worker; a missing or damaged list opens the book with the photos it uses, a failed list read fails the open.
 - **Originals are referenced, not copied** by default (copying doubles a photo archive). A later "consolidate" command may copy them.
 - **Asset identity:** source-root id, relative path, size and mtime for matching, reuse, and DerivedCache keys (stable digest of those fields). Optional legacy `contentHash` may still appear in old book JSON but is not used for caching or import/reload/rescan.
-- **Writes:** `FileSystemWritableFileStream` already writes to a swap file and commits on `close()`; that commit is the only write (no `.bak` copy, no temp-file dance).
+- **Writes:** `FileSystemWritableFileStream` already writes to a swap file and commits on `close()`; that commit is the only write (no `.bak` copy, no temp-file dance). A book save writes `photos.json` first and `book.json` second, and the list only when the book's `gallery` or `assets` is another object than at the adapter's last load or write of that book: a page edit of a book with 8,333 photos writes about 30 KB instead of 2.6 MB. A failed list write fails the save with `book.json` untouched; a crash between the two leaves the old pages with the newer tray. Until the list is written again, `book.json` also keeps the tray photos the list did not hold at load (a lost or short list, or a row whose record differs from the one in `book.json`) and those matching a `removedPhotos` row, so every tray photo is in one of the two files.
 - **Single writer:** Web Locks API per book so two tabs cannot overwrite each other.
 - **Browser state is disposable:** IndexedDB (`idb-keyval`-level, no Dexie) for directory handles, recents and UI prefs; OPFS for thumbnail/derivative cache keyed by identity digest. Everything there must be rebuildable from the library folder.
 - **Open/save (editor):** `src/editor/projectSession.ts` wires create/open library, create book, Ctrl/Cmd+S, and restore when the remembered library handle is still granted. Open of an existing library with an empty editor loads a stored book (preferring contentful books over an empty `session-book` placeholder); create still adopts the in-memory book. Photo-folder `AssetSource` handles stay in-session; after reload, document + DerivedCache hydrate, full original reattach is `missing-assets-relink`.
