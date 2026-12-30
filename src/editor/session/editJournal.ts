@@ -209,7 +209,7 @@ export interface EditJournalDeps {
 }
 
 /** One open of a book: only this open's own check releases or rekeys it. */
-export interface JournalOpen {
+interface JournalOpen {
   readonly key: string
 }
 
@@ -278,7 +278,7 @@ const WILL_WRITE_WAIT_MS = 500
 /** After a failed write, the next try waits this long (a full or broken database). */
 const RETRY_MS = 2000
 /** A database step that has not ended in this time gives way (a blocked or hung database). */
-export const OP_WAIT_MS = 1000
+const OP_WAIT_MS = 1000
 
 const NOT_READ = Symbol('not read')
 

@@ -34,7 +34,7 @@ describe('book disk state', () => {
       bookTextState(
         (await readMemoryFileText(root, [BOOKS_DIR, 'b1', BOOK_JSON])) ?? '',
       )
-    expect(storage.bookDiskState?.('b1')).toBe(await onDisk())
+    expect(storage.bookDiskState('b1')).toBe(await onDisk())
 
     const announced: string[] = []
     const saved = await storage.saveBook(
@@ -48,7 +48,7 @@ describe('book disk state', () => {
     )
     assert(saved.ok, 'expected save')
     expect(announced).toEqual([await onDisk()])
-    expect(storage.bookDiskState?.('b1')).toBe(await onDisk())
+    expect(storage.bookDiskState('b1')).toBe(await onDisk())
 
     // Another writer (another tab, computer or browser) on the same folder: the next read tells.
     const other = storageOn(root).storage
@@ -57,12 +57,12 @@ describe('book disk state', () => {
       (await other.saveBook({ ...book, title: 'Elsewhere' })).ok,
       'expected the other save',
     )
-    expect(storage.bookDiskState?.('b1')).not.toBe(await onDisk())
+    expect(storage.bookDiskState('b1')).not.toBe(await onDisk())
     assert((await storage.loadBook('b1')).ok, 'expected load')
-    expect(storage.bookDiskState?.('b1')).toBe(await onDisk())
+    expect(storage.bookDiskState('b1')).toBe(await onDisk())
 
     assert((await storage.deleteBook('b1')).ok, 'expected delete')
-    expect(storage.bookDiskState?.('b1')).toBeUndefined()
+    expect(storage.bookDiskState('b1')).toBeUndefined()
   })
 
   it('FSA: a write that fails leaves no state known', async () => {
@@ -74,14 +74,14 @@ describe('book disk state', () => {
         beforeWrite: () => Promise.reject(new Error('disk')),
       }),
     ).rejects.toThrow('disk')
-    expect(storage.bookDiskState?.('b1')).toBeUndefined()
+    expect(storage.bookDiskState('b1')).toBeUndefined()
   })
 
   it('memory: the same rules', async () => {
     const storage = createMemoryLibraryStorage()
     const book = makeBook({ id: 'b1' })
     assert((await storage.createBook(book)).ok, 'expected create')
-    const created = storage.bookDiskState?.('b1')
+    const created = storage.bookDiskState('b1')
     const announced: string[] = []
     await storage.saveBook(
       { ...book, title: 'Sea' },
@@ -92,10 +92,10 @@ describe('book disk state', () => {
         },
       },
     )
-    expect(announced).toEqual([storage.bookDiskState?.('b1')])
+    expect(announced).toEqual([storage.bookDiskState('b1')])
     expect(announced[0]).not.toBe(created)
     expect((await storage.loadBook('missing')).ok).toBe(false)
-    expect(storage.bookDiskState?.('missing')).toBeUndefined()
+    expect(storage.bookDiskState('missing')).toBeUndefined()
 
     // The write waits for the announcement; meanwhile no state is known and the old book is stored.
     let release: () => void = () => undefined
@@ -109,7 +109,7 @@ describe('book disk state', () => {
       },
     )
     await Promise.resolve()
-    expect(storage.bookDiskState?.('b1')).toBeUndefined()
+    expect(storage.bookDiskState('b1')).toBeUndefined()
     const during = await storage.loadBook('b1')
     assert(during.ok, 'expected load')
     expect(during.value.title).toBe('Sea')
@@ -122,6 +122,6 @@ describe('book disk state', () => {
     // A book gone since its last read has no state.
     assert((await storage.deleteBook('b1')).ok, 'expected delete')
     expect((await storage.loadBook('b1')).ok).toBe(false)
-    expect(storage.bookDiskState?.('b1')).toBeUndefined()
+    expect(storage.bookDiskState('b1')).toBeUndefined()
   })
 })
