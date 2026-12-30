@@ -580,7 +580,9 @@ type ListDamage = 'gone' | 'not-json' | 'short' | 'version-2' | 'older'
 
 /**
  * Damages `photos.json` of book `big` as a copy, a sync or a newer app may
- * leave it; `older` puts back the list text `older` (a sync that lags).
+ * leave it. `older` is a list a sync left behind: the text `older` when
+ * given, else this list with an older record (another `byteSize`) in
+ * every row.
  */
 async function damageList(
   root: LibraryDirectoryHandle,
@@ -597,8 +599,8 @@ async function damageList(
     return
   }
   const file = await dir.getFile(PHOTOS_JSON)
-  if (how === 'older') {
-    await file.writeText(need(older))
+  if (older !== undefined) {
+    await file.writeText(older)
     return
   }
   if (how === 'not-json') {
@@ -613,10 +615,17 @@ async function damageList(
   const list = JSON.parse(text) as {
     version: number
     gallery: string[]
-    assets: Record<string, unknown>
+    assets: Record<string, Record<string, unknown>>
   }
   if (how === 'version-2') {
     list.version = 2
+  } else if (how === 'older') {
+    list.assets = Object.fromEntries(
+      Object.entries(list.assets).map(([key, record]) => [
+        key,
+        { ...record, byteSize: Number(record.byteSize ?? 0) + 1000 },
+      ]),
+    )
   } else {
     list.gallery = list.gallery.filter((g) => g !== id)
     list.assets = Object.fromEntries(
@@ -892,12 +901,10 @@ describe('split and join give the same book with removals, covers, masters and l
       let counter = 100
       const next = () => (counter += 1)
       await storage.createBook(book)
-      // The first list: an `older` damage puts it back with its old records.
-      const first = need(await fileText(root, 'big', PHOTOS_JSON))
       for (const s of steps) {
         if (s.type === 'reopen' || s.type === 'damage') {
           if (s.type === 'damage') {
-            await damageList(root, s.how, pickTray(book, s.at), first)
+            await damageList(root, s.how, pickTray(book, s.at))
           }
           if (s.type === 'damage' || s.fresh) storage = make()
           book = await open(storage)
