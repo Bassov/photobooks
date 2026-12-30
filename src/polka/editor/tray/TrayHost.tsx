@@ -81,6 +81,9 @@ import { useCalm } from '../state/useCalm'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
+/** The list holds a photo whose file is not in its folder: the tray shows `N missing`. */
+const anyMissing = (photos: readonly { missing?: boolean }[]): boolean =>
+  photos.some((p) => p.missing === true)
 /** Outside a folder's read the tray follows the book at once, an edit's marks in the same frame; a read's portions
  *  and an edit made during it go at the next beat (`useCalm`). */
 function outsideRead(): boolean {
@@ -274,7 +277,15 @@ export function TrayHost() {
   const removing = useRemove(photos, () => trayParts(marker.current).tray)
   // the grid of tiles follows the list as a deferred render: hundreds of tiles drawn again are drawn in slices
   // that a frame can interrupt, not in one long task (thumb-warm-slice)
-  const shown = useDeferredValue(removing.photos)
+  const deferred = useDeferredValue(removing.photos)
+  // the first missing photo, or the last one found again, changes the tray's head (`N missing`): drawn at once. A
+  // deferred render of thousands of tiles starts over with every urgent publish elsewhere (a reopened folder's
+  // records are patched each frame after its check), so the link waited seconds for them on a slow computer
+  // (polka-reopen-no-false-missing)
+  const shown =
+    anyMissing(removing.photos) === anyMissing(deferred)
+      ? deferred
+      : removing.photos
 
   const fill = () => {
     const now = readBook()

@@ -87,6 +87,18 @@ vi.mock('./trayPhotos', async (load) => {
     },
   }
 })
+// the kit's tray as it is, its photos noted per render: which list each drawing of the tray was handed
+const { trayDrawn } = vi.hoisted(() => ({
+  trayDrawn: vi.fn<(photos: readonly { missing?: boolean }[]) => void>(),
+}))
+vi.mock('../../kitFrame', async (load) => {
+  const real = await load<typeof import('../../kitFrame')>()
+  const Tray = (props: Parameters<typeof real.Tray>[0]) => {
+    trayDrawn(props.photos)
+    return real.Tray(props)
+  }
+  return { ...real, Tray }
+})
 const { offWarm } = vi.hoisted(() => ({ offWarm: vi.fn() }))
 vi.mock('../../../editor/thumbBackgroundWarm', () => ({
   installThumbBackgroundWarm: vi.fn(() => offWarm),
@@ -605,6 +617,50 @@ describe('TrayHost', () => {
     expect(screen.getByText('1 missing')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Fill empty frames' }))
     expect(book().spreads[0]?.frames[1]?.assetId).toBe('c')
+  })
+
+  it('the first photo marked missing, and the last one found again, reach the tray in the same render, never deferred', () => {
+    draw()
+    const missingOf = () =>
+      trayDrawn.mock.calls.map(
+        ([photos]) => photos.filter((p) => p.missing === true).length,
+      )
+    trayDrawn.mockClear()
+    act(() => {
+      replaceRelinkStatuses(new Map([['b', 'missing']]))
+    })
+    // before: the urgent render drew the old list (0 missing) and the deferred one, later, the mark
+    expect(missingOf()).not.toContain(0)
+    expect(screen.getByText('1 missing')).toBeTruthy()
+    trayDrawn.mockClear()
+    act(() => {
+      replaceRelinkStatuses(new Map())
+    })
+    expect(missingOf()).not.toContain(1)
+    expect(screen.queryByText('1 missing')).toBeNull()
+  })
+
+  it('a second missing photo goes with the deferred list, as any other change of it', () => {
+    draw()
+    act(() => {
+      replaceRelinkStatuses(new Map([['b', 'missing']]))
+    })
+    trayDrawn.mockClear()
+    act(() => {
+      replaceRelinkStatuses(
+        new Map([
+          ['b', 'missing'],
+          ['c', 'missing'],
+        ]),
+      )
+    })
+    const missing = trayDrawn.mock.calls.map(
+      ([photos]) => photos.filter((p) => p.missing === true).length,
+    )
+    // the urgent render keeps the list drawn (1 missing), the deferred render brings the second
+    expect(missing[0]).toBe(1)
+    expect(missing.at(-1)).toBe(2)
+    expect(screen.getByText('2 missing')).toBeTruthy()
   })
 
   it('opens the review of missing files from the link', () => {
