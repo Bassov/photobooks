@@ -5,7 +5,6 @@ import { makeBook } from '../../core/testing/fixtures'
 import { smallBookJson } from '../../project/photoList'
 import { bigTrayBook } from '../../project/photoList.test-helpers'
 import {
-  asideKey,
   createEditJournal,
   journalKey,
   unknownFolderKey,
@@ -21,6 +20,8 @@ import {
 } from './editJournal'
 
 const KEY = 'lib/b1'
+/** The key an older build set a value aside under: such values move under `found:`. */
+const asideKey = (key: string, at: number) => `aside:${key}:${String(at)}`
 
 /** A journal database in memory; `gate` holds every write until it is let go. */
 function memoryStore() {
@@ -786,7 +787,7 @@ describe('edit journal edges', () => {
     // A value of another version moves to a key of its own; the book's key is free.
     db.map.set(KEY, record)
     await journal.setAside(KEY, { version: 2 }, 9)
-    expect([...db.map.entries()]).toEqual([[asideKey(KEY, 9), { version: 2 }]])
+    expect([...db.map.entries()]).toEqual([[foundKey(KEY, 9), { version: 2 }]])
     db.map.clear()
     local.setItem(LOCAL_KEY, JSON.stringify(record))
     journal.clearLocal(LOCAL_KEY.slice('photobooks:journal:'.length))

@@ -1,11 +1,9 @@
 import { parseBook, serializeBook, type Book } from '../../core'
 
 /**
- * Leave copy (an older build): when the page was hidden or closed with edits
- * not yet in `book.json`, the whole book went synchronously to `localStorage`.
- * The next open of that book takes such a copy once and saves it; a save that
- * covers it removes it. This build writes the edit journal instead
- * (`editJournal.ts`), and `localStorage` only gets the journal's small record
+ * Leave copy (an older build): the whole book in `localStorage` at a page
+ * leave with unsaved edits, taken once by the next open. This build keeps the
+ * edit journal (`editJournal.ts`); `localStorage` gets only its small record
  * at a page leave the database did not confirm (`writeLeaveRecord`).
  */
 const PREFIX = 'photobooks:leave-copy:'
@@ -35,9 +33,20 @@ export function readLeaveRecord(store: Storage, key: string): unknown {
   }
 }
 
-export function clearLeaveRecord(store: Storage, key: string): void {
+/** Every journal record in `store`: its key and value. */
+export function leaveRecords(store: Storage | null): [string, unknown][] {
+  if (store === null) {
+    return []
+  }
+  return Array.from({ length: store.length }, (_, i) => store.key(i) ?? '')
+    .filter((k) => k.startsWith(RECORD_PREFIX))
+    .map((k) => k.slice(RECORD_PREFIX.length))
+    .map((k) => [k, readLeaveRecord(store, k)])
+}
+
+export function clearLeaveRecord(store: Storage | null, key: string): void {
   try {
-    store.removeItem(RECORD_PREFIX + key)
+    store?.removeItem(RECORD_PREFIX + key)
   } catch {
     // Blocked storage: nothing was written either.
   }

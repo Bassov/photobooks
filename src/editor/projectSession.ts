@@ -61,6 +61,7 @@ import {
 } from './session/editJournal'
 import {
   createJournalFolders,
+  dropUnusedFolders,
   type JournalFolders,
   type JournalKeys,
 } from './session/journalFolder'
@@ -226,6 +227,11 @@ function createSessionJournal(): EditJournal {
       book: getBookStoreSnapshot().book,
       generation: editGeneration,
     }),
+    pruneFolders: async (used) => {
+      if (journalStore !== null) {
+        await dropUnusedFolders(journalStore, used)
+      }
+    },
   })
 }
 let journal = createSessionJournal()
@@ -1418,7 +1424,9 @@ function journalEdited(storage: LibraryStorage, bookId: string): void {
     const token = journal.open(
       keys.now,
       bookId,
-      storage.bookDiskState(bookId) ?? null,
+      // A storage made again for the book (a re-grant) has read no state:
+      // the edits still follow from the one the journal knows.
+      storage.bookDiskState(bookId) ?? journal.followedBase(bookId) ?? null,
       editGeneration - 1,
     )
     if (keys.now === keys.loose) {

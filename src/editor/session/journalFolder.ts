@@ -140,6 +140,24 @@ function foldersLock(store: object): FoldersLock {
 }
 
 /**
+ * The names of folders no record uses (`used`: the folder ids that some record still has) go. A name another tab
+ * holds with no record yet goes too: its records then come back as another folder's, asked about, never lost.
+ */
+export async function dropUnusedFolders(
+  store: JournalStore,
+  used: ReadonlySet<string>,
+  lock: FoldersLock = foldersLock(store),
+): Promise<void> {
+  await lock(async () => {
+    const known = entries(await store.get(FOLDERS_KEY))
+    const kept = known.filter(({ id }) => used.has(id))
+    if (kept.length < known.length) {
+      await store.put(FOLDERS_KEY, kept)
+    }
+  })
+}
+
+/**
  * The journal id of the folder `handle`, waiting as long as the database
  * takes; null when the database fails (the journal then keeps no record of
  * the folder's books in it). The read, the compare and the put of a new

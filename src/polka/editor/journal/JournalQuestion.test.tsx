@@ -59,6 +59,31 @@ describe('JournalQuestion', () => {
     expect(discard).not.toHaveBeenCalled()
   })
 
+  it('a damaged record: its own title and text, the first focus on Keep, Keep keeps', () => {
+    render(<JournalQuestion />)
+    const keep = vi.fn(() => {
+      clearJournalQuestion()
+      return Promise.resolve()
+    })
+    const discard = vi.fn(() => Promise.resolve())
+    act(() => {
+      askJournalQuestion({
+        title: 'Lake',
+        damaged: true,
+        keep,
+        discard,
+        dismiss: clearJournalQuestion,
+      })
+    })
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toContain('Damaged edits found in this browser')
+    expect(dialog.textContent).toContain('Edits of “Lake”')
+    expect(document.activeElement?.textContent).toBe('Keep')
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(keep).toHaveBeenCalledTimes(1)
+    expect(discard).not.toHaveBeenCalled()
+  })
+
   it('only a press on Discard discards; Esc only closes (the edits stay); the first focus is on Keep as a copy', () => {
     render(<JournalQuestion />)
     const first = ask()

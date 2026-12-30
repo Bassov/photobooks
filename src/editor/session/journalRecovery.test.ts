@@ -4,7 +4,6 @@ import type { Book } from '../../core'
 import { makeBook } from '../../core/testing/fixtures'
 import { bigTrayBook } from '../../project/photoList.test-helpers'
 import {
-  asideKey,
   createEditJournal,
   foundKey,
   journalRecord,
@@ -29,6 +28,8 @@ import {
 /* The open check's branches one by one (the session-level cases are in editJournalSession.test.ts). */
 
 const KEY = 'lib/b1'
+/** The key an older build set a value aside under: such values move under `found:`. */
+const asideKey = (key: string, at: number) => `aside:${key}:${String(at)}`
 const LOOSE = '?shelf/b1'
 const FOUND = (at = 1) => foundKey(KEY, at)
 
@@ -450,7 +451,7 @@ describe('recoverJournal', () => {
     await recoverJournal(host)
     await host.journal.idle()
     expect(map.has(KEY)).toBe(false)
-    expect([...map.keys()].some((k) => k.startsWith(`aside:${KEY}:`))).toBe(
+    expect([...map.keys()].some((k) => k.startsWith(`found:${KEY}:`))).toBe(
       true,
     )
     expect(said).toEqual([OTHER_VERSION_KEPT])
@@ -498,7 +499,7 @@ describe('recoverJournal', () => {
     assert(question !== null, 'expected the question')
     await question.discard()
     await host.journal.idle()
-    expect([...map.keys()]).toEqual([asideKey(KEY, 4)])
+    expect([...map.keys()]).toEqual([foundKey(KEY, 4)])
   })
 
   it('a record of the book under another folder’s name (moved, new drive letter, a broken handle) is asked about, never applied', async () => {
@@ -626,7 +627,7 @@ describe('recoverJournal', () => {
     leave(w.local, KEY, edited('disk-1', 'Left', 2))
     await leaveDuring(w, 'setAside', false)
     expect(
-      [...w.map.keys()].filter((k) => !k.startsWith(`aside:${KEY}:`)),
+      [...w.map.keys()].filter((k) => !k.startsWith(`found:${KEY}:`)),
     ).toEqual([])
     // The same book still in the journal (its next check not begun): it never clears what it did not set aside.
     w.host.journal.edited()
