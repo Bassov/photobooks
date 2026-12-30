@@ -149,12 +149,14 @@ test('a reload at about 100 of 200 dated photos: after the read goes on, all 200
 /** The saved book loses its photo list: `book.json` says its tray is in `photos.json`, which is not there, and
  *  keeps only the photos on its pages (none in a new book). */
 async function loseTheList(page: Page, n: number) {
+  // the save writes the tray to `photos.json` and its size to `book.json`
   await expect
     .poll(async () => {
       const [text] = await storedBooks(page, LIBRARY)
       return text === undefined
         ? -1
-        : (JSON.parse(text) as { gallery: string[] }).gallery.length
+        : ((JSON.parse(text) as { photoList?: { count: number } }).photoList
+            ?.count ?? -1)
     })
     .toBe(n)
   await page.evaluate(async (name) => {
@@ -164,18 +166,7 @@ async function loseTheList(page: Page, n: number) {
     ).getDirectoryHandle('books')
     for await (const entry of books.values()) {
       if (entry.kind !== 'directory') continue
-      const handle = await entry.getFileHandle('book.json')
-      const book = JSON.parse(await (await handle.getFile()).text()) as Record<
-        string,
-        unknown
-      >
-      const gallery = book.gallery as string[]
-      book.photoList = { count: gallery.length }
-      book.gallery = []
-      book.assets = {}
-      const writable = await handle.createWritable()
-      await writable.write(JSON.stringify(book))
-      await writable.close()
+      await entry.removeEntry('photos.json')
     }
   }, LIBRARY)
 }

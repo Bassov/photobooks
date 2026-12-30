@@ -148,7 +148,8 @@ export function createMemoryLibraryStorage(): MemoryLibraryStorage {
           }
           books.set(book.id, structuredClone(book))
           touchEdited(book.id)
-          return success(structuredClone(book))
+          // The book it was given, as the FSA adapter (the store keeps it).
+          return success(book)
         }),
       )
     },
@@ -175,7 +176,8 @@ export function createMemoryLibraryStorage(): MemoryLibraryStorage {
           }
           books.set(book.id, structuredClone(book))
           touchEdited(book.id)
-          return success(structuredClone(book))
+          // The book it was given, as the FSA adapter (the store keeps it).
+          return success(book)
         }),
       )
     },

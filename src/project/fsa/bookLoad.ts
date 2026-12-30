@@ -26,6 +26,8 @@ export type BookLoadResponse =
       id: string
       book: Book
       emptied?: number
+      /** `book.json` has `photoList`: its tray is in `photos.json` (joined, or lost). */
+      listed?: true
       /** `book.json` names a list the load could not use (gone or unreadable as a list). */
       listLost?: true
     }
@@ -71,9 +73,9 @@ export function processBookLoadRequest(
   if (rows === undefined) {
     // The list is lost: the book opens from `book.json` alone and says so.
     noteListLostOnLoad(loaded.book)
-    return { ...loaded, listLost: true }
+    return { ...loaded, listed: true, listLost: true }
   }
   const book = joinPhotoList(result.book, rows)
   noteEmptiedOnLoad(book, emptiedOnLoad(result.book))
-  return { ...loaded, book }
+  return { ...loaded, book, listed: true }
 }

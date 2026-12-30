@@ -24,10 +24,10 @@ import {
   readPhotoListText,
   readPublishedText,
   removeBookDirectory,
-  writeBookJson,
   writeLibraryMeta,
   writePublishedJson,
   writeRawBookJson,
+  writeSplitBook,
 } from './layout'
 import {
   createLibraryChangeChannel,
@@ -104,6 +104,24 @@ export function createFsaLibraryStorage(
       ? undefined
       : libraryLockName(options.root.name))
   const changes = createLibraryChangeChannel(lockName)
+  /**
+   * Per book: the `gallery` and `assets` objects whose tray `photos.json`
+   * holds, as this adapter last loaded (a `book.json` with `photoList`) or
+   * wrote it. A save skips the list only when both are these very objects;
+   * a book loaded whole (an old file), another adapter or a leave copy has
+   * no entry or other objects, so its save writes the list.
+   */
+  const listed = new Map<
+    string,
+    { gallery: Book['gallery']; assets: Book['assets'] }
+  >()
+  const listIsCurrent = (book: Book): boolean => {
+    const at = listed.get(book.id)
+    return at?.gallery === book.gallery && at.assets === book.assets
+  }
+  const noteListed = (book: Book): void => {
+    listed.set(book.id, { gallery: book.gallery, assets: book.assets })
+  }
 
   const gateRead = async <T>(
     run: () => Promise<StorageResult<T>>,
@@ -184,12 +202,15 @@ export function createFsaLibraryStorage(
         if (await bookDirectoryExists(root, book.id)) {
           return failure('already-exists')
         }
-        await writeBookJson(root, book)
-        return success(structuredClone(book))
+        await writeSplitBook(root, book, true)
+        noteListed(book)
+        return success(book)
       })
     },
     loadBook(id: string) {
       return gateRead(async () => {
+        // Until this load succeeds, no tray is known to be in the list.
+        listed.delete(id)
         const text = await readBookJsonText(root, id)
         if (text === undefined) {
           return failure('not-found')
@@ -210,6 +231,11 @@ export function createFsaLibraryStorage(
           }
           return failure(loaded.code)
         }
+        if (loaded.listed === true) {
+          // Joined, or lost (then a save with this short tray leaves the
+          // file alone until the tray changes).
+          noteListed(loaded.book)
+        }
         return success(loaded.book)
       })
     },
@@ -218,12 +244,14 @@ export function createFsaLibraryStorage(
         if (!(await bookDirectoryExists(root, book.id))) {
           return failure('not-found')
         }
-        await writeBookJson(root, book)
-        return success(structuredClone(book))
+        await writeSplitBook(root, book, !listIsCurrent(book))
+        noteListed(book)
+        return success(book)
       })
     },
     deleteBook(id: string) {
       return gateWrite(async () => {
+        listed.delete(id)
         const removed = await removeBookDirectory(root, id)
         if (!removed) {
           return failure('not-found')

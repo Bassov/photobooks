@@ -1,4 +1,9 @@
-import { removedPhotoMatcher, type Asset, type Book } from '../core'
+import {
+  removedPhotoMatcher,
+  serializeBook,
+  type Asset,
+  type Book,
+} from '../core'
 import { assetSchema } from '../core/schema'
 
 /**
@@ -6,10 +11,49 @@ import { assetSchema } from '../core/schema'
  * (`{ version: 1, bookId, gallery, assets }`). A `book.json` with
  * `photoList: { count }` holds only the photos it uses (pages, local copies,
  * masters, cover, endpapers); the list holds every tray photo, those on
- * pages too. Without the field `book.json` is complete. This side only
- * reads it; nothing writes it yet (photo-list-write).
+ * pages too, so placing a photo never changes it. Without the field
+ * `book.json` is complete.
  */
 const PHOTO_LIST_VERSION = 1
+
+/** `photos.json` as written: every tray id in order, a record for each. */
+export interface PhotoListFile {
+  version: typeof PHOTO_LIST_VERSION
+  bookId: string
+  gallery: string[]
+  assets: Record<string, Asset>
+}
+
+/** The book's whole tray as `photos.json` (written only when the tray changed). */
+export function photoListFile(book: Book): PhotoListFile {
+  const rows = book.gallery.flatMap((id) => {
+    const asset = book.assets[id]
+    return asset === undefined ? [] : [[id, asset] as const]
+  })
+  return {
+    version: PHOTO_LIST_VERSION,
+    bookId: book.id,
+    gallery: rows.map(([id]) => id),
+    // `fromEntries` defines each id as an own key, whatever its name.
+    assets: Object.fromEntries(rows),
+  }
+}
+
+/**
+ * The small `book.json`: a whole version 11 book with only the photos it
+ * uses (pages, local copies, masters, cover, endpapers), those of them in the
+ * tray as its `gallery` in tray order, and `photoList: { count }`. An older
+ * app opens it as a book with a tray of only those photos.
+ */
+export function smallBookJson(book: Book): Record<string, unknown> {
+  // A book serialised without its tray keeps exactly the photos it shows.
+  const used = serializeBook({ ...book, gallery: [] }) as Book
+  return {
+    ...used,
+    gallery: book.gallery.filter((id) => Object.hasOwn(used.assets, id)),
+    photoList: { count: book.gallery.length },
+  }
+}
 
 const listLostAtLoad = new WeakSet<Book>()
 

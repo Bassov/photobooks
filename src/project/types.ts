@@ -112,8 +112,15 @@ export interface LibraryStorage {
    */
   subscribeLibraryChanges?: (listener: () => void) => () => void
   listBooks: () => Promise<StorageResult<BookSummary[]>>
+  /** Writes a new book (FSA: `photos.json`, then the small `book.json`); returns the book it was given. */
   createBook: (book: Book) => Promise<StorageResult<Book>>
   loadBook: (id: string) => Promise<StorageResult<Book>>
+  /**
+   * Writes the book; returns the book it was given, not a clone. FSA:
+   * `photos.json` first, and only when `gallery` or `assets` is another
+   * object than at this adapter's last load or write of the book; then the
+   * small `book.json`.
+   */
   saveBook: (book: Book) => Promise<StorageResult<Book>>
   deleteBook: (id: string) => Promise<StorageResult<void>>
   /** `books/<id>/published.json`; deleting the book deletes it too. */
