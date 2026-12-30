@@ -211,11 +211,18 @@ describe('scan.worker shell', () => {
     })
     expect(postMessage.mock.calls.map((call) => call[0] as unknown)).toEqual([
       { id: 'p1', ok: true, first: true },
-      // no `File` crosses over in a portion
+      // the portion carries the `File` the walk read: the page looks no path up again
       {
         id: 'p1',
         ok: true,
-        portion: [{ relativePath: 'a.jpg', byteSize: 1, mtimeMs: 1 }],
+        portion: [
+          {
+            relativePath: 'a.jpg',
+            byteSize: 1,
+            mtimeMs: 1,
+            file: expect.any(File) as unknown,
+          },
+        ],
       },
       { id: 'p1', ok: true, entries: [] },
     ])

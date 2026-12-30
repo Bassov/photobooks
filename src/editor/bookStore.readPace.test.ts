@@ -67,12 +67,12 @@ describe('a read past its first screen', () => {
     vi.useRealTimers()
   })
 
-  it('takes every waiting photo at one 250 ms beat, not a frame at a time', () => {
+  it('takes every waiting photo at one 1 s beat, not a frame at a time', () => {
     readingWith(100)
     const pool = vi.fn()
     const off = subscribeBookPool(pool)
     enqueue(100, 900)
-    vi.advanceTimersByTime(249)
+    vi.advanceTimersByTime(999)
     expect(getBookStoreSnapshot().book.gallery).toHaveLength(100)
     expect(pool).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
@@ -88,16 +88,19 @@ describe('a read past its first screen', () => {
     const offPool = subscribeBookPool(pool)
     const offGeneral = subscribeBookStore(general)
     enqueue(100, 10)
-    vi.advanceTimersByTime(250)
-    enqueue(110, 10)
-    vi.advanceTimersByTime(250)
-    expect(pool).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(1000)
+    expect(pool).toHaveBeenCalledOnce()
     expect(general).not.toHaveBeenCalled()
-    // 500 ms after the first portion the rest of the editor hears both at once
-    vi.advanceTimersByTime(249)
+    // 500 ms after the beat the rest of the editor hears it
+    vi.advanceTimersByTime(499)
     expect(general).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
     expect(general).toHaveBeenCalledOnce()
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(110)
+    enqueue(110, 10)
+    vi.advanceTimersByTime(1500)
+    // the next beat and its catch-up: the editor hears the second portion once
+    expect(general).toHaveBeenCalledTimes(2)
     expect(getBookStoreSnapshot().book.gallery).toHaveLength(120)
     offPool()
     offGeneral()
@@ -119,7 +122,7 @@ describe('a read past its first screen', () => {
     const offPool = subscribeBookPool(pool)
     const offGeneral = subscribeBookStore(general)
     enqueue(0, 5)
-    vi.advanceTimersByTime(250)
+    vi.advanceTimersByTime(1000)
     expect(getBookStoreSnapshot().book.gallery).toHaveLength(5)
     expect(pool.mock.calls.length).toBeGreaterThan(0)
     expect(general.mock.calls.length).toBe(pool.mock.calls.length)
@@ -138,7 +141,7 @@ describe('a read past its first screen', () => {
       aspect: 1.5,
     }
     setAssetSessionMeta('p7', meta)
-    vi.advanceTimersByTime(250)
+    vi.advanceTimersByTime(1000)
     expect(getBookStoreSnapshot().sessionMeta.get('p7')).toEqual(meta)
   })
 
@@ -147,7 +150,7 @@ describe('a read past its first screen', () => {
     patchAssetRecord('p3', { contentHash: 'c'.repeat(64) })
     const pool = vi.fn()
     const off = subscribeBookPool(pool)
-    vi.advanceTimersByTime(250)
+    vi.advanceTimersByTime(1000)
     expect(getBookStoreSnapshot().book.assets.p3?.contentHash).toBe(
       'c'.repeat(64),
     )
@@ -175,7 +178,7 @@ describe('a read past its first screen', () => {
     )
     const pool = vi.fn()
     const off = subscribeBookPool(pool)
-    vi.advanceTimersByTime(250)
+    vi.advanceTimersByTime(1000)
     expect(pool).not.toHaveBeenCalled()
     off()
   })
@@ -183,13 +186,13 @@ describe('a read past its first screen', () => {
   it('a book opened after a reset in the middle of a catch-up catches up again', () => {
     readingWith(100)
     enqueue(100, 1)
-    vi.advanceTimersByTime(250)
+    vi.advanceTimersByTime(1000)
     // the catch-up is armed; the book is left before it comes
     readingWith(100)
     const general = vi.fn()
     const off = subscribeBookStore(general)
     enqueue(100, 1)
-    vi.advanceTimersByTime(250)
+    vi.advanceTimersByTime(1000)
     expect(general).not.toHaveBeenCalled()
     vi.advanceTimersByTime(500)
     expect(general).toHaveBeenCalledOnce()
@@ -199,7 +202,7 @@ describe('a read past its first screen', () => {
   it('a publish to everyone before the catch-up takes its place: the editor hears once', () => {
     readingWith(100)
     enqueue(100, 1)
-    vi.advanceTimersByTime(250)
+    vi.advanceTimersByTime(1000)
     const general = vi.fn()
     const off = subscribeBookStore(general)
     patchAssetRecord('p1', { contentHash: 'f'.repeat(64) })
@@ -244,7 +247,7 @@ describe('a read past its first screen', () => {
     const off = subscribeBookPool(pool)
     off()
     enqueue(100, 1)
-    vi.advanceTimersByTime(250)
+    vi.advanceTimersByTime(1000)
     expect(pool).not.toHaveBeenCalled()
   })
 
@@ -257,7 +260,7 @@ describe('a read past its first screen', () => {
       })
     }
     const before = getBookStoreSnapshot().book.assets
-    vi.advanceTimersByTime(250)
+    vi.advanceTimersByTime(1000)
     const after = getBookStoreSnapshot().book
     expect(after.assets).not.toBe(before)
     expect(after.gallery).toHaveLength(101)

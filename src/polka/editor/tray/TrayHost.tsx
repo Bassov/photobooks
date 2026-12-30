@@ -234,11 +234,13 @@ export function TrayHost() {
       // the trim and print thresholds read once per list, not per photo
       lowRes: lowResRule(),
       missing: (id) => relink.get(id) === 'missing',
+      // a name or a size that lands is in the photo's own session meta (a new entry for it alone): the tray reads
+      // that photo again, not the thousands of a big folder (big-folder-slow-computer)
+      stamp: (id) => getBookStoreSnapshot().sessionMeta.get(id),
     }),
-    // a size, a trim or a print profile that lands recounts low-res; a thumb that lands draws its tile alone
-    // (TILE_PICTURES)
+    // a trim or a print profile that lands recounts low-res; a thumb that lands draws its tile alone (TILE_PICTURES)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [relink, sizes, profiles, book.settings.trim, book.printProfile],
+    [relink, profiles, book.settings.trim, book.printProfile],
   )
   // a photo's thumb is asked for by its drawn tile alone (TILE_PICTURES); while the book has photos: the old
   // editor's warm lane, on Polka too (in idle time every gallery photo's thumb is encoded and stored, so a reload
@@ -262,7 +264,9 @@ export function TrayHost() {
   const photos = useSame(
     useMemo(
       () => keepPhotos(book, placed, source),
-      [keepPhotos, book, placed, source],
+      // a size or a name that lands (`sizes`) is read by the photo's stamp
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [keepPhotos, book, placed, source, sizes],
     ),
     sameItems,
   )
