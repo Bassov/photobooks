@@ -614,15 +614,20 @@ async function clearBoundPhotoFolder(options?: {
 
 /**
  * After book activate / reload: restore handle, register when granted,
- * or mark permission-required for one-click re-grant.
+ * or mark permission-required for one-click re-grant. The check begins at
+ * once; the folders are looked at after `after` settles (the open's journal
+ * check), so the open editor never paints a photo as missing meanwhile.
  */
-export async function restorePhotoFolderForActiveBook(): Promise<void> {
-  // the photo folder and the folders photos were relinked from open side by side
-  withheldRelinkRoots.clear()
+export async function restorePhotoFolderForActiveBook(
+  after?: Promise<unknown>,
+): Promise<void> {
   // until the folders are looked at, a photo with no file yet is not known yet (no-missing-before-the-check)
-  await runFolderCheck(() =>
-    Promise.all([restoreBookPhotoFolder(), restoreRelinkFolders()]),
-  )
+  await runFolderCheck(async () => {
+    await after
+    // the photo folder and the folders photos were relinked from open side by side
+    withheldRelinkRoots.clear()
+    return Promise.all([restoreBookPhotoFolder(), restoreRelinkFolders()])
+  })
 }
 
 async function restoreBookPhotoFolder(): Promise<void> {

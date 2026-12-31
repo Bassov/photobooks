@@ -407,10 +407,13 @@ const doc: LibraryActivationHost['doc'] = {
     // The folder read starts once the journal's check has decided (one
     // database read), so its photos do not land meanwhile; a database slower
     // than OP_WAIT_MS never holds it longer (the check decides by content).
-    return bounded(
-      checked.catch(() => undefined),
-      undefined,
-    ).then(() => restorePhotoFolderForActiveBook())
+    // The folder check itself begins now: no photo is called missing meanwhile.
+    return restorePhotoFolderForActiveBook(
+      bounded(
+        checked.catch(() => undefined),
+        undefined,
+      ),
+    )
   },
 }
 
