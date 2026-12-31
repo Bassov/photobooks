@@ -80,21 +80,33 @@ export function smallBookJson(
   }
 }
 
-const assetOrders = new WeakMap<Book['assets'], ReadonlyMap<string, number>>()
+/** An entry of an assets map with its place in the map's own order. */
+interface AssetRow {
+  place: number
+  id: string
+  asset: Asset
+}
+
+const assetRows = new WeakMap<Book['assets'], ReadonlyMap<string, AssetRow>>()
 
 /**
- * Each id's place in an assets map, found once per map: a map is never
+ * The entries of an assets map by id, listed once per map: a map is never
  * changed in place (every edit of a photo record copies it), so an edit that
- * leaves the photos alone keeps the map and its order (the edit's budget at
+ * leaves the photos alone keeps the map and its rows (the edit's budget at
  * 8,333 photos).
  */
-function assetOrderOf(assets: Book['assets']): ReadonlyMap<string, number> {
-  let order = assetOrders.get(assets)
-  if (order === undefined) {
-    order = new Map(Object.keys(assets).map((id, i) => [id, i]))
-    assetOrders.set(assets, order)
+function assetRowsOf(assets: Book['assets']): ReadonlyMap<string, AssetRow> {
+  let rows = assetRows.get(assets)
+  if (rows === undefined) {
+    rows = new Map(
+      Object.entries(assets).map(([id, asset], place) => [
+        id,
+        { place, id, asset },
+      ]),
+    )
+    assetRows.set(assets, rows)
   }
-  return order
+  return rows
 }
 
 /**
@@ -103,13 +115,10 @@ function assetOrderOf(assets: Book['assets']): ReadonlyMap<string, number> {
  * edit costs the same at 120 photos or 8,333 (the edit's budget).
  */
 function usedAssets(lean: Book): Record<string, Asset> {
-  const order = assetOrderOf(lean.assets)
+  const all = assetRowsOf(lean.assets)
   const rows = [...ownAssetIds(lean)].flatMap((id) => {
-    const place = order.get(id)
-    const asset = lean.assets[id]
-    return place === undefined || asset === undefined
-      ? []
-      : [{ place, id, asset }]
+    const row = all.get(id)
+    return row === undefined ? [] : [row]
   })
   rows.sort((a, b) => a.place - b.place)
   return Object.fromEntries(rows.map(({ id, asset }) => [id, asset]))

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../core'
-import { makeBook } from '../../core/testing/fixtures'
+import { makeBook, makeFrame } from '../../core/testing/fixtures'
 import { smallBookJson } from '../../project/photoList'
 import { bigTrayBook } from '../../project/photoList.test-helpers'
 import {
@@ -301,6 +301,46 @@ describe('journal records', () => {
         JSON.stringify(smallBookJson(book)),
       )
     }
+  })
+
+  it('the record lists the photos in the order of their records, whatever the pages show first', () => {
+    const tray = bigTrayBook(40, 8)
+    // The second spread (p-4…p-7) comes first; a master shows p-30 and a photo that is gone.
+    const book: Book = {
+      ...tray,
+      spreads: [...tray.spreads].reverse(),
+      parents: [
+        {
+          id: 'm',
+          name: 'Master',
+          guides: [],
+          frames: [
+            makeFrame({ id: 'm-f0', assetId: 'gone' }),
+            makeFrame({ id: 'm-f1', z: 1, assetId: 'p-30' }),
+          ],
+        },
+      ],
+    }
+    const text = journalRecord(book, null, null, 1).book
+    expect(text).toBe(JSON.stringify(smallBookJson(book)))
+    const { assets } = JSON.parse(text) as Book
+    expect(Object.keys(assets)).toEqual([
+      ...Array.from({ length: 8 }, (_, i) => `p-${String(i)}`),
+      'p-30',
+    ])
+  })
+
+  it('the photo records are listed once per assets map: an edit that keeps the map keeps their order', () => {
+    const book = bigTrayBook(40, 8)
+    const first = journalRecord(book, null, null, 1).book
+    // Never done by the app (every photo edit copies the map): a record moved to the end in place.
+    const moved = book.assets['p-0']
+    assert(moved !== undefined, 'expected the photo')
+    delete book.assets['p-0']
+    book.assets['p-0'] = moved
+    expect(journalRecord(book, null, null, 1).book).toBe(first)
+    const copied = { ...book, assets: { ...book.assets } }
+    expect(journalRecord(copied, null, null, 1).book).not.toBe(first)
   })
 
   it('an edit costs the main thread less than 5 ms for the journal at 8,333 photos', () => {
