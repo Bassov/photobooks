@@ -9,14 +9,18 @@ function segment(marker: number, payload: readonly number[]): number[] {
   return [0xff, marker, length >> 8, length & 0xff, ...payload]
 }
 
-/** IFD0 with the given 12-byte entries, in the byte order `little` picks. */
-function tiff(entries: readonly number[][], little = false): number[] {
+/** IFD0 with the given 12-byte entries (`count` of them declared), in the byte order `little` picks. */
+function tiff(
+  entries: readonly number[][],
+  little = false,
+  count = entries.length,
+): number[] {
   const u16 = (value: number) =>
     little ? [value & 0xff, value >> 8] : [value >> 8, value & 0xff]
   const head = little
     ? [0x49, 0x49, 0x2a, 0, 8, 0, 0, 0]
     : [0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8]
-  return [...head, ...u16(entries.length), ...entries.flat(), 0, 0, 0, 0]
+  return [...head, ...u16(count), ...entries.flat(), 0, 0, 0, 0]
 }
 
 function entry(tag: number, type: number, value: number, little = false) {
@@ -65,6 +69,32 @@ describe('jpegExifOrientation', () => {
       jpegExifOrientation(jpeg(segment(0xe1, [0x68, 0x74, 0x74, 0x70]))),
     ).toBeUndefined()
     expect(jpegExifOrientation(new Uint8Array([0x89, 0x50]))).toBeUndefined()
+  })
+
+  it('reads only an APP1 that starts with the whole EXIF signature, before the image data', () => {
+    const turn = tiff([entry(0x0112, 3, 6)])
+    const read = (...segments: number[][]) =>
+      jpegExifOrientation(jpeg(...segments))
+    expect(read(segment(0xe1, [0x45, 0x78, 0x69, 0x67, 0, 0, ...turn]))).toBe(
+      undefined,
+    )
+    expect(read(segment(0xe2, [...EXIF, ...turn]))).toBeUndefined()
+    expect(
+      read(segment(0xda, [1, 2, 3]), segment(0xe1, [...EXIF, ...turn])),
+    ).toBeUndefined()
+  })
+
+  it('gives undefined for a bad byte order, an undeclared entry, or orientation 0', () => {
+    const exif = (block: number[]) =>
+      jpegExifOrientation(jpeg(segment(0xe1, [...EXIF, ...block])))
+    expect(exif([0x58, 0x58, ...tiff([entry(0x0112, 3, 6)]).slice(2)])).toBe(
+      undefined,
+    )
+    expect(
+      exif(tiff([entry(0x010f, 3, 1), entry(0x0112, 3, 6)], false, 1)),
+    ).toBeUndefined()
+    expect(exif(tiff([entry(0x0112, 3, 0)]))).toBeUndefined()
+    expect(exif(tiff([entry(0x0112, 3, 1)]))).toBe(1)
   })
 
   it('stops at a truncated segment without reading past the bytes', () => {

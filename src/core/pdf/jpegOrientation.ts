@@ -10,41 +10,49 @@ const SHORT = 3
  * only).
  */
 export function jpegExifOrientation(bytes: Uint8Array): number | undefined {
-  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined
+  try {
+    return readOrientation(bytes)
+  } catch {
+    // A truncated file or segment: a read past its end throws a RangeError.
+    return undefined
+  }
+}
+
+function readOrientation(bytes: Uint8Array): number | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  // Marker segments up to the image data (SOS) or the end (EOI).
-  for (let at = 2; at + 4 <= bytes.length && bytes[at] === 0xff;) {
-    const marker = bytes[at + 1]
-    const end = at + 2 + view.getUint16(at + 2)
-    if (marker === 0xda || marker === 0xd9 || end > bytes.length) break
-    if (marker === 0xe1 && hasExifSignature(bytes, at + 4)) {
-      return tiffOrientation(view, at + 4 + EXIF_SIGNATURE.length, end)
+  if (view.getUint16(0) !== 0xffd8) return undefined
+  // Marker segments up to the image data (SOS); EXIF comes before it.
+  for (let at = 2; bytes[at] === 0xff && bytes[at + 1] !== 0xda;) {
+    const length = view.getUint16(at + 2)
+    const body = at + 4
+    if (bytes[at + 1] === 0xe1 && isExif(bytes, body)) {
+      // Cut to the segment (and to the bytes there are): a read past it throws.
+      const block = bytes.subarray(
+        body + EXIF_SIGNATURE.length,
+        at + 2 + length,
+      )
+      return tiffOrientation(
+        new DataView(block.buffer, block.byteOffset, block.byteLength),
+      )
     }
-    at = Math.max(end, at + 4)
+    at += 2 + length
   }
   return undefined
 }
 
-function hasExifSignature(bytes: Uint8Array, at: number): boolean {
+function isExif(bytes: Uint8Array, at: number): boolean {
   return EXIF_SIGNATURE.every((byte, index) => bytes[at + index] === byte)
 }
 
-/** Orientation in IFD0 of the TIFF block at `tiff` (inside the segment ending at `end`). */
-function tiffOrientation(
-  view: DataView,
-  tiff: number,
-  end: number,
-): number | undefined {
-  if (tiff + 8 > end) return undefined
-  const order = view.getUint16(tiff)
+/** Orientation in IFD0 of a TIFF block (`view` spans just the block). */
+function tiffOrientation(view: DataView): number | undefined {
+  const order = view.getUint16(0)
   if (order !== 0x4d4d && order !== 0x4949) return undefined
   const little = order === 0x4949
-  const ifd = tiff + view.getUint32(tiff + 4, little)
-  if (ifd + 2 > end) return undefined
+  const ifd = view.getUint32(4, little)
   const count = view.getUint16(ifd, little)
   for (let index = 0; index < count; index += 1) {
     const entry = ifd + 2 + index * 12
-    if (entry + 12 > end) return undefined
     if (view.getUint16(entry, little) !== ORIENTATION_TAG) continue
     if (view.getUint16(entry + 2, little) !== SHORT) return undefined
     const value = view.getUint16(entry + 8, little)
