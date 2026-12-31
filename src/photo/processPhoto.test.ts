@@ -523,6 +523,119 @@ describe('processPhotoRequest', () => {
     expect(rot.ctx.rotate).not.toHaveBeenCalledWith(90 / Math.PI)
   })
 
+  /**
+   * Paints a 2x1 source (pixel 0 = 'A', pixel 1 = 'B') through the real
+   * canvas transform the preview builds, one pixel centre at a time.
+   */
+  async function paintOrientedPixels(
+    orientation: 5 | 6 | 7 | 8,
+  ): Promise<{ w: number; h: number; at: (x: number, y: number) => string }> {
+    const file = samplePngFile()
+    exifrApi.orientation.mockResolvedValue(orientation)
+    let canvasW = 0
+    let canvasH = 0
+    const { ctx } = stubImageDecodeApis({
+      width: 2,
+      height: 1,
+      onCanvas: (w, h) => {
+        canvasW = w
+        canvasH = h
+      },
+    })
+    // Affine [a, b, c, d, e, f]: device = (a*x + c*y + e, b*x + d*y + f).
+    let m = [1, 0, 0, 1, 0, 0]
+    const mul = (n: number[]): void => {
+      const [a, b, c, d, e, f] = m as [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ]
+      const [na, nb, nc, nd, ne, nf] = n as [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ]
+      m = [
+        a * na + c * nb,
+        b * na + d * nb,
+        a * nc + c * nd,
+        b * nc + d * nd,
+        a * ne + c * nf + e,
+        b * ne + d * nf + f,
+      ]
+    }
+    const painted = new Map<string, string>()
+    ctx.scale.mockImplementation((sx: number, sy: number) => {
+      mul([sx, 0, 0, sy, 0, 0])
+    })
+    ctx.translate.mockImplementation((tx: number, ty: number) => {
+      mul([1, 0, 0, 1, tx, ty])
+    })
+    ctx.rotate.mockImplementation((rad: number) => {
+      const cos = Math.cos(rad)
+      const sin = Math.sin(rad)
+      mul([cos, sin, -sin, cos, 0, 0])
+    })
+    ctx.drawImage.mockImplementation(() => {
+      painted.clear()
+      const source = ['A', 'B']
+      source.forEach((value, sx) => {
+        const px = sx + 0.5
+        const py = 0.5
+        const [a, b, c, d, e, f] = m as [
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+        ]
+        const dx = Math.floor(a * px + c * py + e)
+        const dy = Math.floor(b * px + d * py + f)
+        painted.set(`${String(dx)},${String(dy)}`, value)
+      })
+      m = [1, 0, 0, 1, 0, 0]
+    })
+    const result = await processPhotoRequest({
+      id: `req-paint-${String(orientation)}`,
+      file,
+    })
+    expect(result.ok).toBe(true)
+    return {
+      w: canvasW,
+      h: canvasH,
+      at: (x, y) => painted.get(`${String(x)},${String(y)}`) ?? '',
+    }
+  }
+
+  it('draws orientation 5 as the transpose: output (0,1) is source (1,0)', async () => {
+    const out = await paintOrientedPixels(5)
+    expect([out.w, out.h]).toEqual([1, 2])
+    expect(out.at(0, 0)).toBe('A')
+    expect(out.at(0, 1)).toBe('B')
+  })
+
+  it.each([
+    // EXIF: 6 = rotate 90° CW, 7 = transverse, 8 = rotate 90° CCW.
+    [6, 'A', 'B'],
+    [7, 'B', 'A'],
+    [8, 'B', 'A'],
+  ] as const)(
+    'draws orientation %i with top %s and bottom %s',
+    async (orientation, top, bottom) => {
+      const out = await paintOrientedPixels(orientation)
+      expect([out.w, out.h]).toEqual([1, 2])
+      expect(out.at(0, 0)).toBe(top)
+      expect(out.at(0, 1)).toBe(bottom)
+    },
+  )
+
   it('cover scale uses division by long edge, draws, and encodes webp for PNG', async () => {
     const file = samplePngFile()
     const { ctx, getContext, convertToBlob } = stubImageDecodeApis({
