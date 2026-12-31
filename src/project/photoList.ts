@@ -104,10 +104,15 @@ function assetOrderOf(assets: Book['assets']): ReadonlyMap<string, number> {
  */
 function usedAssets(lean: Book): Record<string, Asset> {
   const order = assetOrderOf(lean.assets)
-  const ids = [...ownAssetIds(lean)]
-    .filter((id) => order.has(id))
-    .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
-  return Object.fromEntries(ids.map((id) => [id, lean.assets[id]]))
+  const rows = [...ownAssetIds(lean)].flatMap((id) => {
+    const place = order.get(id)
+    const asset = lean.assets[id]
+    return place === undefined || asset === undefined
+      ? []
+      : [{ place, id, asset }]
+  })
+  rows.sort((a, b) => a.place - b.place)
+  return Object.fromEntries(rows.map(({ id, asset }) => [id, asset]))
 }
 
 /**
