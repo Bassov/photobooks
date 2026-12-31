@@ -80,33 +80,23 @@ export function smallBookJson(
   }
 }
 
-/** An entry of an assets map with its place in the map's own order. */
-interface AssetRow {
-  place: number
-  id: string
-  asset: Asset
-}
-
-const assetRows = new WeakMap<Book['assets'], ReadonlyMap<string, AssetRow>>()
+const assetPlaces = new WeakMap<Book['assets'], ReadonlyMap<string, number>>()
 
 /**
- * The entries of an assets map by id, listed once per map: a map is never
- * changed in place (every edit of a photo record copies it), so an edit that
- * leaves the photos alone keeps the map and its rows (the edit's budget at
- * 8,333 photos).
+ * The place of each id in an assets map's own order, listed once per map and
+ * only when a record has two used photos to order: a map is never changed in
+ * place (every edit of a photo record copies it), so an edit that leaves the
+ * photos alone keeps the map and its places (the edit's budget at 8,333
+ * photos), and a folder read into a book with empty pages (a new map per
+ * batch) never lists them.
  */
-function assetRowsOf(assets: Book['assets']): ReadonlyMap<string, AssetRow> {
-  let rows = assetRows.get(assets)
-  if (rows === undefined) {
-    rows = new Map(
-      Object.entries(assets).map(([id, asset], place) => [
-        id,
-        { place, id, asset },
-      ]),
-    )
-    assetRows.set(assets, rows)
+function assetPlacesOf(assets: Book['assets']): ReadonlyMap<string, number> {
+  let places = assetPlaces.get(assets)
+  if (places === undefined) {
+    places = new Map(Object.keys(assets).map((id, place) => [id, place]))
+    assetPlaces.set(assets, places)
   }
-  return rows
+  return places
 }
 
 /**
@@ -115,12 +105,19 @@ function assetRowsOf(assets: Book['assets']): ReadonlyMap<string, AssetRow> {
  * edit costs the same at 120 photos or 8,333 (the edit's budget).
  */
 function usedAssets(lean: Book): Record<string, Asset> {
-  const all = assetRowsOf(lean.assets)
+  const { assets } = lean
   const rows = [...ownAssetIds(lean)].flatMap((id) => {
-    const row = all.get(id)
-    return row === undefined ? [] : [row]
+    const asset = Object.hasOwn(assets, id) ? assets[id] : undefined
+    return asset === undefined ? [] : [{ id, asset, place: 0 }]
   })
-  rows.sort((a, b) => a.place - b.place)
+  if (rows.length > 1) {
+    const places = assetPlacesOf(assets)
+    for (const row of rows) {
+      row.place = places.get(row.id) ?? row.place
+    }
+    rows.sort((a, b) => a.place - b.place)
+  }
+  // `fromEntries` defines each id as an own key, whatever its name.
   return Object.fromEntries(rows.map(({ id, asset }) => [id, asset]))
 }
 
