@@ -61,16 +61,21 @@ function reportProgress(
   onProgress?.(state)
 }
 
-/** The book's photos a rescan may relink: missing ones and ones marked modified, never one with its File. */
+/**
+ * The book's photos a rescan may relink: ones the review lists (marked missing or modified) and ones with no
+ * File; a present photo with no mark is never one.
+ */
 function relinkCandidates(
   assets: Readonly<Record<string, Asset>>,
 ): Record<string, Asset> {
   const withheld = withheldPhotoRootId()
   const candidates: Record<string, Asset> = {}
   for (const [assetId, asset] of Object.entries(assets)) {
+    const status = getRelinkStatus(assetId)
     if (
-      isMissingAsset(asset, assetId, withheld) ||
-      getRelinkStatus(assetId) === 'modified'
+      status === 'missing' ||
+      status === 'modified' ||
+      isMissingAsset(asset, assetId, withheld)
     ) {
       candidates[assetId] = asset
     }
@@ -140,7 +145,11 @@ export async function rescanRelinkFiles(
   // the picked folder is a copy that holds it too
   const candidates = relinkCandidates(book.assets)
   const match = matchAssets(candidates, entries, { sourceRootId })
-  mergeMatchStatuses(match.statuses)
+  // a found photo stays marked until Relink applies it (apply marks it ok): only the scan's other news is merged,
+  // so the count and the review over it stay while the matches wait
+  mergeMatchStatuses(
+    new Map([...match.statuses].filter(([, status]) => status !== 'ok')),
+  )
   const staged = stageRescanMatches(match, pathToFile, entries, candidates)
 
   clearRelinkFound()

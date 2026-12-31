@@ -458,8 +458,11 @@ describe('rescanRelinkFiles', () => {
     const goneCopy = copy('gone.jpg', 1)
     const staged = await rescanRelinkFiles([goneCopy, copy('here.jpg', 2)])
     expect(staged.matched.map((item) => item.assetId)).toEqual(['photo-gone'])
+    // found, not yet relinked: the photo stays counted missing, so the review over the count stays open
+    expect(getRelinkStatus('photo-gone')).toBe('missing')
 
     expect(await resolvePendingRelink()).toBe(1)
+    expect(getRelinkStatus('photo-gone')).toBeUndefined()
     const assets = getBookStoreSnapshot().book.assets
     expect(assets['photo-here']?.sourceRootId).toBe('photo-folder')
     expect(getAssetSource('photo-here')).toBe(here)
