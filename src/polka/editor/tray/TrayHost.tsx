@@ -98,25 +98,9 @@ const TILE_PICTURES = {
   get: getThumbUrl,
   subscribe: (id: string, onChange: () => void) => {
     const off = subscribeThumb(id, onChange)
-    askThumbSoon(id)
+    ensureThumb(id, getAssetCacheKey(id))
     return off
   },
-}
-
-/** The tiles mounted since the last ask, in their order. */
-const thumbAsks: string[] = []
-
-/** A mounted tile's thumb asked for in a task after the commit that drew it, with the other tiles of that commit:
- *  each ask works out the photo's cache key (a hash), and a strip's first screen of tiles asked in the commit's
- *  own task made it one of the read's longest at 4x CPU (big-folder-4x-longest-task). */
-function askThumbSoon(id: string): void {
-  thumbAsks.push(id)
-  if (thumbAsks.length > 1) return
-  setTimeout(() => {
-    for (const asked of thumbAsks.splice(0)) {
-      ensureThumb(asked, getAssetCacheKey(asked))
-    }
-  }, 0)
 }
 
 /** A press becomes a carry once the pointer moves this far (a click stays a pick). */
