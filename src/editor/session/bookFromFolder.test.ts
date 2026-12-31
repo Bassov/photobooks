@@ -8,6 +8,7 @@ import type { StorageResult } from '../../project/types'
 import { createImportFileError } from '../../photo/assetPool'
 import { getEditorStatus, setEditorStatus } from '../editorStatus'
 import {
+  awaitPendingGalleryFlush,
   dispatchBookOp,
   getBookStoreSnapshot,
   getHistorySnapshot,
@@ -1031,6 +1032,45 @@ describe('a book made at the folder’s first photo', () => {
 
     expect(io.importEntries).toHaveBeenCalledOnce()
     expect(io.importEntries.mock.calls[0]?.[1]).toEqual(entries(...photos))
+  })
+
+  it('the first slice of a big portion is listed before the read yields, the rest after', async () => {
+    const walk = drivenWalk()
+    const macrotask = () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0)
+      })
+    const listed = () =>
+      awaitPendingGalleryFlush(() => Promise.resolve()).then(
+        () => getBookStoreSnapshot().book.gallery.length,
+      )
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg')
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledOnce()
+    })
+    // the read waits for the walk's next portion
+    await macrotask()
+    await macrotask()
+    const before = await listed()
+    walk.portion(...Array.from({ length: 900 }, (_, i) => `p${String(i)}.jpg`))
+    // what the gallery holds in the paint the read yields to after its first slice
+    const atFirstYield: { count?: number } = {}
+    setTimeout(() => {
+      void listed().then((count) => {
+        atFirstYield.count = count
+      })
+    }, 0)
+    walk.end()
+    await result
+
+    expect(atFirstYield.count).toBe(before + 400)
+    expect(await listed()).toBe(before + 900)
   })
 
   it('a book opened between two slices of a big portion reads none of it', async () => {
