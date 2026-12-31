@@ -291,6 +291,14 @@ async function throttleCpu(page: Page, rate: number) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate })
 }
 
+/** The page's garbage collected now (the folder's writing leaves its bodies on the heap), so the measurement that
+ *  follows does not start with a collection owed to the test's own setup (the Owner's Q-82). */
+async function collectGarbage(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('HeapProfiler.collectGarbage')
+  await cdp.detach()
+}
+
 /** The middle of the tray strip, in page px. */
 async function stripMiddle(page: Page) {
   const box = await page.locator(STRIP).boundingBox()
@@ -393,6 +401,7 @@ test.describe('frame-budget gates', () => {
       const at = `${String(throttle)}x`
       await startBook(page, [])
       await writeBigFolder(page)
+      await collectGarbage(page)
       await page.evaluate(installProbe, STRIP)
       await page.evaluate(browserStartLoafScripts)
       await throttleCpu(page, throttle)
