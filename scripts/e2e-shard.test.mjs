@@ -3,27 +3,34 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  SPLIT_BY_LOCATION,
+  SPLIT_BY_TEST,
   assignShards,
   coverageGaps,
+  durationsFromLog,
+  listedTests,
   main,
+  measuredLoads,
+  mergeDurations,
   parseShard,
+  planShards,
   secondsPerLocation,
+  shardUnits,
   testsPerFile,
   testsPerLocation,
   unitFilter,
-  unitWeights,
 } from './e2e-shard.mjs'
 
 /**
  * Playwright JSON report: one top-level suite per file with its first spec
- * at line 1 and the rest in a nested describe at lines 2, 3, …; each spec
- * lists tests as arrays of result durations (ms).
+ * (title `t1`) at line 1 and the rest in a describe `group` at lines 2, 3, …
+ * (titles `t2`, `t3`, …); each spec lists tests (one per project) as arrays
+ * of result durations (ms).
  * @param {Record<string, number[][][]>} files
  */
 function report(files) {
   /** @param {number[][]} tests @param {number} line */
   const spec = (tests, line) => ({
+    title: `t${String(line)}`,
     line,
     tests: tests.map((durations) => ({
       results: durations.map((duration) => ({ duration })),
@@ -31,11 +38,55 @@ function report(files) {
   })
   return {
     suites: Object.entries(files).map(([file, specs]) => ({
+      title: file,
       file,
       specs: specs.slice(0, 1).map((tests) => spec(tests, 1)),
-      suites: [{ specs: specs.slice(1).map((tests, i) => spec(tests, i + 2)) }],
+      suites: [
+        {
+          title: 'group',
+          specs: specs.slice(1).map((tests, i) => spec(tests, i + 2)),
+        },
+      ],
     })),
   }
+}
+
+/**
+ * Listed tests of one file, each `[title path, line]`, 0 s.
+ * @param {string} file
+ * @param {[string[], number][]} tests
+ */
+function listed(file, tests) {
+  return tests.map(([titles, line]) => ({
+    file,
+    location: `${file}:${String(line)}`,
+    titles,
+    seconds: 0,
+  }))
+}
+
+/**
+ * The tests a shard runs, matched as Playwright matches `--test-list` /
+ * `--test-list-invert` lines: same file, title path starting with the
+ * line's parts.
+ * @param {{ lines: string[], skip: string[] }} shard
+ * @param {{ file: string, titles: string[] }[]} tests
+ */
+function ran(shard, tests) {
+  /** @param {string} line @param {{ file: string, titles: string[] }} test */
+  const matches = (line, test) => {
+    const [file, ...titles] = line.split('›').map((part) => part.trim())
+    return (
+      file === test.file &&
+      titles.length <= test.titles.length &&
+      titles.every((title, i) => test.titles[i] === title)
+    )
+  }
+  return tests.filter(
+    (test) =>
+      shard.lines.some((line) => matches(line, test)) &&
+      !shard.skip.some((line) => matches(line, test)),
+  )
 }
 
 /** One spec with one 0 ms test per entry. */
@@ -78,61 +129,243 @@ describe('secondsPerLocation', () => {
   })
 })
 
-describe('SPLIT_BY_LOCATION', () => {
+describe('SPLIT_BY_TEST', () => {
   it.each([
     ['site-reader-gl.spec.ts', true],
     ['dir/kit-personal-site-reader-gl.spec.ts', true],
     ['reader-gl.spec.ts', true],
+    ['kit-next-demo-walk-every-control.spec.ts', true],
     ['site-reader.spec.ts', false],
     ['reader-gl.spec.ts.bak', false],
+    ['kit-next-demo-walk.spec.ts', false],
   ])('%s → %s', (file, expected) => {
-    expect(SPLIT_BY_LOCATION.test(file)).toBe(expected)
+    expect(SPLIT_BY_TEST.test(file)).toBe(expected)
   })
 })
 
-describe('unitWeights', () => {
-  it('weighs files by their recorded locations, else tests × the recorded mean', () => {
-    const counts = new Map([
-      ['known.spec.ts:1', 2],
-      ['known.spec.ts:9', 1],
-      ['new.spec.ts:1', 3],
+describe('listedTests', () => {
+  it('lists each test with its location, title path and seconds', () => {
+    expect(
+      listedTests(report({ 'a.spec.ts': [[[1500, 500]], [[250]]] })),
+    ).toEqual([
+      {
+        file: 'a.spec.ts',
+        location: 'a.spec.ts:1',
+        titles: ['t1'],
+        seconds: 2,
+      },
+      {
+        file: 'a.spec.ts',
+        location: 'a.spec.ts:2',
+        titles: ['group', 't2'],
+        seconds: 0.25,
+      },
     ])
+  })
+})
 
-    const weights = unitWeights(counts, {
+/** @param {Map<string, { weight: number }>} units */
+const weightsOf = (units) =>
+  [...units].map(([key, { weight }]) => [key, weight])
+
+describe('shardUnits', () => {
+  it('weighs a file by its recorded locations, a moved location by its file, a new file by the mean', () => {
+    const tests = [
+      ...listed('known.spec.ts', [
+        [['a'], 1],
+        [['b'], 1],
+        [['c'], 9],
+        [['moved'], 30],
+      ]),
+      ...listed('new.spec.ts', [
+        [['x'], 1],
+        [['y'], 2],
+      ]),
+    ]
+
+    const units = shardUnits(tests, {
       'known.spec.ts:1': 10,
       'known.spec.ts:9': 20,
       'gone.spec.ts:1': 500,
     })
 
-    expect([...weights]).toEqual([
-      ['known.spec.ts', 30],
-      ['new.spec.ts', 30],
+    // known: 3 recorded tests, 30 s → 10 s for the moved one; the mean of
+    // the listed records is 30 s / 3 tests.
+    expect(weightsOf(units)).toEqual([
+      ['known.spec.ts', 40],
+      ['new.spec.ts', 20],
     ])
-  })
-
-  it('keeps reader-gl locations apart as units of their own', () => {
-    const counts = new Map([
-      ['site-reader-gl.spec.ts:5', 1],
-      ['site-reader-gl.spec.ts:40', 2],
-      ['a.spec.ts:1', 1],
-    ])
-
-    const weights = unitWeights(counts, {
-      'site-reader-gl.spec.ts:5': 90,
-      'a.spec.ts:1': 2,
+    expect(units.get('known.spec.ts')).toEqual({
+      weight: 40,
+      line: 'known.spec.ts',
     })
-
-    expect([...weights]).toEqual([
-      ['site-reader-gl.spec.ts:5', 90],
-      ['site-reader-gl.spec.ts:40', 2 * 46],
-      ['a.spec.ts', 2],
-    ])
   })
 
   it('weighs each test 1 s when nothing listed has a record', () => {
-    const weights = unitWeights(new Map([['new.spec.ts:1', 4]]), {})
+    const units = shardUnits(listed('new.spec.ts', [[['x'], 1]]), {})
 
-    expect(weights.get('new.spec.ts')).toBe(4)
+    expect(units.get('new.spec.ts')?.weight).toBe(1)
+  })
+
+  it('makes each test of a split file a unit, its location spread evenly over its tests', () => {
+    const units = shardUnits(
+      listed('site-reader-gl.spec.ts', [
+        [['d', 'one'], 5],
+        [['d', 'two'], 5],
+        [['d', 'three'], 40],
+      ]),
+      { 'site-reader-gl.spec.ts:5': 90 },
+    )
+
+    expect(weightsOf(units)).toEqual([
+      ['site-reader-gl.spec.ts › d › one', 45],
+      ['site-reader-gl.spec.ts › d › two', 45],
+      ['site-reader-gl.spec.ts › d › three', 45],
+    ])
+    expect(units.get('site-reader-gl.spec.ts › d › one')).toEqual({
+      weight: 45,
+      line: 'site-reader-gl.spec.ts › d › one',
+    })
+  })
+
+  it('keeps the tests of a split file that a line cannot name in one unit of the whole file', () => {
+    const units = shardUnits(
+      listed('reader-gl.spec.ts', [
+        [['Settings'], 1],
+        [['Settings', 'inner'], 2],
+        [['Settings › Hosting'], 3],
+        [[' padded'], 4],
+        [['plain'], 5],
+      ]),
+      {},
+    )
+
+    expect(weightsOf(units)).toEqual([
+      ['reader-gl.spec.ts', 3],
+      ['reader-gl.spec.ts › Settings › inner', 1],
+      ['reader-gl.spec.ts › plain', 1],
+    ])
+    expect(units.get('reader-gl.spec.ts')).toEqual({
+      weight: 3,
+      line: 'reader-gl.spec.ts',
+      rest: 'reader-gl.spec.ts',
+    })
+  })
+})
+
+describe('planShards', () => {
+  const tests = [
+    ...listed('reader-gl.spec.ts', [
+      [['Settings › Hosting'], 1],
+      [['a'], 2],
+      [['b'], 3],
+      [['c'], 4],
+    ]),
+    ...listed('other.spec.ts', [[['x'], 1]]),
+  ]
+  const durations = {
+    'reader-gl.spec.ts:1': 50,
+    'reader-gl.spec.ts:2': 40,
+    'reader-gl.spec.ts:3': 30,
+    'reader-gl.spec.ts:4': 20,
+    'other.spec.ts:1': 10,
+  }
+
+  it('skips, on the shard that runs a split file whole, the tests named on other shards', () => {
+    const shards = planShards(tests, durations, 2)
+
+    // rest 50 → 0; a 40 → 1; b 30 → 1 (70); c 20 → 0 (70); x 10 → 0 (80).
+    expect(shards).toEqual([
+      {
+        load: 80,
+        lines: ['other.spec.ts', 'reader-gl.spec.ts', 'reader-gl.spec.ts › c'],
+        skip: ['reader-gl.spec.ts › a', 'reader-gl.spec.ts › b'],
+      },
+      {
+        load: 70,
+        lines: ['reader-gl.spec.ts › a', 'reader-gl.spec.ts › b'],
+        skip: [],
+      },
+    ])
+  })
+
+  it('runs every listed test on exactly one shard', () => {
+    for (const n of [1, 2, 3, 5]) {
+      const shards = planShards(tests, durations, n)
+      const runs = shards.flatMap((shard) => ran(shard, tests))
+
+      expect(runs).toHaveLength(tests.length)
+      expect(new Set(runs).size).toBe(tests.length)
+    }
+  })
+})
+
+describe('measuredLoads', () => {
+  it('sums the measured seconds of the tests each shard names', () => {
+    const shards = [
+      { load: 0, lines: ['a.spec.ts', 'gl.spec.ts'], skip: ['gl.spec.ts › y'] },
+      { load: 0, lines: ['gl.spec.ts › y'], skip: [] },
+    ]
+    const measured = [
+      { file: 'a.spec.ts', location: 'a.spec.ts:1', titles: ['t'], seconds: 2 },
+      {
+        file: 'gl.spec.ts',
+        location: 'gl.spec.ts:1',
+        titles: ['x'],
+        seconds: 3,
+      },
+      {
+        file: 'gl.spec.ts',
+        location: 'gl.spec.ts:2',
+        titles: ['y'],
+        seconds: 7,
+      },
+      {
+        file: 'new.spec.ts',
+        location: 'new.spec.ts:1',
+        titles: ['z'],
+        seconds: 9,
+      },
+    ]
+
+    expect(measuredLoads(shards, measured)).toEqual([5, 7])
+  })
+})
+
+describe('mergeDurations', () => {
+  it('replaces the measured files, keeps the others that exist and sorts', () => {
+    const merged = mergeDurations(
+      {
+        'b.spec.ts:1': 1,
+        'b.spec.ts:7': 2,
+        'kept.spec.ts:3': 3,
+        'gone.spec.ts:1': 4,
+      },
+      { 'b.spec.ts:2': 5, 'a.spec.ts:1': 6 },
+      (file) => file !== 'gone.spec.ts',
+    )
+
+    expect(Object.entries(merged)).toEqual([
+      ['a.spec.ts:1', 6],
+      ['b.spec.ts:2', 5],
+      ['kept.spec.ts:3', 3],
+    ])
+  })
+})
+
+describe('durationsFromLog', () => {
+  it('reads the e2e-duration lines of a gh run log', () => {
+    const log = [
+      'integration\tShard plan\t2026-12-31T10:00:00.1Z e2e-duration dir/a.spec.ts:12 3.4',
+      'integration\tShard plan\t2026-12-31T10:00:00.2Z e2e-duration b.spec.ts:1 10',
+      'integration\tShard plan\t2026-12-31T10:00:00.3Z shard 1/2: planned 1 s',
+      'not-e2e-duration c.spec.ts:1 4',
+    ].join('\n')
+
+    expect(durationsFromLog(log)).toEqual({
+      'dir/a.spec.ts:12': 3.4,
+      'b.spec.ts:1': 10,
+    })
   })
 })
 
@@ -280,7 +513,7 @@ describe('main', () => {
     shard,
   ]
 
-  it('pick prints the filters of one shard', () => {
+  it('pick prints the test list of one shard', () => {
     const { lines, io } = setup({
       'list.json': listing,
       'durations.json': {
@@ -299,11 +532,11 @@ describe('main', () => {
     )
 
     expect([first, second]).toEqual([0, 0])
-    expect(firstLines).toEqual([unitFilter('a.spec.ts')])
-    expect(lines).toEqual([unitFilter('b.spec.ts'), unitFilter('c.spec.ts')])
+    expect(firstLines).toEqual(['a.spec.ts'])
+    expect(lines).toEqual(['b.spec.ts', 'c.spec.ts'])
   })
 
-  it('pick spreads the locations of a reader-gl file over shards', () => {
+  it('pick spreads the tests of a reader-gl file over shards', () => {
     const { lines, io } = setup({
       'list.json': report({
         'site-reader-gl.spec.ts': [[[0]], [[0]]],
@@ -317,8 +550,31 @@ describe('main', () => {
     })
 
     main(pick('2/3'), io)
+    const second = lines.splice(0)
+    main([...pick('2/3'), '--skip'], io)
 
-    expect(lines).toEqual([unitFilter('site-reader-gl.spec.ts:2')])
+    // Equal weights go by name: `… › group › t2` to shard 1, `… › t1` here.
+    expect(second).toEqual(['site-reader-gl.spec.ts › t1'])
+    expect(lines).toEqual([])
+  })
+
+  it('pick --skip names the tests other shards run from a file this shard runs whole', () => {
+    const gl = report({ 'site-reader-gl.spec.ts': [[[0]], [[0]]] })
+    gl.suites[0].specs[0].title = 'Settings › Hosting'
+    const { lines, io } = setup({
+      'list.json': gl,
+      'durations.json': {
+        'site-reader-gl.spec.ts:1': 100,
+        'site-reader-gl.spec.ts:2': 50,
+      },
+    })
+
+    main([...pick('1/2'), '--skip'], io)
+    const skip = lines.splice(0)
+    main(pick('1/2'), io)
+
+    expect(lines).toEqual(['site-reader-gl.spec.ts'])
+    expect(skip).toEqual(['site-reader-gl.spec.ts › group › t2'])
   })
 
   it('pick reads the committed durations file by default', () => {
@@ -332,7 +588,7 @@ describe('main', () => {
     const code = main(pick('2/2'), { out: io.out })
 
     expect(code).toBe(0)
-    expect(lines).toEqual([unitFilter('zz-unrecorded-b.spec.ts')])
+    expect(lines).toEqual(['zz-unrecorded-b.spec.ts'])
   })
 
   it('verify passes when the report has every listed test', () => {
@@ -391,10 +647,94 @@ describe('main', () => {
     const code = main(['record', '--report', join(dir, 'report.json')], io)
 
     expect(code).toBe(0)
-    expect(lines).toEqual(['wrote 2 locations'])
+    expect(lines).toEqual(['wrote 2 locations (2 measured)'])
     expect(readFileSync(io.durationsPath, 'utf8')).toBe(
       '{\n  "a.spec.ts:1": 0.2,\n  "b.spec.ts:1": 1.5\n}\n',
     )
+  })
+
+  it('record --log merges the logged durations into the recorded ones', () => {
+    const { lines, io } = setup({
+      'durations.json': {
+        'a.spec.ts:1': 9,
+        'kept.spec.ts:1': 3,
+        'gone.spec.ts:1': 4,
+      },
+    })
+    writeFileSync(
+      join(dir, 'ci.log'),
+      'job\tstep\t2026-12-31T00:00:00Z e2e-duration a.spec.ts:5 1.5\n',
+    )
+
+    const code = main(['record', '--log', join(dir, 'ci.log')], {
+      ...io,
+      exists: (file) => file !== 'gone.spec.ts',
+    })
+
+    expect(code).toBe(0)
+    expect(lines).toEqual(['wrote 2 locations (1 measured)'])
+    expect(JSON.parse(readFileSync(io.durationsPath, 'utf8'))).toEqual({
+      'a.spec.ts:5': 1.5,
+      'kept.spec.ts:1': 3,
+    })
+  })
+
+  it('record keeps only the records whose spec file is in e2e/ by default', () => {
+    const { io } = setup({
+      'durations.json': {
+        'zz-no-such-file.spec.ts:1': 4,
+        'burn-in-smoke.spec.ts:3': 0.1,
+      },
+      'report.json': report({ 'a.spec.ts': [[[200]]] }),
+    })
+
+    main(['record', '--report', join(dir, 'report.json')], io)
+
+    expect(JSON.parse(readFileSync(io.durationsPath, 'utf8'))).toEqual({
+      'a.spec.ts:1': 0.2,
+      'burn-in-smoke.spec.ts:3': 0.1,
+    })
+  })
+
+  it('plan prints planned and measured seconds per shard, then the durations', () => {
+    const { lines, io } = setup({
+      'list.json': listing,
+      'durations.json': {
+        'a.spec.ts:1': 9,
+        'b.spec.ts:1': 2,
+        'b.spec.ts:2': 2,
+        'c.spec.ts:1': 4,
+      },
+      'report.json': report({
+        'a.spec.ts': [[[3000]]],
+        'b.spec.ts': [[[1000]], [[1000]]],
+        'c.spec.ts': [[[6000]]],
+      }),
+    })
+
+    const code = main(
+      [
+        'plan',
+        '--list',
+        join(dir, 'list.json'),
+        '--report',
+        join(dir, 'report.json'),
+        '--shards',
+        '2',
+      ],
+      io,
+    )
+
+    expect(code).toBe(0)
+    expect(lines).toEqual([
+      'shard 1/2: planned 9 s, measured 3 s',
+      'shard 2/2: planned 8 s, measured 8 s',
+      'longest measured 8 s, mean 5.5 s',
+      'e2e-duration a.spec.ts:1 3',
+      'e2e-duration b.spec.ts:1 1',
+      'e2e-duration b.spec.ts:2 1',
+      'e2e-duration c.spec.ts:1 6',
+    ])
   })
 
   it('runs as a command and sets the exit code', async () => {
@@ -432,7 +772,7 @@ describe('main', () => {
     )
     expect(() => main(['verify'], io)).toThrow('missing --list <value>')
     expect(() => main(['split'], io)).toThrow(
-      'usage: e2e-shard.mjs pick|verify|record (got split)',
+      'usage: e2e-shard.mjs pick|plan|verify|record (got split)',
     )
   })
 })
