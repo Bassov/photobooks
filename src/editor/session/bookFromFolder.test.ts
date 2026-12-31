@@ -1016,6 +1016,60 @@ describe('a book made at the folder’s first photo', () => {
     ).toEqual([0, 2, 3])
   })
 
+  it('a big portion is listed a slice at a time: every photo of it is read, in walk order', async () => {
+    const walk = drivenWalk()
+    const photos = Array.from({ length: 900 }, (_, i) => `p${String(i)}.jpg`)
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion(...photos)
+    walk.end()
+    await result
+
+    expect(io.importEntries).toHaveBeenCalledOnce()
+    expect(io.importEntries.mock.calls[0]?.[1]).toEqual(entries(...photos))
+  })
+
+  it('a book opened between two slices of a big portion reads none of it', async () => {
+    const walk = drivenWalk()
+    const macrotask = () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0)
+      })
+
+    void makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg')
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledOnce()
+    })
+    // the read waits for the walk's next portion
+    await macrotask()
+    await macrotask()
+    walk.portion(...Array.from({ length: 900 }, (_, i) => `p${String(i)}.jpg`))
+    // the first slice is listed at once; the user's click lands in the paint the read yields to after it
+    setTimeout(() => {
+      resetBookStore({
+        book: { ...makeBook(), id: 'other-book' },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }, 0)
+    await macrotask()
+    await macrotask()
+    await macrotask()
+
+    expect(io.importEntries).toHaveBeenCalledOnce()
+    expect(getBookStoreSnapshot().book.gallery).toEqual([])
+  })
+
   it('the portions walked while the read is busy are read in one run: the read is set up once per run, not per portion, and counts its batches on', async () => {
     const walk = drivenWalk()
     const photos = (from: number, count: number) =>

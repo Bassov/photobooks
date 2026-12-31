@@ -226,6 +226,7 @@ function emit(): void {
  * have: a save's settled patches while a folder is read at its own pace. They
  * hear at the read's next beat.
  */
+// Stryker disable next-line BooleanLiteral: equivalent, every book's start (`resetBookStore` → `emit`) clears it
 let poolOwed = false
 
 function tellPool(): void {
@@ -569,18 +570,14 @@ const READ_FIRST_SCREEN = 100
  *  each beat renders the whole tray again, and at a quarter second those renders were the 4x CPU read's longest
  *  tasks (big-folder-slow-computer). */
 const READ_BEAT_MS = 1000
-/** The beat of a big gallery, ms, from its count of photos on: a beat's render of the tray, and the rest of the
- *  editor's after it, grow with the photos (each drawn tile counts every key of the strip's collection), so a big
- *  folder's read publishes less often as it grows (big-folder-4x-longest-task). */
-const READ_LONG_BEATS: readonly { from: number; ms: number }[] = [
-  { from: 5000, ms: 3000 },
-  { from: 2000, ms: 2000 },
-]
-
-/** The beat now: longer once the gallery is big. */
+/** The beat now, ms: longer once the gallery is big. A beat's render of the tray, and the rest of the editor's after
+ *  it, grow with the photos (each drawn tile counts every key of the strip's collection), so a big folder's read
+ *  publishes less often as it grows (big-folder-4x-longest-task). */
 function readBeatMs(): number {
   const count = state.book.gallery.length
-  return READ_LONG_BEATS.find((beat) => count >= beat.from)?.ms ?? READ_BEAT_MS
+  if (count >= 5000) return 3000
+  if (count >= 2000) return 2000
+  return READ_BEAT_MS
 }
 
 /**
