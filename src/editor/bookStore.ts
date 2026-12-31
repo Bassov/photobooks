@@ -1219,8 +1219,9 @@ export async function awaitPendingGalleryFlush(
   }
   // The cancel above also dropped the flush of meta-only writes queued for
   // ids already in the gallery (e.g. a restore's manifest dims): re-arm it,
-  // or they wait for an unrelated write that may never come.
-  if (pendingMeta.size > 0) {
+  // or they wait for an unrelated write that may never come. So does the
+  // tray's beat for a settle it was not told of yet (`poolOwed`).
+  if (pendingMeta.size > 0 || poolOwed) {
     scheduleFlush()
   }
   // Callers snapshot `book` next (a new book's save): no patch may wait.

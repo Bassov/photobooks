@@ -66,4 +66,18 @@ describe("useFrameNarrow", () => {
     resizeTo(1100)
     expect(renders.at(-1)).toEqual({ under1100: false, under900: false })
   })
+
+  it("a narrow frame's first measure is on the page before the observer's call returns (the first paint is narrow)", () => {
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver)
+    function Probe() {
+      const { ref, narrow } = useFrameNarrow<HTMLDivElement>()
+      return createElement("div", { ref, "data-narrow": String(narrow.under1100) })
+    }
+    const { container } = render(createElement(Probe))
+    const probe = container.firstElementChild
+    expect(probe?.getAttribute("data-narrow")).toBe("false")
+    // the browser's own call, outside any act: nothing else runs before it paints
+    resize?.([{ borderBoxSize: [{ inlineSize: 1000, blockSize: 40 }] } as unknown as ResizeObserverEntry], {} as ResizeObserver)
+    expect(probe?.getAttribute("data-narrow")).toBe("true")
+  })
 })

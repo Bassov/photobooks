@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Asset } from '../core'
 import {
+  awaitPendingGalleryFlush,
   enqueueGalleryAssets,
   getAssetTimeMs,
   getBookStoreSnapshot,
@@ -305,6 +306,20 @@ describe('a read past its first screen', () => {
     expect(general).toHaveBeenCalledOnce()
     offPool()
     offGeneral()
+  })
+
+  it("a drain of the waiting list keeps the tray's beat for a settle it was not told of", async () => {
+    readingWith(100)
+    const pool = vi.fn()
+    const offPool = subscribeBookPool(pool)
+    patchAssetRecord('p5', { contentHash: 'c'.repeat(64) })
+    settleAssetPatches()
+    // a rescan's planning drains the list (nothing waits) and cancels the beat
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+    expect(pool).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1000)
+    expect(pool).toHaveBeenCalledOnce()
+    offPool()
   })
 
   it('settling with nothing waiting publishes nothing', () => {

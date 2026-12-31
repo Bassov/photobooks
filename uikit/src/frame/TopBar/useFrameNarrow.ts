@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 
 /** The frame's width rules (spec 4.4): under 1100 and under 900. CSS reads them as container queries on `editor`;
  *  what React renders differently (the menu's Preview row, the narrow tooltips) reads them here, from the width of
@@ -26,11 +27,22 @@ export function useFrameNarrow<T extends HTMLElement>() {
     if (!el) return
     // the first measure is the observer's own, after the frame's layout: reading `offsetWidth` here laid the whole
     // editor out inside the task that mounts it (a third of that task at 4x CPU, big-folder-4x-longest-task). The
-    // layout width, not the box on screen: the feature page scales its stage
+    // layout width, not the box on screen: the feature page scales its stage. The first band is rendered at once
+    // (`flushSync`), so a narrow frame's first paint is already narrow; later ones at React's own pace
+    let first = true
     const ro = new ResizeObserver(([entry]) => {
       // one observed element: one entry with one box
       const box = entry?.borderBoxSize[0]
-      if (box) setBand(bandOf(box.inlineSize))
+      if (!box) return
+      const next = bandOf(box.inlineSize)
+      if (first) {
+        first = false
+        flushSync(() => {
+          setBand(next)
+        })
+        return
+      }
+      setBand(next)
     })
     ro.observe(el)
     return () => {
