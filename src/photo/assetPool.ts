@@ -65,7 +65,8 @@ export interface AssetProcessResult {
 
 /**
  * A decode that failed for a passing reason — the worker could not read the
- * file body, or the worker itself died — not because the bytes are bad.
+ * file body, the worker itself died, or it did not answer within
+ * DECODE_JOB_TIMEOUT_MS — not because the bytes are bad.
  * Import keeps the photo and retries it instead of discarding it.
  */
 export class PhotoReadError extends Error {
@@ -808,8 +809,10 @@ function runDecodeOnSlot(slot: WorkerSlot, job: DecodeQueueItem): void {
     failWorker(new Error('Photo worker reply could not be read'))
   }
 
+  // A slow read (cloud placeholder, NAS over Wi-Fi) says nothing about the
+  // bytes: a passing failure, so import keeps the photo and retries it.
   const timeout = setTimeout(() => {
-    failWorker(new Error('Photo worker timed out'))
+    failWorker(new PhotoReadError('Photo worker timed out'))
   }, DECODE_JOB_TIMEOUT_MS)
 
   const cleanup = (): void => {
