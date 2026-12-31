@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore, type CSSProperties, type Ref } from "react"
+import { useCallback, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from "react"
 import {
   GridList,
   GridListItem,
@@ -48,6 +48,8 @@ export interface TilePictures {
 }
 
 export interface PhotoTileProps extends Omit<GridListItemProps, "children" | "className" | "style" | "textValue"> {
+  /** What the tile holds besides its picture and marks, drawn last (a helper that shows nothing). */
+  aside?: ReactNode
   /** The photo's address (ready tiles). */
   src?: string
   /** The photo's address from a store instead of `src` (by the tile's `id`): the tile draws again alone when it
@@ -106,6 +108,7 @@ export function PhotoTile({
   status = "ready",
   placed,
   className,
+  aside,
   ...props
 }: PhotoTileProps) {
   const shown = status === "ready" && (src !== undefined || pictures !== undefined)
@@ -124,6 +127,7 @@ export function PhotoTile({
       {shown ? <TilePicture key={String(props.id)} id={String(props.id)} src={src} pictures={pictures} /> : null}
       {status === "missing" ? <Icon name="tri" className="pk-tile-tri" /> : null}
       {placed && status === "ready" ? <PlacedMark /> : null}
+      {aside}
     </GridListItem>
   )
 }
