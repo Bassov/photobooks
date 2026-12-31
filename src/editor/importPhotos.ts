@@ -1,4 +1,5 @@
 import type { Asset } from '../core'
+import { removedPhotoMatcher } from '../core/ops/gallery'
 import { measureHandlerSync } from '../perf/measureHandler'
 import {
   runImportBatch,
@@ -432,6 +433,23 @@ function lookupIndexes(
   return { pathIndex, listed }
 }
 
+/**
+ * Tells a listed file whose tile the user removed while the read ran (a
+ * `removedPhotos` row names it): its batch adds it neither under a new id nor
+ * as a new row. Only a list-first read of a known folder has such files.
+ */
+function removedDuringRead(
+  listAlreadyEnqueued: boolean,
+  sourceRootId: string | undefined,
+): (file: File, relativePath: string) => boolean {
+  if (!listAlreadyEnqueued || sourceRootId === undefined) {
+    return () => false
+  }
+  const removed = removedPhotoMatcher(getBookStoreSnapshot().book, sourceRootId)
+  return (file, relativePath) =>
+    removed({ relativePath, byteSize: file.size, mtimeMs: file.lastModified })
+}
+
 async function importPhotoFilesInner(
   files: readonly File[],
   options: ImportPhotoOptions,
@@ -493,6 +511,8 @@ async function importPhotoFilesInner(
     )
 
     const immediate: PreparedEntry[] = []
+    const removedFromBook = removedDuringRead(listAlreadyEnqueued, batchRootId)
+    let keptOut = 0
 
     for (const file of accepted) {
       const relativePath = relativePathFor(file)
@@ -508,6 +528,10 @@ async function importPhotoFilesInner(
           relativePath,
           reused: true,
         })
+        continue
+      }
+      if (removedFromBook(file, relativePath)) {
+        keptOut += 1
         continue
       }
       const assetId = mintAssetId(file.name)
@@ -588,7 +612,8 @@ async function importPhotoFilesInner(
       options.onProgress?.({
         ...state,
         total: progressTotal,
-        completed: state.completed + rejected.length + unopenable.size,
+        completed:
+          state.completed + rejected.length + unopenable.size + keptOut,
         errors: [...named, ...state.errors],
       })
     }
