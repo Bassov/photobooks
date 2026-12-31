@@ -33,8 +33,16 @@ export function normalizeOrientation(
       }
     case 4:
       return { rotation: 0, flipX: false, flipY: true, correctedW, correctedH }
+    // Applied as rotate(rotation) then scale(flipX): 5 is the transpose
+    // (x,y)→(y,x), 7 the transverse — as EXIF and pdfGeometry define them.
     case 5:
-      return { rotation: 90, flipX: true, flipY: false, correctedW, correctedH }
+      return {
+        rotation: 270,
+        flipX: true,
+        flipY: false,
+        correctedW,
+        correctedH,
+      }
     case 6:
       return {
         rotation: 90,
@@ -45,7 +53,7 @@ export function normalizeOrientation(
       }
     case 7:
       return {
-        rotation: 270,
+        rotation: 90,
         flipX: true,
         flipY: false,
         correctedW,

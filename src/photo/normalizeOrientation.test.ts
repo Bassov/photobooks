@@ -60,7 +60,7 @@ describe('normalizeOrientation', () => {
       6000,
       4000,
       {
-        rotation: 90,
+        rotation: 270,
         flipX: true,
         flipY: false,
         correctedW: 4000,
@@ -84,7 +84,7 @@ describe('normalizeOrientation', () => {
       6000,
       4000,
       {
-        rotation: 270,
+        rotation: 90,
         flipX: true,
         flipY: false,
         correctedW: 4000,
