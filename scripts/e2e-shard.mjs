@@ -6,14 +6,16 @@
  *
  * Shards run one worker, like the old single job: with two workers on one
  * runner the WebGL and long-task specs fail on timing. Units are whole spec
- * files, except the reader-gl specs (`SPLIT_BY_LOCATION`), which go by spec
- * location (`file:line`) because one such file outlasts a whole shard; only
- * files without serial describes may be listed there.
+ * files, except the files in `SPLIT_BY_TEST` (the reader-gl specs and the
+ * #/demo control walk), whose tests go to shards one by one because one such
+ * file outlasts a whole shard; only files without serial describes may be
+ * listed there.
  *
  * Units go longest first to the least-loaded shard, weighted by the seconds
- * per spec location recorded in `.github/e2e-shard-durations.json` (a
- * location with no record weighs its test count × the recorded mean per
- * test).
+ * per spec location recorded in `.github/e2e-shard-durations.json`: a
+ * location's seconds are spread evenly over its tests; a location with no
+ * record weighs its test count × its file's recorded seconds per test, or,
+ * for a file with no record at all, × the recorded mean per test.
  *
  * Every shard computes the same split from the same `--list` report, so the
  * shards cover each listed test exactly once; `verify` checks the merged
@@ -21,13 +23,23 @@
  *
  * Usage:
  * - `node scripts/e2e-shard.mjs pick --list <list.json> --shard <i>/<n>`:
- *   prints one Playwright file filter per line for shard i.
+ *   prints shard i as a Playwright test list (`--test-list`): one line per
+ *   whole file, `file › describe › title` per test of a split file. With
+ *   `--skip` it prints the shard's `--test-list-invert` lines instead: the
+ *   tests other shards run from a split file this shard runs whole (its
+ *   tests that cannot be named on a line).
  * - `node scripts/e2e-shard.mjs verify --list <list.json> --report <merged.json>`:
  *   exits 1 unless the report has every listed file with its test count.
- * - `node scripts/e2e-shard.mjs record --report <e2e-results.json>`:
- *   rewrites the durations file from a full CI JSON report.
+ * - `node scripts/e2e-shard.mjs plan --list <list.json> --report <merged.json> --shards <n>`:
+ *   prints each shard's planned and measured seconds, then the measured
+ *   seconds per location as `e2e-duration <file:line> <s>` lines.
+ * - `node scripts/e2e-shard.mjs record --report <e2e-results.json>` or
+ *   `record --log <ci.log>` (a log holding `plan`'s `e2e-duration` lines,
+ *   e.g. `gh run view --job <integration job> --log`): replaces the recorded
+ *   locations of every file the input has, keeps the other files' records
+ *   while the spec file exists, and drops the rest.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -35,17 +47,23 @@ const DURATIONS_PATH = join(
   dirname(fileURLToPath(import.meta.url)),
   '../.github/e2e-shard-durations.json',
 )
+const E2E_DIR = join(dirname(fileURLToPath(import.meta.url)), '../e2e')
 
-/** Spec files split across shards by location. */
-export const SPLIT_BY_LOCATION = /(^|\/)[^/]*reader-gl\.spec\.ts$/
+/** Spec files whose tests go to shards one by one (no serial describes). */
+export const SPLIT_BY_TEST =
+  /(^|\/)(?:[^/]*reader-gl|kit-next-demo-walk-every-control)\.spec\.ts$/
+
+/** Playwright's test-list title separator. */
+const SEPARATOR = ' › '
 
 /**
  * Playwright JSON report shape: a top-level suite per spec file, nested
  * describes in `suites` (omitted on leaves).
  * @typedef {{ results: { duration: number }[] }} Test
- * @typedef {{ line: number, tests: Test[] }} Spec
- * @typedef {{ specs: Spec[], suites?: Suite[] }} Suite
+ * @typedef {{ title: string, line: number, tests: Test[] }} Spec
+ * @typedef {{ title: string, specs: Spec[], suites?: Suite[] }} Suite
  * @typedef {{ suites: (Suite & { file: string })[] }} Report
+ * @typedef {{ file: string, location: string, titles: string[], seconds: number }} ListedTest
  */
 
 /**
@@ -118,34 +136,235 @@ export function secondsPerLocation(report) {
 }
 
 /**
- * Weight of each shard unit: recorded seconds of its locations, else tests ×
- * the mean recorded seconds per test of the listed locations that have a
- * record. Units are locations in `SPLIT_BY_LOCATION` files, files elsewhere.
- * @param {Map<string, number>} counts tests per listed location
- * @param {Record<string, number>} durations
- * @returns {Map<string, number>}
+ * Every test of a report in file order: its file, location, title path
+ * (describes, then the test's own title) and seconds (all attempts; 0 in a
+ * `--list` report). A spec run in several projects is one entry per test.
+ * @param {Report} report
+ * @returns {ListedTest[]}
  */
-export function unitWeights(counts, durations) {
-  let knownSeconds = 0
-  let knownTests = 0
-  for (const [location, tests] of counts) {
-    if (Object.hasOwn(durations, location)) {
-      knownSeconds += durations[location]
-      knownTests += tests
+export function listedTests(report) {
+  /** @type {ListedTest[]} */
+  const tests = []
+  /** @param {Suite} suite @param {string} file @param {string[]} path */
+  const walk = (suite, file, path) => {
+    for (const spec of suite.specs) {
+      for (const test of spec.tests) {
+        tests.push({
+          file,
+          location: `${file}:${String(spec.line)}`,
+          titles: [...path, spec.title],
+          seconds:
+            test.results.reduce((sum, result) => sum + result.duration, 0) /
+            1000,
+        })
+      }
+    }
+    for (const child of suite.suites ?? []) {
+      walk(child, file, [...path, child.title])
     }
   }
-  const perTest = knownTests > 0 ? knownSeconds / knownTests : 1
+  for (const suite of report.suites) walk(suite, suite.file, [])
+  return tests
+}
+
+/** @param {ListedTest} test test-list line of one test */
+function testLine(test) {
+  return [test.file, ...test.titles].join(SEPARATOR)
+}
+
+/**
+ * Whether a test of a file can be named alone on a test-list line.
+ * Playwright splits a line at `›`, trims each part, and runs every test
+ * whose title path starts with the parts; so a test with `›` or outer spaces
+ * in a title, or one whose title path begins another test's, cannot.
+ * @param {ListedTest} test
+ * @param {ListedTest[]} fileTests every test of its file
+ */
+function nameable(test, fileTests) {
+  const plain = test.titles.every(
+    (title) =>
+      !title.includes('›') && !title.includes('\n') && title === title.trim(),
+  )
+  return (
+    plain &&
+    fileTests.every(
+      (other) =>
+        other.titles.length <= test.titles.length ||
+        test.titles.some((title, i) => other.titles[i] !== title),
+    )
+  )
+}
+
+/**
+ * @typedef {{ weight: number, line: string, rest?: string }} Unit
+ * `rest`: the file of a split file's tests that cannot be named; its line
+ * names the whole file and the shard skips the file's tests named elsewhere.
+ */
+
+/**
+ * Shard units by key with their weight and test-list line: a whole file
+ * (key and line: its path), or one test of a `SPLIT_BY_TEST` file (key and
+ * line: `file › describe › title`; the tests of such a file that cannot be
+ * named make one unit, keyed by the file). A test's weight is its location's
+ * recorded seconds over the location's tests; else its file's recorded
+ * seconds per test; else the recorded mean per test of the listed
+ * locations; else 1 s.
+ * @param {ListedTest[]} tests the listing
+ * @param {Record<string, number>} durations
+ * @returns {Map<string, Unit>}
+ */
+export function shardUnits(tests, durations) {
   /** @type {Map<string, number>} */
-  const weights = new Map()
-  for (const [location, tests] of counts) {
-    const seconds = Object.hasOwn(durations, location)
-      ? durations[location]
-      : tests * perTest
-    const file = fileOf(location)
-    const unit = SPLIT_BY_LOCATION.test(file) ? location : file
-    weights.set(unit, (weights.get(unit) ?? 0) + seconds)
+  const perLocation = new Map()
+  for (const { location } of tests) {
+    perLocation.set(location, (perLocation.get(location) ?? 0) + 1)
   }
-  return weights
+  /** @type {Map<string, { seconds: number, tests: number }>} */
+  const perFile = new Map()
+  let knownSeconds = 0
+  let knownTests = 0
+  for (const [location, count] of perLocation) {
+    if (!Object.hasOwn(durations, location)) continue
+    const file = fileOf(location)
+    const known = perFile.get(file) ?? { seconds: 0, tests: 0 }
+    known.seconds += durations[location]
+    known.tests += count
+    perFile.set(file, known)
+    knownSeconds += durations[location]
+    knownTests += count
+  }
+  const mean = knownTests > 0 ? knownSeconds / knownTests : 1
+  /** @param {ListedTest} test */
+  const weight = ({ file, location }) => {
+    if (Object.hasOwn(durations, location)) {
+      return durations[location] / (perLocation.get(location) ?? 1)
+    }
+    const known = perFile.get(file)
+    return known ? known.seconds / known.tests : mean
+  }
+  /** @type {Map<string, ListedTest[]>} */
+  const byFile = new Map()
+  for (const test of tests) {
+    byFile.set(test.file, [...(byFile.get(test.file) ?? []), test])
+  }
+  /** @type {Map<string, Unit>} */
+  const units = new Map()
+  /** @param {string} key @param {Unit} unit @param {number} seconds */
+  const add = (key, unit, seconds) => {
+    const known = units.get(key) ?? unit
+    known.weight += seconds
+    units.set(key, known)
+  }
+  for (const [file, fileTests] of byFile) {
+    const split = SPLIT_BY_TEST.test(file)
+    for (const test of fileTests) {
+      if (split && nameable(test, fileTests)) {
+        const line = testLine(test)
+        add(line, { weight: 0, line }, weight(test))
+      } else {
+        add(
+          file,
+          split
+            ? { weight: 0, line: file, rest: file }
+            : { weight: 0, line: file },
+          weight(test),
+        )
+      }
+    }
+  }
+  return units
+}
+
+/**
+ * The shard split of a listing: `assignShards` over `shardUnits`. Each
+ * shard has its test-list `lines` and the `skip` lines (`--test-list-invert`)
+ * of the tests named on other shards whose file this shard runs whole.
+ * @param {ListedTest[]} tests
+ * @param {Record<string, number>} durations
+ * @param {number} n
+ * @returns {{ load: number, lines: string[], skip: string[] }[]}
+ */
+export function planShards(tests, durations, n) {
+  const units = shardUnits(tests, durations)
+  const weights = new Map([...units].map(([key, { weight }]) => [key, weight]))
+  const shards = assignShards(weights, n)
+  /** @param {string} key */
+  const unit = (key) => /** @type {Unit} */ (units.get(key))
+  return shards.map((shard, i) => {
+    const rests = new Set(shard.units.flatMap((key) => unit(key).rest ?? []))
+    const skip = shards
+      .filter((_, j) => j !== i)
+      .flatMap((other) => other.units)
+      .filter(
+        (key) =>
+          key.includes(SEPARATOR) &&
+          rests.has(key.slice(0, key.indexOf(SEPARATOR))),
+      )
+      .sort()
+    return {
+      load: shard.load,
+      lines: shard.units.map((key) => unit(key).line),
+      skip,
+    }
+  })
+}
+
+/**
+ * Measured seconds of each planned shard: the report's seconds of the
+ * tests each shard's lines name (a file line names all of the file's).
+ * @param {{ load: number, lines: string[] }[]} shards
+ * @param {ListedTest[]} measured the merged report's tests
+ */
+export function measuredLoads(shards, measured) {
+  /** @type {Map<string, number>} */
+  const owner = new Map()
+  shards.forEach((shard, i) => {
+    for (const line of shard.lines) owner.set(line, i)
+  })
+  const loads = shards.map(() => 0)
+  for (const test of measured) {
+    const i = owner.get(testLine(test)) ?? owner.get(test.file)
+    if (i !== undefined) loads[i] += test.seconds
+  }
+  return loads
+}
+
+/**
+ * Recorded durations updated from measured ones: the measured files'
+ * locations replace all of theirs, other files keep theirs while
+ * `exists(file)`; locations sorted.
+ * @param {Record<string, number>} recorded
+ * @param {Record<string, number>} measured
+ * @param {(file: string) => boolean} exists
+ * @returns {Record<string, number>}
+ */
+export function mergeDurations(recorded, measured, exists) {
+  const fresh = new Set(Object.keys(measured).map(fileOf))
+  const kept = Object.entries(recorded).filter(
+    ([location]) => !fresh.has(fileOf(location)) && exists(fileOf(location)),
+  )
+  return Object.fromEntries(
+    [...kept, ...Object.entries(measured)].sort(([a], [b]) =>
+      a.localeCompare(b),
+    ),
+  )
+}
+
+/**
+ * Seconds per location from a log's `e2e-duration <file:line> <s>` lines
+ * (any prefix before the tag, as `gh run view --log` writes them).
+ * @param {string} log
+ * @returns {Record<string, number>}
+ */
+export function durationsFromLog(log) {
+  /** @type {Record<string, number>} */
+  const seconds = {}
+  for (const match of log.matchAll(
+    /(?:^|\s)e2e-duration (\S+:\d+) (\d+(?:\.\d+)?)\s*$/gm,
+  )) {
+    seconds[match[1]] = Number(match[2])
+  }
+  return seconds
 }
 
 /**
@@ -242,20 +461,55 @@ function option(argv, name) {
   return value
 }
 
+/** @param {number} seconds */
+const round = (seconds) => Math.round(seconds * 10) / 10
+
 /**
  * @param {string[]} argv
- * @param {{ out: (line: string) => void, durationsPath?: string }} io
+ * @param {{
+ *   out: (line: string) => void,
+ *   durationsPath?: string,
+ *   exists?: (file: string) => boolean,
+ * }} io
  * @returns {number} exit code
  */
 export function main(argv, io) {
   const durationsPath = io.durationsPath ?? DURATIONS_PATH
+  const exists =
+    io.exists ??
+    ((/** @type {string} */ file) => existsSync(join(E2E_DIR, file)))
   const [command, ...rest] = argv
+  /** @returns {Record<string, number>} */
+  const recorded = () => JSON.parse(readFileSync(durationsPath, 'utf8'))
   if (command === 'pick') {
     const { index, total } = parseShard(option(rest, '--shard'))
-    const durations = JSON.parse(readFileSync(durationsPath, 'utf8'))
-    const counts = testsPerLocation(readJson(option(rest, '--list')))
-    const shard = assignShards(unitWeights(counts, durations), total)[index - 1]
-    for (const unit of shard.units) io.out(unitFilter(unit))
+    const tests = listedTests(readJson(option(rest, '--list')))
+    const shard = planShards(tests, recorded(), total)[index - 1]
+    for (const line of rest.includes('--skip') ? shard.skip : shard.lines) {
+      io.out(line)
+    }
+    return 0
+  }
+  if (command === 'plan') {
+    const total = Number(option(rest, '--shards'))
+    const tests = listedTests(readJson(option(rest, '--list')))
+    const report = readJson(option(rest, '--report'))
+    const shards = planShards(tests, recorded(), total)
+    const measured = measuredLoads(shards, listedTests(report))
+    shards.forEach((shard, i) => {
+      io.out(
+        `shard ${String(i + 1)}/${String(total)}: planned ${String(round(shard.load))} s, measured ${String(round(measured[i]))} s`,
+      )
+    })
+    const mean = measured.reduce((sum, s) => sum + s, 0) / total
+    io.out(
+      `longest measured ${String(round(Math.max(...measured)))} s, mean ${String(round(mean))} s`,
+    )
+    for (const [location, seconds] of Object.entries(
+      secondsPerLocation(report),
+    )) {
+      io.out(`e2e-duration ${location} ${String(seconds)}`)
+    }
     return 0
   }
   if (command === 'verify') {
@@ -271,12 +525,20 @@ export function main(argv, io) {
     return gaps.length === 0 ? 0 : 1
   }
   if (command === 'record') {
-    const seconds = secondsPerLocation(readJson(option(rest, '--report')))
-    writeFileSync(durationsPath, `${JSON.stringify(seconds, null, 2)}\n`)
-    io.out(`wrote ${String(Object.keys(seconds).length)} locations`)
+    const measured = rest.includes('--log')
+      ? durationsFromLog(readFileSync(option(rest, '--log'), 'utf8'))
+      : secondsPerLocation(readJson(option(rest, '--report')))
+    const before = existsSync(durationsPath) ? recorded() : {}
+    const merged = mergeDurations(before, measured, exists)
+    writeFileSync(durationsPath, `${JSON.stringify(merged, null, 2)}\n`)
+    io.out(
+      `wrote ${String(Object.keys(merged).length)} locations (${String(Object.keys(measured).length)} measured)`,
+    )
     return 0
   }
-  throw new Error(`usage: e2e-shard.mjs pick|verify|record (got ${command})`)
+  throw new Error(
+    `usage: e2e-shard.mjs pick|plan|verify|record (got ${command})`,
+  )
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
