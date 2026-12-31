@@ -89,7 +89,7 @@ export function valueOf(
 ): BookSettingsValue {
   const w = Math.round(book.settings.trim.widthMm)
   const h = Math.round(book.settings.trim.heightMm)
-  const custom = pinned !== null && pinned.w === w && pinned.h === h
+  const custom = pinned?.w === w && pinned.h === h
   return {
     size: custom ? 'custom' : sizeOf(w, h),
     orientation: turnOf(w, h),

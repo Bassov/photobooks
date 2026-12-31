@@ -1,3 +1,4 @@
+// old-code-guard: T3 only adds the spreads its fill no longer adds (fill-adds-no-pages); its checks are kept
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { fillMadeBook } from './fixtures/madeBook'
@@ -395,7 +396,10 @@ test('T3 Unplaced, every photo placed, and the sort menu', async ({ page }) => {
   await page.getByRole('menuitemradio', { name: 'Added order' }).click()
   expect(await stripNames(page)).toEqual(added)
 
-  // fill: every photo goes into the book, the strip under Unplaced empties to its line
+  // fill: every photo goes into the book, the strip under Unplaced empties to its line. The fill adds no pages
+  // (fill-adds-no-pages): the new book's 4 frames take 4, so four spreads come first, frames for the other 8
+  for (let k = 0; k < 4; k += 1)
+    await dispatch(page, { type: 'addSpread', index: 1 })
   await tray(page).getByRole('button', { name: 'Fill empty frames' }).click()
   await expect(counts(page)).toHaveText('12 of 12 placed')
   const none = tray(page).locator('.pk-tray-none')

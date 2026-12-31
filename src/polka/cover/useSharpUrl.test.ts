@@ -13,6 +13,8 @@ const world = vi.hoisted(() => ({
   /** Settles the decode of an address. */
   settleDecode: new Map<string, (ok: boolean) => void>(),
   srcs: [] as string[],
+  /** Addresses told to the kit's pictures as there (`noteDecoded`). */
+  noted: [] as string[],
 }))
 
 vi.mock('../../photo/tierCache', () => ({
@@ -45,6 +47,11 @@ vi.mock('../../editor/thumbMissDecode', () => ({
 vi.mock('../../editor/bookStore', () => ({
   getAssetCacheKey: (id: string) => `store:${id}`,
 }))
+vi.mock('../kit', () => ({
+  noteDecoded: (url: string) => {
+    world.noted.push(url)
+  },
+}))
 
 class FakeImage {
   private url = ''
@@ -73,6 +80,7 @@ beforeEach(() => {
   world.settleSource.clear()
   world.settleDecode.clear()
   world.srcs.length = 0
+  world.noted.length = 0
   vi.stubGlobal('Image', FakeImage)
 })
 
@@ -149,6 +157,23 @@ describe('useSharpUrl', () => {
     expect(result.current).toBeUndefined()
     await settleDecode('blob:tier-a', true)
     expect(result.current).toBe('blob:tier-a')
+  })
+
+  it('tells the kit’s pictures a decoded tier is there before it hands it out (M321: the thumb stays under it)', async () => {
+    const { result } = renderHook(() => useSharpUrl('a'))
+    land('a', 'blob:tier-noted')
+    expect(world.noted).toEqual([])
+    await settleDecode('blob:tier-noted', true)
+    expect(result.current).toBe('blob:tier-noted')
+    expect(world.noted).toEqual(['blob:tier-noted'])
+  })
+
+  it('tells nothing of a tier that does not decode', async () => {
+    const { result } = renderHook(() => useSharpUrl('a'))
+    land('a', 'blob:tier-broken')
+    await settleDecode('blob:tier-broken', false)
+    expect(result.current).toBeUndefined()
+    expect(world.noted).toEqual([])
   })
 
   it('asks for no tier already there, and draws it once decoded', async () => {

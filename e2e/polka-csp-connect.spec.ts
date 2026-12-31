@@ -20,8 +20,9 @@ const OTHER_URL = 'https://collector.example.com/steal'
 
 function fileHeaders(): Record<string, string> {
   const text = readFileSync(resolve(process.cwd(), 'public/_headers'), 'utf8')
+  // the first rule (`/*`) only: the next rule after a blank line is for hashed files
   return Object.fromEntries(
-    text
+    (text.split('\n\n')[0] ?? '')
       .split('\n')
       .slice(1)
       .map((line) => /^\s+([A-Za-z-]+):\s*(.+)$/.exec(line))

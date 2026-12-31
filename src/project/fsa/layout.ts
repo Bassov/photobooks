@@ -5,6 +5,7 @@ import {
   type LibraryParseResult,
 } from '../libraryDocument'
 import { serializePublished, type PublishedRevision } from '../publish'
+import { photoListFile, smallBookJson } from '../photoList'
 import type { LibraryMeta } from '../types'
 import type { LibraryDirectoryHandle } from './handles'
 
@@ -12,7 +13,7 @@ export const LIBRARY_JSON = 'library.json'
 export const BOOKS_DIR = 'books'
 export const BOOK_JSON = 'book.json'
 export const PUBLISHED_JSON = 'published.json'
-/** A book's full tray when `book.json` has `photoList` (read only; nothing writes it yet). */
+/** A book's full tray when `book.json` has `photoList` (`src/project/photoList.ts`). */
 export const PHOTOS_JSON = 'photos.json'
 
 export async function readLibraryMeta(
@@ -111,6 +112,36 @@ export async function writeBookJson(
   const payload = JSON.stringify(serializeBook(book))
   const file = await bookDir.getFile(BOOK_JSON, { create: true })
   await file.writeText(payload)
+}
+
+/**
+ * The book as two files: `photos.json` (the whole tray) when `withList`, then
+ * the small `book.json` (`src/project/photoList.ts`). Both are serialised
+ * before a writable opens; a failed list write throws before `book.json` is
+ * opened, so it stays as it was.
+ */
+export async function writeSplitBook(
+  root: LibraryDirectoryHandle,
+  book: Book,
+  withList: boolean,
+  /** Without the list: the tray ids it does not hold, kept in `book.json`. */
+  unlisted: ReadonlySet<string> = new Set(),
+  /** Called with the `book.json` text once both files are serialised, before either opens. */
+  beforeWrite?: (bookText: string) => Promise<void> | undefined,
+): Promise<string> {
+  const bookText = JSON.stringify(
+    smallBookJson(book, withList ? undefined : unlisted),
+  )
+  const listText = withList ? JSON.stringify(photoListFile(book)) : undefined
+  await beforeWrite?.(bookText)
+  const bookDir = await getBookDirectory(root, book.id, true)
+  if (listText !== undefined) {
+    const list = await bookDir.getFile(PHOTOS_JSON, { create: true })
+    await list.writeText(listText)
+  }
+  const file = await bookDir.getFile(BOOK_JSON, { create: true })
+  await file.writeText(bookText)
+  return bookText
 }
 
 export async function writeRawBookJson(

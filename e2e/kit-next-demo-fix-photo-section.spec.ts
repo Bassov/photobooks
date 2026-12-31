@@ -70,14 +70,19 @@ async function heroSlot(page: Page, id = 'hero') {
 /** The slot's painted pixels, as a PNG. */
 async function shot(page: Page, id = 'hero') {
   const slot = await heroSlot(page, id)
-  await expect(slot.locator('img')).toHaveJSProperty('complete', true)
+  await expect(slot.locator('img.pk-pic:not(.pk-pic-under)')).toHaveJSProperty(
+    'complete',
+    true,
+  )
   return slot.screenshot({ animations: 'disabled' })
 }
 
 /** The box the photo is drawn in, in px on the screen: the img's box (with the crop's scale) narrowed to the photo's
  *  shape when it is fitted (`object-fit: contain`). */
 async function drawnBox(page: Page, id = 'hero') {
-  const img = (await heroSlot(page, id)).locator('img')
+  const img = (await heroSlot(page, id)).locator(
+    'img.pk-pic:not(.pk-pic-under)',
+  )
   await expect(img).toHaveJSProperty('complete', true)
   return img.evaluate((el) => {
     const i = el as HTMLImageElement

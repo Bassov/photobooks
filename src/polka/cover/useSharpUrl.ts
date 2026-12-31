@@ -3,6 +3,7 @@ import { getAssetCacheKey } from '../../editor/bookStore'
 import { sourceFileFor } from '../../editor/thumbMissDecode'
 import { HIDPI_PREVIEW_EDGE } from '../../photo/imageTiers'
 import { getTierUrl, requestTier, subscribeTier } from '../../photo/tierCache'
+import { noteDecoded } from '../kit'
 
 /**
  * The long edge asked for a cover or endpaper photo (M321): the top of the tier ladder. These places are the widest
@@ -13,7 +14,9 @@ export const SHARP_EDGE = HIDPI_PREVIEW_EDGE
 
 const none = () => () => undefined
 
-/** Whether `url` decodes: afterwards an `<img>` given it is complete at once (the kit `Picture` draws it still). */
+/** Whether `url` decodes. An `<img>` given it afterwards may still get its own copy a frame later (Chromium 161:
+ *  under request routing, or once this `Image` is collected), so the kit `Picture` is told it is there
+ *  (`noteDecoded`) and keeps the thumb under it until it draws. */
 export async function decoded(url: string): Promise<boolean> {
   const img = new Image()
   img.src = url
@@ -59,7 +62,10 @@ export function useSharpUrl(assetId: string | undefined): string | undefined {
     if (url === undefined) return
     let live = true
     void decoded(url).then((ok) => {
-      if (live && ok) setReady(url)
+      if (live && ok) {
+        noteDecoded(url)
+        setReady(url)
+      }
     })
     return () => {
       live = false

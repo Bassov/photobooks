@@ -6,6 +6,7 @@ import { loadGates } from '@albasov/ts-agent-rig/load-gates'
 const isCi = Boolean(process.env.CI)
 const e2ePort = process.env.E2E_PORT ?? '4173'
 const e2eOrigin = `http://127.0.0.1:${e2ePort}`
+const e2ePreview = `pnpm preview --config vite.e2e-preview.config.ts --host 127.0.0.1 --port ${e2ePort}`
 const repoRoot = dirname(fileURLToPath(import.meta.url))
 const gates = loadGates({ root: repoRoot })
 // Istanbul on the e2e preview build adds main-thread overhead that trips LoAF
@@ -115,9 +116,10 @@ export default defineConfig({
     // E2E_PORT isolates parallel worktree agents; never reuse another cwd's server.
     // VITE_COVERAGE=1 is set only here (not production/preview/LHCI). Opt out with
     // E2E_COVERAGE=0 when LoAF frame-budget assertions must run on a clean build.
+    // vite.e2e-preview.config.ts: hashed files get the deploy's Cache-Control (public/_headers).
     command: e2eCoverage
-      ? `rm -rf .nyc_output coverage-e2e && VITE_COVERAGE=1 VITE_TEST_FIXTURES=1 pnpm build && pnpm preview --host 127.0.0.1 --port ${e2ePort}`
-      : `VITE_TEST_FIXTURES=1 pnpm build && pnpm preview --host 127.0.0.1 --port ${e2ePort}`,
+      ? `rm -rf .nyc_output coverage-e2e && VITE_COVERAGE=1 VITE_TEST_FIXTURES=1 pnpm build && ${e2ePreview}`
+      : `VITE_TEST_FIXTURES=1 pnpm build && ${e2ePreview}`,
     url: e2eOrigin,
     reuseExistingServer: false,
     timeout: 180_000,

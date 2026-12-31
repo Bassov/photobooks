@@ -747,8 +747,10 @@ describe('runJpegHeadPass', () => {
     extracted?.()
     await pass
 
+    // the head is read whole (in the worker); nothing of it lands in B
     expect(getBookStoreSnapshot().book.assets.a1).toEqual({})
-    expect(parseJpegHead).not.toHaveBeenCalled()
+    expect(getBookStoreSnapshot().sessionMeta.get('a1')).toBeUndefined()
+    expect(hasThumbData('a1')).toBe(false)
   })
 
   it('reads only the 64KiB head via File.slice', async () => {

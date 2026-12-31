@@ -38,6 +38,22 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
+ * The cells whose pictures are made ready ahead (book-pictures-stay): the drawn cells `[start, end)` and as many again
+ * on each side, clamped to `[0, count)`. Nothing is drawn there; their thumbs are read (or made) before they come
+ * into view.
+ */
+export function warmRange(
+  drawn: { readonly start: number; readonly end: number },
+  count: number,
+): { start: number; end: number } {
+  const span = Math.max(0, drawn.end - drawn.start)
+  return {
+    start: Math.max(0, drawn.start - span),
+    end: Math.min(Math.max(0, count), drawn.end + span),
+  }
+}
+
+/**
  * The rows that meet `[scrollTop, scrollTop + viewportPx)`, plus one row
  * above and one below, clamped to the grid.
  */

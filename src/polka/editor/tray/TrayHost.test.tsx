@@ -42,6 +42,7 @@ import {
 } from '../../../editor/thumbCache'
 import { createImportFileError } from '../../../photo/assetPool'
 import { defaultTile } from '../../kitFrame'
+import { CALM_MS, resetCalmForTests } from '../state/useCalm'
 import { end, getCarry, start } from '../state/carry'
 import { cancelReplace, getReplace, replaceIn } from '../state/replace'
 import { clearToasts, editorToasts } from '../state/toasts'
@@ -85,6 +86,18 @@ vi.mock('./trayPhotos', async (load) => {
       }
     },
   }
+})
+// the kit's tray as it is, its photos noted per render: which list each drawing of the tray was handed
+const { trayDrawn } = vi.hoisted(() => ({
+  trayDrawn: vi.fn<(photos: readonly { missing?: boolean }[]) => void>(),
+}))
+vi.mock('../../kitFrame', async (load) => {
+  const real = await load<typeof import('../../kitFrame')>()
+  const Tray = (props: Parameters<typeof real.Tray>[0]) => {
+    trayDrawn(props.photos)
+    return real.Tray(props)
+  }
+  return { ...real, Tray }
 })
 const { offWarm } = vi.hoisted(() => ({ offWarm: vi.fn() }))
 vi.mock('../../../editor/thumbBackgroundWarm', () => ({
@@ -606,6 +619,50 @@ describe('TrayHost', () => {
     expect(book().spreads[0]?.frames[1]?.assetId).toBe('c')
   })
 
+  it('the first photo marked missing, and the last one found again, reach the tray in the same render, never deferred', () => {
+    draw()
+    const missingOf = () =>
+      trayDrawn.mock.calls.map(
+        ([photos]) => photos.filter((p) => p.missing === true).length,
+      )
+    trayDrawn.mockClear()
+    act(() => {
+      replaceRelinkStatuses(new Map([['b', 'missing']]))
+    })
+    // before: the urgent render drew the old list (0 missing) and the deferred one, later, the mark
+    expect(missingOf()).not.toContain(0)
+    expect(screen.getByText('1 missing')).toBeTruthy()
+    trayDrawn.mockClear()
+    act(() => {
+      replaceRelinkStatuses(new Map())
+    })
+    expect(missingOf()).not.toContain(1)
+    expect(screen.queryByText('1 missing')).toBeNull()
+  })
+
+  it('a second missing photo goes with the deferred list, as any other change of it', () => {
+    draw()
+    act(() => {
+      replaceRelinkStatuses(new Map([['b', 'missing']]))
+    })
+    trayDrawn.mockClear()
+    act(() => {
+      replaceRelinkStatuses(
+        new Map([
+          ['b', 'missing'],
+          ['c', 'missing'],
+        ]),
+      )
+    })
+    const missing = trayDrawn.mock.calls.map(
+      ([photos]) => photos.filter((p) => p.missing === true).length,
+    )
+    // the urgent render keeps the list drawn (1 missing), the deferred render brings the second
+    expect(missing[0]).toBe(1)
+    expect(missing.at(-1)).toBe(2)
+    expect(screen.getByText('2 missing')).toBeTruthy()
+  })
+
   it('opens the review of missing files from the link', () => {
     draw()
     act(() => {
@@ -840,15 +897,16 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     errors: [],
     running: true,
   })
-  /** One frame and its watchdog pass: the book's publish of the photos read in it. Fake timers keep the order a
-   *  frame has: the book's frame was asked for first (by the batch's first photo), so it comes first. */
+  /** One beat of the tray (`useCalm`): the book's publish of the photos read in it and their count, drawn as one
+   *  (read-leaves-the-editor-free). */
   const nextFrame = () =>
     act(async () => {
-      await vi.advanceTimersByTimeAsync(40)
+      await vi.advanceTimersByTimeAsync(CALM_MS)
     })
 
   beforeEach(() => {
     vi.useFakeTimers()
+    resetCalmForTests()
     Object.assign(URL, {
       createObjectURL: () => 'blob:thumb',
       revokeObjectURL: () => undefined,
@@ -899,7 +957,36 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     expect(trayRenders.mock.calls.length).toBeLessThanOrEqual(BATCHES + 2)
   })
 
-  it('the folder check counts once per frame too; a start, an end or a new total shows at once', async () => {
+  it('outside a read the book reaches the tray at once; during one, at the beat', async () => {
+    draw()
+    trayRenders.mockClear()
+    const next = (gallery: string[], importRunning: boolean) => {
+      resetBookStore({
+        book: makeBook({
+          assets: Object.fromEntries(
+            gallery.map((id) => [id, { widthPx: 3600, heightPx: 2400 }]),
+          ),
+          gallery,
+        }),
+        sessionMeta: new Map(gallery.map((id) => [id, meta(`${id}.jpg`)])),
+        importRunning,
+        importExpectedCount: importRunning ? PHOTOS : 0,
+      })
+    }
+    act(() => {
+      next(ids.slice(0, 900), true)
+    })
+    expect(trayRenders).not.toHaveBeenCalled()
+    await nextFrame()
+    expect(trayRenders).toHaveBeenCalled()
+    trayRenders.mockClear()
+    act(() => {
+      next(ids.slice(0, 800), false)
+    })
+    expect(trayRenders).toHaveBeenCalled()
+  })
+
+  it('the folder check counts once per beat too, a rising total with it; a start, an end or a falling total shows at once', async () => {
     const check = (completed: number, total = PHOTOS) => ({
       total,
       completed,
@@ -924,11 +1011,20 @@ describe('TrayHost while a big folder is read (tray-host-renders-per-batch)', ()
     expect(document.body.textContent).toContain(
       `${String(BATCH)} of ${String(PHOTOS)}`,
     )
+    // a total that rises (the walk finds more) goes at the beat, as a count does
     act(() => {
       setFolderRescanProgressForTests(check(BATCH, PHOTOS + 5))
     })
+    await nextFrame()
     expect(document.body.textContent).toContain(
       `${String(BATCH)} of ${String(PHOTOS + 5)}`,
+    )
+    // a total that falls is a check that starts over: at once
+    act(() => {
+      setFolderRescanProgressForTests(check(BATCH, PHOTOS))
+    })
+    expect(document.body.textContent).toContain(
+      `${String(BATCH)} of ${String(PHOTOS)}`,
     )
     act(() => {
       setFolderRescanProgressForTests(null)

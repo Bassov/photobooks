@@ -8,7 +8,6 @@ import {
   type PointerEvent,
 } from 'react'
 import { OverlayTriggerStateContext } from 'react-aria-components'
-import { bookPrintProfile, pageCountRange } from '../../../core'
 import {
   dispatchBookOp,
   getAssetCacheKey,
@@ -16,6 +15,7 @@ import {
   getBookPrintProfiles,
   getBookStoreSnapshot,
   getLatestAssetSessionMeta,
+  subscribeBookPool,
   subscribeBookStore,
 } from '../../../editor/bookStore'
 import { setImportProgress } from '../../../editor/importProgressStore'
@@ -57,6 +57,7 @@ import { tileTip } from './tileTip'
 import {
   fillOff,
   fillOrder,
+  fillPages,
   firstFillPhoto,
   nextSpreadFrame,
   spreadPlacedIds,
@@ -76,9 +77,18 @@ import { askState } from './trayAsk'
 import { RemoveHost } from './RemoveHost'
 import { useRemove } from './useRemove'
 import { sameItems, useSame } from '../state/useSame'
+import { useCalm } from '../state/useCalm'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
+/** The list holds a photo whose file is not in its folder: the tray shows `N missing`. */
+const anyMissing = (photos: readonly { missing?: boolean }[]): boolean =>
+  photos.some((p) => p.missing === true)
+/** Outside a folder's read the tray follows the book at once, an edit's marks in the same frame; a read's portions
+ *  and an edit made during it go at the next beat (`useCalm`). */
+function outsideRead(): boolean {
+  return !getBookStoreSnapshot().importRunning
+}
 
 /** The tiles' pictures: each drawn tile watches its own thumb, so a thumb that lands draws that tile, not the tray of
  *  hundreds (thumb-background-warm, thumb-bulk-hydrate, thumb-warm-slice), and asks for it as it mounts: the strip
@@ -175,14 +185,17 @@ function useTrayHeight() {
 /** The photo tray (Spec rd-prod-w2 §8 P10): the kit's `Tray` fed by today's book, gallery, import, relink and
  *  photo folder stores. */
 export function TrayHost() {
-  const book = useSyncExternalStore(subscribeBookStore, readBook)
+  // each portion of a folder being read reaches the tray as a transition, while the rest of the editor hears of it
+  // now and then (`subscribeBookPool`): a click, the wheel or a placing goes first (read-leaves-the-editor-free)
+  const book = useCalm(subscribeBookPool, readBook, outsideRead)
   // the low-res rule reads sizes and print profiles, which publish without a new book
   // decoded sizes land as a meta-only publish: the book object stays the same. Only a name or a size changes the
   // key; a publish of aspects alone keeps it, so the tray is not made again for it (thumb-warm-slice)
-  const [metaKey] = useState(trayMetaKey)
-  const sizes = useSyncExternalStore(subscribeBookStore, () =>
-    metaKey(getBookStoreSnapshot().sessionMeta),
-  )
+  const [readSizes] = useState(() => {
+    const metaKey = trayMetaKey()
+    return () => metaKey(getBookStoreSnapshot().sessionMeta)
+  })
+  const sizes = useCalm(subscribeBookPool, readSizes, outsideRead)
   const profiles = useSyncExternalStore(
     subscribeBookStore,
     getBookPrintProfiles,
@@ -221,11 +234,13 @@ export function TrayHost() {
       // the trim and print thresholds read once per list, not per photo
       lowRes: lowResRule(),
       missing: (id) => relink.get(id) === 'missing',
+      // a name or a size that lands is in the photo's own session meta (a new entry for it alone): the tray reads
+      // that photo again, not the thousands of a big folder (big-folder-slow-computer)
+      stamp: (id) => getBookStoreSnapshot().sessionMeta.get(id),
     }),
-    // a size, a trim or a print profile that lands recounts low-res; a thumb that lands draws its tile alone
-    // (TILE_PICTURES)
+    // a trim or a print profile that lands recounts low-res; a thumb that lands draws its tile alone (TILE_PICTURES)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [relink, sizes, profiles, book.settings.trim, book.printProfile],
+    [relink, profiles, book.settings.trim, book.printProfile],
   )
   // a photo's thumb is asked for by its drawn tile alone (TILE_PICTURES); while the book has photos: the old
   // editor's warm lane, on Polka too (in idle time every gallery photo's thumb is encoded and stored, so a reload
@@ -249,22 +264,29 @@ export function TrayHost() {
   const photos = useSame(
     useMemo(
       () => keepPhotos(book, placed, source),
-      [keepPhotos, book, placed, source],
+      // a size or a name that lands (`sizes`) is read by the photo's stamp
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [keepPhotos, book, placed, source, sizes],
     ),
     sameItems,
   )
   // the fill check reads the first photo a fill would place; the whole order is worked out on the press (`fill`)
   const first = firstFillPhoto(book, placed, source)
-  const off = useMemo(
-    () => fillOff(book, first, pageCountRange(bookPrintProfile(book)).max),
-    [book, first],
-  )
+  const off = useMemo(() => fillOff(book, first), [book, first])
   // the folder button's name: a book with no folder and no title reads as the bar does, never an empty button
   const name = folder ?? displayBookTitle(book.title)
   const removing = useRemove(photos, () => trayParts(marker.current).tray)
   // the grid of tiles follows the list as a deferred render: hundreds of tiles drawn again are drawn in slices
   // that a frame can interrupt, not in one long task (thumb-warm-slice)
-  const shown = useDeferredValue(removing.photos)
+  const deferred = useDeferredValue(removing.photos)
+  // the first missing photo, or the last one found again, changes the tray's head (`N missing`): drawn at once. A
+  // deferred render of thousands of tiles starts over with every urgent publish elsewhere (a reopened folder's
+  // records are patched each frame after its check), so the link waited seconds for them on a slow computer
+  // (polka-reopen-no-false-missing)
+  const shown =
+    anyMissing(removing.photos) === anyMissing(deferred)
+      ? deferred
+      : removing.photos
 
   const fill = () => {
     const now = readBook()
@@ -273,7 +295,8 @@ export function TrayHost() {
       type: 'fillBook',
       assetIds: fillOrder(now, spreadPlacedIds(now.spreads), sort, source),
       templates: getSavedTemplates(),
-      maxPages: pageCountRange(bookPrintProfile(now)).max,
+      // the pages the book has: the fill adds no spread (fill-adds-no-pages)
+      maxPages: fillPages(now),
     })
   }
   const check = () => {

@@ -95,6 +95,15 @@ export type StorageResult<T> = StorageSuccess<T> | StorageFailure
 /** `library.json` as it is on disk now → the file to write. */
 export type LibraryChange = (current: LibraryMeta) => LibraryMeta
 
+export interface SaveBookOptions {
+  /**
+   * Called with the disk state (`bookTextState`) the save is about to write,
+   * after the book is serialised and before a file is opened; the write
+   * waits for it (the edit journal notes the state first).
+   */
+  beforeWrite: (state: string) => Promise<void> | undefined
+}
+
 export interface LibraryStorage {
   getLibrary: () => Promise<StorageResult<LibraryMeta>>
   /**
@@ -112,9 +121,25 @@ export interface LibraryStorage {
    */
   subscribeLibraryChanges?: (listener: () => void) => () => void
   listBooks: () => Promise<StorageResult<BookSummary[]>>
+  /** Writes a new book (FSA: `photos.json`, then the small `book.json`); returns the book it was given. */
   createBook: (book: Book) => Promise<StorageResult<Book>>
   loadBook: (id: string) => Promise<StorageResult<Book>>
-  saveBook: (book: Book) => Promise<StorageResult<Book>>
+  /**
+   * Writes the book; returns the book it was given, not a clone. FSA:
+   * `photos.json` first, and only when `gallery` or `assets` is another
+   * object than at this adapter's last load or write of the book; then the
+   * small `book.json`.
+   */
+  saveBook: (
+    book: Book,
+    options?: SaveBookOptions,
+  ) => Promise<StorageResult<Book>>
+  /**
+   * The disk state (`bookTextState`) of the `book.json` this adapter last
+   * read (`loadBook`) or wrote (`saveBook` / `createBook`) for `id`; none
+   * before that, or after a write that failed on the way.
+   */
+  bookDiskState: (id: string) => string | undefined
   deleteBook: (id: string) => Promise<StorageResult<void>>
   /** `books/<id>/published.json`; deleting the book deletes it too. */
   loadPublished: (bookId: string) => Promise<StorageResult<PublishedRevision>>

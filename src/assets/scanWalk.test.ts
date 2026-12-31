@@ -274,6 +274,55 @@ describe('scanWalk', () => {
     ])
   })
 
+  it('a heard walk keeps still at a held pace: a name is not listed, a file not read, until it is calm', async () => {
+    const events: string[] = []
+    const logged = (path: string) =>
+      browserFileHandle(() => {
+        events.push(`read ${path}`)
+        return Promise.resolve(new File(['x'], path))
+      })
+    const root = loggedDirectory(events, '', [
+      [
+        'sub',
+        loggedDirectory(events, 'sub/', [['a.jpg', logged('sub/a.jpg')]]),
+      ],
+      ['x.jpg', logged('x.jpg')],
+    ])
+    // held at the first name taken and at the first file read (asks 1 and 3)
+    let asks = 0
+    const pace = {
+      held: () => {
+        asks += 1
+        return asks === 1 || asks === 3
+      },
+      calm: () => {
+        events.push('calm')
+        return Promise.resolve()
+      },
+    }
+
+    const entries = await walkAssetDirectory(root, '', {
+      onPortion: () => undefined,
+      pace,
+    })
+
+    expect(events).toEqual([
+      'list sub',
+      'list sub/a.jpg',
+      'calm',
+      'list x.jpg',
+      // the lane held at sub/a.jpg waits; the next lane reads on
+      'calm',
+      'read x.jpg',
+      'read sub/a.jpg',
+    ])
+    expect(asks).toBe(4)
+    expect(entries.map((entry) => entry.relativePath)).toEqual([
+      'sub/a.jpg',
+      'x.jpg',
+    ])
+  })
+
   it('a freshly loaded walk sorts what a browser folder lists out of order', async () => {
     vi.resetModules()
     const fresh = await import('./scanWalk')

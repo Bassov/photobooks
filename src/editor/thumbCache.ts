@@ -1,3 +1,4 @@
+import { type Book, placementCountByAsset } from '../core'
 import { getDerivedCache } from '../assets/derivedCache/instance'
 import { THUMB_PRESET_ID } from '../assets/derivedCache/presets'
 import {
@@ -34,8 +35,13 @@ import { trackHashJob } from './pendingHashes'
 import { restoreAspectFromPreview } from './previewAspect'
 import { yieldForPaint } from './relink/yieldForPaint'
 import { decodeThumbOnCacheMiss } from './thumbMissDecode'
+import { setThumbStoredListener } from '../photo/tierCache'
 
-/** Hot thumb bytes kept this session; LRU past the budget (mounted stay). */
+/**
+ * Hot thumb bytes kept this session; LRU past the budget (mounted stay). The open book's own photos (pages, cover,
+ * endpapers) go last: the tray's thousands never push them out. Their bound is this budget too: a book of 120 pages
+ * with 6 photos each is 720 thumbs of at most ~60 KB (320 px), ≤ 43 MB, a third of it.
+ */
 const DEFAULT_BYTE_BUDGET = 128 * 1024 * 1024
 /** Per-frame publish budget so bulk import + scroll stays within LoAF. */
 const FLUSH_MAX_NOTIFIES = 8
@@ -74,6 +80,25 @@ const liveUrls = new Map<string, ThumbEntry>()
 const releaseCandidates = new Map<string, ThumbEntry>()
 let releaseTimer: ReturnType<typeof setTimeout> | undefined
 
+/** The photos the open book places, read once per book snapshot. */
+let bookPhotos: { book: Book; ids: ReadonlySet<string> } | undefined
+
+function bookPhotoIds(): ReadonlySet<string> {
+  const { book } = getBookStoreSnapshot()
+  if (bookPhotos?.book !== book) {
+    bookPhotos = { book, ids: new Set(placementCountByAsset(book).keys()) }
+  }
+  return bookPhotos.ids
+}
+
+/**
+ * A thumb of the open book's pages, cover or endpapers: its bytes go last past the budget and its URL stays made
+ * while the book is open, so a cell drawn again shows the picture the browser already decoded, in its first frame.
+ */
+function heldByBook(entry: ThumbEntry, scope: string): boolean {
+  return entry.scope === scope && bookPhotoIds().has(entry.assetId)
+}
+
 const assetListeners = new Map<string, Set<() => void>>()
 const publishListeners = new Set<() => void>()
 let publishGeneration = 0
@@ -95,6 +120,8 @@ interface HydrateRequest {
   controller: AbortController
   /** A tile was mounted when it asked; unmount before the read drops it. */
   mounted: boolean
+  /** A miss is made from the file (a tile asks); a warm ahead only reads what is stored (`warmThumb`). */
+  makeOnMiss: boolean
 }
 
 /** Waiting DerivedCache reads (insertion order); started ones leave. */
@@ -102,6 +129,9 @@ const hydrateQueue = new Map<string, HydrateRequest>()
 const hydrateRunning = new Set<HydrateRequest>()
 /** Started reads (incl. miss decode) per asset; reset aborts them. */
 const hydrateInflight = new Map<string, AbortController>()
+
+/** Per asset, the cache key a read found nothing stored for: no thumb to wait on until one is made. */
+const missedReads = new Map<string, string>()
 
 /** Identity digests already written to DerivedCache this session (skip re-puts). */
 const putCacheKeys = new Set<string>()
@@ -169,6 +199,20 @@ subscribeAssetRemovals((assetIds) => {
  */
 bindAssetScope(() => getBookStoreSnapshot().book.id)
 subscribeBookStore(noteAssetScope)
+/** The book changed: once a photo left it, every made URL goes on the next sweep's list, which lets go of each that
+ *  nothing holds now. A drag or an edit that keeps every photo lists nothing (another book opened: the scope's
+ *  listener lists them). */
+let heldBefore: ReadonlySet<string> = new Set()
+subscribeBookStore(() => {
+  const before = heldBefore
+  const now = bookPhotoIds()
+  heldBefore = now
+  if ([...before].every((id) => now.has(id))) return
+  for (const [key, entry] of liveUrls) {
+    releaseCandidates.set(key, entry)
+  }
+  scheduleUrlRelease()
+})
 
 /**
  * Another book opened: the left book's reads stop (they would store its bytes for the new one, or take its read
@@ -266,8 +310,11 @@ function sweepUrls(): void {
   releaseTimer = undefined
   const scope = assetScope()
   for (const [key, entry] of releaseCandidates) {
-    if (entry.scope === scope && assetListeners.has(entry.assetId)) {
-      // watched again: its last unsubscribe lists it anew
+    if (
+      (entry.scope === scope && assetListeners.has(entry.assetId)) ||
+      heldByBook(entry, scope)
+    ) {
+      // watched again (its last unsubscribe lists it anew), or the open book's (a book change lists it anew)
       releaseCandidates.delete(key)
     } else if (!isObjectUrlReferenced(entry.url)) {
       releaseUrl(key, entry)
@@ -276,15 +323,23 @@ function sweepUrls(): void {
   scheduleUrlRelease()
 }
 
+/**
+ * Oldest first, past the budget: first the thumbs the open book does not place, then (only if its own photos alone
+ * pass the budget) the book's. Mounted tiles keep theirs; they are re-touched on the next mount. A left book has
+ * none mounted and holds none.
+ */
 function evictOverBudget(): void {
   const scope = assetScope()
-  for (const [key, entry] of entries) {
-    if (totalBytes <= byteBudget) {
-      return
-    }
-    // Mounted tiles keep their URL; they are re-touched on the next mount. A left book has none mounted.
-    if (entry.scope !== scope || !assetListeners.has(entry.assetId)) {
-      removeEntry(key, entry)
+  const mounted = (entry: ThumbEntry): boolean =>
+    entry.scope === scope && assetListeners.has(entry.assetId)
+  for (const spareBook of [true, false]) {
+    for (const [key, entry] of entries) {
+      if (totalBytes <= byteBudget) {
+        return
+      }
+      if (!mounted(entry) && !(spareBook && heldByBook(entry, scope))) {
+        removeEntry(key, entry)
+      }
     }
   }
 }
@@ -296,6 +351,7 @@ function storeThumb(assetId: string, blob: Blob): void {
   if (prior !== undefined) {
     removeEntry(key, prior)
   }
+  missedReads.delete(assetId)
   entries.set(key, {
     blob,
     url: '',
@@ -588,12 +644,42 @@ async function readCachedThumb(request: HydrateRequest): Promise<boolean> {
     return false
   }
   if (!got.ok) {
+    // a thumb made while the read ran (in memory, its put started) is not a miss
+    if (!entries.has(scopedAssetKey(assetId)) && !putCacheKeys.has(cacheKey)) {
+      missedReads.set(assetId, cacheKey)
+    }
     return true
   }
   if (!entries.has(scopedAssetKey(assetId))) {
     storeCachedThumb(assetId, got.value)
   }
   return false
+}
+
+/**
+ * A thumb of `assetId` is being stored under `cacheKey` by another writer (the dual-tier encode of `tierCache`): it
+ * counts as put this session, and a read that found none under the key no longer marks the photo as one with no
+ * thumb, so its cells stop holding the sharp picture their thumb covers (book-pictures-stay).
+ */
+export function noteThumbStored(assetId: string, cacheKey: string): void {
+  if (cacheKey.length === 0) return
+  putCacheKeys.add(cacheKey)
+  if (missedReads.get(assetId) === cacheKey) {
+    missedReads.delete(assetId)
+    enqueueNotify(assetId)
+  }
+}
+setThumbStoredListener(noteThumbStored)
+
+/**
+ * True when no thumb of `assetId` is known: none in memory, and none stored (no cache key yet, or a read of this
+ * key found none and this session put none under it). A thumb only in DerivedCache, or one whose read still runs, is
+ * known (book-pictures-stay). A later read that finds one stored ends the miss.
+ */
+export function isThumbAbsent(assetId: string, cacheKey?: string): boolean {
+  if (entries.has(scopedAssetKey(assetId))) return false
+  if (cacheKey === undefined || cacheKey.length === 0) return true
+  return missedReads.get(assetId) === cacheKey && !putCacheKeys.has(cacheKey)
 }
 
 /** Hot-store DerivedCache bytes; aspect from them when dims are unknown. */
@@ -609,7 +695,9 @@ async function runHydrate(request: HydrateRequest): Promise<void> {
     const missed = await readCachedThumb(request)
     // The miss decode has its own queue; free the read slot first.
     releaseHydrateSlot(request)
-    if (missed) {
+    // a watcher of the asset learns it has no stored thumb (`isThumbAbsent`)
+    if (missed) enqueueNotify(assetId)
+    if (missed && request.makeOnMiss) {
       // Reset aborts `controller`, so a non-null result is still current.
       const decoded = await decodeThumbOnCacheMiss(assetId, controller.signal)
       if (decoded !== null) {
@@ -630,8 +718,35 @@ async function runHydrate(request: HydrateRequest): Promise<void> {
   }
 }
 
-/** Tile mount: touch a hot entry, else queue a DerivedCache read. */
+/** Tile mount: touch a hot entry, else queue a DerivedCache read (a miss is made from the file). */
 export function ensureThumb(assetId: string, cacheKey?: string): void {
+  queueThumb(assetId, cacheKey, true)
+}
+
+/**
+ * A warm ahead (the whole book's cells, book-pictures-stay): touch a hot entry, else queue a DerivedCache read; a
+ * miss is left to the tile that asks. Made here, its decode would write the file's real size over the recorded one
+ * and take the main thread for every photo of the book on a book edit (print-shop-switch gate).
+ */
+export function warmThumb(assetId: string, cacheKey?: string): void {
+  queueThumb(assetId, cacheKey, false)
+}
+
+/** A queued or started read of `assetId`, if any. */
+function pendingRead(assetId: string): HydrateRequest | undefined {
+  const queued = hydrateQueue.get(assetId)
+  if (queued !== undefined) return queued
+  for (const request of hydrateRunning) {
+    if (request.assetId === assetId) return request
+  }
+  return undefined
+}
+
+function queueThumb(
+  assetId: string,
+  cacheKey: string | undefined,
+  makeOnMiss: boolean,
+): void {
   const key = scopedAssetKey(assetId)
   const entry = entries.get(key)
   if (entry !== undefined) {
@@ -640,6 +755,9 @@ export function ensureThumb(assetId: string, cacheKey?: string): void {
     return
   }
   if (hydrateInflight.has(assetId) || hydrateQueue.has(assetId)) {
+    // a tile asks while a warm read waits or runs: its miss is made after all
+    const pending = makeOnMiss ? pendingRead(assetId) : undefined
+    if (pending !== undefined) pending.makeOnMiss = true
     return
   }
   if (cacheKey === undefined || cacheKey.length === 0) {
@@ -650,6 +768,7 @@ export function ensureThumb(assetId: string, cacheKey?: string): void {
     cacheKey,
     controller: new AbortController(),
     mounted: assetListeners.has(assetId),
+    makeOnMiss,
   })
   pumpHydrate()
 }
@@ -922,6 +1041,7 @@ export function resetThumbCache(): void {
   // A held pass is stale now: let it return.
   releaseThumbBulkHydrateForTests()
   putCacheKeys.clear()
+  missedReads.clear()
   flushScheduled = false
   clearTimeout(flushWatchdogTimer)
   flushWatchdogTimer = undefined

@@ -8,12 +8,13 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Endpaper } from '../../core'
-import { makeBook, makeSpread } from '../../core/testing/fixtures'
+import { makeBook, makeFrame, makeSpread } from '../../core/testing/fixtures'
 import {
   getBookStoreSnapshot,
   getSpreadIdsSnapshot,
   resetBookStore,
 } from '../../editor/bookStore'
+import * as thumbs from '../../editor/thumbCache'
 import { resetThumbCache, setThumbUrl } from '../../editor/thumbCache'
 import { clearToasts } from '../editor/state/toasts'
 import {
@@ -357,6 +358,53 @@ describe('PlanHost', () => {
     })
   })
 
+  it('reads the thumbs of the cells past the drawn rows ahead, with no paper drawn there (book-pictures-stay)', () => {
+    stubLayout()
+    seed()
+    const { book } = getBookStoreSnapshot()
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']
+    const withPhotos = (photoOf: (id: string) => string) => {
+      resetBookStore({
+        book: {
+          ...book,
+          spreads: ids.map((id) =>
+            makeSpread({
+              id,
+              // an empty frame beside the photo: it asks for no thumb
+              frames: [
+                makeFrame({ id: `${id}-photo`, assetId: photoOf(id) }),
+                makeFrame({ id: `${id}-empty` }),
+              ],
+            }),
+          ),
+        },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+    withPhotos((id) => `${id}1`)
+    const ensure = vi.spyOn(thumbs, 'warmThumb')
+    const { container } = render(<PlanHost />)
+    const asked = () => new Set(ensure.mock.calls.map(([id]) => id))
+    // cells 0–3 are drawn (cover, front endpaper, spreads a, b): the cells to 8 are warmed, spreads a–f
+    expect(drawnPapers(container).slice(0, 6)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+    ])
+    expect(asked()).toEqual(new Set(['a1', 'b1', 'c1', 'd1', 'e1', 'f1']))
+    // the book changes under spread f, drawn nowhere: its new photo is warmed
+    ensure.mockClear()
+    act(() => {
+      withPhotos((id) => (id === 'f' ? 'f2' : `${id}1`))
+    })
+    expect(asked().has('f2')).toBe(true)
+  })
+
   it('carries a spread by its label row in Arrange: its paper in the hand, its place faint; Esc sends it back; not in Design', () => {
     seed()
     const { container } = render(<PlanHost />)
@@ -580,7 +628,12 @@ describe('PlanHost', () => {
     act(() => {
       setThumbUrl('ph', new ArrayBuffer(4), 'image/jpeg')
     })
-    const front = () => cellsOf(container)[1]?.querySelector('img')
+    // the place's own picture: `blob:sharp-ph` is already there (the M346 case drew it), so the thumb lies under
+    // the sharp one until its img draws
+    const front = () =>
+      cellsOf(container)[1]?.querySelector<HTMLImageElement>(
+        'img.pk-pic:not(.pk-pic-under)',
+      )
     await waitFor(() => {
       expect(front()?.getAttribute('src')).toMatch(/^blob:/)
     })

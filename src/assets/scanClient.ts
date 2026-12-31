@@ -1,3 +1,4 @@
+import { GESTURE_QUIET_MS, pageGesturePace } from '../lib/gesturePace'
 import type { AssetDirectoryHandle } from './fsa/handles'
 import type { ScanWorkerRequest, ScanWorkerResponse } from './scan.worker'
 import { isImportablePhotoPath } from './importablePhoto'
@@ -7,6 +8,9 @@ import type { ScannedEntry, WalkedEntry } from './types'
 function isDataCloneError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'DataCloneError'
 }
+
+/** At most one gesture message to a portioned walk per this long, ms (well under its quiet time). */
+export const GESTURE_POST_MS = 50
 
 let scanWorker: Worker | undefined
 let requestCounter = 0
@@ -35,6 +39,25 @@ function requestScan(
 ): Promise<ScannedEntry[]> {
   const worker = getScanWorker()
   return new Promise((resolve, reject) => {
+    // a portioned walk is a read in the background: the page's wheels and scrolls reach it, at most one
+    // message per GESTURE_POST_MS (it keeps still a quiet time after the last); a longer hold (a press, a
+    // key, an edit) always goes, with its length
+    let postedAt = Number.NEGATIVE_INFINITY
+    const stopGestures =
+      message.kind === 'directory' && message.portions === true
+        ? pageGesturePace().onMark((holdMs) => {
+            const now = performance.now()
+            if (holdMs > GESTURE_QUIET_MS) {
+              worker.postMessage({ id: message.id, kind: 'gesture', holdMs })
+              return
+            }
+            if (now - postedAt < GESTURE_POST_MS) {
+              return
+            }
+            postedAt = now
+            worker.postMessage({ id: message.id, kind: 'gesture' })
+          })
+        : () => undefined
     const onMessage = (event: MessageEvent<ScanWorkerResponse>) => {
       const data = event.data
       if (data.id !== message.id) {
@@ -75,6 +98,7 @@ function requestScan(
       failWorker('Scan worker reply could not be read')
     }
     const cleanup = (): void => {
+      stopGestures()
       worker.removeEventListener('message', onMessage)
       worker.removeEventListener('error', onError)
       worker.removeEventListener('messageerror', onMessageError)
@@ -114,7 +138,7 @@ export async function scanDirectoryInWorker(
 }
 
 /** What a portioned walk tells its caller as it goes (the walk's own `isFirst` is the importable-photo test).
- *  A portion holds names, sizes and times (no `File` from the worker). */
+ *  A portion holds names, sizes, times and the `File` the worker's walk read (the page looks no path up again). */
 export interface PortionHooks {
   /** A promise it returns holds the walk's listing until it settles (the page makes its book undisturbed). */
   onFirst?: () => void | Promise<void>
@@ -147,6 +171,7 @@ export async function scanDirectoryInPortions(
     await walkAssetDirectory(directory, '', {
       ...hooks,
       isFirst: isImportablePhotoPath,
+      pace: pageGesturePace(),
     })
   }
 }

@@ -35,9 +35,12 @@ function ownAssetIds(book: Book): Set<string> {
  * written by an older version, or copied in by hand): their names and
  * folders are not written again. The same object when every entry is own.
  */
-export function withOwnAssetsOnly(book: Book): Book {
+export function withOwnAssetsOnly(
+  book: Book,
+  /** `Object.keys(book.assets)`, when the caller has them already. */
+  ids: readonly string[] = Object.keys(book.assets),
+): Book {
   const own = ownAssetIds(book)
-  const ids = Object.keys(book.assets)
   if (ids.every((assetId) => own.has(assetId))) {
     return book
   }

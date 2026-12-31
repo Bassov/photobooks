@@ -1,4 +1,9 @@
-import { placementsOfAsset, planFillBook, type Book } from '../../../core'
+import {
+  pagesOf,
+  placementsOfAsset,
+  planFillBook,
+  type Book,
+} from '../../../core'
 import {
   deriveGalleryView,
   type GallerySortKey,
@@ -17,6 +22,9 @@ export interface TraySource {
   timeMs: (id: string) => number | null
   lowRes: (id: string) => boolean
   missing: (id: string) => boolean
+  /** What a photo's name, size and time are read from beside its asset record (its session meta): an entry made
+   *  from the same record and the same stamp is kept unread under the same source ({@link trayPhotoKeeper}). */
+  stamp?: (id: string) => unknown
 }
 
 /** The photos in a frame of a spread. The cover, its spine, the endpapers and the masters are not counted (plan
@@ -102,17 +110,23 @@ function samePhoto(a: TrayPhoto, b: TrayPhoto): boolean {
 /** What a kept tray photo was made from. */
 interface Kept {
   asset: Book['assets'][string] | undefined
+  stamp: unknown
   photo: TrayPhoto
 }
 
-/** A kept entry made from the photo's present asset record and placed mark. */
+/** A kept entry made from the photo's present asset record, stamp and placed mark. */
 function keeps(
   was: Kept,
   book: Book,
   id: string,
   placed: ReadonlySet<string>,
+  source: TraySource,
 ): boolean {
-  return was.asset === book.assets[id] && was.photo.placed === placed.has(id)
+  return (
+    was.asset === book.assets[id] &&
+    was.stamp === source.stamp?.(id) &&
+    was.photo.placed === placed.has(id)
+  )
 }
 
 /** The photo made again, the kept one when it reads the same; `kept` holds it after. */
@@ -125,19 +139,24 @@ function remake(
   kept: Map<string, Kept>,
 ): TrayPhoto {
   const asset = book.assets[id]
-  // the same record under another source: read the source's marks first, make nothing while they are the same
+  const stamp = source.stamp?.(id)
+  // the same record under another source or stamp: read the source's marks first, make nothing while they are the
+  // same
   if (
     was !== undefined &&
     was.asset === asset &&
     readsSame(was.photo, id, placed, source)
-  )
+  ) {
+    was.stamp = stamp
     return was.photo
+  }
   const made = trayPhoto(book, id, placed.has(id), source)
   if (was === undefined) {
-    kept.set(id, { asset, photo: made })
+    kept.set(id, { asset, stamp, photo: made })
     return made
   }
   was.asset = asset
+  was.stamp = stamp
   if (!samePhoto(was.photo, made)) was.photo = made
   return was.photo
 }
@@ -186,7 +205,7 @@ export function trayPhotoKeeper(): (
       const id = gallery[i] ?? ''
       const was = kept.get(id)
       const photo =
-        was !== undefined && sameSource && keeps(was, book, id, placed)
+        was !== undefined && sameSource && keeps(was, book, id, placed, source)
           ? was.photo
           : remake(was, book, id, placed, source, kept)
       if (photos === null && photo !== list[i]) photos = list.slice(0, i)
@@ -275,16 +294,17 @@ export function nextSpreadFrame(
   return frames[(at + 1) % frames.length] ?? null
 }
 
+/** The page limit of the tray's fill: the pages the book has, so the fill adds no spread (fill-adds-no-pages; the
+ *  kit's `bookFill`). */
+export function fillPages(book: Book): number {
+  return pagesOf(book.spreads.length)
+}
+
 /** Why `Fill empty frames` does nothing (the kit's words), or null when it places photos: `first`, the first photo a
- *  fill would place (`firstFillPhoto`), finds an empty frame or a new spread within `maxPages`. */
-export function fillOff(
-  book: Book,
-  first: string | null,
-  maxPages: number,
-): string | null {
+ *  fill would place (`firstFillPhoto`), finds an empty frame on the pages the book has (no spread is added). */
+export function fillOff(book: Book, first: string | null): string | null {
   if (first === null) return 'Every photo is placed'
-  const plan = planFillBook(book, [first], maxPages)
-  return plan.intoFrames === 0 && plan.onNewSpreads === 0
+  return planFillBook(book, [first], fillPages(book)).intoFrames === 0
     ? 'No empty frames in the book'
     : null
 }

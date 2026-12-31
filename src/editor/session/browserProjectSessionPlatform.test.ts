@@ -178,6 +178,14 @@ describe('browserProjectSessionPlatform', () => {
     expect('leaveCopyStorage' in deps).toBe(false)
   })
 
+  it('createBrowserProjectSessionDeps gives the edit journal a database only where IndexedDB exists', () => {
+    vi.stubGlobal('indexedDB', undefined)
+    expect('editJournal' in createBrowserProjectSessionDeps()).toBe(false)
+    vi.stubGlobal('indexedDB', { open: vi.fn() })
+    const journal = createBrowserProjectSessionDeps().editJournal
+    expect(typeof journal?.put).toBe('function')
+  })
+
   it('browserTimers pass through to globalThis', () => {
     const spy = vi.spyOn(globalThis, 'setTimeout')
     const handle = browserTimers.setTimeout(() => undefined, 0)

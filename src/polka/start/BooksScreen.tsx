@@ -16,6 +16,7 @@ import {
   STORAGE_UNAVAILABLE_MESSAGE,
   switchBackLibrary,
 } from '../../editor/projectSession'
+import { prefetchEditorOpening } from '../../editor/prefetchEditorOpening'
 import type { StorageFailureCode } from '../../project'
 import { ToastQueue } from '../kit'
 import {
@@ -133,6 +134,10 @@ export function BooksScreen({
   const list = useRef<HTMLDivElement>(null)
   const focusAfter = useRef<FocusAfter | null>(null)
   const make = useMakeBook(toasts)
+  // the library is open: what a photo folder's choice needs is fetched while the page is idle
+  useEffect(() => {
+    prefetchEditorOpening()
+  }, [])
   const drop = useFolderDrop({
     library: true,
     onMakeBook: make.dropped,

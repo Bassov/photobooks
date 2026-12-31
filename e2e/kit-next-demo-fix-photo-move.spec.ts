@@ -45,7 +45,7 @@ const mid = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 
 /** The photo's axis with slack (its file is wider or taller than its frame), once its file is decoded. */
 async function slackAxis(slot: Locator): Promise<'x' | 'y'> {
-  const img = slot.locator('img')
+  const img = slot.locator('img.pk-pic:not(.pk-pic-under)')
   await expect
     .poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth))
     .toBeGreaterThan(0)
@@ -64,7 +64,7 @@ async function slackAxis(slot: Locator): Promise<'x' | 'y'> {
  *  painted (its edges move with the photo; the rest of a stand-in is one flat colour) and RGB at its inner corners
  *  (window px). */
 async function shown(paper: Locator, slot: Locator) {
-  const img = slot.locator('img')
+  const img = slot.locator('img.pk-pic:not(.pk-pic-under)')
   const b = await boxOf(slot)
   const p = await boxOf(paper)
   const at = [

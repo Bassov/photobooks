@@ -25,6 +25,7 @@
   },
   "include": [
     "vite.config.ts",
+    "vite.e2e-preview.config.ts",
     "playwright.config.ts",
     "playwright.burn-in-proof.config.ts",
     "scripts/vite-uikit-middleware.d.mts"

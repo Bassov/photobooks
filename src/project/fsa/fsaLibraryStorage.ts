@@ -1,5 +1,6 @@
 import type { Book } from '../../core'
 import { bookSummaryFromBook } from '../bookSummary'
+import { bookTextState } from '../diskState'
 import { mayHavePhotoList, type PhotoListText } from '../photoList'
 import type { LibraryParseResult } from '../libraryDocument'
 import { parsePublished, type PublishedRevision } from '../publish'
@@ -8,6 +9,7 @@ import type {
   LibraryChange,
   LibraryMeta,
   LibraryStorage,
+  SaveBookOptions,
   StorageFailure,
   StorageResult,
 } from '../types'
@@ -24,10 +26,10 @@ import {
   readPhotoListText,
   readPublishedText,
   removeBookDirectory,
-  writeBookJson,
   writeLibraryMeta,
   writePublishedJson,
   writeRawBookJson,
+  writeSplitBook,
 } from './layout'
 import {
   createLibraryChangeChannel,
@@ -104,6 +106,42 @@ export function createFsaLibraryStorage(
       ? undefined
       : libraryLockName(options.root.name))
   const changes = createLibraryChangeChannel(lockName)
+  /**
+   * Per book: the `gallery` and `assets` objects whose tray `photos.json`
+   * holds, as this adapter last loaded (a `book.json` with `photoList`) or
+   * wrote it. A save skips the list only when both are these very objects;
+   * a book loaded whole (an old file), another adapter or a leave copy has
+   * no entry or other objects, so its save writes the list.
+   *
+   * `unlisted`: the tray ids of those objects that `photos.json` does not
+   * hold (a list lost, short or of another version at load). While the list
+   * is not rewritten, `book.json` keeps them; writing the list empties it.
+   */
+  const listed = new Map<
+    string,
+    {
+      gallery: Book['gallery']
+      assets: Book['assets']
+      unlisted: ReadonlySet<string>
+    }
+  >()
+  const listIsCurrent = (book: Book): boolean => {
+    const at = listed.get(book.id)
+    return at?.gallery === book.gallery && at.assets === book.assets
+  }
+  const noteListed = (
+    book: Book,
+    unlisted: ReadonlySet<string> = new Set(),
+  ): void => {
+    listed.set(book.id, {
+      gallery: book.gallery,
+      assets: book.assets,
+      unlisted,
+    })
+  }
+
+  /** Per book: the state of the `book.json` this adapter last read or wrote. */
+  const diskStates = new Map<string, string>()
 
   const gateRead = async <T>(
     run: () => Promise<StorageResult<T>>,
@@ -184,16 +222,26 @@ export function createFsaLibraryStorage(
         if (await bookDirectoryExists(root, book.id)) {
           return failure('already-exists')
         }
-        await writeBookJson(root, book)
-        return success(structuredClone(book))
+        diskStates.delete(book.id)
+        const written = await writeSplitBook(root, book, true)
+        diskStates.set(book.id, bookTextState(written))
+        noteListed(book)
+        return success(book)
       })
+    },
+    bookDiskState(id: string) {
+      return diskStates.get(id)
     },
     loadBook(id: string) {
       return gateRead(async () => {
+        // Until this load succeeds, no tray is known to be in the list.
+        listed.delete(id)
+        diskStates.delete(id)
         const text = await readBookJsonText(root, id)
         if (text === undefined) {
           return failure('not-found')
         }
+        diskStates.set(id, bookTextState(text))
         const list = mayHavePhotoList(text)
           ? await readPhotoListText(root, id)
           : undefined
@@ -210,20 +258,47 @@ export function createFsaLibraryStorage(
           }
           return failure(loaded.code)
         }
+        if (loaded.listed === true) {
+          // Joined, or lost (then a save with this short tray leaves the
+          // file alone until the tray changes, and keeps in `book.json` the
+          // tray photos the list does not hold).
+          noteListed(loaded.book, new Set(loaded.unlisted))
+        }
         return success(loaded.book)
       })
     },
-    saveBook(book: Book) {
+    saveBook(book: Book, options?: SaveBookOptions) {
       return gateWrite(async () => {
         if (!(await bookDirectoryExists(root, book.id))) {
           return failure('not-found')
         }
-        await writeBookJson(root, book)
-        return success(structuredClone(book))
+        const at = listIsCurrent(book) ? listed.get(book.id) : undefined
+        // A write that fails on the way leaves the disk in a state not known.
+        diskStates.delete(book.id)
+        let state = ''
+        const beforeWrite = async (text: string): Promise<void> => {
+          state = bookTextState(text)
+          await options?.beforeWrite(state)
+        }
+        if (at === undefined) {
+          // A write that fails on the way may have replaced the list: until
+          // both files are written, no tray is known to be in it.
+          listed.delete(book.id)
+          await writeSplitBook(root, book, true, undefined, beforeWrite)
+          noteListed(book)
+        } else {
+          // The list is not touched: a failed `book.json` write leaves the
+          // record as it is, so a retry does not write a short list either.
+          await writeSplitBook(root, book, false, at.unlisted, beforeWrite)
+        }
+        diskStates.set(book.id, state)
+        return success(book)
       })
     },
     deleteBook(id: string) {
       return gateWrite(async () => {
+        listed.delete(id)
+        diskStates.delete(id)
         const removed = await removeBookDirectory(root, id)
         if (!removed) {
           return failure('not-found')

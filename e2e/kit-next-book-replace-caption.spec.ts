@@ -94,12 +94,14 @@ const resting = (page: Page) => spread(page).locator('.pk-caption')
 const toast = (page: Page, text: string) =>
   page.locator('.pk-toast', { hasText: text })
 
-/** Frame `i` shows photo `nn` of the series (waits for the spread to follow). */
-const expectPhoto = (page: Page, i: number, nn: keyof typeof TILE) =>
-  expect(slot(page, i).locator('img')).toHaveAttribute(
-    'src',
-    photoSrc(nn, 1600),
-  )
+/** Frame `i` shows photo `nn` of the series (waits for the spread to follow). On a swap the picture drawn before
+ *  lies under the frame's own (`.pk-pic-under`) until it has drawn; once settled the frame holds that one picture. */
+const expectPhoto = async (page: Page, i: number, nn: keyof typeof TILE) => {
+  await expect(
+    slot(page, i).locator('img.pk-pic:not(.pk-pic-under)'),
+  ).toHaveAttribute('src', photoSrc(nn, 1600))
+  await expect(slot(page, i).locator('img')).toHaveCount(1)
+}
 
 /** A colour over another at an alpha, as the screen paints it. */
 const over = (top: number[], alpha: number, under: number[]) =>

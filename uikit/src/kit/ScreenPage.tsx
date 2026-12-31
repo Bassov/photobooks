@@ -9,7 +9,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`
 
 /** `#/screen/<id>` (Studio 17, spec 6.6): crumbs, head, notes (closed), the whole screen live, the
  *  features on it (the index's rows), the way on. */
-export function ScreenPage({ id }: { id: string; scenario?: string }) {
+export function ScreenPage({ id }: { id: string }) {
   const s = findScreen(id)
   if (!s) return <UnknownPage name={id} />
   const at = LISTED.indexOf(s)

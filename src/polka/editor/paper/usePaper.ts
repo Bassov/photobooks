@@ -6,6 +6,7 @@ import {
   type ResolvedSpread,
 } from '../../../core'
 import {
+  getAssetCacheKey,
   getSpreadIdsSnapshot,
   getSpreadPaintSnapshot,
   subscribeBookStore,
@@ -27,13 +28,45 @@ import {
   tierDisplayKeyFor,
   tierNumberFromKey,
 } from '../../../editor/spreadPreviewKeys'
-import { getThumbUrl, subscribeThumb } from '../../../editor/thumbCache'
+import {
+  getThumbUrl,
+  isThumbAbsent,
+  subscribeThumb,
+  warmThumb,
+} from '../../../editor/thumbCache'
 import {
   getTierDisplaySnapshot,
   subscribeTierDisplay,
 } from '../../../editor/tierDisplay'
 import { setSpreadVisibleAssetIds } from '../../../photo/assetPool'
 import { selectImageTier } from '../../../photo/imageTiers'
+import { THUMB_MAX_EDGE } from '../../../photo/photoEdges'
+
+/**
+ * The sharp tier a picture drawn `cssPx` long at `dpr` needs, or 0 when the 320 px thumb already covers it: a small
+ * cell of the whole book draws its thumb and asks for no 1280 px picture (no encode, no storage write or read).
+ */
+export function tierPastThumb(cssPx: number, dpr: number): number {
+  return cssPx * dpr <= THUMB_MAX_EDGE ? 0 : selectImageTier(cssPx, dpr)
+}
+
+/**
+ * The sharp tiers a cell holds: a photo whose thumb is there keeps only what its thumb does not cover (`pastThumb`,
+ * 0 for none); one with no thumb known (none in memory, none stored) holds its covering tier (`covering`),
+ * so the cell, and a surface that shows the same photo first (the Preview's cover), draw it before the thumb comes.
+ */
+export function sharpTiersPastThumb(
+  covering: ReadonlyMap<string, number>,
+  pastThumb: ReadonlyMap<string, number>,
+  hasThumb: (assetId: string) => boolean,
+): Map<string, number> {
+  const sharp = new Map<string, number>()
+  for (const [assetId, tier] of covering) {
+    const need = hasThumb(assetId) ? (pastThumb.get(assetId) ?? tier) : tier
+    if (need > 0) sharp.set(assetId, need)
+  }
+  return sharp
+}
 
 /** A single page's side of the fold; `undefined` for a pair. */
 export type PaperSide = 'left' | 'right' | undefined
@@ -93,6 +126,15 @@ export function usePaper(
     (listener) => subscribeAssetIds(assetIds, subscribeThumb, listener),
     () => thumbSnapshotFor(assetIds, getThumbUrl),
   )
+  // the photos with no thumb known (none in memory, none stored): they hold their covering tier. It changes only
+  // when a thumb comes or a read finds none stored, not when a URL is made again or a stored thumb is read in.
+  const absentKey = useSyncExternalStore(
+    (listener) => subscribeAssetIds(assetIds, subscribeThumb, listener),
+    () =>
+      assetIds
+        .filter((assetId) => isThumbAbsent(assetId, getAssetCacheKey(assetId)))
+        .join('\n'),
+  )
   const relinkRevision = useSyncExternalStore(
     subscribeRelink,
     getProblemRevisionSnapshot,
@@ -111,22 +153,28 @@ export function usePaper(
       return
     }
     const items = snapshot.resolved.items
-    setSpreadVisibleAssetIds(spreadId, assetIdsOnSpread(items))
+    const onSpread = assetIdsOnSpread(items)
+    setSpreadVisibleAssetIds(spreadId, onSpread)
+    // the thumb first: a hot one is only touched, else it is read from the DerivedCache; a miss is not decoded here
+    // (the tray's lanes make it), so a book edit redraws its cells without a decode per photo
+    for (const assetId of onSpread) {
+      warmThumb(assetId, getAssetCacheKey(assetId))
+    }
+    const dpr = positiveDevicePixelRatio()
     const release = holdDisplayTiers(
       spreadId,
-      desiredTiersForItems(
-        items,
-        1,
-        positiveDevicePixelRatio(),
-        pxPerMm,
-        selectImageTier,
+      sharpTiersPastThumb(
+        desiredTiersForItems(items, 1, dpr, pxPerMm, selectImageTier),
+        desiredTiersForItems(items, 1, dpr, pxPerMm, tierPastThumb),
+        // read after the warm: a thumb only stored, or one being read in, already covers the cell
+        (assetId) => !isThumbAbsent(assetId, getAssetCacheKey(assetId)),
       ),
     )
     return () => {
       release()
       setSpreadVisibleAssetIds(spreadId, [])
     }
-  }, [snapshot, spreadId, pxPerMm])
+  }, [snapshot, spreadId, pxPerMm, absentKey])
 
   // a master (wave 4) has a snapshot but no place among the spreads: a pair with no pages
   if (snapshot === undefined) {

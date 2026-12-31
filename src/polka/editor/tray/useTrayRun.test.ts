@@ -20,6 +20,7 @@ import {
   reportMakingRead,
 } from '../../../editor/session/makingStore'
 import { setShow } from '../making/makingModel'
+import { CALM_MS, resetCalmForTests } from '../state/useCalm'
 import {
   resetFolderRescanForTests,
   setFolderRescanProgressForTests,
@@ -274,6 +275,8 @@ describe('useTrayRun', () => {
   })
 
   it('with nothing read, follows the folder check; a read comes first', () => {
+    vi.useFakeTimers()
+    resetCalmForTests()
     const { result } = renderHook(() => useTrayRun())
     act(() => {
       setFolderRescanProgressForTests({
@@ -298,6 +301,7 @@ describe('useTrayRun', () => {
       setFolderRescanProgressForTests(null)
     })
     expect(result.current.run).toBeNull()
+    vi.useRealTimers()
   })
 })
 
@@ -326,6 +330,7 @@ describe('useTrayRun while a read counts (tray-host-renders-per-batch)', () => {
 
   beforeEach(() => {
     vi.useFakeTimers()
+    resetCalmForTests()
   })
   afterEach(() => {
     cleanup()
@@ -333,7 +338,7 @@ describe('useTrayRun while a read counts (tray-host-renders-per-batch)', () => {
     resetBookStore()
   })
 
-  it('tells the counts of one frame once, when the frame ends', () => {
+  it('tells the counts of one beat once, as the beat comes', () => {
     const { result, renders } = watch()
     act(() => {
       setImportProgress(read(1))
@@ -347,27 +352,24 @@ describe('useTrayRun while a read counts (tray-host-renders-per-batch)', () => {
     }
     expect(renders.n).toBe(before)
     act(() => {
-      vi.advanceTimersByTime(15)
-    })
-    expect(renders.n).toBe(before)
-    act(() => {
-      vi.advanceTimersByTime(1)
+      vi.advanceTimersByTime(CALM_MS)
     })
     expect(renders.n).toBe(before + 1)
     expect(result.current.run).toMatchObject({ done: 9, all: 100 })
-    // a count after the frame waits for its own
+    // a count after the beat waits for the next one
     act(() => {
       setImportProgress(read(10))
+      vi.advanceTimersByTime(16)
     })
     expect(result.current.run).toMatchObject({ done: 9 })
     act(() => {
-      vi.advanceTimersByTime(16)
+      vi.advanceTimersByTime(CALM_MS)
     })
     expect(result.current.run).toMatchObject({ done: 10 })
     expect(renders.n).toBe(before + 2)
   })
 
-  it("a count waiting is told with the book's publish; a publish with none waiting draws nothing", () => {
+  it("a count waiting goes with the book's publish at the beat; a publish with none waiting draws nothing", () => {
     const { result, renders } = watch()
     act(() => {
       setFolderRescanProgressForTests(check(1))
@@ -380,9 +382,13 @@ describe('useTrayRun while a read counts (tray-host-renders-per-batch)', () => {
     act(() => {
       resetBookStore()
     })
+    // the publish ends the frame's wait; the count is drawn at the beat
+    expect(result.current.run).toMatchObject({ kind: 'check', done: 1 })
+    act(() => {
+      vi.advanceTimersByTime(CALM_MS)
+    })
     expect(result.current.run).toMatchObject({ kind: 'check', done: 2 })
     expect(renders.n).toBe(before + 1)
-    // the frame's wait is over with it
     expect(vi.getTimerCount()).toBe(0)
     // told: the frame's end and the next publish draw nothing more
     act(() => {
@@ -392,15 +398,45 @@ describe('useTrayRun while a read counts (tray-host-renders-per-batch)', () => {
     expect(renders.n).toBe(before + 1)
   })
 
-  it('a new total, another kind of run or an end is told at once', () => {
+  it('a total that rises as the walk finds more goes at the beat, as a count does', () => {
+    const { result, renders } = watch()
+    act(() => {
+      setImportProgress(read(3))
+    })
+    const before = renders.n
+    act(() => {
+      setImportProgress(read(3, 120))
+    })
+    act(() => {
+      setImportProgress(read(4, 180))
+    })
+    expect(result.current.run).toMatchObject({ done: 3, all: 100 })
+    expect(renders.n).toBe(before)
+    act(() => {
+      vi.advanceTimersByTime(CALM_MS)
+    })
+    expect(result.current.run).toMatchObject({ done: 4, all: 180 })
+    expect(renders.n).toBe(before + 1)
+  })
+
+  it('a run that starts over (its total or its count falls), another kind of run or an end is told at once', () => {
     const { result } = watch()
     act(() => {
       setFolderRescanProgressForTests(check(3))
     })
     act(() => {
+      setFolderRescanProgressForTests(check(3, 60))
+    })
+    expect(result.current.run).toMatchObject({ kind: 'check', all: 60 })
+    act(() => {
+      setFolderRescanProgressForTests(check(1, 60))
+      // a count reaches the hook within a frame (`perFrameTicks`); a fall is drawn then, not at the beat
+      vi.advanceTimersByTime(16)
+    })
+    expect(result.current.run).toMatchObject({ kind: 'check', done: 1 })
+    act(() => {
       setFolderRescanProgressForTests(check(3, 120))
     })
-    expect(result.current.run).toMatchObject({ kind: 'check', all: 120 })
     act(() => {
       setFolderRescanProgressForTests({ ...check(4, 120), read: true })
     })

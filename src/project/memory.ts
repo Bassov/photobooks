@@ -1,6 +1,7 @@
 import { parseBook, type Book } from '../core'
 import { bookSummaryFromBook } from './bookSummary'
 import { bookTitleFromUnknown } from './bookTitle'
+import { bookTextState } from './diskState'
 import {
   parseDefaultPrintProfileId,
   parsePrintProfiles,
@@ -17,6 +18,7 @@ import type {
   LibraryChange,
   LibraryMeta,
   LibraryStorage,
+  SaveBookOptions,
   StorageFailure,
   StorageResult,
 } from './types'
@@ -79,6 +81,10 @@ export function createMemoryLibraryStorage(): MemoryLibraryStorage {
     }
     return run()
   }
+
+  /** As the FSA adapter: the state of the book this adapter last read or wrote. */
+  const diskStates = new Map<string, string>()
+  const stateOf = (raw: unknown): string => bookTextState(JSON.stringify(raw))
 
   return {
     setPermissionRequired(required: boolean) {
@@ -146,19 +152,24 @@ export function createMemoryLibraryStorage(): MemoryLibraryStorage {
           if (books.has(book.id)) {
             return failure('already-exists')
           }
-          books.set(book.id, structuredClone(book))
+          const stored = structuredClone(book)
+          books.set(book.id, stored)
+          diskStates.set(book.id, stateOf(stored))
           touchEdited(book.id)
-          return success(structuredClone(book))
+          // The book it was given, as the FSA adapter (the store keeps it).
+          return success(book)
         }),
       )
     },
     loadBook(id: string) {
       return Promise.resolve(
         gateRead(() => {
+          diskStates.delete(id)
           if (!books.has(id)) {
             return failure('not-found')
           }
           const raw = books.get(id)
+          diskStates.set(id, stateOf(raw))
           const parsed = parseBook(raw)
           if (!parsed.ok) {
             return mapParseFailure(parsed)
@@ -167,17 +178,28 @@ export function createMemoryLibraryStorage(): MemoryLibraryStorage {
         }),
       )
     },
-    saveBook(book: Book) {
-      return Promise.resolve(
-        gateWrite(() => {
-          if (!books.has(book.id)) {
-            return failure('not-found')
-          }
-          books.set(book.id, structuredClone(book))
-          touchEdited(book.id)
-          return success(structuredClone(book))
-        }),
+    saveBook(book: Book, options?: SaveBookOptions) {
+      const blocked = gateWrite(() =>
+        books.has(book.id) ? success(undefined) : failure('not-found'),
       )
+      if (!blocked.ok) {
+        return Promise.resolve(blocked)
+      }
+      const stored = structuredClone(book)
+      diskStates.delete(book.id)
+      const commit = (): StorageResult<Book> => {
+        books.set(book.id, stored)
+        diskStates.set(book.id, stateOf(stored))
+        touchEdited(book.id)
+        // The book it was given, as the FSA adapter (the store keeps it).
+        return success(book)
+      }
+      // Nothing to wait for: the write ends in the same turn, as before the journal.
+      const wait = options?.beforeWrite(stateOf(stored))
+      return wait === undefined ? Promise.resolve(commit()) : wait.then(commit)
+    },
+    bookDiskState(id: string) {
+      return diskStates.get(id)
     },
     deleteBook(id: string) {
       return Promise.resolve(
