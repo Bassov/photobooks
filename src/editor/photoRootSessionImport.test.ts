@@ -16,6 +16,7 @@ import {
   setPhotoAccessPhaseForTests,
   supersedeFolderReads,
 } from './photoRootSession'
+import * as fileProbeClient from './fileProbeClient'
 import { resetRelinkStore } from './relink/statusStore'
 import * as chrome from './runChromeImport'
 
@@ -407,6 +408,29 @@ describe('photoRootSession folder import batches', () => {
       expect(files[0]).not.toBe(stale)
       expect(files[1]).not.toBe(stale)
       expect(files[1]?.size).toBe(2)
+    })
+
+    it('probes only the Files the walk handed over, once each, in their order', async () => {
+      const tree = createMemoryAssetDirectory()
+      tree.putFile('named.jpg', new Uint8Array([1]), 5)
+      const first = photo('first.jpg')
+      const second = photo('second.jpg')
+      const entries: ScannedEntry[] = [
+        { relativePath: 'first.jpg', byteSize: 1, mtimeMs: 1, file: first },
+        { relativePath: 'named.jpg', byteSize: 1, mtimeMs: 1 },
+        { relativePath: 'second.jpg', byteSize: 1, mtimeMs: 1, file: second },
+      ]
+      const probe = vi.spyOn(fileProbeClient, 'readableOffMain')
+      vi.spyOn(chrome, 'runChromeImport').mockImplementation((batch) =>
+        Promise.resolve({ imported: batch.length, skipped: 0, errors: [] }),
+      )
+      await importScannedEntriesInBatches(tree.root, entries, {
+        sourceRootId: 'root',
+        onProgress: noop,
+        onErrors: noop,
+      })
+      expect(probe.mock.calls).toEqual([[[first, second]]])
+      probe.mockRestore()
     })
 
     it('clears its progress and imports nothing when no file resolves', async () => {

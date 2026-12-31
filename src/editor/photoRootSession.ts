@@ -24,6 +24,7 @@ import {
 import type { AssetDirectoryHandle } from '../assets/fsa/handles'
 import { createImportFileError, type ImportFileError } from '../photo/assetPool'
 import { appendImportErrors, getImportErrors } from './importErrorsStore'
+import { readableOffMain } from './fileProbeClient'
 import { IMPORT_BODY_READ_CAP, mapWithConcurrency } from './importBodyReads'
 import {
   createImportReadIndex,
@@ -613,15 +614,20 @@ async function clearBoundPhotoFolder(options?: {
 
 /**
  * After book activate / reload: restore handle, register when granted,
- * or mark permission-required for one-click re-grant.
+ * or mark permission-required for one-click re-grant. The check begins at
+ * once; the folders are looked at after `after` settles (the open's journal
+ * check), so the open editor never paints a photo as missing meanwhile.
  */
-export async function restorePhotoFolderForActiveBook(): Promise<void> {
-  // the photo folder and the folders photos were relinked from open side by side
-  withheldRelinkRoots.clear()
+export async function restorePhotoFolderForActiveBook(
+  after?: Promise<unknown>,
+): Promise<void> {
   // until the folders are looked at, a photo with no file yet is not known yet (no-missing-before-the-check)
-  await runFolderCheck(() =>
-    Promise.all([restoreBookPhotoFolder(), restoreRelinkFolders()]),
-  )
+  await runFolderCheck(async () => {
+    await after
+    // the photo folder and the folders photos were relinked from open side by side
+    withheldRelinkRoots.clear()
+    return Promise.all([restoreBookPhotoFolder(), restoreRelinkFolders()])
+  })
 }
 
 async function restoreBookPhotoFolder(): Promise<void> {
@@ -1822,16 +1828,6 @@ function batchOffsetOf(options: FolderImportBatchOptions): number {
   return options.batchOffset ?? 0
 }
 
-/** True while `file` still reads as it did when it was found (a changed or gone file fails its read). */
-async function stillReadable(file: File): Promise<boolean> {
-  try {
-    await file.slice(0, 1).arrayBuffer()
-    return true
-  } catch {
-    return false
-  }
-}
-
 /**
  * The Files of one batch, in its order: the File the walk found while it
  * still reads, else the path resolved again (changed since the walk: the
@@ -1841,12 +1837,23 @@ async function batchFiles(
   directory: AssetDirectoryHandle | FileSystemDirectoryHandle,
   slice: readonly ScannedEntry[],
 ): Promise<File[]> {
+  // the walked Files are probed off the page, the batch's at once (`readableOffMain`)
+  const walked = slice.flatMap((entry) =>
+    entry.file === undefined ? [] : [{ entry, file: entry.file }],
+  )
+  const readable = await readableOffMain(walked.map(({ file }) => file))
+  // each entry's walked File, if it still reads
+  const stillReads = new Map(
+    walked
+      .filter((_, i) => readable[i] === true)
+      .map(({ entry, file }) => [entry, file]),
+  )
   // the slice is one capped batch: its lookups run side by side, the Files keep its order
   const found = await Promise.all(
     slice.map(async (entry) => {
-      const walked = entry.file
-      if (walked !== undefined && (await stillReadable(walked))) {
-        return fileWithRelativePath(walked, entry.relativePath)
+      const file = stillReads.get(entry)
+      if (file !== undefined) {
+        return fileWithRelativePath(file, entry.relativePath)
       }
       return resolveRelativeFile(directory, entry.relativePath)
     }),

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { Tray, type TrayProps } from "./Tray"
 import type { TilePictures } from "../../ui/PhotoTile/PhotoTile"
 import { defaultTile, readingStrip, type TrayPhoto } from "./trayModel"
+import { rowIndexOf } from "./TrayTiles"
 
 /* `.test.ts` with `createElement`: the root vitest include takes `uikit/src/**\/*.test.ts` only. */
 
@@ -105,6 +106,19 @@ describe("the strip's rows", () => {
     expect(tile(container, "02").closest(".pk-tray-sec")?.getAttribute("aria-label")).toBe("Placed")
   })
 
+  it("each row has its place among the strip's rows: the unplaced, then the placed, the parts not counted", () => {
+    const props = { folder: "Lisbon", pictures }
+    const a = photo("01")
+    const b = photo("02", { placed: true })
+    const c = photo("03")
+    const { container, rerender } = render(h(Tray, { ...props, photos: [a, b, c] }))
+    const index = (id: string) => tile(container, id).getAttribute("aria-rowindex")
+    expect([index("01"), index("03"), index("02")]).toEqual(["1", "2", "3"])
+    // a portion of new photos moves the placed rows on, though they are not drawn again
+    rerender(h(Tray, { ...props, photos: [a, b, c, photo("04")] }))
+    expect([index("04"), index("02")]).toEqual(["3", "4"])
+  })
+
   it("new pictures draw every row again", () => {
     const photos = [photo("01"), photo("02")]
     const { rerender } = render(h(Tray, { photos, folder: "Lisbon", pictures }))
@@ -112,6 +126,48 @@ describe("the strip's rows", () => {
     rerender(h(Tray, { photos, folder: "Lisbon", pictures: { ...pictures } }))
     expect(drawsOf("01")).toBeGreaterThan(before[0] ?? 0)
     expect(drawsOf("02")).toBeGreaterThan(before[1] ?? 0)
+  })
+})
+
+describe("rowIndexOf", () => {
+  type Shape = readonly (string | readonly [string, readonly string[]])[]
+  /** A collection of the test: rows, and parts of rows, in their order; counted each time it is walked. */
+  const collectionOf = (shape: Shape) => {
+    const walks = { n: 0 }
+    const node = (key: string, type: string) => ({ key, type })
+    const parts = new Map(shape.filter((s) => typeof s !== "string"))
+    const collection = {
+      *[Symbol.iterator]() {
+        walks.n += 1
+        for (const s of shape) yield typeof s === "string" ? node(s, "item") : node(s[0], "section")
+      },
+      getChildren: (key: string) => (parts.get(key) ?? []).map((k) => node(k, "item")),
+    } as unknown as Parameters<typeof rowIndexOf>[0]
+    return { collection, walks }
+  }
+
+  it("counts the rows from 1 over the parts in their order, without the parts", () => {
+    const { collection } = collectionOf([
+      ["unplaced", ["01", "03"]],
+      ["placed", ["02"]],
+    ])
+    expect(["01", "03", "02", "placed", "nope"].map((k) => rowIndexOf(collection, k))).toEqual([
+      1,
+      2,
+      3,
+      undefined,
+      undefined,
+    ])
+  })
+
+  it("walks a collection's keys once for all its rows, and a new collection's again", () => {
+    const first = collectionOf(["01", "02"])
+    rowIndexOf(first.collection, "01")
+    rowIndexOf(first.collection, "02")
+    expect(first.walks.n).toBe(1)
+    const next = collectionOf(["02", "01"])
+    expect(rowIndexOf(next.collection, "01")).toBe(2)
+    expect(next.walks.n).toBe(1)
   })
 })
 

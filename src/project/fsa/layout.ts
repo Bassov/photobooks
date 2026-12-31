@@ -5,7 +5,7 @@ import {
   type LibraryParseResult,
 } from '../libraryDocument'
 import { serializePublished, type PublishedRevision } from '../publish'
-import { photoListFile, smallBookJson } from '../photoList'
+import { photoListText, smallBookJson } from '../photoList'
 import type { LibraryMeta } from '../types'
 import type { LibraryDirectoryHandle } from './handles'
 
@@ -132,7 +132,7 @@ export async function writeSplitBook(
   const bookText = JSON.stringify(
     smallBookJson(book, withList ? undefined : unlisted),
   )
-  const listText = withList ? JSON.stringify(photoListFile(book)) : undefined
+  const listText = withList ? await photoListText(book) : undefined
   await beforeWrite?.(bookText)
   const bookDir = await getBookDirectory(root, book.id, true)
   if (listText !== undefined) {
