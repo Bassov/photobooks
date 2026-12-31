@@ -467,6 +467,30 @@ describe('rescanRelinkFiles', () => {
     expect(getAssetSource('photo-gone')).toBe(goneCopy)
   })
 
+  it('a photo marked modified is relinked from another folder that holds its original, File or not', async () => {
+    seedBook(['photo-a'], {
+      'photo-a': {
+        relativePath: 'trip/a.jpg',
+        sourceRootId: 'photo-folder',
+        byteSize: 0,
+        mtimeMs: 1,
+      },
+    })
+    retainAssetSource(
+      'photo-a',
+      new File([new Uint8Array([1])], 'a.jpg', { lastModified: 5 }),
+    )
+    statusStore.patchRelinkStatus('photo-a', 'modified')
+    const original = new File([new Uint8Array()], 'a.jpg', { lastModified: 1 })
+    Object.defineProperty(original, 'webkitRelativePath', {
+      value: 'trip/a.jpg',
+    })
+    const staged = await rescanRelinkFiles([original])
+    expect(staged.matched.map((item) => item.assetId)).toEqual(['photo-a'])
+    expect(await resolvePendingRelink()).toBe(1)
+    expect(getAssetSource('photo-a')).toBe(original)
+  })
+
   it('indexes modified path hits by asset id', async () => {
     seedBook(['photo-a'], {
       'photo-a': {
