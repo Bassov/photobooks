@@ -25,6 +25,7 @@ import {
   roundedRectPath,
 } from './frameLookGeometry'
 import { profileForImage, readSourceColor } from './iccProfile'
+import { jpegExifOrientation } from './jpegOrientation'
 import {
   type FontFileSource,
   type FontNeed,
@@ -298,9 +299,11 @@ export async function embedPhotos(
       stream.flush()
       embedded.set(photoKey({ assetId, filter }), {
         ...photo,
-        // The raw JPEG keeps its EXIF orientation; PDF viewers ignore it.
+        // The raw JPEG keeps its EXIF orientation; PDF viewers ignore it. Its
+        // own bytes say it (the folder read never writes it onto the asset).
         orientation: photo.raw
-          ? input.book.assets[assetId]?.orientation
+          ? (jpegExifOrientation(bytes) ??
+            input.book.assets[assetId]?.orientation)
           : undefined,
       })
     }
