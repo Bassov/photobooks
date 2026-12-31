@@ -24,6 +24,7 @@ import {
 import type { AssetDirectoryHandle } from '../assets/fsa/handles'
 import { createImportFileError, type ImportFileError } from '../photo/assetPool'
 import { appendImportErrors, getImportErrors } from './importErrorsStore'
+import { readableOffMain } from './fileProbeClient'
 import { IMPORT_BODY_READ_CAP, mapWithConcurrency } from './importBodyReads'
 import {
   createImportReadIndex,
@@ -1822,16 +1823,6 @@ function batchOffsetOf(options: FolderImportBatchOptions): number {
   return options.batchOffset ?? 0
 }
 
-/** True while `file` still reads as it did when it was found (a changed or gone file fails its read). */
-async function stillReadable(file: File): Promise<boolean> {
-  try {
-    await file.slice(0, 1).arrayBuffer()
-    return true
-  } catch {
-    return false
-  }
-}
-
 /**
  * The Files of one batch, in its order: the File the walk found while it
  * still reads, else the path resolved again (changed since the walk: the
@@ -1841,12 +1832,18 @@ async function batchFiles(
   directory: AssetDirectoryHandle | FileSystemDirectoryHandle,
   slice: readonly ScannedEntry[],
 ): Promise<File[]> {
+  // the walked Files are probed off the page, the batch's at once (`readableOffMain`)
+  const walked = slice.flatMap((entry) =>
+    entry.file === undefined ? [] : [entry.file],
+  )
+  const readable = await readableOffMain(walked)
+  const stillReads = new Set(walked.filter((_, i) => readable[i] === true))
   // the slice is one capped batch: its lookups run side by side, the Files keep its order
   const found = await Promise.all(
     slice.map(async (entry) => {
-      const walked = entry.file
-      if (walked !== undefined && (await stillReadable(walked))) {
-        return fileWithRelativePath(walked, entry.relativePath)
+      const file = entry.file
+      if (file !== undefined && stillReads.has(file)) {
+        return fileWithRelativePath(file, entry.relativePath)
       }
       return resolveRelativeFile(directory, entry.relativePath)
     }),
