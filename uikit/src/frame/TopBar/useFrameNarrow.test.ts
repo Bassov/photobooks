@@ -13,11 +13,18 @@ class FakeResizeObserver {
   disconnect() {}
 }
 
-/** The bar's width as the first measure reads it; the probe logs the flags of each commit (React may call a
- *  component again for a same-value state and then bail out: no commit). */
+/** A ResizeObserver step to `width`. */
+function resizeTo(width: number) {
+  act(() => {
+    resize?.([{ borderBoxSize: [{ inlineSize: width, blockSize: 40 }] } as unknown as ResizeObserverEntry], {} as ResizeObserver)
+  })
+}
+
+/** The bar's width as the observer's first measure gives it; the probe logs the flags of each commit (React may
+ *  call a component again for a same-value state and then bail out: no commit). */
 function mount(width: number) {
   vi.stubGlobal("ResizeObserver", FakeResizeObserver)
-  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(width)
+  const offsetWidth = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(width)
   const renders: FrameNarrow[] = []
   function Probe() {
     const { ref, narrow } = useFrameNarrow<HTMLDivElement>()
@@ -27,14 +34,10 @@ function mount(width: number) {
     return createElement("div", { ref })
   }
   render(createElement(Probe))
+  // the mount lays nothing out: the width comes with the observer's first call, after the frame's layout
+  expect(offsetWidth).not.toHaveBeenCalled()
+  resizeTo(width)
   return renders
-}
-
-/** A ResizeObserver step to `width`. */
-function resizeTo(width: number) {
-  act(() => {
-    resize?.([{ borderBoxSize: [{ inlineSize: width, blockSize: 40 }] } as unknown as ResizeObserverEntry], {} as ResizeObserver)
-  })
 }
 
 afterEach(() => {

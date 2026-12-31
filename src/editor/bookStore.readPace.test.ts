@@ -81,6 +81,43 @@ describe('a read past its first screen', () => {
     off()
   })
 
+  it('a gallery of 2,000 photos and more takes its waiting photos at a 2 s beat', () => {
+    readingWith(2000)
+    const pool = vi.fn()
+    const off = subscribeBookPool(pool)
+    enqueue(2000, 300)
+    vi.advanceTimersByTime(1999)
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(2000)
+    expect(pool).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(2300)
+    expect(pool).toHaveBeenCalledOnce()
+    off()
+  })
+
+  it('a gallery of 5,000 photos and more takes its waiting photos at a 3 s beat', () => {
+    readingWith(5000)
+    enqueue(5000, 10)
+    vi.advanceTimersByTime(2999)
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(5000)
+    vi.advanceTimersByTime(1)
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(5010)
+  })
+
+  it('a gallery just under 5,000 photos keeps the 2 s beat', () => {
+    readingWith(4999)
+    enqueue(4999, 1)
+    vi.advanceTimersByTime(2000)
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(5000)
+  })
+
+  it('a gallery just under 2,000 photos keeps the 1 s beat', () => {
+    readingWith(1999)
+    enqueue(1999, 1)
+    vi.advanceTimersByTime(1000)
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(2000)
+  })
+
   it('the tray hears each portion; the rest of the editor at most every 500 ms', () => {
     readingWith(100)
     const pool = vi.fn()
@@ -168,18 +205,36 @@ describe('a read past its first screen', () => {
     )
   })
 
-  it('a beat with nothing left to take publishes nothing', () => {
+  it('a beat with nothing left to take tells the tray of the settle alone, once', () => {
     readingWith(100)
+    const pool = vi.fn()
+    const off = subscribeBookPool(pool)
     patchAssetRecord('p2', { contentHash: 'e'.repeat(64) })
     // a save settles the patch before the beat comes
     settleAssetPatches()
     expect(getBookStoreSnapshot().book.assets.p2?.contentHash).toBe(
       'e'.repeat(64),
     )
+    const book = getBookStoreSnapshot().book
+    vi.advanceTimersByTime(1000)
+    expect(pool).toHaveBeenCalledOnce()
+    // nothing new was taken: the same book
+    expect(getBookStoreSnapshot().book).toBe(book)
+    vi.advanceTimersByTime(3000)
+    expect(pool).toHaveBeenCalledOnce()
+    off()
+  })
+
+  it('a beat with nothing waiting and nothing settled publishes nothing', () => {
+    readingWith(100)
     const pool = vi.fn()
     const off = subscribeBookPool(pool)
-    vi.advanceTimersByTime(1000)
-    expect(pool).not.toHaveBeenCalled()
+    enqueue(100, 1)
+    // the beat and the editor's catch-up after it
+    vi.advanceTimersByTime(1500)
+    const heard = pool.mock.calls.length
+    vi.advanceTimersByTime(3000)
+    expect(pool).toHaveBeenCalledTimes(heard)
     off()
   })
 
@@ -226,6 +281,30 @@ describe('a read past its first screen', () => {
     vi.advanceTimersByTime(100)
     expect(pool).toHaveBeenCalledOnce()
     off()
+  })
+
+  it("a save's settle while the read runs: the editor hears at once, the tray at the read's next beat", () => {
+    readingWith(100)
+    const pool = vi.fn()
+    const general = vi.fn()
+    const offPool = subscribeBookPool(pool)
+    const offGeneral = subscribeBookStore(general)
+    patchAssetRecord('p4', { contentHash: 'b'.repeat(64) })
+    settleAssetPatches()
+    expect(getBookStoreSnapshot().book.assets.p4?.contentHash).toBe(
+      'b'.repeat(64),
+    )
+    expect(general).toHaveBeenCalledOnce()
+    expect(pool).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(999)
+    expect(pool).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(pool).toHaveBeenCalledOnce()
+    // the editor heard it already: the beat tells it nothing again
+    vi.advanceTimersByTime(1000)
+    expect(general).toHaveBeenCalledOnce()
+    offPool()
+    offGeneral()
   })
 
   it('settling with nothing waiting publishes nothing', () => {

@@ -127,8 +127,7 @@ interface StripParts {
   placed: readonly TrayPhoto[]
   placeItems: readonly Place[]
   pictures: TilePictures | undefined
-  reading: boolean
-  /** `reading` for the rows' pop-in, a transition behind it. */
+  /** `reading` for the rows' pop-in and the parts' names, a transition behind it. */
   arriving: boolean
   initial: ReadonlySet<string>
   placing: TrayTilesProps["placing"]
@@ -146,8 +145,7 @@ const StripPartsContext = createContext<StripParts | null>(null)
 function StripSections() {
   const parts = useContext(StripPartsContext)
   if (parts === null) return null
-  const { unplaced, placed, placeItems, pictures, reading, arriving, initial, placing, sources, leaving, forcedHover } =
-    parts
+  const { unplaced, placed, placeItems, pictures, arriving, initial, placing, sources, leaving, forcedHover } = parts
   const gone = (id: string) => leaving?.includes(id) ?? false
   return [unplaced, placed]
     .filter((part) => part.length > 0 || (part === unplaced && placeItems.length > 0))
@@ -155,7 +153,7 @@ function StripSections() {
       <GridListSection
         key={part === placed ? "placed" : "unplaced"}
         id={part === placed ? "placed" : "unplaced"}
-        aria-label={reading ? "Read" : part === placed ? "Placed" : "Unplaced"}
+        aria-label={arriving ? "Read" : part === placed ? "Placed" : "Unplaced"}
         className="pk-tray-sec"
         // the part after the first opens with the divider
         data-after={i > 0 ? "" : undefined}
@@ -222,7 +220,9 @@ export const TrayTiles = memo(function TrayTiles({
 }: TrayTilesProps) {
   const placeItems = useMemo(() => placesOf(places), [places])
   // a read's end takes the pop-in off every tile it read, thousands of rows made again: drawn as a transition, in
-  // slices, never in one task with the run's end
+  // slices, never in one task with the run's end. The parts' names follow it too: the run's end, drawn at once with
+  // the rest of the editor, changes nothing of the strip, whose collection and drawn rows are made again in the
+  // transition alone (each drawn row counts every key of a big folder's collection, big-folder-4x-longest-task)
   const arriving = useDeferredValue(reading)
   const parts = useMemo<StripParts>(
     () => ({
@@ -230,7 +230,6 @@ export const TrayTiles = memo(function TrayTiles({
       placed,
       placeItems,
       pictures,
-      reading,
       arriving,
       initial,
       placing,
@@ -238,7 +237,7 @@ export const TrayTiles = memo(function TrayTiles({
       leaving,
       forcedHover,
     }),
-    [unplaced, placed, placeItems, pictures, reading, arriving, initial, placing, sources, leaving, forcedHover],
+    [unplaced, placed, placeItems, pictures, arriving, initial, placing, sources, leaving, forcedHover],
   )
   const strip = useRef<HTMLDivElement>(null)
   const tileH = useTileHeight(strip)

@@ -24,8 +24,9 @@ export function useFrameNarrow<T extends HTMLElement>() {
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
+    // the first measure is the observer's own, after the frame's layout: reading `offsetWidth` here laid the whole
+    // editor out inside the task that mounts it (a third of that task at 4x CPU, big-folder-4x-longest-task). The
     // layout width, not the box on screen: the feature page scales its stage
-    setBand(bandOf(el.offsetWidth))
     const ro = new ResizeObserver(([entry]) => {
       // one observed element: one entry with one box
       const box = entry?.borderBoxSize[0]

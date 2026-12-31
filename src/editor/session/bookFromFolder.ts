@@ -218,6 +218,9 @@ export interface FolderWalk {
 
 const SCAN_ROOT_ID = 'book-from-folder-scan'
 
+/** Walked files listed in the gallery per task while a folder is read. */
+const LIST_SLICE = 400
+
 /**
  * Start the folder's walk in the scan worker: `first` is `true` once it meets
  * an importable photo (by name), `false` when it ended without one.
@@ -344,7 +347,23 @@ async function readWalkInPortions(
       walk.leave()
       return null
     }
-    enqueueScannedGalleryList(sourceRootId, portion)
+    // the portions walked while the read was busy come as one list (thousands of files at a big folder): listed a
+    // slice per task, so the list holds the main thread no longer than one slice (big-folder-4x-longest-task)
+    for (let at = 0; at < portion.length; at += LIST_SLICE) {
+      if (at > 0) {
+        await yieldForPaint()
+        if (!stillOpen()) {
+          walk.leave()
+          return null
+        }
+      }
+      // the count told is the walk's (below), not a slice's
+      enqueueScannedGalleryList(
+        sourceRootId,
+        portion.slice(at, at + LIST_SLICE),
+        { markImportRunning: false },
+      )
+    }
     // Resolve image-like + extension-less (HEIC sniff); skip clear non-images.
     const forImport = portion.filter(
       (entry) => !isClearFolderSkipPath(entry.relativePath),
