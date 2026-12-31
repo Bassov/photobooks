@@ -7,6 +7,7 @@ import {
   bindAssetScope,
   getAssetSource,
   resetAssetSources,
+  retainAssetSource,
 } from '../../photo/assetSources'
 import { resetPoolCoordination } from '../../photo/poolCoordination'
 import { getBookStoreSnapshot, resetBookStore } from '../bookStore'
@@ -422,6 +423,48 @@ describe('rescanRelinkFiles', () => {
       running: false,
     })
     await expect(resolvePendingRelink()).resolves.toBe(0)
+  })
+
+  it('another folder relinks only the missing photo: the present one keeps its root and is not counted', async () => {
+    seedBook(['photo-gone', 'photo-here'], {
+      'photo-gone': {
+        relativePath: 'trip/gone.jpg',
+        sourceRootId: 'photo-folder',
+        byteSize: 0,
+        mtimeMs: 1,
+      },
+      'photo-here': {
+        relativePath: 'trip/here.jpg',
+        sourceRootId: 'photo-folder',
+        byteSize: 0,
+        mtimeMs: 2,
+      },
+    })
+    // the present photo's File is attached from the photo folder
+    const here = new File([new Uint8Array()], 'here.jpg', { lastModified: 2 })
+    retainAssetSource('photo-here', here)
+    detectMissingAssets({ openDialog: false })
+    expect(getRelinkStatus('photo-gone')).toBe('missing')
+    expect(getRelinkStatus('photo-here')).toBeUndefined()
+
+    // the picked folder is a copy of the photo folder: it holds both photos
+    const copy = (name: string, mtimeMs: number): File => {
+      const file = new File([new Uint8Array()], name, { lastModified: mtimeMs })
+      Object.defineProperty(file, 'webkitRelativePath', {
+        value: `trip/${name}`,
+      })
+      return file
+    }
+    const goneCopy = copy('gone.jpg', 1)
+    const staged = await rescanRelinkFiles([goneCopy, copy('here.jpg', 2)])
+    expect(staged.matched.map((item) => item.assetId)).toEqual(['photo-gone'])
+
+    expect(await resolvePendingRelink()).toBe(1)
+    const assets = getBookStoreSnapshot().book.assets
+    expect(assets['photo-here']?.sourceRootId).toBe('photo-folder')
+    expect(getAssetSource('photo-here')).toBe(here)
+    expect(assets['photo-gone']?.sourceRootId).toBe(staged.sourceRootId)
+    expect(getAssetSource('photo-gone')).toBe(goneCopy)
   })
 
   it('indexes modified path hits by asset id', async () => {
