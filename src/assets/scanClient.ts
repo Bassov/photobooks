@@ -138,7 +138,7 @@ export async function scanDirectoryInWorker(
 }
 
 /** What a portioned walk tells its caller as it goes (the walk's own `isFirst` is the importable-photo test).
- *  A portion holds names, sizes and times (no `File` from the worker). */
+ *  A portion holds names, sizes, times and the `File` the worker's walk read (the page looks no path up again). */
 export interface PortionHooks {
   /** A promise it returns holds the walk's listing until it settles (the page makes its book undisturbed). */
   onFirst?: () => void | Promise<void>

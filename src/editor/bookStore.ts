@@ -535,8 +535,10 @@ function scheduleFlush(): void {
 
 /** Photos in the gallery before a running read goes to its own pace: the first screen of tiles and more. */
 const READ_FIRST_SCREEN = 100
-/** The read's beat, ms: its portions, sizes and patches publish together this often, not each frame. */
-const READ_BEAT_MS = 250
+/** The read's beat, ms: its portions, sizes and patches publish together this often, not each frame. Once a second:
+ *  each beat renders the whole tray again, and at a quarter second those renders were the 4x CPU read's longest
+ *  tasks (big-folder-slow-computer). */
+const READ_BEAT_MS = 1000
 
 /**
  * A running read past its first screen of photos publishes at its own pace

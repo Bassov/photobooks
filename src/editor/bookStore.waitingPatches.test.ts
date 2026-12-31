@@ -92,7 +92,7 @@ describe('asset patches during an import', () => {
   })
 
   it('applies 1,000 patches of one beat as one new assets object', () => {
-    // past the read's first screen the patches ride the store's 250 ms beat
+    // past the read's first screen the patches ride the store's 1 s beat
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const ids = startImportWith(1000)
     const listener = vi.fn()
@@ -106,7 +106,7 @@ describe('asset patches during an import', () => {
     expect(seen).toEqual(new Set([before]))
     expect(listener).not.toHaveBeenCalled()
 
-    vi.advanceTimersByTime(250)
+    vi.advanceTimersByTime(1000)
     const after = getBookStoreSnapshot().book.assets
     expect(after).not.toBe(before)
     seen.add(after)

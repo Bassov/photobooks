@@ -45,9 +45,7 @@ const RUNS: { throttle: number; limits: Limits }[] = [
     limits: {
       editor: 500,
       firstTile: 3000,
-      // Printed (the note "longest task"), not asserted: the 100 ms assertion moves
-      // unchanged to the item `big-folder-slow-computer` (Owner, Q-81).
-      longestTask: Number.POSITIVE_INFINITY,
+      longestTask: 100,
       inputP95: 50,
       place: 100,
       readBox: 180_000,
@@ -58,10 +56,7 @@ const RUNS: { throttle: number; limits: Limits }[] = [
     limits: {
       editor: 1000,
       firstTile: 5000,
-      // Printed (the note "longest task"), not asserted: the 200 ms assertion moves
-      // unchanged to the item `big-folder-slow-computer` (Owner, Q-81; cause so far:
-      // a React scheduler task, the tray's render inside).
-      longestTask: Number.POSITIVE_INFINITY,
+      longestTask: 200,
       inputP95: 100,
       place: 100,
       readBox: 300_000,
@@ -296,6 +291,14 @@ async function throttleCpu(page: Page, rate: number) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate })
 }
 
+/** The page's garbage collected now (the folder's writing leaves its bodies on the heap), so the measurement that
+ *  follows does not start with a collection owed to the test's own setup (the Owner's Q-82). */
+async function collectGarbage(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('HeapProfiler.collectGarbage')
+  await cdp.detach()
+}
+
 /** The middle of the tray strip, in page px. */
 async function stripMiddle(page: Page) {
   const box = await page.locator(STRIP).boundingBox()
@@ -398,6 +401,7 @@ test.describe('frame-budget gates', () => {
       const at = `${String(throttle)}x`
       await startBook(page, [])
       await writeBigFolder(page)
+      await collectGarbage(page)
       await page.evaluate(installProbe, STRIP)
       await page.evaluate(browserStartLoafScripts)
       await throttleCpu(page, throttle)

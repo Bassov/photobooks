@@ -91,10 +91,10 @@ export async function mapWithConcurrency<T>(
 
 /**
  * `entries` with the `File` each path names now, looked up with at most
- * `concurrency` in flight: a walk that hands over names, sizes and times only
- * (the scan worker's portions) gives the read its Files as a whole-folder walk
- * does, instead of the read resolving each path in turn. An entry whose file
- * cannot be read now keeps none (the read resolves its path again, as for any
+ * `concurrency` in flight: an entry handed over without its File (the scan
+ * worker's portions carry theirs, so they pass through unread) gets one as a
+ * whole-folder walk gives it, instead of the read resolving each path in
+ * turn. An entry whose file cannot be read now keeps none (the read resolves its path again, as for any
  * entry without a File), and one that `wanted` declines is not looked up.
  */
 export async function withWalkedFiles(

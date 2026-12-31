@@ -340,6 +340,44 @@ describe('trayPhotoKeeper', () => {
     ])
     expect(after[2]?.lowRes).toBe(true)
   })
+
+  it('a stamped source: a new stamp alone reads that photo again under the same source, the rest kept unread', () => {
+    const keep = trayPhotoKeeper()
+    const b = bigBook(6)
+    // the session meta the source reads names and times from: a landed size or name swaps one record
+    const meta = new Map(
+      b.gallery.map((id) => [id, { name: `${id}.jpg`, timeMs: 1 }]),
+    )
+    const asked: string[] = []
+    const s = source({
+      name: (id) => {
+        asked.push(id)
+        return meta.get(id)?.name ?? id
+      },
+      timeMs: (id) => meta.get(id)?.timeMs ?? null,
+      stamp: (id) => meta.get(id),
+    })
+    const before = keep(b, new Set(), s)
+    asked.length = 0
+    expect(keep(b, new Set(), s)).toBe(before)
+    expect(asked).toEqual([])
+    meta.set('p3', { name: 'renamed.jpg', timeMs: 9 })
+    const after = keep(b, new Set(), s)
+    expect(asked).toContain('p3')
+    expect(asked.every((id) => id === 'p3')).toBe(true)
+    expect(after[3]).toMatchObject({ file: 'renamed.jpg', taken: 9 })
+    expect(after.filter((p, i) => p !== before[i]).map((p) => p.id)).toEqual([
+      'p3',
+    ])
+    // a new stamp that reads the same keeps the entry, and the stamp is kept with it
+    meta.set('p3', { name: 'renamed.jpg', timeMs: 9 })
+    asked.length = 0
+    expect(keep(b, new Set(), s)).toBe(after)
+    expect(asked).toEqual(['p3'])
+    asked.length = 0
+    expect(keep(b, new Set(), s)).toBe(after)
+    expect(asked).toEqual([])
+  })
 })
 
 describe('firstFillPhoto', () => {

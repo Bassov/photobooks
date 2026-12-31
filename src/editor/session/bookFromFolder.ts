@@ -250,8 +250,8 @@ function startFolderWalk(directory: FileSystemDirectoryHandle): {
       },
       onPortion: (entries) => {
         all.push(...entries)
-        // The worker hands names, sizes and times over, no Files: each photo's File is looked up here as its
-        // portion comes, while the portions before it are read, so the read does not resolve its paths one by one.
+        // The worker hands each photo's File over with its name, size and time; one it did not (a walk without
+        // Files) is looked up here as its portion comes, so the read does not resolve its paths one by one.
         looking = looking
           .then(() =>
             withWalkedFiles(

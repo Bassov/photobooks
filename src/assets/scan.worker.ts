@@ -9,8 +9,8 @@ export type ScanWorkerRequest =
       id: string
       kind: 'directory'
       directory: AssetDirectoryHandle
-      /** Answer the first importable photo and the walk's portions (no `File`s) as they come; the last answer's
-       *  list is empty. After the first photo the listing waits for `resume` (the page makes its book). */
+      /** Answer the first importable photo and the walk's portions (with the `File`s it read) as they come; the
+       *  last answer's list is empty. After the first photo the listing waits for `resume` (the page makes its book). */
       portions?: boolean
     }
   | { id: string; kind: 'resume' }
@@ -63,15 +63,17 @@ async function answer(
         workerScope.postMessage({ id, ok: true, first: true })
       }),
     onPortion: (portion) => {
-      // names, sizes and times only: the read resolves its files itself, and a clone of thousands of `File`s
-      // would hold up the page that is opening the book
+      // each portion (a few hundred files at most, after the book is made) goes with the `File`s the walk read:
+      // the page looked every path up again itself, three or four folder calls per photo on the main thread,
+      // thousands of continuations while the folder was read (big-folder-slow-computer)
       workerScope.postMessage({
         id,
         ok: true,
-        portion: portion.map(({ relativePath, byteSize, mtimeMs }) => ({
+        portion: portion.map(({ relativePath, byteSize, mtimeMs, file }) => ({
           relativePath,
           byteSize,
           mtimeMs,
+          file,
         })),
       })
     },
