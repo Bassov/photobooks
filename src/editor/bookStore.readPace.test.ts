@@ -322,6 +322,20 @@ describe('a read past its first screen', () => {
     offPool()
   })
 
+  it('the tray told of a settle is told once: a later drain and its beat tell it nothing again', async () => {
+    readingWith(100)
+    const pool = vi.fn()
+    const offPool = subscribeBookPool(pool)
+    patchAssetRecord('p6', { contentHash: 'd'.repeat(64) })
+    settleAssetPatches()
+    vi.advanceTimersByTime(1000)
+    expect(pool).toHaveBeenCalledOnce()
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+    vi.advanceTimersByTime(3000)
+    expect(pool).toHaveBeenCalledOnce()
+    offPool()
+  })
+
   it('settling with nothing waiting publishes nothing', () => {
     readingWith(100)
     const pool = vi.fn()

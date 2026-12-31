@@ -1060,8 +1060,11 @@ describe('a book made at the folder’s first photo', () => {
     const before = await listed()
     walk.portion(...Array.from({ length: 900 }, (_, i) => `p${String(i)}.jpg`))
     // what the gallery holds in the paint the read yields to after its first slice
-    const atFirstYield: { count?: number } = {}
+    const atFirstYield: { count?: number; told?: number } = {}
+    const toldBefore = getBookStoreSnapshot().importExpectedCount
     setTimeout(() => {
+      // a slice tells no count of its own: the read's count is the walk's
+      atFirstYield.told = getBookStoreSnapshot().importExpectedCount
       void listed().then((count) => {
         atFirstYield.count = count
       })
@@ -1070,6 +1073,7 @@ describe('a book made at the folder’s first photo', () => {
     await result
 
     expect(atFirstYield.count).toBe(before + 400)
+    expect(atFirstYield.told).toBe(toldBefore)
     expect(await listed()).toBe(before + 900)
   })
 
