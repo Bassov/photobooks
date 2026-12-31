@@ -14,14 +14,21 @@ import {
   resetBookStore,
 } from './bookStore'
 import { IMPORT_BODY_READ_CAP } from './importBodyReads'
+import { importPhotoFiles, type ImportProgress } from './importPhotos'
 import { importScannedEntriesInBatches } from './photoRootSession'
 import { resetPendingHashesForTests } from './pendingHashes'
 
 type DecodeItems = readonly { assetId: string; file: File }[]
+interface DecodeOptions {
+  onProgress?: (state: ImportProgress) => void
+}
 const runImportBatch = vi.hoisted(() =>
-  vi.fn<(items: DecodeItems) => Promise<{ results: never[]; errors: never[] }>>(
-    () => Promise.resolve({ results: [], errors: [] }),
-  ),
+  vi.fn<
+    (
+      items: DecodeItems,
+      options?: DecodeOptions,
+    ) => Promise<{ results: never[]; errors: never[] }>
+  >(() => Promise.resolve({ results: [], errors: [] })),
 )
 
 vi.mock('../photo/assetPool', async () => {
@@ -31,7 +38,8 @@ vi.mock('../photo/assetPool', async () => {
     )
   return {
     ...actual,
-    runImportBatch: (items: DecodeItems) => runImportBatch(items),
+    runImportBatch: (items: DecodeItems, options?: DecodeOptions) =>
+      runImportBatch(items, options),
   }
 })
 
@@ -169,4 +177,67 @@ describe('a tile removed while its folder is read', () => {
       )
     },
   )
+
+  it('a batch whose listed file was removed counts it done: its progress reaches the batch total', async () => {
+    await walkedFolder()
+    dispatchBookOp({ type: 'removeManyFromGallery', assetIds: ['id-2'] })
+    stubDecodeWithProgress()
+    const told: ImportProgress[] = []
+
+    await importPhotoFiles([0, 1, 2].map(folderFile), {
+      source: 'folder',
+      sourceRootId: ROOT,
+      libraryBacked: true,
+      listAlreadyEnqueued: true,
+      onProgress: (state) => told.push(state),
+    })
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+
+    expect(told.at(-1)).toMatchObject({ total: 3, completed: 3 })
+    expect(pathsInGallery(photoPath(2))).toEqual([])
+  })
+
+  it('a pick that lists nothing first adds a removed file again (the person picked it)', async () => {
+    await walkedFolder()
+    dispatchBookOp({ type: 'removeManyFromGallery', assetIds: ['id-2'] })
+    stubDecodeWithProgress()
+
+    await importPhotoFiles([folderFile(2)], {
+      source: 'folder',
+      sourceRootId: ROOT,
+      libraryBacked: true,
+    })
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+
+    expect(pathsInGallery(photoPath(2))).toHaveLength(1)
+  })
 })
+
+/** The file of photo `i` as a folder read hands it over (its path in the folder). */
+function folderFile(i: number): File {
+  const file = new File([BYTES], `p${String(i).padStart(3, '0')}.png`, {
+    lastModified: MTIME + i,
+  })
+  Object.defineProperty(file, 'webkitRelativePath', { value: photoPath(i) })
+  return file
+}
+
+/** Decode stub that reports every item of a batch done. */
+function stubDecodeWithProgress(): void {
+  runImportBatch.mockImplementation((items, options) => {
+    options?.onProgress?.({
+      total: items.length,
+      completed: items.length,
+      errors: [],
+      running: false,
+    })
+    return Promise.resolve({ results: [], errors: [] })
+  })
+}
+
+function pathsInGallery(relativePath: string): string[] {
+  const book = getBookStoreSnapshot().book
+  return book.gallery.filter(
+    (id) => book.assets[id]?.relativePath === relativePath,
+  )
+}
