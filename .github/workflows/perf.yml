@@ -2,7 +2,9 @@ name: perf
 
 # Frame-budget / LoAF lane, split from functional e2e (integration.yml).
 # Required check `perf` always reports: out-of-scope PRs finish green with
-# "not in scope". Thresholds are unchanged (PERF_BUDGETS + LoAF noise rule);
+# "not in scope"; in scope = non-test src/ or uikit/src/ (the kit prod
+# imports; kit demo/pages excluded), entry html, vite/playwright config or
+# frame-budget paths (scripts/perf-lane.mjs SCOPE_PATTERNS). Thresholds are unchanged (PERF_BUDGETS + LoAF noise rule);
 # only the lane is repeated: 3 runs per scenario, red when a scenario fails in
 # >=2 runs or any run blocks a frame for >50 ms (scripts/perf-lane.mjs).
 # Push runs upload a per-scenario verdict; a PR scenario red on the latest
@@ -59,7 +61,7 @@ jobs:
             echo "in_scope=true" >> "$GITHUB_OUTPUT"
           fi
           if ! grep -q 'in_scope=true' "$GITHUB_OUTPUT"; then
-            echo "perf: not in scope (no non-test src/, entry html, vite/playwright config or frame-budget paths touched; scripts/perf-lane.mjs SCOPE_PATTERNS)" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "perf: not in scope (no non-test src/ or uikit/src/ (kit demo/pages excluded), entry html, vite/playwright config or frame-budget paths touched; scripts/perf-lane.mjs SCOPE_PATTERNS)" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Cache Playwright browsers

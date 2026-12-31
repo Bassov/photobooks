@@ -44,6 +44,43 @@ function report(...tests) {
   }
 }
 
+const TEST_FILE = /\.test\.[cm]?[jt]sx?$/
+const IMPORT =
+  /\b(?:import|export)\b[^'"]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\s*\(?\s*['"]([^'"]+)['"]/g
+const RESOLVE = ['', '.ts', '.tsx', '.js', '.mjs', '/index.ts', '/index.tsx']
+
+function sourceFiles(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name)
+    if (e.isDirectory()) return e.name === 'node_modules' ? [] : sourceFiles(p)
+    return /\.[cm]?[jt]sx?$/.test(e.name) && !TEST_FILE.test(e.name) ? [p] : []
+  })
+}
+
+/** uikit/src files on a relative import chain from non-test src/ (prod). */
+function kitFilesReachedFromSrc(root) {
+  const seen = new Set()
+  const stack = sourceFiles(path.join(root, 'src'))
+  while (stack.length > 0) {
+    const file = stack.pop()
+    if (seen.has(file)) continue
+    seen.add(file)
+    if (file.endsWith('.css')) continue
+    for (const m of fs.readFileSync(file, 'utf8').matchAll(IMPORT)) {
+      const spec = (m[1] ?? m[2]).replace(/\?.*$/, '')
+      if (!spec.startsWith('.')) continue
+      const base = path.resolve(path.dirname(file), spec)
+      const hit = RESOLVE.map((ext) => base + ext).find(
+        (f) => fs.existsSync(f) && fs.statSync(f).isFile(),
+      )
+      if (hit) stack.push(hit)
+    }
+  }
+  return [...seen]
+    .map((f) => path.relative(root, f).split(path.sep).join('/'))
+    .filter((f) => f.startsWith('uikit/src/'))
+}
+
 describe('isPerfPath', () => {
   it.each([
     'src/render/SpreadView.tsx',
@@ -70,6 +107,11 @@ describe('isPerfPath', () => {
     'site.html',
     'vite.config.ts',
     'src/render/SpreadView.test.tsx',
+    'uikit/src/frame/Tray/TrayTiles.tsx',
+    'uikit/src/frame/Tray/Tray.css',
+    'uikit/src/ui/Toolbar/Toolbar.tsx',
+    'uikit/src/sample/photos.ts',
+    'uikit/src/styles/tokens.css',
   ])('is in scope: %s', (file) => {
     expect(isPerfPath(file)).toBe(true)
   })
@@ -80,8 +122,29 @@ describe('isPerfPath', () => {
     'src/core/book.test.ts',
     'docs/agent-loop.md',
     'e2e/book-titles.spec.ts',
+    'uikit/src/frame/Tray/Tray.test.ts',
+    'uikit/src/frame/Tray/TrayTiles.test.tsx',
+    'uikit/src/frame/Tray/TrayFrameDemo.tsx',
+    'uikit/src/frame/TopBar/barDemo.ts',
+    'uikit/src/frame/TopBar/BarScenario.tsx',
+    'uikit/src/frame/demo/FrameDemo.tsx',
+    'uikit/src/book/scenarios/index.ts',
+    'uikit/src/demo/DemoPage.tsx',
+    'uikit/src/pages/rd-frame.ts',
+    'uikit/src/kit/App.tsx',
+    'uikit/src/components-page/ComponentsPage.tsx',
+    'uikit/src/main.tsx',
+    'uikit/vite.config.ts',
   ])('is out of scope: %s', (file) => {
     expect(isPerfPath(file)).toBe(false)
+  })
+
+  it('counts every kit file that non-test src/ imports, however deep', () => {
+    const root = path.resolve('.')
+    const reached = kitFilesReachedFromSrc(root)
+    expect(reached.length).toBeGreaterThan(100)
+    expect(reached).toContain('uikit/src/frame/Tray/TrayTiles.tsx')
+    expect(reached.filter((file) => !isPerfPath(file))).toEqual([])
   })
 
   it('pulls in a spec that declares a frame-budget describe', () => {
@@ -260,6 +323,33 @@ describe('scope (CLI in a git repo)', () => {
     const r = scope('main')
     expect(r.status).toBe(0)
     expect(r.stdout).toBe('in_scope=true\n')
+  })
+
+  it('is in scope when the PR touches only a prod kit component', () => {
+    makeRepo()
+    commit('uikit/src/frame/Tray/TrayTiles.tsx')
+    const r = scope('main')
+    expect(r.status).toBe(0)
+    expect(r.stdout).toBe('in_scope=true\n')
+  })
+
+  it('is out of scope when the PR touches only kit tests', () => {
+    makeRepo()
+    commit('uikit/src/frame/Tray/Tray.test.ts')
+    commit('uikit/src/frame/Tray/TrayTiles.test.tsx')
+    const r = scope('main')
+    expect(r.status).toBe(0)
+    expect(r.stdout).toBe('in_scope=false\n')
+  })
+
+  it('is out of scope when the PR touches only kit demo files', () => {
+    makeRepo()
+    commit('uikit/src/frame/Tray/TrayFrameDemo.tsx')
+    commit('uikit/src/frame/demo/FrameDemo.tsx')
+    commit('uikit/src/pages/rd-frame.ts')
+    const r = scope('main')
+    expect(r.status).toBe(0)
+    expect(r.stdout).toBe('in_scope=false\n')
   })
 
   it('is out of scope when the PR touches no perf path', () => {
