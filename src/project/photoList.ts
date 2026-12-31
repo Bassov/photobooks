@@ -41,6 +41,44 @@ export function photoListFile(book: Book): PhotoListFile {
   }
 }
 
+/** Photos whose records `photoListText` writes per task. */
+const LIST_TEXT_SLICE = 1000
+
+/** A macrotask: the page paints and takes input between two slices. */
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0)
+  })
+}
+
+/**
+ * `JSON.stringify(photoListFile(book))`, the same file once parsed: a list of
+ * more than `LIST_TEXT_SLICE` photos is written `LIST_TEXT_SLICE` records per
+ * task. A big folder's list (8,333 records) in one call held the main thread
+ * longer than a frame at each save of its read (big-folder-4x-longest-task).
+ * `book` is a snapshot: nothing of it changes between the slices.
+ */
+export async function photoListText(book: Book): Promise<string> {
+  const file = photoListFile(book)
+  // a list of one slice is written at once, in the one task of its call
+  const head = JSON.stringify({
+    version: file.version,
+    bookId: file.bookId,
+    gallery: file.gallery,
+  })
+  const rows = Object.entries(file.assets)
+  const parts: string[] = []
+  for (let at = 0; at < rows.length; at += LIST_TEXT_SLICE) {
+    if (at > 0) {
+      await nextTask()
+    }
+    const slice = Object.fromEntries(rows.slice(at, at + LIST_TEXT_SLICE))
+    // `{` and `}` off: the slices join into one object
+    parts.push(JSON.stringify(slice).slice(1, -1))
+  }
+  return `${head.slice(0, -1)},"assets":{${parts.join(',')}}}`
+}
+
 /**
  * The small `book.json`: a whole version 11 book with only the photos it
  * uses (pages, local copies, masters, cover, endpapers), those of them in the

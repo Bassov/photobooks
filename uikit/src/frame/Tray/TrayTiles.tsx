@@ -1,22 +1,37 @@
 import {
   createContext,
   memo,
+  startTransition,
   useCallback,
   useContext,
   useDeferredValue,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
+  type ReactElement,
   type RefObject,
 } from "react"
-import { Collection, GridListSection, Virtualizer, type Key, type Selection } from "react-aria-components"
-import { PhotoTile, PhotoTiles, type TilePictures } from "../../ui/PhotoTile/PhotoTile"
+import {
+  Collection,
+  CollectionRendererContext,
+  GridListSection,
+  Virtualizer,
+  type CollectionRenderer,
+  type Key,
+  type Selection,
+} from "react-aria-components"
+import { PhotoTile, PhotoTiles, type PhotoTileProps, type TilePictures } from "../../ui/PhotoTile/PhotoTile"
 import { StripLayout, type StripLayoutOptions } from "./stripLayout"
 import type { TrayPhoto } from "./trayModel"
 
 /** A place still to come is drawn as a 3:2 photo. */
 const PLACE_RATIO = 1.5
+/** The most rows (photos and places) a strip draws in the render that mounts it; a bigger one draws them a render
+ *  later (`TrayTiles`). */
+const STRIP_AT_ONCE = 500
 /** The tile's height before the strip is measured (PhotoTile.css `.pk-tiles`). */
 const TILE_H = 64
 
@@ -127,8 +142,7 @@ interface StripParts {
   placed: readonly TrayPhoto[]
   placeItems: readonly Place[]
   pictures: TilePictures | undefined
-  reading: boolean
-  /** `reading` for the rows' pop-in, a transition behind it. */
+  /** `reading` for the rows' pop-in and the parts' names, a transition behind it. */
   arriving: boolean
   initial: ReadonlySet<string>
   placing: TrayTilesProps["placing"]
@@ -139,64 +153,189 @@ interface StripParts {
 
 const StripPartsContext = createContext<StripParts | null>(null)
 
+/** What a photo's row reads besides its photo. */
+type RowReads = Pick<
+  StripParts,
+  "pictures" | "arriving" | "initial" | "placing" | "sources" | "leaving" | "forcedHover"
+>
+
+const NO_IDS: ReadonlySet<string> = new Set()
+
+/** The class of a photo's tile, by what is happening to it: popping in, carried off, leaving or just landed. */
+function tileClass(id: string, r: RowReads): string | undefined {
+  if (r.arriving && !r.initial.has(id)) return "pk-tray-arrive"
+  if (r.sources?.includes(id)) return "pk-tray-source"
+  if (r.leaving?.includes(id)) return "pk-tray-leave"
+  return r.placing?.landed.includes(id) ? "pk-tray-landed" : undefined
+}
+
+/** A photo's row. */
+function tileOf(p: TrayPhoto, r: RowReads): ReactElement {
+  const arrivingTile = r.placing !== null && !r.placing.unplacedIn && !p.placed
+  return (
+    <StripTile
+      id={p.id}
+      src={p.src}
+      pictures={r.pictures}
+      ratio={p.ratio}
+      alt={p.alt}
+      {...(p.tone === undefined ? {} : { tone: p.tone })}
+      status={p.missing ? "missing" : arrivingTile ? "arriving" : "ready"}
+      // a missing tile keeps its place among the placed: no tick, full opacity (Studio `31` row 6)
+      placed={p.placed && !p.missing}
+      data-photo={p.id}
+      {...classOf(tileClass(p.id, r))}
+      {...(r.forcedHover === p.id ? { "data-force": "hover" } : {})}
+    />
+  )
+}
+
+type StripCollection = ComponentProps<CollectionRenderer["CollectionRoot"]>["collection"]
+
+/** The strip's collection where its rows are drawn (React Aria gives a row no list state of its own). */
+const StripCollectionContext = createContext<StripCollection | null>(null)
+
+/** Each row's place among the strip's rows (1 on) in their order, the parts not counted: a virtualized row's
+ *  `aria-rowindex`, made once per collection. (React Aria counted the collection's keys in the order they were added:
+ *  a portion's new unplaced rows came after the placed ones.) */
+const rowIndexes = new WeakMap<StripCollection, Map<Key, number>>()
+
+export function rowIndexOf(collection: StripCollection, key: Key): number | undefined {
+  let indexes = rowIndexes.get(collection)
+  if (indexes === undefined) {
+    const found = new Map<Key, number>()
+    const count = (k: Key) => found.set(k, found.size + 1)
+    for (const node of collection) {
+      if (node.type !== "section") count(node.key)
+      else for (const child of collection.getChildren?.(node.key) ?? []) if (child.type !== "section") count(child.key)
+    }
+    rowIndexes.set(collection, found)
+    indexes = found
+  }
+  return indexes.get(key)
+}
+
+/** A drawn row's `aria-rowindex`, set on the row it lies in. React Aria counted it for each drawn row over every
+ *  key of the collection, every time the collection changed: a big folder's drawn rows made most of its read's long
+ *  tasks (big-folder-4x-longest-task). Here one map per collection serves every row (`rowIndexOf`). In the tile, not
+ *  around it: what a row's item wraps it in renders only where the collection is built, not where the row is drawn. */
+function RowIndex({ id }: { id: Key }) {
+  const collection = useContext(StripCollectionContext)
+  const mark = useRef<HTMLSpanElement>(null)
+  const index = collection === null ? undefined : rowIndexOf(collection, id)
+  useLayoutEffect(() => {
+    const row = mark.current?.closest('[role="row"]')
+    if (index === undefined) row?.removeAttribute("aria-rowindex")
+    else row?.setAttribute("aria-rowindex", String(index))
+  }, [index])
+  return <span ref={mark} hidden />
+}
+
+/** A strip's tile: a kit tile that sets its row's index (`RowIndex`). */
+function StripTile(props: Omit<PhotoTileProps, "aside"> & { id: Key }) {
+  return <PhotoTile {...props} aside={<RowIndex id={props.id} />} />
+}
+
+/** The strip's rows are not told they are virtualized: that alone made React Aria count each drawn row's index
+ *  over every key (`RowIndex` sets it instead). The strip itself still is (`aria-rowcount`, its layout). */
+function UncountedRows({ children }: { children: ReactElement }) {
+  const outer = useContext(CollectionRendererContext)
+  const renderer = useMemo<CollectionRenderer>(() => {
+    const inner: CollectionRenderer = { ...outer, isVirtualized: false }
+    const Root = outer.CollectionRoot
+    return {
+      ...outer,
+      CollectionRoot: function StripRows(props) {
+        return (
+          <CollectionRendererContext.Provider value={inner}>
+            <StripCollectionContext.Provider value={props.collection}>
+              <Root {...props} />
+            </StripCollectionContext.Provider>
+          </CollectionRendererContext.Provider>
+        )
+      },
+    }
+  }, [outer])
+  return <CollectionRendererContext.Provider value={renderer}>{children}</CollectionRendererContext.Provider>
+}
+
+/** The rows of a part's chunk: a big folder's part of thousands of rows, one list, was one piece of work its every
+ *  change made again (its list of children and their match), longer than a frame (big-folder-4x-longest-task). */
+const CHUNK = 256
+
+function chunksOf<T>(items: readonly T[]): (readonly T[])[] {
+  const out: (readonly T[])[] = []
+  for (let at = 0; at < items.length; at += CHUNK) out.push(items.slice(at, at + CHUNK))
+  return out
+}
+
+/** A chunk of a part's photos: drawn again only when its photos draw other tiles or `row` reads other values. */
+const PhotoChunk = memo(
+  function PhotoChunk({ items, row }: { items: readonly TrayPhoto[]; row: (p: TrayPhoto) => ReactElement }) {
+    return (
+      <Collection items={items} dependencies={[row]}>
+        {row}
+      </Collection>
+    )
+  },
+  (a, b) => a.row === b.row && samePart(a.items, b.items),
+)
+
+/** A chunk of the places still to come: one object per place for good, so a chunk that keeps its places is not drawn
+ *  again. */
+const PlaceChunk = memo(
+  function PlaceChunk({ items }: { items: readonly Place[] }) {
+    return (
+      <Collection items={items}>
+        {(p) => <StripTile id={p.id} ratio={PLACE_RATIO} alt="Still to come" status="arriving" isDisabled />}
+      </Collection>
+    )
+  },
+  (a, b) => a.items.length === b.items.length && a.items.every((p, i) => p === b.items[i]),
+)
+
 /** The strip's parts and their rows, from the strip's context: a portion of a read changes the context alone, so it
  *  draws these and React Aria's collection, and the grid, its layout and its drawn rows once, for the new collection
  *  (not first for the old one with the new props, and again for the new one: the drawn rows each count every key
  *  of the collection for their `aria-rowindex`). */
 function StripSections() {
   const parts = useContext(StripPartsContext)
+  // one function while what a row reads besides its photo stays: the chunks it did not change keep their rows
+  const pictures = parts?.pictures
+  const arriving = parts?.arriving ?? false
+  const initial = parts?.initial ?? NO_IDS
+  const placing = parts?.placing ?? null
+  const sources = parts?.sources
+  const leaving = parts?.leaving
+  const forcedHover = parts?.forcedHover ?? null
+  const row = useMemo(() => {
+    const reads: RowReads = { pictures, arriving, initial, placing, sources, leaving, forcedHover }
+    return (p: TrayPhoto) => tileOf(p, reads)
+  }, [pictures, arriving, initial, placing, sources, leaving, forcedHover])
   if (parts === null) return null
-  const { unplaced, placed, placeItems, pictures, reading, arriving, initial, placing, sources, leaving, forcedHover } =
-    parts
-  const gone = (id: string) => leaving?.includes(id) ?? false
+  const { unplaced, placed, placeItems } = parts
   return [unplaced, placed]
     .filter((part) => part.length > 0 || (part === unplaced && placeItems.length > 0))
     .map((part, i) => (
       <GridListSection
         key={part === placed ? "placed" : "unplaced"}
         id={part === placed ? "placed" : "unplaced"}
-        aria-label={reading ? "Read" : part === placed ? "Placed" : "Unplaced"}
+        aria-label={arriving ? "Read" : part === placed ? "Placed" : "Unplaced"}
         className="pk-tray-sec"
         // the part after the first opens with the divider
         data-after={i > 0 ? "" : undefined}
       >
         {/* a row is cached per photo: a portion of new photos draws only the new rows; every value a row reads
-            besides its photo is a dependency, or the cached rows go stale */}
-        <Collection items={part} dependencies={[arriving, initial, placing, sources, leaving, forcedHover, pictures]}>
-          {(p) => (
-            <PhotoTile
-              id={p.id}
-              src={p.src}
-              pictures={pictures}
-              ratio={p.ratio}
-              alt={p.alt}
-              {...(p.tone === undefined ? {} : { tone: p.tone })}
-              status={p.missing ? "missing" : placing && !placing.unplacedIn && !p.placed ? "arriving" : "ready"}
-              // a missing tile keeps its place among the placed: no tick, full opacity (Studio `31` row 6)
-              placed={p.placed && !p.missing}
-              data-photo={p.id}
-              {...classOf(
-                arriving && !initial.has(p.id)
-                  ? "pk-tray-arrive"
-                  : sources?.includes(p.id)
-                    ? "pk-tray-source"
-                    : gone(p.id)
-                      ? "pk-tray-leave"
-                      : placing?.landed.includes(p.id)
-                        ? "pk-tray-landed"
-                        : undefined,
-              )}
-              {...(forcedHover === p.id ? { "data-force": "hover" } : {})}
-            />
-          )}
-        </Collection>
-        {part === unplaced ? (
-          // each place is disabled on its own row: a `disabledKeys` list, new with each portion, made the
-          // collection's selection anew
-          <Collection items={placeItems}>
-            {(p) => <PhotoTile id={p.id} ratio={PLACE_RATIO} alt="Still to come" status="arriving" isDisabled />}
-          </Collection>
-        ) : null}
+            besides its photo is in `row`, or the cached rows go stale. In chunks: a portion makes again only the
+            chunks it changes (the last ones), not one list of every photo and its thousands of children */}
+        {chunksOf(part).map((items, c) => (
+          <PhotoChunk key={c} items={items} row={row} />
+        ))}
+        {part === unplaced
+          ? // each place is disabled on its own row: a `disabledKeys` list, new with each portion, made the
+            // collection's selection anew
+            chunksOf(placeItems).map((items, c) => <PlaceChunk key={c} items={items} />)
+          : null}
       </GridListSection>
     ))
 }
@@ -222,7 +361,9 @@ export const TrayTiles = memo(function TrayTiles({
 }: TrayTilesProps) {
   const placeItems = useMemo(() => placesOf(places), [places])
   // a read's end takes the pop-in off every tile it read, thousands of rows made again: drawn as a transition, in
-  // slices, never in one task with the run's end
+  // slices, never in one task with the run's end. The parts' names follow it too: the run's end, drawn at once with
+  // the rest of the editor, changes nothing of the strip, whose collection and drawn rows are made again in the
+  // transition alone (each drawn row counts every key of a big folder's collection, big-folder-4x-longest-task)
   const arriving = useDeferredValue(reading)
   const parts = useMemo<StripParts>(
     () => ({
@@ -230,7 +371,6 @@ export const TrayTiles = memo(function TrayTiles({
       placed,
       placeItems,
       pictures,
-      reading,
       arriving,
       initial,
       placing,
@@ -238,7 +378,7 @@ export const TrayTiles = memo(function TrayTiles({
       leaving,
       forcedHover,
     }),
-    [unplaced, placed, placeItems, pictures, reading, arriving, initial, placing, sources, leaving, forcedHover],
+    [unplaced, placed, placeItems, pictures, arriving, initial, placing, sources, leaving, forcedHover],
   )
   const strip = useRef<HTMLDivElement>(null)
   const tileH = useTileHeight(strip)
@@ -274,6 +414,7 @@ export const TrayTiles = memo(function TrayTiles({
   const grid = useMemo(
     () => (
       <Virtualizer layout={StripLayout} layoutOptions={layoutOptions}>
+        <UncountedRows>
         <PhotoTiles
           ref={strip}
           aria-label="Photo strip"
@@ -291,10 +432,22 @@ export const TrayTiles = memo(function TrayTiles({
         >
           <StripSections />
         </PhotoTiles>
+        </UncountedRows>
       </Virtualizer>
     ),
     [layoutOptions, isLeaving, onChoose, selected, onSelectionChange],
   )
-  return <StripPartsContext.Provider value={parts}>{grid}</StripPartsContext.Provider>
+  // a strip that mounts during the first read, or a big one, has its rows in their own render after the editor's:
+  // React Aria's collection, its layout and its drawn rows (each counting every key of the collection) made in the
+  // editor's mount made that task far longer than a frame (big-folder-4x-longest-task). A transition, in slices;
+  // a book opened with its photos read draws a strip of up to `STRIP_AT_ONCE` rows with the editor, as before
+  const [rowsOn, setRowsOn] = useState(() => !reading && unplaced.length + placed.length + places <= STRIP_AT_ONCE)
+  useEffect(() => {
+    if (rowsOn) return
+    startTransition(() => {
+      setRowsOn(true)
+    })
+  }, [rowsOn])
+  return <StripPartsContext.Provider value={rowsOn ? parts : null}>{grid}</StripPartsContext.Provider>
 }, sameTiles)
 

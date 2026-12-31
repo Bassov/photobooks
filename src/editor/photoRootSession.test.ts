@@ -694,6 +694,29 @@ describe('photoRootSession bind/restore', () => {
     setPhotoFolderCheckingForTests(false)
   })
 
+  it('a reopen that waits for its journal check is already checking while it waits, and looks only after', async () => {
+    resetPhotoRootSessionForTests()
+    vi.mocked(sourceRootHandles.getBookPhotoRoot).mockClear()
+    let decide: () => void = () => undefined
+    const journal = new Promise<void>((resolve) => {
+      decide = resolve
+    })
+    const restoring = restorePhotoFolderForActiveBook(journal)
+    // the open's editor shows before the journal decides: its detect already sees the check
+    expect(photoFolderCheckRunning()).toBe(true)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(photoFolderCheckRunning()).toBe(true)
+    expect(sourceRootHandles.getBookPhotoRoot).not.toHaveBeenCalled()
+    decide()
+    await restoring
+    expect(sourceRootHandles.getBookPhotoRoot).toHaveBeenCalledTimes(1)
+    await awaitFolderRescanForTests()
+    await vi.waitFor(() => {
+      expect(photoFolderCheckRunning()).toBe(false)
+    })
+  })
+
   it('a reopen whose restore throws ends its check (the fault is the caller’s to report)', async () => {
     vi.mocked(sourceRootHandles.getBookPhotoRoot).mockRejectedValueOnce(
       new Error('idb gone'),
