@@ -5,7 +5,7 @@ import {
   type Asset,
   type Book,
 } from '../core'
-import { withOwnAssetsOnly } from '../core/ownAssets'
+import { ownAssetIds } from '../core/ownAssets'
 import { assetSchema } from '../core/schema'
 
 /**
@@ -80,20 +80,34 @@ export function smallBookJson(
   }
 }
 
-const assetIds = new WeakMap<Book['assets'], readonly string[]>()
+const assetOrders = new WeakMap<Book['assets'], ReadonlyMap<string, number>>()
 
 /**
- * The ids of an assets map, listed once per map: a map is never changed in
- * place (every edit of a photo record copies it), so an edit that leaves the
- * photos alone keeps the map and its ids (the edit's budget at 8,333 photos).
+ * Each id's place in an assets map, found once per map: a map is never
+ * changed in place (every edit of a photo record copies it), so an edit that
+ * leaves the photos alone keeps the map and its order (the edit's budget at
+ * 8,333 photos).
  */
-function assetIdsOf(assets: Book['assets']): readonly string[] {
-  let ids = assetIds.get(assets)
-  if (ids === undefined) {
-    ids = Object.keys(assets)
-    assetIds.set(assets, ids)
+function assetOrderOf(assets: Book['assets']): ReadonlyMap<string, number> {
+  let order = assetOrders.get(assets)
+  if (order === undefined) {
+    order = new Map(Object.keys(assets).map((id, i) => [id, i]))
+    assetOrders.set(assets, order)
   }
-  return ids
+  return order
+}
+
+/**
+ * The assets a book without its tray shows (`withOwnAssetsOnly`), in the
+ * map's own order, found from the pages alone: no step per tray photo, so an
+ * edit costs the same at 120 photos or 8,333 (the edit's budget).
+ */
+function usedAssets(lean: Book): Record<string, Asset> {
+  const order = assetOrderOf(lean.assets)
+  const ids = [...ownAssetIds(lean)]
+    .filter((id) => order.has(id))
+    .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
+  return Object.fromEntries(ids.map((id) => [id, lean.assets[id]]))
 }
 
 /**
@@ -102,14 +116,13 @@ function assetIdsOf(assets: Book['assets']): readonly string[] {
  */
 export function smallBookText(book: Book): string {
   const lean = dropDeadAssetRefs({ ...book, gallery: [] }).book
-  const used = withOwnAssetsOnly(lean, assetIdsOf(lean.assets))
   // No removed rows (the usual book): no tray photo is kept for one.
   const removed =
     (book.removedPhotos ?? []).length > 0 ? removedPhotoTest(book) : null
-  const assets: Record<string, Asset> = { ...used.assets }
-  const usedIds = new Set(Object.keys(used.assets))
+  const assets = usedAssets(lean)
+  const usedIds = new Set(Object.keys(assets))
   return JSON.stringify({
-    ...used,
+    ...lean,
     gallery:
       removed === null
         ? // The tray in one native pass (no callback of ours per photo: the edit's budget).

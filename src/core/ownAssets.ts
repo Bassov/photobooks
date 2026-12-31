@@ -5,7 +5,7 @@ import { spreadFrames } from './update'
  * The photos the book uses or keeps: its tray (`gallery`), every frame of a
  * spread (local copies too) or a master, the cover panels and the endpapers.
  */
-function ownAssetIds(book: Book): Set<string> {
+export function ownAssetIds(book: Book): Set<string> {
   const own = new Set(book.gallery)
   const add = (assetId: string | undefined): void => {
     if (assetId !== undefined) {
