@@ -74,6 +74,17 @@ interface Probe {
   sawRead: boolean
   tasks: { start: number; duration: number }[]
   inputs: { type: string; at: number; delay: number }[]
+  /** The frame loop's times (`performance.now()` in each frame callback) from the choice to the read's end. */
+  frameTimes: number[]
+  /** The tray strip's scroll events (page clock), to tell a wheel that scrolled from one still waiting. */
+  scrolls: number[]
+  /** Event Timing entries over 16 ms: which input types the browser times and where their time went. */
+  timings: {
+    name: string
+    start: number
+    processingStart: number
+    duration: number
+  }[]
 }
 
 declare global {
@@ -149,7 +160,30 @@ function installProbe(strip: string) {
     sawRead: false,
     tasks: [],
     inputs: [],
+    frameTimes: [],
+    scrolls: [],
+    timings: [],
   }
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries() as PerformanceEventTiming[])
+      probe.timings.push({
+        name: e.name,
+        start: e.startTime,
+        processingStart: e.processingStart,
+        duration: e.duration,
+      })
+  }).observe({
+    type: 'event',
+    durationThreshold: 16,
+  } as PerformanceObserverInit)
+  window.addEventListener(
+    'scroll',
+    (e) => {
+      if (e.target instanceof Element && e.target.matches(strip))
+        probe.scrolls.push(performance.now())
+    },
+    { capture: true, passive: true },
+  )
   window.__bigFolder = probe
   new PerformanceObserver((list) => {
     for (const e of list.getEntries())
@@ -181,6 +215,7 @@ function installProbe(strip: string) {
   const frame = () => {
     if (probe.t0 !== null) {
       const now = performance.now()
+      probe.frameTimes.push(now)
       const root = document.querySelector('main.po-root')
       if (
         probe.editorAt === null &&
@@ -212,7 +247,8 @@ function installProbe(strip: string) {
       if (running) probe.sawRead = true
       else if (probe.sawRead && probe.readEndAt === null) probe.readEndAt = now
     }
-    if (probe.readEndAt === null) requestAnimationFrame(frame)
+    // on after the read too: the frames of the inputs after it, for their wheels' detail
+    requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
 }
@@ -271,6 +307,47 @@ function topScripts(rows: LoafScriptRow[], from: number, to: number) {
     .slice(0, 10)
     .map(([key, sum]) => `${key} ${String(sum)}`)
     .join('; ')
+}
+
+/** The slowest wheels of [from, to], for the log: each one's delay, the frames the page drew while it waited (and
+ *  the longest gap between two of them), the long frames over that wait, and when the strip scrolled after it. Then
+ *  the Event Timing entries of [from, to] by name: count and the slowest one's input delay / duration. */
+function wheelDetail(
+  p: Probe,
+  rows: LoafScriptRow[],
+  from: number,
+  to: number,
+) {
+  const wheels = p.inputs
+    .filter((e) => e.type === 'wheel' && e.at > from && e.at <= to)
+    .sort((a, b) => b.delay - a.delay)
+    .slice(0, 5)
+  const each = wheels.map((w) => {
+    const stamp = w.at - w.delay
+    const before = p.frameTimes.filter((t) => t <= stamp).pop() ?? stamp
+    const after = p.frameTimes.find((t) => t >= w.at) ?? w.at
+    const span = p.frameTimes.filter((t) => t >= before && t <= after)
+    const gap = Math.max(0, ...span.slice(1).map((t, i) => t - (span[i] ?? t)))
+    const loaf = rows
+      .filter(
+        (r) =>
+          r.timing.start <= w.at && r.timing.start + r.timing.duration >= stamp,
+      )
+      .reduce((sum, r) => sum + r.timing.duration, 0)
+    const scroll = p.scrolls.find((t) => t >= w.at)
+    return `${ms(w.delay)} ms: ${String(span.length - 2)} frames in the wait, longest gap ${ms(gap)} ms, long frames ${ms(loaf)} ms, scrolled +${ms(scroll === undefined ? null : scroll - w.at)} ms`
+  })
+  const byName = new Map<string, Probe['timings']>()
+  for (const e of p.timings)
+    if (e.start > from && e.start <= to)
+      byName.set(e.name, [...(byName.get(e.name) ?? []), e])
+  const timed = [...byName]
+    .map(([name, list]) => {
+      const worst = list.reduce((a, b) => (b.duration > a.duration ? b : a))
+      return `${name} ${String(list.length)} (worst delay ${ms(worst.processingStart - worst.start)}/duration ${ms(worst.duration)})`
+    })
+    .join(', ')
+  return `slowest wheels ${each.join('; ')}; event timing over 16 ms: ${timed || 'none'}`
 }
 
 const ms = (n: number | null) => (n === null ? 'none' : String(Math.round(n)))
@@ -535,10 +612,19 @@ test.describe('frame-budget gates', () => {
       )
       // the same inputs once the read is over, logged next to the read's
       await inputsAfterTheRead(page, testInfo, at, middle, readEnd)
+      const loafRows = await page.evaluate(browserTakeLoafScripts)
       note(testInfo, `${at} place longest task ${ms(placeLongest)} ms`)
       note(
         testInfo,
-        `${at} photos read ${String((await bookOf(page)).gallery.length)}; long frames' scripts ${topScripts(await page.evaluate(browserTakeLoafScripts), t0, end)}`,
+        `${at} photos read ${String((await bookOf(page)).gallery.length)}; long frames' scripts ${topScripts(loafRows, t0, end)}`,
+      )
+      note(
+        testInfo,
+        `${at} during the read ${wheelDetail(p, loafRows, t0, end)}`,
+      )
+      note(
+        testInfo,
+        `${at} after the read ${wheelDetail(await probeOf(page), loafRows, end, Number.POSITIVE_INFINITY)}`,
       )
       expect(readEnd, 'the read is over within its time box').not.toBeNull()
 
