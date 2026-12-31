@@ -348,7 +348,10 @@ async function readWalkInPortions(
       return null
     }
     // the portions walked while the read was busy come as one list (thousands of files at a big folder): listed a
-    // slice per task, so the list holds the main thread no longer than one slice (big-folder-4x-longest-task)
+    // slice per task, so the list holds the main thread no longer than one slice (big-folder-4x-longest-task).
+    // Resolve image-like + extension-less (HEIC sniff); skip clear non-images: sorted slice by slice too, with
+    // its listing (the whole portion's paths at once made a task of their own longer than a frame)
+    const forImport: ScannedEntry[] = []
     for (let at = 0; at < portion.length; at += LIST_SLICE) {
       if (at > 0) {
         await yieldForPaint()
@@ -357,17 +360,15 @@ async function readWalkInPortions(
           return null
         }
       }
+      const slice = portion.slice(at, at + LIST_SLICE)
       // the count told is the walk's (below), not a slice's
-      enqueueScannedGalleryList(
-        sourceRootId,
-        portion.slice(at, at + LIST_SLICE),
-        { markImportRunning: false },
-      )
+      enqueueScannedGalleryList(sourceRootId, slice, {
+        markImportRunning: false,
+      })
+      for (const entry of slice) {
+        if (!isClearFolderSkipPath(entry.relativePath)) forImport.push(entry)
+      }
     }
-    // Resolve image-like + extension-less (HEIC sniff); skip clear non-images.
-    const forImport = portion.filter(
-      (entry) => !isClearFolderSkipPath(entry.relativePath),
-    )
     skipped += portion.length - forImport.length
     found += forImport.length
     // the walk goes on: the book still reads, the count told rises
