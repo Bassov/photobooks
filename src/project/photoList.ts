@@ -45,10 +45,11 @@ export function photoListFile(book: Book): PhotoListFile {
 const LIST_TEXT_SLICE = 1000
 
 /** A macrotask: the page paints and takes input between two slices. */
-const nextTask = (): Promise<void> =>
-  new Promise((resolve) => {
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => {
     setTimeout(resolve, 0)
   })
+}
 
 /**
  * `JSON.stringify(photoListFile(book))`, the same file once parsed: a list of
@@ -59,9 +60,7 @@ const nextTask = (): Promise<void> =>
  */
 export async function photoListText(book: Book): Promise<string> {
   const file = photoListFile(book)
-  if (file.gallery.length <= LIST_TEXT_SLICE) {
-    return JSON.stringify(file)
-  }
+  // a list of one slice is written at once, in the one task of its call
   const head = JSON.stringify({
     version: file.version,
     bookId: file.bookId,
@@ -77,7 +76,7 @@ export async function photoListText(book: Book): Promise<string> {
     // `{` and `}` off: the slices join into one object
     parts.push(JSON.stringify(slice).slice(1, -1))
   }
-  return `${head.slice(0, -1)},"assets":{${parts.filter(Boolean).join(',')}}}`
+  return `${head.slice(0, -1)},"assets":{${parts.join(',')}}}`
 }
 
 /**

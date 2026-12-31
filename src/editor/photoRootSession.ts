@@ -1839,15 +1839,20 @@ async function batchFiles(
 ): Promise<File[]> {
   // the walked Files are probed off the page, the batch's at once (`readableOffMain`)
   const walked = slice.flatMap((entry) =>
-    entry.file === undefined ? [] : [entry.file],
+    entry.file === undefined ? [] : [{ entry, file: entry.file }],
   )
-  const readable = await readableOffMain(walked)
-  const stillReads = new Set(walked.filter((_, i) => readable[i] === true))
+  const readable = await readableOffMain(walked.map(({ file }) => file))
+  // each entry's walked File, if it still reads
+  const stillReads = new Map(
+    walked
+      .filter((_, i) => readable[i] === true)
+      .map(({ entry, file }) => [entry, file]),
+  )
   // the slice is one capped batch: its lookups run side by side, the Files keep its order
   const found = await Promise.all(
     slice.map(async (entry) => {
-      const file = entry.file
-      if (file !== undefined && stillReads.has(file)) {
+      const file = stillReads.get(entry)
+      if (file !== undefined) {
         return fileWithRelativePath(file, entry.relativePath)
       }
       return resolveRelativeFile(directory, entry.relativePath)

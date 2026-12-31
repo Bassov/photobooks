@@ -28,6 +28,43 @@ describe('photoListText', () => {
     expect(await photoListText(book)).toBe(JSON.stringify(photoListFile(book)))
   })
 
+  it('an empty tray is the one call it was', async () => {
+    const book = bookOf(0)
+    expect(await photoListText(book)).toBe(JSON.stringify(photoListFile(book)))
+  })
+
+  it('a list of whole slices reads back as the same file, with no empty slice after the last', async () => {
+    const book = bookOf(2000)
+    const text = await photoListText(book)
+    expect(text).toBe(JSON.stringify(photoListFile(book)))
+  })
+
+  it('a list of one slice is written in the task of its call: no wait is armed', async () => {
+    vi.useFakeTimers()
+    const book = bookOf(1000)
+    const text = photoListText(book)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(await text).toBe(JSON.stringify(photoListFile(book)))
+  })
+
+  it('a list of two slices writes its first slice at once, then waits for a task of its own', async () => {
+    vi.useFakeTimers()
+    const book = bookOf(1500)
+    let done = false
+    const text = photoListText(book).then((t) => {
+      done = true
+      return t
+    })
+    // the first slice is written in the call; the second waits for the next task
+    expect(vi.getTimerCount()).toBe(1)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(done).toBe(false)
+    await vi.runOnlyPendingTimersAsync()
+    expect(done).toBe(true)
+    expect(await text).toBe(JSON.stringify(photoListFile(book)))
+  })
+
   it('a big list reads back as the same file, every record in its order', async () => {
     const book = bookOf(2501)
     const text = await photoListText(book)

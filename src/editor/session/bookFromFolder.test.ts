@@ -1114,6 +1114,80 @@ describe('a book made at the folder’s first photo', () => {
     expect(getBookStoreSnapshot().book.gallery).toEqual([])
   })
 
+  it('a book opened between two slices of a big portion leaves the walk: the portions after are not looked up', async () => {
+    const walk = drivenWalk()
+    const lookups = vi.spyOn(importBodyReads, 'withWalkedFiles')
+    const macrotask = () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0)
+      })
+
+    void makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg')
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledOnce()
+    })
+    await macrotask()
+    await macrotask()
+    walk.portion(...Array.from({ length: 900 }, (_, i) => `p${String(i)}.jpg`))
+    setTimeout(() => {
+      resetBookStore({
+        book: { ...makeBook(), id: 'other-book' },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }, 0)
+    await macrotask()
+    await macrotask()
+    await macrotask()
+    walk.portion('z.jpg')
+    const last = lookups.mock.calls.at(-1)
+    expect(last?.[2](entries('z.jpg')[0] as never)).toBe(false)
+    walk.end()
+    lookups.mockRestore()
+  })
+
+  it('a portion of whole slices tells its count after its last slice, with no paint after it', async () => {
+    const walk = drivenWalk()
+    const macrotask = () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0)
+      })
+
+    const result = makeBookFromFolder(folder('Trip'))
+    await vi.waitFor(() => {
+      expect(io.walk).toHaveBeenCalled()
+    })
+    walk.first()
+    walk.portion('a.jpg')
+    await vi.waitFor(() => {
+      expect(io.importEntries).toHaveBeenCalledOnce()
+    })
+    await macrotask()
+    await macrotask()
+    const toldBefore = getBookStoreSnapshot().importExpectedCount
+    walk.portion(...Array.from({ length: 800 }, (_, i) => `p${String(i)}.jpg`))
+    // the paint after the first slice, then the task after the second slice
+    const told: number[] = []
+    setTimeout(() => {
+      told.push(getBookStoreSnapshot().importExpectedCount)
+      setTimeout(() => {
+        told.push(getBookStoreSnapshot().importExpectedCount)
+      }, 0)
+    }, 0)
+    await macrotask()
+    await macrotask()
+    walk.end()
+    await result
+
+    expect(told).toEqual([toldBefore, toldBefore + 800])
+  })
+
   it('the portions walked while the read is busy are read in one run: the read is set up once per run, not per portion, and counts its batches on', async () => {
     const walk = drivenWalk()
     const photos = (from: number, count: number) =>

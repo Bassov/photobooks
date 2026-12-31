@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Asset } from '../core'
+import { makeFrame, makeSpread } from '../core/testing/fixtures'
+import * as assetPool from '../photo/assetPool'
 import {
   awaitPendingGalleryFlush,
   enqueueGalleryAssets,
@@ -320,6 +322,79 @@ describe('a read past its first screen', () => {
     vi.advanceTimersByTime(1000)
     expect(pool).toHaveBeenCalledOnce()
     offPool()
+  })
+
+  it('a drain with no settle owed to the tray arms no beat', async () => {
+    readingWith(100)
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('a beat whose meta the tray holds already tells the tray nothing', () => {
+    readingWith(100)
+    const meta = {
+      name: 'IMG_7.jpg',
+      correctedWidth: 300,
+      correctedHeight: 200,
+      orientation: 1 as const,
+      aspect: 1.5,
+    }
+    setAssetSessionMeta('p7', meta)
+    // the beat lands it, the editor catches up
+    vi.advanceTimersByTime(4000)
+    const pool = vi.fn()
+    const off = subscribeBookPool(pool)
+    setAssetSessionMeta('p7', { ...meta })
+    vi.advanceTimersByTime(4000)
+    expect(pool).not.toHaveBeenCalled()
+    off()
+  })
+
+  it("a drain that lands a patch waiting for the beat: the tray hears of it at the read's next beat", async () => {
+    readingWith(100)
+    const pool = vi.fn()
+    const off = subscribeBookPool(pool)
+    patchAssetRecord('p4', { contentHash: 'a'.repeat(64) })
+    // the drain cancels the beat the patch waited for; its settle lands the patch
+    await awaitPendingGalleryFlush(() => Promise.resolve())
+    expect(getBookStoreSnapshot().book.assets.p4?.contentHash).toBe(
+      'a'.repeat(64),
+    )
+    expect(pool).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1000)
+    expect(pool).toHaveBeenCalledOnce()
+    off()
+  })
+
+  it('a fresh store owes the tray nothing: a drain and the beats after it tell it nothing', async () => {
+    vi.resetModules()
+    const fresh = await import('./bookStore')
+    // nothing published yet: no publish has cleared what the store owes
+    const pool = vi.fn()
+    const off = fresh.subscribeBookPool(pool)
+    await fresh.awaitPendingGalleryFlush(() => Promise.resolve())
+    vi.advanceTimersByTime(4000)
+    expect(pool).not.toHaveBeenCalled()
+    off()
+    fresh.resetBookStore()
+  })
+
+  it("every publish to the editor hands the photos on the book's pages to the decoder", () => {
+    const used = vi.spyOn(assetPool, 'setBookUsedAssetIds')
+    const base = getBookStoreSnapshot().book
+    resetBookStore({
+      book: {
+        ...base,
+        assets: { p1: record(1), p2: record(2) },
+        gallery: ['p1', 'p2'],
+        spreads: [makeSpread({ frames: [makeFrame({ assetId: 'p1' })] })],
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    expect(used).toHaveBeenLastCalledWith(['p1'])
+    used.mockRestore()
   })
 
   it('the tray told of a settle is told once: a later drain and its beat tell it nothing again', async () => {
