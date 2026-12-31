@@ -470,28 +470,59 @@ describe('rescanRelinkFiles', () => {
     expect(getAssetSource('photo-gone')).toBe(goneCopy)
   })
 
-  it('a photo marked modified is relinked from another folder that holds its original, File or not', async () => {
-    seedBook(['photo-a'], {
+  it.each(['missing', 'modified'] as const)(
+    'a photo marked %s is relinked from another folder that holds its original, File or not',
+    async (mark) => {
+      seedBook(['photo-a'], {
+        'photo-a': {
+          relativePath: 'trip/a.jpg',
+          sourceRootId: 'photo-folder',
+          byteSize: 0,
+          mtimeMs: 1,
+        },
+      })
+      retainAssetSource(
+        'photo-a',
+        new File([new Uint8Array([1])], 'a.jpg', { lastModified: 5 }),
+      )
+      statusStore.patchRelinkStatus('photo-a', mark)
+      const original = new File([new Uint8Array()], 'a.jpg', {
+        lastModified: 1,
+      })
+      Object.defineProperty(original, 'webkitRelativePath', {
+        value: 'trip/a.jpg',
+      })
+      const staged = await rescanRelinkFiles([original])
+      expect(staged.matched.map((item) => item.assetId)).toEqual(['photo-a'])
+      expect(await resolvePendingRelink()).toBe(1)
+      expect(getAssetSource('photo-a')).toBe(original)
+    },
+  )
+
+  it('a photo with no File that another folder does not hold is marked missing by the rescan', async () => {
+    seedBook(['photo-a', 'photo-b'], {
       'photo-a': {
         relativePath: 'trip/a.jpg',
         sourceRootId: 'photo-folder',
         byteSize: 0,
         mtimeMs: 1,
       },
+      'photo-b': {
+        relativePath: 'trip/b.jpg',
+        sourceRootId: 'photo-folder',
+        byteSize: 0,
+        mtimeMs: 2,
+      },
     })
-    retainAssetSource(
-      'photo-a',
-      new File([new Uint8Array([1])], 'a.jpg', { lastModified: 5 }),
-    )
-    statusStore.patchRelinkStatus('photo-a', 'modified')
-    const original = new File([new Uint8Array()], 'a.jpg', { lastModified: 1 })
-    Object.defineProperty(original, 'webkitRelativePath', {
-      value: 'trip/a.jpg',
-    })
-    const staged = await rescanRelinkFiles([original])
+    // no detect ran: neither photo is marked yet
+    expect(getRelinkStatus('photo-b')).toBeUndefined()
+    const a = new File([new Uint8Array()], 'a.jpg', { lastModified: 1 })
+    Object.defineProperty(a, 'webkitRelativePath', { value: 'trip/a.jpg' })
+    const staged = await rescanRelinkFiles([a])
     expect(staged.matched.map((item) => item.assetId)).toEqual(['photo-a'])
-    expect(await resolvePendingRelink()).toBe(1)
-    expect(getAssetSource('photo-a')).toBe(original)
+    // the found one waits for Relink unmarked as before; the one not found is now counted missing
+    expect(getRelinkStatus('photo-a')).toBeUndefined()
+    expect(getRelinkStatus('photo-b')).toBe('missing')
   })
 
   it('indexes modified path hits by asset id', async () => {
