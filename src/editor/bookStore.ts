@@ -226,7 +226,6 @@ function emit(): void {
  * have: a save's settled patches while a folder is read at its own pace. They
  * hear at the read's next beat.
  */
-// Stryker disable next-line BooleanLiteral: equivalent, every book's start (`resetBookStore` → `emit`) clears it
 let poolOwed = false
 
 function tellPool(): void {
