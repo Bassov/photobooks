@@ -83,11 +83,9 @@ export function smallBookJson(
 const assetIds = new WeakMap<Book['assets'], readonly string[]>()
 
 /**
- * The ids of an assets map, listed once per map and only when a record has
- * two used photos to order: a map is never changed in place (every edit of a
- * photo record copies it), so an edit that leaves the photos alone keeps the
- * map and its ids, and a folder read into a book with empty pages (a new map
- * per batch) never lists them.
+ * The ids of an assets map, listed once per map in one native pass: a map is
+ * never changed in place (every edit of a photo record copies it), so an edit
+ * that leaves the photos alone keeps the map and its ids.
  */
 function assetIdsOf(assets: Book['assets']): readonly string[] {
   let ids = assetIds.get(assets)
@@ -100,25 +98,16 @@ function assetIdsOf(assets: Book['assets']): readonly string[] {
 
 /**
  * The assets a book without its tray shows (`withOwnAssetsOnly`), in the
- * map's own order, found from the pages: no callback or object of ours per
- * tray photo, so neither an edit at 8,333 photos nor a new map per batch of
- * a folder read pays a step per photo in our code (the edit's budget, the
- * first-photo budget).
+ * map's own order: the ids come from the pages and are kept in that order by
+ * one native pass, so no callback or object of ours runs per tray photo,
+ * neither in an edit at 8,333 photos nor for a new map per batch of a folder
+ * read (the edit's budget, the first-photo budget).
  */
-function usedAssets(lean: Book): Record<string, Asset> {
-  const { assets } = lean
+function usedAssets(lean: Book): Partial<Record<string, Asset>> {
   const own = ownAssetIds(lean)
-  const ids =
-    own.size > 1
-      ? // The map's order in one native pass.
-        assetIdsOf(assets).filter(own.has.bind(own))
-      : [...own].filter((id) => Object.hasOwn(assets, id))
-  const rows = ids.flatMap((id) => {
-    const asset = assets[id]
-    return asset === undefined ? [] : [[id, asset] as const]
-  })
+  const ids = assetIdsOf(lean.assets).filter(own.has.bind(own))
   // `fromEntries` defines each id as an own key, whatever its name.
-  return Object.fromEntries(rows)
+  return Object.fromEntries(ids.map((id) => [id, lean.assets[id]]))
 }
 
 /**
@@ -149,7 +138,7 @@ function keptGallery(
   book: Book,
   usedIds: ReadonlySet<string>,
   removed: (asset: Asset) => boolean,
-  assets: Record<string, Asset>,
+  assets: Partial<Record<string, Asset>>,
 ): string[] {
   const gallery: string[] = []
   for (const id of book.gallery) {
