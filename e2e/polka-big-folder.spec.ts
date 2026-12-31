@@ -233,9 +233,24 @@ const longestIn = (p: Probe, from: number, to: number) =>
       .map((t) => t.duration),
   )
 
-const p95 = (values: number[]) => {
+/** The `q` quantile of `values` (nearest rank); 0 when there are none. */
+const quantile = (values: number[], q: number) => {
   const sorted = [...values].sort((a, b) => a - b)
-  return sorted[Math.max(0, Math.ceil(sorted.length * 0.95) - 1)] ?? 0
+  return sorted[Math.max(0, Math.ceil(sorted.length * q) - 1)] ?? 0
+}
+
+const p95 = (values: number[]) => quantile(values, 0.95)
+
+/** The inputs' delays by event type, for the log: `type p95/max (n)`. */
+function delaysByType(inputs: Probe['inputs']) {
+  const by = new Map<string, number[]>()
+  for (const e of inputs) by.set(e.type, [...(by.get(e.type) ?? []), e.delay])
+  return [...by]
+    .map(
+      ([type, d]) =>
+        `${type} ${ms(p95(d))}/${ms(Math.max(...d))} (${String(d.length)})`,
+    )
+    .join(', ')
 }
 
 /** Where the long frames of [from, to] spent their time: the scripts by function, the most first (`fn@pos invoker
@@ -348,10 +363,36 @@ async function inputsUntilReadEnd(
   for (let i = 0; ; i += 1) {
     if ((await probeOf(page)).readEndAt !== null) return
     if ((await pageNow(page)) - t0 > box) return
-    await page.mouse.move(at.x + (i % 8) * 20, at.y + (i % 3) * 4)
-    if (i % 5 === 0) await page.mouse.wheel(0, i % 10 === 0 ? 120 : -120)
-    await frames(page, 6)
+    await oneInput(page, at, i)
   }
+}
+
+/** Input `i` of the pattern: the pointer moved over the tray, every fifth time a wheel, then 6 frames. */
+async function oneInput(page: Page, at: { x: number; y: number }, i: number) {
+  await page.mouse.move(at.x + (i % 8) * 20, at.y + (i % 3) * 4)
+  if (i % 5 === 0) await page.mouse.wheel(0, i % 10 === 0 ? 120 : -120)
+  await frames(page, 6)
+}
+
+/** The same inputs once the read is over (40 of the pattern), their delays logged, not judged: what the input path
+ *  and the frame clock cost without the read, which tells a slow read from a slow input path. Nothing when the read
+ *  is not over (its time box ran out). */
+async function inputsAfterTheRead(
+  page: Page,
+  testInfo: TestInfo,
+  at: string,
+  middle: { x: number; y: number },
+  readEnd: number | null,
+) {
+  if (readEnd === null) return
+  const from = await pageNow(page)
+  for (let i = 0; i < 40; i += 1) await oneInput(page, middle, i)
+  const idle = (await probeOf(page)).inputs.filter((e) => e.at > from)
+  const delays = idle.map((e) => e.delay)
+  note(
+    testInfo,
+    `${at} after the read input p95 ${ms(p95(delays))} ms of ${String(idle.length)} inputs (p50 ${ms(quantile(delays, 0.5))} ms; by type p95/max: ${delaysByType(idle)})`,
+  )
 }
 
 /** A photo by its name as the app reads one (`src/assets/importablePhoto.ts`). */
@@ -485,8 +526,15 @@ test.describe('frame-budget gates', () => {
       )
       note(
         testInfo,
-        `${at} input p95 ${ms(inputP95)} ms of ${String(during.length)} inputs (max ${ms(Math.max(0, ...during.map((e) => e.delay)))} ms)`,
+        `${at} input p95 ${ms(inputP95)} ms of ${String(during.length)} inputs (max ${ms(Math.max(0, ...during.map((e) => e.delay)))} ms, p50 ${ms(
+          quantile(
+            during.map((e) => e.delay),
+            0.5,
+          ),
+        )} ms; by type p95/max: ${delaysByType(during)})`,
       )
+      // the same inputs once the read is over, logged next to the read's
+      await inputsAfterTheRead(page, testInfo, at, middle, readEnd)
       note(testInfo, `${at} place longest task ${ms(placeLongest)} ms`)
       note(
         testInfo,
