@@ -80,45 +80,45 @@ export function smallBookJson(
   }
 }
 
-const assetPlaces = new WeakMap<Book['assets'], ReadonlyMap<string, number>>()
+const assetIds = new WeakMap<Book['assets'], readonly string[]>()
 
 /**
- * The place of each id in an assets map's own order, listed once per map and
- * only when a record has two used photos to order: a map is never changed in
- * place (every edit of a photo record copies it), so an edit that leaves the
- * photos alone keeps the map and its places (the edit's budget at 8,333
- * photos), and a folder read into a book with empty pages (a new map per
- * batch) never lists them.
+ * The ids of an assets map, listed once per map and only when a record has
+ * two used photos to order: a map is never changed in place (every edit of a
+ * photo record copies it), so an edit that leaves the photos alone keeps the
+ * map and its ids, and a folder read into a book with empty pages (a new map
+ * per batch) never lists them.
  */
-function assetPlacesOf(assets: Book['assets']): ReadonlyMap<string, number> {
-  let places = assetPlaces.get(assets)
-  if (places === undefined) {
-    places = new Map(Object.keys(assets).map((id, place) => [id, place]))
-    assetPlaces.set(assets, places)
+function assetIdsOf(assets: Book['assets']): readonly string[] {
+  let ids = assetIds.get(assets)
+  if (ids === undefined) {
+    ids = Object.keys(assets)
+    assetIds.set(assets, ids)
   }
-  return places
+  return ids
 }
 
 /**
  * The assets a book without its tray shows (`withOwnAssetsOnly`), in the
- * map's own order, found from the pages alone: no step per tray photo, so an
- * edit costs the same at 120 photos or 8,333 (the edit's budget).
+ * map's own order, found from the pages: no callback or object of ours per
+ * tray photo, so neither an edit at 8,333 photos nor a new map per batch of
+ * a folder read pays a step per photo in our code (the edit's budget, the
+ * first-photo budget).
  */
 function usedAssets(lean: Book): Record<string, Asset> {
   const { assets } = lean
-  const rows = [...ownAssetIds(lean)].flatMap((id) => {
-    const asset = Object.hasOwn(assets, id) ? assets[id] : undefined
-    return asset === undefined ? [] : [{ id, asset, place: 0 }]
+  const own = ownAssetIds(lean)
+  const ids =
+    own.size > 1
+      ? // The map's order in one native pass.
+        assetIdsOf(assets).filter(own.has.bind(own))
+      : [...own].filter((id) => Object.hasOwn(assets, id))
+  const rows = ids.flatMap((id) => {
+    const asset = assets[id]
+    return asset === undefined ? [] : [[id, asset] as const]
   })
-  if (rows.length > 1) {
-    const places = assetPlacesOf(assets)
-    for (const row of rows) {
-      row.place = places.get(row.id) ?? row.place
-    }
-    rows.sort((a, b) => a.place - b.place)
-  }
   // `fromEntries` defines each id as an own key, whatever its name.
-  return Object.fromEntries(rows.map(({ id, asset }) => [id, asset]))
+  return Object.fromEntries(rows)
 }
 
 /**
