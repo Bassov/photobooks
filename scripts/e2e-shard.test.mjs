@@ -235,18 +235,19 @@ describe('shardUnits', () => {
         [['Settings', 'inner'], 2],
         [['Settings › Hosting'], 3],
         [[' padded'], 4],
+        [['two\nlines'], 6],
         [['plain'], 5],
       ]),
       {},
     )
 
     expect(weightsOf(units)).toEqual([
-      ['reader-gl.spec.ts', 3],
+      ['reader-gl.spec.ts', 4],
       ['reader-gl.spec.ts › Settings › inner', 1],
       ['reader-gl.spec.ts › plain', 1],
     ])
     expect(units.get('reader-gl.spec.ts')).toEqual({
-      weight: 3,
+      weight: 4,
       line: 'reader-gl.spec.ts',
       rest: 'reader-gl.spec.ts',
     })

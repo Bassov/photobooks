@@ -182,7 +182,8 @@ function testLine(test) {
  */
 function nameable(test, fileTests) {
   const plain = test.titles.every(
-    (title) => !title.includes('›') && title === title.trim(),
+    (title) =>
+      !title.includes('›') && !title.includes('\n') && title === title.trim(),
   )
   return (
     plain &&
