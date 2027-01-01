@@ -1,5 +1,5 @@
 import { cleanup, render } from "@testing-library/react"
-import { createElement as h } from "react"
+import { createElement as h, Profiler } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { Tray, type TrayProps } from "./Tray"
 import type { TilePictures } from "../../ui/PhotoTile/PhotoTile"
@@ -186,6 +186,66 @@ describe("the strip's rows", () => {
     // a portion of new photos moves the placed rows on, though they are not drawn again
     rerender(h(Tray, { ...props, photos: [a, b, c, photo("04")] }))
     expect([index("04"), index("02")]).toEqual(["3", "4"])
+  })
+
+  describe("a big strip of a book opened with its photos read (perf-thumb-warm-slice-holds)", () => {
+    const photos = (n: number) => Array.from({ length: n }, (_, i) => photo(String(i).padStart(4, "0")))
+    /** Draws the tray with `list`; returns the strip at each of its commits: the rows in React Aria's collection
+     *  (the grid's `aria-rowcount`) and the tiles drawn. */
+    const drawnAt = (list: readonly TrayPhoto[]) => {
+      const host = document.body.appendChild(document.createElement("div"))
+      const seen: { rows: number; tiles: number }[] = []
+      const onRender = () => {
+        seen.push({
+          rows: Number(host.querySelector('[role="grid"]')?.getAttribute("aria-rowcount") ?? 0),
+          tiles: host.querySelectorAll("[data-photo]").length,
+        })
+      }
+      const tray = (ps: readonly TrayPhoto[]) =>
+        h(Profiler, { id: "tray", onRender }, h(Tray, { photos: [...ps], folder: "Lisbon", pictures }))
+      const { rerender } = render(tray(list), { container: host })
+      return { seen, host, redraw: (ps: readonly TrayPhoto[]) => rerender(tray(ps)) }
+    }
+    /** The collection's sizes, one each, in the order the commits had them. */
+    const sizes = (seen: readonly { rows: number }[]) =>
+      seen.map((s) => s.rows).filter((rows, i, all) => rows > 0 && rows !== all[i - 1])
+
+    it("draws the chunk at its start, the tiles in view, with the tray, and the rest a chunk per render", () => {
+      const { seen, host, redraw } = drawnAt(photos(1000))
+      // the tiles in view came with the strip's first 256 rows, never with all 1000 rows in one render
+      expect(seen.find((s) => s.tiles > 0)?.rows).toBe(256)
+      expect(sizes(seen)).toEqual([256, 512, 768, 1000])
+      expect(tile(host, "0000")).toBeTruthy()
+      expect(host.querySelector('[data-photo="0999"]')).toBeNull()
+      // every chunk drawn: a photo to come is drawn with the collection it comes with (the grid's first commit
+      // still has the one before)
+      seen.length = 0
+      redraw(photos(1001))
+      expect(sizes(seen)).toEqual([1000, 1001])
+    })
+
+    it("a strip that mounts during a big folder's read draws its rows in one render after the tray's, as before", () => {
+      const host = document.body.appendChild(document.createElement("div"))
+      const seen: number[] = []
+      const onRender = () => {
+        seen.push(Number(host.querySelector('[role="grid"]')?.getAttribute("aria-rowcount") ?? 0))
+      }
+      // 600 photos read of 3000: the read photos and the places still to come
+      const run = { kind: "read" as const, done: 600, all: 3000, step: 0 }
+      render(h(Profiler, { id: "tray", onRender }, h(Tray, { photos: photos(600), folder: "Lisbon", pictures, run })), {
+        container: host,
+      })
+      expect(seen[0]).toBe(0)
+      const drawn = sizes(seen.map((rows) => ({ rows })))
+      expect(drawn).toHaveLength(1)
+      expect(drawn[0]).toBeGreaterThan(600)
+    })
+
+    it("a strip of up to 500 rows is drawn whole with the tray, as before", () => {
+      const { seen } = drawnAt(photos(500))
+      expect(seen.find((s) => s.tiles > 0)?.rows).toBe(500)
+      expect(sizes(seen)).toEqual([500])
+    })
   })
 
   it("new pictures draw every row again", () => {
