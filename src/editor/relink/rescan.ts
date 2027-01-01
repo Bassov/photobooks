@@ -1,3 +1,4 @@
+import type { Asset } from '../../core'
 import {
   createMemoryAssetSource,
   matchAssets,
@@ -6,13 +7,18 @@ import {
 import { assetScope } from '../../photo/assetSources'
 import { getAssetRecord, getBookStoreSnapshot } from '../bookStore'
 import { relativePathFor } from '../importBodyReads'
-import { RELINK_ROOT_PREFIX, rememberRelinkFolder } from '../photoRootSession'
+import {
+  RELINK_ROOT_PREFIX,
+  rememberRelinkFolder,
+  withheldPhotoRootId,
+} from '../photoRootSession'
 import { registerAssetSource } from '../projectSession'
 import {
   applyRelinkEntries,
   mergeMatchStatuses,
   type RelinkApplyEntry,
 } from './apply'
+import { isMissingAsset } from './detect'
 import {
   appendScannedEntry,
   emptyRescanResult,
@@ -26,6 +32,7 @@ import {
 } from './stageRescanMatches'
 import {
   clearRelinkFound,
+  getRelinkStatus,
   getRelinkStatuses,
   markRelinkFound,
   replaceRelinkStatuses,
@@ -52,6 +59,28 @@ function reportProgress(
 ): void {
   setRelinkProgress(state)
   onProgress?.(state)
+}
+
+/**
+ * The book's photos a rescan may relink: ones the review lists (marked missing or modified) and ones with no
+ * File; a present photo with no mark is never one.
+ */
+function relinkCandidates(
+  assets: Readonly<Record<string, Asset>>,
+): Record<string, Asset> {
+  const withheld = withheldPhotoRootId()
+  const candidates: Record<string, Asset> = {}
+  for (const [assetId, asset] of Object.entries(assets)) {
+    const status = getRelinkStatus(assetId)
+    if (
+      status === 'missing' ||
+      status === 'modified' ||
+      isMissingAsset(asset, assetId, withheld)
+    ) {
+      candidates[assetId] = asset
+    }
+  }
+  return candidates
 }
 
 /**
@@ -112,9 +141,16 @@ export async function rescanRelinkFiles(
   }
 
   const book = getBookStoreSnapshot().book
-  const match = matchAssets(book.assets, entries, { sourceRootId })
-  mergeMatchStatuses(match.statuses)
-  const staged = stageRescanMatches(match, pathToFile, entries, book.assets)
+  // only a photo that is missing (or marked modified) is relinked: a present one keeps its folder, even when
+  // the picked folder is a copy that holds it too
+  const candidates = relinkCandidates(book.assets)
+  const match = matchAssets(candidates, entries, { sourceRootId })
+  // a found photo stays marked until Relink applies it (apply marks it ok): only the scan's other news is merged,
+  // so the count and the review over it stay while the matches wait
+  mergeMatchStatuses(
+    new Map([...match.statuses].filter(([, status]) => status !== 'ok')),
+  )
+  const staged = stageRescanMatches(match, pathToFile, entries, candidates)
 
   clearRelinkFound()
   markRelinkFound(staged.matched.map((item) => item.assetId))

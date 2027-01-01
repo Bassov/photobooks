@@ -5,6 +5,7 @@ import { dirname, extname, join, normalize } from 'node:path'
 import type { Locator, Page, Route } from '@playwright/test'
 import type { SiteCatalogBook, SitePageInput } from '../src/site/siteInput'
 import { expect, test } from './fixtures/coverage'
+import { atKitYear } from './fixtures/kitYear'
 import { pixelsAt } from './fixtures/paintProbe'
 import {
   near,
@@ -289,6 +290,8 @@ test('X1 X2: an exported site, served, is the shelf; a book opens, turns and zoo
   page,
 }) => {
   test.setTimeout(180_000)
+  // the count's year is the export's (`Date.now()`); the kit's scenario beside it (`asTheKit`) is of KIT_YEAR
+  await atKitYear(page)
   await openPolkaFixture(page)
   await useOpfsFolder(page, 'served')
   await polkaExportToDone(page, true)

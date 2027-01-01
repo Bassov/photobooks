@@ -28,6 +28,10 @@ const SCOPE_PATTERNS = [
   // project, editor stores, publish, worker, lib, fonts): any non-test source
   // file under src/ is in scope, so a new capability dir is never skipped.
   /^src\/(?!.*\.test\.[cm]?[jt]sx?$)/,
+  // The kit components prod imports (src/ → ../../uikit/src/<area>/…, e.g.
+  // the tray's TrayTiles) set prod speed too: non-test, non-demo files under
+  // uikit/src/ count like src/ (KIT_ONLY lists what only the kit app uses).
+  /^uikit\/src\/(?!.*\.test\.[cm]?[jt]sx?$)/,
   /^(index|site)\.html$/,
   /^vite\.config\.ts$/,
   /^(src|e2e)\/.*(filmstrip|pasteboard)/i,
@@ -40,11 +44,23 @@ const SCOPE_PATTERNS = [
 ]
 
 /**
+ * Kit-only files under uikit/src/: the kit app's entry and pages (main.tsx,
+ * kit/, pages/, components-page/), demo and scenario dirs, and *Demo* /
+ * *Scenario* files. No import chain from non-test src/ reaches them
+ * (perf-lane.test.mjs walks it), so they never ship in prod. Anything else
+ * under uikit/src/ (sample/, components not yet wired in) counts: a missed
+ * prod file would skip the gate, an extra one only runs it.
+ */
+const KIT_ONLY =
+  /^uikit\/src\/(?:main\.tsx$|(?:kit|pages|components-page)\/|(?:.*\/)?(?:demo|scenarios)\/|(?:.*\/)?[^/]*(?:Demo|Scenario)[^/]*$)/
+
+/**
  * @param {string} file repo-relative path
  * @param {(file: string) => boolean} [hasGate] true when the file declares a
  *   frame-budget describe (so editing such a spec also triggers the lane)
  */
 export function isPerfPath(file, hasGate = () => false) {
+  if (KIT_ONLY.test(file)) return false
   if (SCOPE_PATTERNS.some((re) => re.test(file))) return true
   return /^e2e\/.*\.spec\.ts$/.test(file) && hasGate(file)
 }

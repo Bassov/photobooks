@@ -217,10 +217,26 @@ function assetPatchNoOp(
 function emit(): void {
   clearTimeout(poolCatchUpTimer)
   poolCatchUpTimer = undefined
-  syncBookUsedDecodeIds(state.book)
+  tellPool()
+  tellOthers()
+}
+
+/**
+ * The pool's subscribers (the tray) have not heard of a publish the others
+ * have: a save's settled patches while a folder is read at its own pace. They
+ * hear at the read's next beat.
+ */
+let poolOwed = false
+
+function tellPool(): void {
+  poolOwed = false
   for (const listener of poolListeners) {
     listener()
   }
+}
+
+function tellOthers(): void {
+  syncBookUsedDecodeIds(state.book)
   for (const listener of listeners) {
     listener()
   }
@@ -245,9 +261,7 @@ function emitPool(): void {
     return
   }
   // a read's portions and patches place nothing: the used ids stay as the last `emit` synced them
-  for (const listener of poolListeners) {
-    listener()
-  }
+  tellPool()
   poolCatchUpTimer ??= setTimeout(() => {
     poolCatchUpTimer = undefined
     emit()
@@ -311,9 +325,21 @@ function cancelScheduledEmit(): void {
 /** Every waiting patch, scheduled for this frame or for the read's next beat: none waits after it. */
 function flushScheduledEmit(): void {
   // a frame's emit is scheduled only while a patch waits for it (`mergeWaitingAssetPatches` drops it)
-  if (applyWaitingAssetPatches()) {
-    emit()
+  if (!applyWaitingAssetPatches()) {
+    return
   }
+  if (!readPace()) {
+    emit()
+    return
+  }
+  // a save while a folder is read at its own pace: the book it writes holds the patches, the editor hears of them
+  // now, the tray at the read's next beat. Saves come every second or two, and each publish to the tray drew its
+  // strip again: a big folder's drawn tiles each count every photo (big-folder-4x-longest-task)
+  clearTimeout(poolCatchUpTimer)
+  poolCatchUpTimer = undefined
+  poolOwed = true
+  tellOthers()
+  scheduleFlush()
 }
 
 /**
@@ -464,6 +490,10 @@ function flushPendingGalleryAndMeta(): void {
     sessionMeta = nextMeta
   }
   if (!galleryChanged && !metaChanged && book === state.book) {
+    // the tray hears of a settle it was not told of (`flushScheduledEmit`)
+    if (poolOwed) {
+      tellPool()
+    }
     if (pendingGalleryIds.length > 0 || pendingMeta.size > 0) {
       scheduleFlush()
     }
@@ -526,7 +556,7 @@ function scheduleFlush(): void {
   // generation check does the same for a stale rAF after the watchdog ran.
   // At the read's pace the beat's timer alone runs it.
   if (readPace()) {
-    flushWatchdogTimer = setTimeout(run, READ_BEAT_MS)
+    flushWatchdogTimer = setTimeout(run, readBeatMs())
     return
   }
   requestAnimationFrame(run)
@@ -539,6 +569,15 @@ const READ_FIRST_SCREEN = 100
  *  each beat renders the whole tray again, and at a quarter second those renders were the 4x CPU read's longest
  *  tasks (big-folder-slow-computer). */
 const READ_BEAT_MS = 1000
+/** The beat now, ms: longer once the gallery is big. A beat's render of the tray, and the rest of the editor's after
+ *  it, grow with the photos (each drawn tile counts every key of the strip's collection), so a big folder's read
+ *  publishes less often as it grows (big-folder-4x-longest-task). */
+function readBeatMs(): number {
+  const count = state.book.gallery.length
+  if (count >= 5000) return 3000
+  if (count >= 2000) return 2000
+  return READ_BEAT_MS
+}
 
 /**
  * A running read past its first screen of photos publishes at its own pace
@@ -1182,6 +1221,10 @@ export async function awaitPendingGalleryFlush(
   // ids already in the gallery (e.g. a restore's manifest dims): re-arm it,
   // or they wait for an unrelated write that may never come.
   if (pendingMeta.size > 0) {
+    scheduleFlush()
+  }
+  // So does the tray's beat for a settle it was not told of yet.
+  if (poolOwed) {
     scheduleFlush()
   }
   // Callers snapshot `book` next (a new book's save): no patch may wait.

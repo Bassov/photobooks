@@ -5,7 +5,7 @@ import {
   type Asset,
   type Book,
 } from '../core'
-import { withOwnAssetsOnly } from '../core/ownAssets'
+import { ownAssetIds } from '../core/ownAssets'
 import { assetSchema } from '../core/schema'
 
 /**
@@ -39,6 +39,44 @@ export function photoListFile(book: Book): PhotoListFile {
     // `fromEntries` defines each id as an own key, whatever its name.
     assets: Object.fromEntries(rows),
   }
+}
+
+/** Photos whose records `photoListText` writes per task. */
+const LIST_TEXT_SLICE = 1000
+
+/** A macrotask: the page paints and takes input between two slices. */
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0)
+  })
+}
+
+/**
+ * `JSON.stringify(photoListFile(book))`, the same file once parsed: a list of
+ * more than `LIST_TEXT_SLICE` photos is written `LIST_TEXT_SLICE` records per
+ * task. A big folder's list (8,333 records) in one call held the main thread
+ * longer than a frame at each save of its read (big-folder-4x-longest-task).
+ * `book` is a snapshot: nothing of it changes between the slices.
+ */
+export async function photoListText(book: Book): Promise<string> {
+  const file = photoListFile(book)
+  // a list of one slice is written at once, in the one task of its call
+  const head = JSON.stringify({
+    version: file.version,
+    bookId: file.bookId,
+    gallery: file.gallery,
+  })
+  const rows = Object.entries(file.assets)
+  const parts: string[] = []
+  for (let at = 0; at < rows.length; at += LIST_TEXT_SLICE) {
+    if (at > 0) {
+      await nextTask()
+    }
+    const slice = Object.fromEntries(rows.slice(at, at + LIST_TEXT_SLICE))
+    // `{` and `}` off: the slices join into one object
+    parts.push(JSON.stringify(slice).slice(1, -1))
+  }
+  return `${head.slice(0, -1)},"assets":{${parts.join(',')}}}`
 }
 
 /**
@@ -83,9 +121,9 @@ export function smallBookJson(
 const assetIds = new WeakMap<Book['assets'], readonly string[]>()
 
 /**
- * The ids of an assets map, listed once per map: a map is never changed in
- * place (every edit of a photo record copies it), so an edit that leaves the
- * photos alone keeps the map and its ids (the edit's budget at 8,333 photos).
+ * The ids of an assets map, listed once per map in one native pass: a map is
+ * never changed in place (every edit of a photo record copies it), so an edit
+ * that leaves the photos alone keeps the map and its ids.
  */
 function assetIdsOf(assets: Book['assets']): readonly string[] {
   let ids = assetIds.get(assets)
@@ -97,19 +135,32 @@ function assetIdsOf(assets: Book['assets']): readonly string[] {
 }
 
 /**
+ * The assets a book without its tray shows (`withOwnAssetsOnly`), in the
+ * map's own order: the ids come from the pages and are kept in that order by
+ * one native pass, so no callback or object of ours runs per tray photo,
+ * neither in an edit at 8,333 photos nor for a new map per batch of a folder
+ * read (the edit's budget, the first-photo budget).
+ */
+function usedAssets(lean: Book): Partial<Record<string, Asset>> {
+  const own = ownAssetIds(lean)
+  const ids = assetIdsOf(lean.assets).filter(own.has.bind(own))
+  // `fromEntries` defines each id as an own key, whatever its name.
+  return Object.fromEntries(ids.map((id) => [id, lean.assets[id]]))
+}
+
+/**
  * `JSON.stringify(smallBookJson(book))` without its copies: the text is all
  * the edit journal keeps, so nothing needs a clone (the edit's budget).
  */
 export function smallBookText(book: Book): string {
   const lean = dropDeadAssetRefs({ ...book, gallery: [] }).book
-  const used = withOwnAssetsOnly(lean, assetIdsOf(lean.assets))
   // No removed rows (the usual book): no tray photo is kept for one.
   const removed =
     (book.removedPhotos ?? []).length > 0 ? removedPhotoTest(book) : null
-  const assets: Record<string, Asset> = { ...used.assets }
-  const usedIds = new Set(Object.keys(used.assets))
+  const assets = usedAssets(lean)
+  const usedIds = new Set(Object.keys(assets))
   return JSON.stringify({
-    ...used,
+    ...lean,
     gallery:
       removed === null
         ? // The tray in one native pass (no callback of ours per photo: the edit's budget).
@@ -125,7 +176,7 @@ function keptGallery(
   book: Book,
   usedIds: ReadonlySet<string>,
   removed: (asset: Asset) => boolean,
-  assets: Record<string, Asset>,
+  assets: Partial<Record<string, Asset>>,
 ): string[] {
   const gallery: string[] = []
   for (const id of book.gallery) {

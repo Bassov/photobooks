@@ -6,6 +6,7 @@ import {
   polkaBookReady,
   polkaRoot,
 } from './fixtures/polkaHost'
+import { atKitYear } from './fixtures/kitYear'
 import { inArrange, inDesign, inWholeBook } from './fixtures/polkaAudit'
 import { openShelfBook, openTestLibrary } from './fixtures/testLibrary'
 
@@ -179,6 +180,8 @@ test.describe('still screens', () => {
   })
 
   test('Finish and the Preview', async ({ page }) => {
+    // the Preview prints the year it opens in (`Date.now()`); the stored pictures are of KIT_YEAR
+    await atKitYear(page)
     await openBook(page)
     await openFinishSheet(page)
     await picture(page, 'finish')
