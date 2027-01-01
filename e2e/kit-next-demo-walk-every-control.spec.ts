@@ -161,9 +161,8 @@ const PLACES: Place[] = [
       )
     },
     // the shelf stays under the reader: only the reader and the way back are walked. The strip has a tab per
-    // spread (62 in the Thailand book, one click handler): each press turns the page (past the middle the strip
-    // glides too) and the place opens again after it, ~3.5 s a tab, ~210 s a walk at rest and over 240 s on a busy
-    // CI runner. A spread tab and `End` are pressed once each.
+    // spread (one click handler for all), and each press turns the page and opens the place again: all of them
+    // outlast the test's time on a busy runner, so a spread tab and `End` are pressed once each.
     {
       keep: '.pk-demo-cmd',
       scope: '.ps-reader-front, header.pk-demo-strip',
