@@ -149,6 +149,9 @@ interface StripParts {
   sources: readonly string[] | undefined
   leaving: readonly string[] | undefined
   forcedHover: string | null
+  /** How many of the strip's chunks (`CHUNK` rows each, in its order) are drawn: all (`Infinity`), or the first
+   *  ones while a big strip draws its rows a chunk per render (`TrayTiles`). */
+  chunks: number
 }
 
 const StripPartsContext = createContext<StripParts | null>(null)
@@ -316,6 +319,10 @@ function UncountedRows({ children }: { children: ReactElement }) {
  *  change made again (its list of children and their match), longer than a frame (big-folder-4x-longest-task). */
 const CHUNK = 256
 
+/** The chunks a big strip of a book opened with its photos read draws with the editor: as many as `STRIP_AT_ONCE`
+ *  rows hold. */
+const CHUNKS_AT_ONCE = Math.floor(STRIP_AT_ONCE / CHUNK)
+
 function chunksOf<T>(items: readonly T[]): (readonly T[])[] {
   const out: (readonly T[])[] = []
   for (let at = 0; at < items.length; at += CHUNK) out.push(items.slice(at, at + CHUNK))
@@ -347,6 +354,31 @@ const PlaceChunk = memo(
   (a, b) => a.items.length === b.items.length && a.items.every((p, i) => p === b.items[i]),
 )
 
+/** A part the strip draws and the chunks of it drawn: its photos', then (the unplaced part) its places'. */
+interface DrawnPart {
+  part: readonly TrayPhoto[]
+  photos: (readonly TrayPhoto[])[]
+  places: (readonly Place[])[]
+}
+
+/** The parts with rows and their first `chunks` chunks, in the strip's order (the unplaced photos, the places, the
+ *  placed photos): a part with none of them drawn is not drawn either. */
+function drawnParts({ unplaced, placed, placeItems, chunks }: StripParts): DrawnPart[] {
+  let left = chunks
+  const out: DrawnPart[] = []
+  for (const part of [unplaced, placed]) {
+    const ownPlaces = part === unplaced ? placeItems : []
+    if (left <= 0) break
+    if (part.length === 0 && ownPlaces.length === 0) continue
+    const photos = chunksOf(part).slice(0, left)
+    left -= photos.length
+    const places = chunksOf(ownPlaces).slice(0, left)
+    left -= places.length
+    out.push({ part, photos, places })
+  }
+  return out
+}
+
 /** The strip's parts and their rows, from the strip's context: a portion of a read changes the context alone, so it
  *  draws these and React Aria's collection, and the grid, its layout and its drawn rows once, for the new collection
  *  (not first for the old one with the new props, and again for the new one: the drawn rows each count every key
@@ -366,10 +398,8 @@ function StripSections() {
     return (p: TrayPhoto) => tileOf(p, reads)
   }, [pictures, arriving, initial, placing, sources, leaving, forcedHover])
   if (parts === null) return null
-  const { unplaced, placed, placeItems } = parts
-  return [unplaced, placed]
-    .filter((part) => part.length > 0 || (part === unplaced && placeItems.length > 0))
-    .map((part, i) => (
+  const { placed } = parts
+  return drawnParts(parts).map(({ part, photos, places }, i) => (
       <GridListSection
         key={part === placed ? "placed" : "unplaced"}
         id={part === placed ? "placed" : "unplaced"}
@@ -381,16 +411,44 @@ function StripSections() {
         {/* a row is cached per photo: a portion of new photos draws only the new rows; every value a row reads
             besides its photo is in `row`, or the cached rows go stale. In chunks: a portion makes again only the
             chunks it changes (the last ones), not one list of every photo and its thousands of children */}
-        {chunksOf(part).map((items, c) => (
+        {photos.map((items, c) => (
           <PhotoChunk key={c} items={items} row={row} />
         ))}
-        {part === unplaced
-          ? // each place is disabled on its own row: a `disabledKeys` list, new with each portion, made the
-            // collection's selection anew
-            chunksOf(placeItems).map((items, c) => <PlaceChunk key={c} items={items} />)
-          : null}
+        {/* each place is disabled on its own row: a `disabledKeys` list, new with each portion, made the
+            collection's selection anew */}
+        {places.map((items, c) => (
+          <PlaceChunk key={c} items={items} />
+        ))}
       </GridListSection>
     ))
+}
+
+/** The strip's chunks (`chunksOf`): its unplaced photos', its places', its placed photos'. */
+const chunkCount = (unplaced: readonly TrayPhoto[], placed: readonly TrayPhoto[], places: number): number =>
+  Math.ceil(unplaced.length / CHUNK) + Math.ceil(places / CHUNK) + Math.ceil(placed.length / CHUNK)
+
+/** How many of the strip's chunks it draws (`StripParts.chunks`). A strip that mounts during the first read has its
+ *  rows in renders of their own after the editor's: React Aria's collection, its layout and its drawn rows (each
+ *  counting every key of the collection) made in the editor's mount made that task far longer than a frame
+ *  (big-folder-4x-longest-task). A book opened with its photos read draws a strip of up to `STRIP_AT_ONCE` rows with
+ *  the editor, and a bigger one the chunks those rows hold (its start, the rows in view among them); the rest follow
+ *  one chunk per render, each a transition. Not all of them in one later transition: its render is sliced, but not
+ *  its commit of the rows to React Aria's collection nor the grid's render that commit sets off at once (the
+ *  collection is an external store), and the urgent renders of a reopen (each photo's date landing) started that
+ *  render again and again, so a reopened 1000-photo book drew its strip, in a task of 80 ms at 4x CPU, after the
+ *  editor stood, in a fling's first frames (perf-thumb-warm-slice-holds). Once every chunk is drawn the strip draws
+ *  all its chunks, those to come too. */
+function useDrawnChunks(reading: boolean, rows: number, count: number): number {
+  const [drawn, setDrawn] = useState(() => (reading ? 0 : rows <= STRIP_AT_ONCE ? Infinity : CHUNKS_AT_ONCE))
+  useEffect(() => {
+    if (drawn === Infinity) return
+    // the value, not an update of it: a count that changes before the render sets the same next value again
+    const next = drawn + 1 >= count ? Infinity : drawn + 1
+    startTransition(() => {
+      setDrawn(next)
+    })
+  }, [drawn, count])
+  return drawn
 }
 
 /** The tray's strip: its photos as tiles in the unplaced and placed parts (spec 4.2). Virtualized: React Aria's
@@ -429,6 +487,11 @@ export const TrayTiles = memo(function TrayTiles({
     const now = performance.now()
     for (const part of [unplaced, placed]) for (const p of part) if (!seen.has(p.id)) seen.set(p.id, now)
   }, [seen, arriving, unplaced, placed])
+  const chunks = useDrawnChunks(
+    reading,
+    unplaced.length + placed.length + places,
+    chunkCount(unplaced, placed, places),
+  )
   const parts = useMemo<StripParts>(
     () => ({
       unplaced,
@@ -441,8 +504,9 @@ export const TrayTiles = memo(function TrayTiles({
       sources,
       leaving,
       forcedHover,
+      chunks,
     }),
-    [unplaced, placed, placeItems, pictures, arriving, initial, placing, sources, leaving, forcedHover],
+    [unplaced, placed, placeItems, pictures, arriving, initial, placing, sources, leaving, forcedHover, chunks],
   )
   const strip = useRef<HTMLDivElement>(null)
   const tileH = useTileHeight(strip)
@@ -501,20 +565,9 @@ export const TrayTiles = memo(function TrayTiles({
     ),
     [layoutOptions, isLeaving, onChoose, selected, onSelectionChange],
   )
-  // a strip that mounts during the first read, or a big one, has its rows in their own render after the editor's:
-  // React Aria's collection, its layout and its drawn rows (each counting every key of the collection) made in the
-  // editor's mount made that task far longer than a frame (big-folder-4x-longest-task). A transition, in slices;
-  // a book opened with its photos read draws a strip of up to `STRIP_AT_ONCE` rows with the editor, as before
-  const [rowsOn, setRowsOn] = useState(() => !reading && unplaced.length + placed.length + places <= STRIP_AT_ONCE)
-  useEffect(() => {
-    if (rowsOn) return
-    startTransition(() => {
-      setRowsOn(true)
-    })
-  }, [rowsOn])
   return (
     <StripSeenContext.Provider value={seen}>
-      <StripPartsContext.Provider value={rowsOn ? parts : null}>{grid}</StripPartsContext.Provider>
+      <StripPartsContext.Provider value={parts.chunks > 0 ? parts : null}>{grid}</StripPartsContext.Provider>
     </StripSeenContext.Provider>
   )
 }, sameTiles)
