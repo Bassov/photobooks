@@ -439,15 +439,18 @@ const chunkCount = (unplaced: readonly TrayPhoto[], placed: readonly TrayPhoto[]
  *  editor stood, in a fling's first frames (perf-thumb-warm-slice-holds). Once every chunk is drawn the strip draws
  *  all its chunks, those to come too. */
 function useDrawnChunks(reading: boolean, rows: number, count: number): number {
+  // a strip that mounts during the read draws all its rows in one transition after the editor's render, as before
+  // (the read's timing gates, big-folder-4x-longest-task and big-folder-1x-input-p95, hold that path)
+  const [whole] = useState(reading)
   const [drawn, setDrawn] = useState(() => (reading ? 0 : rows <= STRIP_AT_ONCE ? Infinity : CHUNKS_AT_ONCE))
   useEffect(() => {
     if (drawn === Infinity) return
     // the value, not an update of it: a count that changes before the render sets the same next value again
-    const next = drawn + 1 >= count ? Infinity : drawn + 1
+    const next = whole || drawn + 1 >= count ? Infinity : drawn + 1
     startTransition(() => {
       setDrawn(next)
     })
-  }, [drawn, count])
+  }, [drawn, count, whole])
   return drawn
 }
 

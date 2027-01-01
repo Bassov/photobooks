@@ -224,6 +224,23 @@ describe("the strip's rows", () => {
       expect(sizes(seen)).toEqual([1000, 1001])
     })
 
+    it("a strip that mounts during a big folder's read draws its rows in one render after the tray's, as before", () => {
+      const host = document.body.appendChild(document.createElement("div"))
+      const seen: number[] = []
+      const onRender = () => {
+        seen.push(Number(host.querySelector('[role="grid"]')?.getAttribute("aria-rowcount") ?? 0))
+      }
+      // 600 photos read of 3000: the read photos and the places still to come
+      const run = { kind: "read" as const, done: 600, all: 3000, step: 0 }
+      render(h(Profiler, { id: "tray", onRender }, h(Tray, { photos: photos(600), folder: "Lisbon", pictures, run })), {
+        container: host,
+      })
+      expect(seen[0]).toBe(0)
+      const drawn = sizes(seen.map((rows) => ({ rows })))
+      expect(drawn).toHaveLength(1)
+      expect(drawn[0]).toBeGreaterThan(600)
+    })
+
     it("a strip of up to 500 rows is drawn whole with the tray, as before", () => {
       const { seen } = drawnAt(photos(500))
       expect(seen.find((s) => s.tiles > 0)?.rows).toBe(500)
