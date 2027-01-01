@@ -35,7 +35,14 @@ export function unmake(c: ShelfCtx, i: number) {
   c.items[i] = undefined
   c.fresh.delete(i)
   const hit = c.dom.hitEls[i]
-  if (hit) hit.hidden = true
+  if (!hit) return
+  // a book's button that has the keyboard (Tab from the map reaches the row's first made book, maybe out of sight)
+  // does not take the focus with it: the book in hand's button gets it, and the keys go on in the row
+  if (hit.matches(":focus")) {
+    const to = c.mode === "strip" ? c.dom.handHit : c.dom.hitEls[c.sel]
+    ;(to?.isConnected && !to.hidden ? to : c.app).focus({ preventScroll: true })
+  }
+  hit.hidden = true
 }
 
 export const makeAll = (c: ShelfCtx) => c.books.map((_, i) => bookAt(c, i))
