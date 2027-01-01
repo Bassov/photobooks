@@ -172,9 +172,11 @@ function tileClass(id: string, r: RowReads): string | undefined {
 /** A photo's row. */
 function tileOf(p: TrayPhoto, r: RowReads): ReactElement {
   const arrivingTile = r.placing !== null && !r.placing.unplacedIn && !p.placed
+  const className = tileClass(p.id, r)
   return (
     <StripTile
       id={p.id}
+      popping={className === "pk-tray-arrive"}
       src={p.src}
       pictures={r.pictures}
       ratio={p.ratio}
@@ -184,7 +186,7 @@ function tileOf(p: TrayPhoto, r: RowReads): ReactElement {
       // a missing tile keeps its place among the placed: no tick, full opacity (Studio `31` row 6)
       placed={p.placed && !p.missing}
       data-photo={p.id}
-      {...classOf(tileClass(p.id, r))}
+      {...classOf(className)}
       {...(r.forcedHover === p.id ? { "data-force": "hover" } : {})}
     />
   )
@@ -231,9 +233,60 @@ function RowIndex({ id }: { id: Key }) {
   return <span ref={mark} hidden />
 }
 
-/** A strip's tile: a kit tile that sets its row's index (`RowIndex`). */
-function StripTile(props: Omit<PhotoTileProps, "aside"> & { id: Key }) {
-  return <PhotoTile {...props} aside={<RowIndex id={props.id} />} />
+/** When each photo of a running read first came to the strip (`performance.now()`), by its id. */
+const StripSeenContext = createContext<ReadonlyMap<Key, number> | null>(null)
+
+/** How long after its photo came to the strip a row still pops in when it is drawn, ms: the pop (320 ms) and the
+ *  render that draws it, at 4x CPU too. */
+const POP_FRESH_MS = 1000
+/** The pop's keyframes (Tray.css `.pk-tray-arrive`). */
+const POP = "pk-tray-pop"
+
+/** A photo's pop-in once, when it is new to the strip. A drawn row's tile popped in again each time the strip put it
+ *  back in the page (the virtualizer moves drawn rows as the collection changes: every drawn tile popped at each of
+ *  the read's beats) and each time it came into the view again (the virtualized strip draws a row anew): those pops,
+ *  a few in every frame, made each wheel during a read wait a frame more before it was dispatched
+ *  (big-folder-1x-input-p95). A tile stands still once its pop has run, or at once when its photo came to the strip
+ *  more than a second before (its pop set to none before its first style); the class, and with it the cached row,
+ *  stays. */
+function SettledPop({ id }: { id: Key }) {
+  const seen = useContext(StripSeenContext)
+  const mark = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const tile = mark.current?.closest<HTMLElement>(".pk-tile")
+    if (!tile) return
+    const settle = () => {
+      tile.style.animationName = "none"
+    }
+    const ended = (e: AnimationEvent) => {
+      if (e.target === tile && e.animationName === POP) settle()
+    }
+    // a photo the strip has not noted yet came with this very commit: it pops, once
+    const at = seen?.get(id)
+    if (at !== undefined && performance.now() - at > POP_FRESH_MS) settle()
+    else tile.addEventListener("animationend", ended)
+    // the tile's other animations (a photo leaving) are its classes' again
+    return () => {
+      tile.removeEventListener("animationend", ended)
+      tile.style.animationName = ""
+    }
+  }, [id, seen])
+  return <span ref={mark} hidden />
+}
+
+/** A strip's tile: a kit tile that sets its row's index (`RowIndex`) and pops in only while new (`SettledPop`). */
+function StripTile({ popping = false, ...props }: Omit<PhotoTileProps, "aside"> & { id: Key; popping?: boolean }) {
+  return (
+    <PhotoTile
+      {...props}
+      aside={
+        <>
+          <RowIndex id={props.id} />
+          {popping ? <SettledPop id={props.id} /> : null}
+        </>
+      }
+    />
+  )
 }
 
 /** The strip's rows are not told they are virtualized: that alone made React Aria count each drawn row's index
@@ -365,6 +418,17 @@ export const TrayTiles = memo(function TrayTiles({
   // the rest of the editor, changes nothing of the strip, whose collection and drawn rows are made again in the
   // transition alone (each drawn row counts every key of a big folder's collection, big-folder-4x-longest-task)
   const arriving = useDeferredValue(reading)
+  // when each photo of the read first came to the strip: a row pops in only then (`SettledPop`). One map for good;
+  // each commit of a portion adds its photos (after the rows it drew: those are new), the read's end empties it
+  const [seen] = useState(() => new Map<Key, number>())
+  useLayoutEffect(() => {
+    if (!arriving) {
+      seen.clear()
+      return
+    }
+    const now = performance.now()
+    for (const part of [unplaced, placed]) for (const p of part) if (!seen.has(p.id)) seen.set(p.id, now)
+  }, [seen, arriving, unplaced, placed])
   const parts = useMemo<StripParts>(
     () => ({
       unplaced,
@@ -448,6 +512,10 @@ export const TrayTiles = memo(function TrayTiles({
       setRowsOn(true)
     })
   }, [rowsOn])
-  return <StripPartsContext.Provider value={rowsOn ? parts : null}>{grid}</StripPartsContext.Provider>
+  return (
+    <StripSeenContext.Provider value={seen}>
+      <StripPartsContext.Provider value={rowsOn ? parts : null}>{grid}</StripPartsContext.Provider>
+    </StripSeenContext.Provider>
+  )
 }, sameTiles)
 
