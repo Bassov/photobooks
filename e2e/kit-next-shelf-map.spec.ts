@@ -470,12 +470,15 @@ test.describe('wide, 1440 × 900', () => {
     )
     // Tab order: the map is one stop, and the next stop is a book of the row
     await page.keyboard.press('Tab')
-    expect(
-      await page.evaluate(
-        () => document.activeElement?.classList.contains('ps-hit') ?? false,
-      ),
-      'after the map, the row',
-    ).toBe(true)
+    const onBook = () =>
+      page.evaluate(
+        () => document.activeElement?.matches('.ps-hit:not([hidden])') ?? false,
+      )
+    expect(await onBook(), 'after the map, the row').toBe(true)
+    // the row's first book (the one Tab reaches) has left the frame: once its button goes with it, the focus stays
+    // on a book of the row (the book in hand's), not dropped to the page
+    await expect(site(page).locator('.ps-hit[data-i="0"]')).toBeHidden()
+    expect(await onBook(), 'its book gone, still a book of the row').toBe(true)
   })
 
   test('a move at once (the wheel to the row’s end) makes only the books in sight there, not every book it passes', async ({
