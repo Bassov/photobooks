@@ -214,10 +214,7 @@
   },
   "e2e": {
     "burnInDefault": 10,
-    "flakySpecs": [
-      "e2e/polka-start-books.spec.ts",
-      "e2e/kit-next-shelf-map.spec.ts"
-    ]
+    "flakySpecs": ["e2e/polka-start-books.spec.ts"]
   },
   "requiredCheckJobs": [
     "checks",
