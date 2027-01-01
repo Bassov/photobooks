@@ -99,6 +99,75 @@ describe("the strip's rows", () => {
     expect(drawsOf("01")).toBe(before)
   })
 
+  describe("a photo read pops in once", () => {
+    const run = (done: number) => ({ kind: "read" as const, done, all: 3, step: 0 })
+    /** The tile's pop (Tray.css `.pk-tray-arrive`) ended. */
+    const popEnds = (el: HTMLElement, name = "pk-tray-pop") => {
+      const ev = new Event("animationend", { bubbles: true })
+      Object.defineProperty(ev, "animationName", { value: name })
+      el.dispatchEvent(ev)
+    }
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    // the strip shows the photos read so far (`readingStrip`)
+    const props = { folder: "Lisbon", pictures, photos: ["01", "02", "03"].map((id) => photo(id)) }
+
+    it("a new photo's tile pops, and stands still once its pop has run", () => {
+      const { container, rerender } = render(h(Tray, { ...props, run: run(1) }))
+      rerender(h(Tray, { ...props, run: run(2) }))
+      const fresh = tile(container, "02")
+      expect(fresh.classList.contains("pk-tray-arrive")).toBe(true)
+      expect(fresh.style.animationName).toBe("")
+      // another animation of the tile ending, or one of a tile inside it, is not its pop
+      popEnds(fresh, "pk-tray-leave")
+      fresh.firstElementChild?.dispatchEvent(
+        Object.defineProperty(new Event("animationend", { bubbles: true }), "animationName", { value: "pk-tray-pop" }),
+      )
+      expect(fresh.style.animationName).toBe("")
+      popEnds(fresh)
+      expect(fresh.style.animationName).toBe("none")
+      expect(fresh.classList.contains("pk-tray-arrive")).toBe(true)
+      // the photos the strip opened with do not pop at all
+      expect(tile(container, "01").classList.contains("pk-tray-arrive")).toBe(false)
+    })
+
+    it("a photo drawn again after its first second in the strip does not pop again", () => {
+      const now = vi.spyOn(performance, "now").mockReturnValue(0)
+      const { container, rerender } = render(h(Tray, { ...props, run: run(1) }))
+      rerender(h(Tray, { ...props, run: run(2) }))
+      rerender(h(Tray, { ...props, run: run(1) }))
+      expect(container.querySelector('[data-photo="02"]')).toBeNull()
+      // its row drawn anew, more than a second on: still at once, its class kept
+      now.mockReturnValue(1001)
+      rerender(h(Tray, { ...props, run: run(2) }))
+      expect(tile(container, "02").classList.contains("pk-tray-arrive")).toBe(true)
+      expect(tile(container, "02").style.animationName).toBe("none")
+    })
+
+    it("a photo drawn again within its first second pops, and the read's end leaves no tile held still", () => {
+      const now = vi.spyOn(performance, "now").mockReturnValue(0)
+      const { container, rerender } = render(h(Tray, { ...props, run: run(1) }))
+      rerender(h(Tray, { ...props, run: run(3) }))
+      popEnds(tile(container, "03"))
+      expect(tile(container, "03").style.animationName).toBe("none")
+      rerender(h(Tray, { ...props, run: run(1) }))
+      now.mockReturnValue(1000)
+      rerender(h(Tray, { ...props, run: run(3) }))
+      expect(tile(container, "02").style.animationName).toBe("")
+      expect(tile(container, "03").style.animationName).toBe("")
+      // the read over: no tile pops, and none keeps the still pop over its other animations
+      popEnds(tile(container, "03"))
+      expect(tile(container, "03").style.animationName).toBe("none")
+      rerender(h(Tray, props))
+      for (const id of ["02", "03"]) {
+        expect(tile(container, id).classList.contains("pk-tray-arrive")).toBe(false)
+        expect(tile(container, id).style.animationName).toBe("")
+      }
+    })
+  })
+
   it("a photo that changes draws its row again with what it shows now", () => {
     const { container, rerender } = draw()
     expect(tile(container, "02").closest(".pk-tray-sec")?.getAttribute("aria-label")).toBe("Unplaced")
