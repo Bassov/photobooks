@@ -160,8 +160,15 @@ const PLACES: Place[] = [
         /\bis-on\b/,
       )
     },
-    // the shelf stays under the reader: only the reader and the way back are walked
-    { keep: '.pk-demo-cmd', scope: '.ps-reader-front, header.pk-demo-strip' },
+    // the shelf stays under the reader: only the reader and the way back are walked. The strip has a tab per
+    // spread (62 in the Thailand book, one click handler): each press turns the page (past the middle the strip
+    // glides too) and the place opens again after it, ~3.5 s a tab, ~210 s a walk at rest and over 240 s on a busy
+    // CI runner. A spread tab and `End` are pressed once each.
+    {
+      keep: '.pk-demo-cmd',
+      scope: '.ps-reader-front, header.pk-demo-strip',
+      once: '.ps-rd-strip [role=tab]',
+    },
   ),
   at('Whole book', 'Preview', async (page) => {
     await bar(page)

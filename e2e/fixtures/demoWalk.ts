@@ -46,6 +46,9 @@ export interface Place {
   keep?: string
   /** CSS of the part whose controls are walked (an opened fold), when not the whole page. */
   scope?: string
+  /** CSS of a run of one control repeated (the reader strip's tab per spread, one click handler for all): of its
+   *  controls, one per kind (the name less its numbers) is pressed, as one menu of each kind is walked. */
+  once?: string
 }
 
 const PART = '.pk-demo-product > .pk-demo-part'
@@ -400,6 +403,19 @@ export async function walk(place: Place, page: Page): Promise<Pressed[]> {
     await at()
     const c = (await tag(page, scope, keep))[i]
     if (!c) return out
+    const once = place.once
+    if (
+      once &&
+      (await page
+        .locator(`[data-walk="${String(i)}"]`)
+        .evaluate((e, once) => e.matches(once), once))
+    ) {
+      const kind = `once ${c.role} ${kindOf(c.name)}`
+      // a control left unpressed leaves the page as it was: the next one needs no fresh page
+      fresh = walked.has(kind)
+      if (fresh) continue
+      walked.add(kind)
+    }
     const p = await pressAt(page, i, c, '', errors)
     out.push(p)
     fresh = p.outcome === 'dead' || p.outcome === 'current'
