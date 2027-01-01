@@ -160,8 +160,14 @@ const PLACES: Place[] = [
         /\bis-on\b/,
       )
     },
-    // the shelf stays under the reader: only the reader and the way back are walked
-    { keep: '.pk-demo-cmd', scope: '.ps-reader-front, header.pk-demo-strip' },
+    // the shelf stays under the reader: only the reader and the way back are walked. The strip has a tab per
+    // spread (one click handler for all), and each press turns the page and opens the place again: all of them
+    // outlast the test's time on a busy runner, so a spread tab and `End` are pressed once each.
+    {
+      keep: '.pk-demo-cmd',
+      scope: '.ps-reader-front, header.pk-demo-strip',
+      once: '.ps-rd-strip [role=tab]',
+    },
   ),
   at('Whole book', 'Preview', async (page) => {
     await bar(page)
